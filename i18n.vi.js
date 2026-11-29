@@ -2147,6 +2147,8 @@ I18N.vi = {
   f_unsaved: "Có thay đổi chưa lưu. Đóng mà không lưu?",
   f_unsaved_keep: "Tiếp tục chỉnh sửa",
   f_unsaved_drop: "Đóng không lưu",
+  f_ready_need: "Còn thiếu:",
+  f_ready_ok: "✓ Đã đủ thông tin — có thể lưu",
   f_stage_hint: "Cân nặng và mã vận đơn sẽ hiện khi đơn đến kho Trung Quốc. Các trường khác nằm dưới “Hiện tất cả trường”.",
   f_err_num: "Kiểm tra số trong “{f}”: chỉ nhập chữ số.",
   req_client: "Hãy nhập khách hàng.",

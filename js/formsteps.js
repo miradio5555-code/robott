@@ -57,14 +57,109 @@
     });
   }
 
-  function watch(id, rules) {
+  // ---------- форма заказа: номера шагов подряд, «что осталось», Enter → следующее поле ----------
+  function visible(el) { return !!(el && el.offsetParent); }
+
+  // скрытые шаги (например «Доставка» до склада) не оставляют дыр в номерах: 1, 2, 3, 4…
+  function renumber(root) {
+    var nums = Array.prototype.filter.call(root.querySelectorAll(".fstep > .fstep-head > .fstep-num:not(.fstep-ico)"), visible);
+    nums.forEach(function (n, i) { var s = String(i + 1); if (n.textContent !== s) n.textContent = s; });
+  }
+
+  // пустой расчёт (одни нули) не показываем — он появится, как только введена цена или оплата
+  function calcVisibility() {
+    var box = $("#order-form .calc");
+    if (!box) return;
+    var empty = !pos("f-unit_price_cny") && !pos("f-client_price") && !pos("f-paid_amount") && !pos("f-delivery_cost");
+    if (box.classList.contains("calc-empty") !== empty) box.classList.toggle("calc-empty", empty);
+  }
+
+  // строка над кнопкой «Сохранить»: чего не хватает (нажатие — к полю) или «можно сохранять»
+  var NEED = [
+    { id: "f-client_name", label: "sec_client" },
+    { id: "f-product_ru", label: "sec_product" }
+  ];
+  function readyLine() {
+    var box = $("#f-ready");
+    if (!box) return;
+    var miss = NEED.filter(function (n) { return !val(n.id); });
+    var key = (miss.map(function (n) { return n.id; }).join(",") || "ok") + "|" + t("f_ready_ok");
+    if (box.getAttribute("data-k") === key) return;
+    box.setAttribute("data-k", key);
+    box.classList.toggle("ok", !miss.length);
+    box.textContent = "";
+    if (!miss.length) { box.textContent = t("f_ready_ok"); return; }
+    box.appendChild(document.createTextNode(t("f_ready_need") + " "));
+    miss.forEach(function (n, i) {
+      if (i) box.appendChild(document.createTextNode(" · "));
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "f-ready-go";
+      b.setAttribute("data-go", n.id);
+      b.textContent = t(n.label);
+      box.appendChild(b);
+    });
+  }
+  function goField(id) {
+    var el = $("#" + id);
+    // клиента обычно ищут в списке — если поиск виден, ставим курсор туда
+    if (id === "f-client_name" && visible($("#f-client_search"))) el = $("#f-client_search");
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.focus({ preventScroll: true });
+  }
+
+  // Enter в поле не сохраняет заказ раньше времени, а переводит к следующему полю
+  function nextField(root, from) {
+    var all = Array.prototype.filter.call(root.querySelectorAll(".modal-body input:not([type=file]):not([type=checkbox]):not([type=radio]):not([readonly]), .modal-body select, .modal-body textarea"), function (el) {
+      return visible(el) && !el.disabled;
+    });
+    var i = all.indexOf(from);
+    return i >= 0 ? all[i + 1] || null : null;
+  }
+
+  function orderExtras() {
+    var root = document.getElementById("order-form");
+    if (!root) return;
+    root.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-go]");
+      if (b) { e.preventDefault(); goField(b.getAttribute("data-go")); }
+    });
+    root.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+      var el = e.target;
+      if (!el || el.tagName !== "INPUT" || el.type === "file" || el.type === "checkbox") return;
+      // поиск клиента: Enter выбирает первого найденного
+      if (el.id === "f-client_search") {
+        var first = $("#f-client-results .cp-item");
+        e.preventDefault();
+        if (first) first.click();
+        return;
+      }
+      e.preventDefault();
+      var nx = nextField(root, el);
+      if (nx) nx.focus();
+      else $("#order-save").focus();
+    });
+    Array.prototype.forEach.call(root.querySelectorAll(".modal-body input"), function (el) {
+      if (!el.hasAttribute("enterkeyhint") && el.type !== "file") el.setAttribute("enterkeyhint", "next");
+    });
+  }
+
+  function orderAfter(root) {
+    renumber(root);
+    calcVisibility();
+    readyLine();
+  }
+
+  function watch(id, rules, after) {
     var root = document.getElementById(id);
     if (!root) return;
     var queued = false;
     function later() {
       if (queued) return;
       queued = true;
-      requestAnimationFrame(function () { queued = false; update(root, rules); });
+      requestAnimationFrame(function () { queued = false; update(root, rules); if (after) after(root); });
     }
     root.addEventListener("input", later);
     root.addEventListener("change", later);
@@ -79,7 +174,8 @@
     Array.prototype.forEach.call(document.querySelectorAll(".fstep-ico[data-ico]"), function (el) {
       el.innerHTML = U.icon(el.getAttribute("data-ico"), 18);
     });
-    Object.keys(RULES).forEach(function (id) { watch(id, RULES[id]); });
+    Object.keys(RULES).forEach(function (id) { watch(id, RULES[id], id === "order-form" ? orderAfter : null); });
+    orderExtras();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
