@@ -2175,6 +2175,8 @@ I18N.zh = {
   f_unsaved: "有未保存的更改。不保存就关闭吗？",
   f_unsaved_keep: "继续编辑",
   f_unsaved_drop: "不保存并关闭",
+  f_ready_need: "还需填写：",
+  f_ready_ok: "✓ 必填项已完成，可以保存",
   f_stage_hint: "订单到达中国仓库后才会出现重量和运单号。其他字段在“显示所有字段”下。",
   f_err_num: "请检查“{f}”中的数字：只能填数字。",
   req_client: "请填写客户。",

@@ -2175,6 +2175,8 @@ I18N.en = {
   f_unsaved: "You have unsaved changes. Close without saving?",
   f_unsaved_keep: "Keep editing",
   f_unsaved_drop: "Close without saving",
+  f_ready_need: "Still needed:",
+  f_ready_ok: "✓ All set — you can save",
   f_stage_hint: "Weight and tracking number appear when the order reaches the China warehouse. Other fields are under “Show all fields”.",
   f_err_num: "Check the number in “{f}”: digits only.",
   req_client: "Enter the client.",
