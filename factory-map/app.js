@@ -180,15 +180,17 @@ function areaFromAddress(text,cityId){
 
 function factoryAreaId(f){
   if(areaById(f.area))return f.area;
-  const city=cityFromAddress(f.address_cn);
-  return city?areaFromAddress(f.address_cn,city):null;
+  const city=cityById(f.city)?f.city:cityFromAddress(f.address_cn);
+  return city&&f.address_cn?areaFromAddress(f.address_cn,city):null;
 }
 
 const areaOfFactory=f=>areaById(factoryAreaId(f));
 
+// Город: из района, иначе выбранный в карточке, иначе по адресу.
 function factoryCityId(f){
   const area=areaById(f.area);
-  return area?areaCityId(area):cityFromAddress(f.address_cn);
+  if(area)return areaCityId(area);
+  return cityById(f.city)?f.city:cityFromAddress(f.address_cn);
 }
 
 const factoriesOfCity=id=>db.factories.filter(f=>factoryCityId(f)===id);
@@ -950,12 +952,14 @@ function factoryPanel(){
         <div class="row row-static"><span class="row-main"><small>На карте</small><b>${point?(f.pointSource?'Точка поставлена вручную':'Точка по координатам'):a?'Примерно: известен только район':nav.city?'Примерно: известен только город':'Координат и района нет. Точки на карте нет.'}</b></span></div>
       </div>
       <div class="actions">
-        <button type="button" class="primary" data-action="toggle-visit" data-id="${esc(f.id)}">${planned?'Убрать из поездки':'Добавить в поездку'}</button>
-        ${url?`<a class="button" href="${esc(url)}" target="_blank" rel="noopener">Источник</a>`:''}
+        ${point?'':`<button type="button" class="primary" data-action="place-point" data-id="${esc(f.id)}">Поставить точку на карте</button>`}
+        <button type="button" ${point?'class="primary"':''} data-action="toggle-visit" data-id="${esc(f.id)}">${planned?'Убрать из поездки':'Добавить в поездку'}</button>
+        <button type="button" data-action="edit" data-id="${esc(f.id)}">Изменить</button>
       </div>
       <div class="actions">
         <a class="button" href="${esc(amapUrl(f))}" target="_blank" rel="noopener">Найти в 高德</a>
-        <button type="button" data-action="place-point" data-id="${esc(f.id)}">${point?'Переставить точку':'Поставить точку'}</button>
+        ${point?`<button type="button" data-action="place-point" data-id="${esc(f.id)}">Переставить точку</button>`:''}
+        ${url?`<a class="button" href="${esc(url)}" target="_blank" rel="noopener">Источник</a>`:''}
       </div>
       <details class="more"><summary>Подробнее</summary>
         <p><b>${processLabel}:</b> ${esc(f.process||'уточнить')}</p>
@@ -963,7 +967,6 @@ function factoryPanel(){
         ${f.terms?`<p><b>Условия:</b> ${esc(f.terms)}</p>`:''}
         ${f.contact&&!isAdmin()?`<p><b>Контакт:</b> ${esc(f.contact)}</p>`:''}
         <p class="meta">Проверено: ${esc(f.checkedOn||'не указано')}</p>
-        <button type="button" data-action="edit" data-id="${esc(f.id)}">Изменить карточку</button>
       </details>`
   };
 }
@@ -1429,19 +1432,54 @@ function addFactoryHere(id){
   const form=$('#factoryForm');
   const a=areaById(id)||(!id&&nav.area?areaById(nav.area):null);
   const c=a?cityById(areaCityId(a)):cityById(id)||(!id&&nav.city?cityById(nav.city):null);
-  if(c)form.elements.address_cn.value=shortCn(c.cn)+(a?shortCn(a.cn):'');
+  if(c)fillAreaSelect(c.id);
   if(a)form.elements.area.value=a.id;
+}
+
+// Район выбирается внутри города. У города без районов поле «Район» скрыто.
+function fillAreaSelect(cityId,selected=''){
+  const form=$('#factoryForm'),list=cityId?areasOf(cityId):[];
+  form.elements.city.value=cityId||'';
+  form.elements.area.innerHTML='<option value="">Не знаю / не указан</option>'+list.map(a=>`<option value="${esc(a.id)}">${esc(a.ru)} · ${esc(shortCn(a.cn))}</option>`).join('');
+  form.elements.area.value=list.some(a=>a.id===selected)?selected:'';
+  $('#areaField').hidden=!list.length;
+}
+
+function syncEvidence(){
+  const form=$('#factoryForm');
+  $('#evidenceField').hidden=form.elements.status.value!=='производство подтверждено источниками'&&!form.elements.evidence.value.trim();
 }
 
 function openFactory(f){
   const form=$('#factoryForm');
   form.reset();
   $('#formTitle').textContent=f?'Карточка фабрики':'Новая фабрика';
-  Object.entries(f||{}).forEach(([k,v])=>{if(form.elements[k])form.elements[k].value=v});
+  Object.entries(f||{}).forEach(([k,v])=>{if(form.elements[k]&&k!=='city'&&k!=='area')form.elements[k].value=v});
+  fillAreaSelect(f?factoryCityId(f):'',f?.area||'');
+  syncEvidence();
   // Дополнительные поля раскрыты, только если в них уже что-то записано.
-  $('#factoryMore').open=!isAdmin()||!!f&&['process','lat','lng','terms','evidence','visitNotes','next'].some(k=>String(f[k]??'').trim())||!!f&&f.status!=='кандидат';
+  $('#factoryMore').open=!!f&&['process','lat','lng','terms','visitNotes','next'].some(k=>String(f[k]??'').trim());
+  $('#deleteFactory').hidden=!f;
   $('#factoryDialog').showModal();
+  if(!f&&!isPhone())form.elements.company_cn.focus();
 }
+$('#factoryForm').elements.city.onchange=e=>fillAreaSelect(e.target.value);
+$$('#factoryForm input[name="status"]').forEach(r=>{r.onchange=syncEvidence});
+
+$('#deleteFactory').onclick=async()=>{
+  const form=$('#factoryForm'),id=form.elements.id.value,f=factoryById(id);
+  if(!f||!confirm(`Удалить фабрику «${f.company_cn}» с карты? Её поездки тоже удалятся.`))return;
+  const before={factories:db.factories,visits:db.visits};
+  db.factories=db.factories.filter(x=>x.id!==id);
+  db.visits=db.visits.filter(v=>v.factoryId!==id);
+  if(!await save(`Фабрика удалена: ${f.company_cn}`)){Object.assign(db,before);return}
+  $('#factoryDialog').close();
+  renderAll();
+  if(nav.level==='factory'&&nav.factory===id){
+    const c=factoryCityId(f);
+    navigate(cityById(c)?toCity(c):toChina(),{record:false});
+  }else renderNav();
+};
 $('#addFactory').onclick=()=>openFactory();
 $$('dialog .close, dialog .close-text').forEach(b=>{b.onclick=()=>b.closest('dialog').close()});
 $$('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
@@ -1450,7 +1488,11 @@ $('#factoryForm').onsubmit=async e=>{
   e.preventDefault();
   const f=Object.fromEntries(new FormData(e.target));
   if((f.lat||f.lng)&&!coordsOf(f))return toast('Проверьте координаты: нужны широта и долгота в пределах Китая');
-  if(f.status!=='кандидат'&&!String(f.evidence||'').trim())return toast('Чтобы снять статус «кандидат», укажите источник подтверждения');
+  if(f.status==='производство подтверждено источниками'&&!String(f.evidence||'').trim()){
+    $('#evidenceField').hidden=false;
+    e.target.elements.evidence.focus();
+    return toast('Напишите, чем подтверждено, или выберите «Был(а) лично»');
+  }
   f.id=f.id||crypto.randomUUID();
   f.checkedOn=today();
   if(db.factories.some(x=>x.id!==f.id&&x.company_cn===f.company_cn&&x.address_cn===f.address_cn))return toast('Дубликат по названию и адресу не сохранён');
@@ -1465,8 +1507,10 @@ $('#factoryForm').onsubmit=async e=>{
   $('#factoryDialog').close();
   renderAll();
   // Новая фабрика сразу открывается на карте: видно, где она и что дальше (поставить точку, добавить в поездку).
-  if(index<0&&isAdmin())openOnMap(toFactory(f.id));
-  else renderNav();
+  if(index<0&&isAdmin()){
+    openOnMap(toFactory(f.id));
+    if(!coordsOf(f))setTimeout(()=>toast('Готово. Нажмите «Поставить точку на карте», чтобы отметить место.'),400);
+  }else renderNav();
 };
 
 /* ---------- Импорт CSV: только кандидаты, только со ссылкой, без дублей ---------- */
@@ -1559,7 +1603,7 @@ async function confirmImport(){
 }
 
 $('#exportBtn').onclick=()=>{
-  const keys=['company_cn','product','process','area','address_cn','lat','lng','contact','terms','status','source','sourceUrl','evidence','visitNotes','next','checkedOn'];
+  const keys=['company_cn','product','process','city','area','address_cn','lat','lng','contact','terms','status','source','sourceUrl','evidence','visitNotes','next','checkedOn'];
   const csv=[keys.join(','),...db.factories.map(f=>keys.map(k=>`"${String(f[k]??'').replaceAll('"','""')}"`).join(','))].join('\n');
   const link=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([csv],{type:'text/csv'})),download:'factories-export.csv'});
   link.click();
@@ -1609,7 +1653,9 @@ function fillSelects(){
   const withAreas=cities.filter(c=>areasOf(c.id).length).sort((x,y)=>hasStudiedAreas(y.id)-hasStudiedAreas(x.id));
   const grouped=withAreas.map(c=>`<optgroup label="${esc(c.ru)} · ${esc(shortCn(c.cn))}">${areasOf(c.id).map(option).join('')}</optgroup>`).join('');
   $('#areaFilter').innerHTML='<option value="">Все районы</option>'+grouped;
-  $('#factoryForm').elements.area.innerHTML='<option value="">Район не указан</option>'+grouped;
+  const byProvince=new Map();
+  cities.forEach(c=>{if(!byProvince.has(c.province))byProvince.set(c.province,[]);byProvince.get(c.province).push(c)});
+  $('#factoryForm').elements.city.innerHTML='<option value="">Не указан</option>'+[...byProvince].map(([p,list])=>`<optgroup label="${esc(p||'Другие')}">${list.map(c=>`<option value="${esc(c.id)}">${esc(c.ru)} · ${esc(shortCn(c.cn))}</option>`).join('')}</optgroup>`).join('');
   $('#statusForm').elements.area.innerHTML=db.areas.map(option).join(''); // статус ведётся только у изученных районов
 }
 

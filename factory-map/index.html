@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://ulafactory.com/news.json; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-<script src="../js/move.js?v=20261223h"></script>
+<script src="../js/move.js?v=20261229a"></script>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,13 +12,13 @@
 <title>ULA Factory · Карта фабрик Китая</title>
 <link rel="icon" href="vendor/ula/favicon.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="vendor/ula/apple-touch-icon.png">
-<link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=20261223h">
-<link rel="stylesheet" href="styles.css?v=20261223h">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=20261229a">
+<link rel="stylesheet" href="styles.css?v=20261229a">
 <!-- справочники и границы провинций начинают грузиться сразу, вместе со скриптами -->
-<link rel="preload" as="fetch" crossorigin href="data/geo/china-adm1.geojson?v=20261223h">
-<link rel="preload" as="fetch" crossorigin href="data/china-cities.json?v=20261223h">
-<link rel="preload" as="fetch" crossorigin href="data/china-districts.json?v=20261223h">
-<link rel="preload" as="font" type="font/woff2" crossorigin href="vendor/ula/fonts/onest-cyrillic.woff2?v=20261223h">
+<link rel="preload" as="fetch" crossorigin href="data/geo/china-adm1.geojson?v=20261229a">
+<link rel="preload" as="fetch" crossorigin href="data/china-cities.json?v=20261229a">
+<link rel="preload" as="fetch" crossorigin href="data/china-districts.json?v=20261229a">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="vendor/ula/fonts/onest-cyrillic.woff2?v=20261229a">
 </head>
 <body class="buyer"><!-- админские разделы открываются после загрузки, если это администратор -->
 
@@ -234,22 +234,31 @@
 <dialog id="factoryDialog"><form id="factoryForm" class="form" method="dialog">
   <div class="dialog-head"><h2 id="formTitle">Фабрика</h2><button type="button" class="close" aria-label="Закрыть">×</button></div>
   <input name="id" type="hidden">
-  <label>Название фабрики<input name="company_cn" required placeholder="东莞市…有限公司 или как в каталоге" autocomplete="off"></label>
+  <label>Название фабрики<input name="company_cn" required placeholder="Как вы её называете или 东莞市…有限公司" autocomplete="off"></label>
   <label>Что производит<input name="product" required placeholder="Свитера / 毛衣" autocomplete="off"></label>
-  <label>Район<select name="area"></select></label>
+  <div class="two-col">
+    <label>Город<select name="city"></select></label>
+    <label id="areaField">Район<select name="area"></select></label>
+  </div>
   <label>Адрес<textarea name="address_cn" rows="2" placeholder="Адрес цеха, можно по-китайски"></textarea></label>
   <label>Контакт<input name="contact" placeholder="Имя, телефон, WeChat" autocomplete="off"></label>
-  <details id="factoryMore" class="more"><summary>Ещё поля: статус, условия, заметки</summary>
-    <label>Статус<select name="status"><option value="кандидат">кандидат</option><option value="производство подтверждено источниками">производство подтверждено источниками</option><option value="посещена лично">Посещена</option></select></label>
+  <fieldset class="seg-field"><legend>Насколько вы её знаете</legend>
+    <div class="seg">
+      <label><input type="radio" name="status" value="посещена лично" checked><span>Был(а) лично</span></label>
+      <label><input type="radio" name="status" value="производство подтверждено источниками"><span>Есть подтверждение</span></label>
+      <label><input type="radio" name="status" value="кандидат"><span>Не проверена</span></label>
+    </div>
+  </fieldset>
+  <label id="evidenceField" hidden>Чем подтверждено: ссылка, документ, дата<textarea name="evidence" rows="2"></textarea></label>
+  <details id="factoryMore" class="more"><summary>Ещё: условия, заметки, координаты</summary>
     <label>MOQ, образец, срок<textarea name="terms"></textarea></label>
     <label>Что делают на месте (операции)<textarea name="process"></textarea></label>
-    <label>Источник: ссылка и дата проверки<textarea name="evidence"></textarea></label>
     <label>Заметка о визите<textarea name="visitNotes"></textarea></label>
     <label>Следующий шаг<textarea name="next"></textarea></label>
     <label>Координаты, если точно известны: широта и долгота<input name="lat" placeholder="22.948" inputmode="decimal"><input name="lng" placeholder="113.927" inputmode="decimal"></label>
-    <p class="meta">Точку можно поставить и пальцем: после сохранения нажмите «Поставить точку».</p>
   </details>
-  <button class="primary">Сохранить</button>
+  <p class="meta">Точку на карте поставите пальцем сразу после сохранения.</p>
+  <div class="form-actions"><button class="primary">Сохранить</button><button id="deleteFactory" type="button" class="danger" hidden>Удалить фабрику</button></div>
 </form></dialog>
 
 <dialog id="statusDialog"><form id="statusForm" class="form" method="dialog">
@@ -278,10 +287,10 @@
 </form></dialog>
 
 <div id="toast" role="status"></div>
-<script src="vendor/leaflet/leaflet.js?v=20261223h"></script>
-<script src="../config.js?v=20261223h"></script>
+<script src="vendor/leaflet/leaflet.js?v=20261229a"></script>
+<script src="../config.js?v=20261229a"></script>
 <script src="../supabase.js"></script>
-<script src="remote.js?v=20261223h"></script>
-<script src="app.js?v=20261223h"></script>
+<script src="remote.js?v=20261229a"></script>
+<script src="app.js?v=20261229a"></script>
 </body>
 </html>
