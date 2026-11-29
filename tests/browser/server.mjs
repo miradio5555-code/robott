@@ -89,6 +89,17 @@ function build(scn) {
   if (scn === "new1") {
     mkOrder({ client_name: "Айбек", product_ru: "Кроссовки", source: "request", status: "new" });
   }
+  if (scn === "goalsboard") {   // файл 79: доска «Мои цели» с метками, сроком «с — по» и своим порядком
+    const iso = (n) => { const d = new Date(Date.now() + n * 86400000); return d.toISOString().slice(0, 10); };
+    db.my_boards.push({ id: "gb1", title: "HSK 5", color: "blue", starred: true, archived: false, viewed_at: new Date().toISOString(), created_at: "2026-01-01T00:00:00Z" });
+    ["Цель и срок", "Задачи по порядку", "Делаю сейчас", "Готово"].forEach((title, i) => db.my_lists.push({ id: "gl" + (i + 1), board_id: "gb1", title, pos: i + 1, created_at: "2026-01-01T00:00:00Z" }));
+    const card = (id, list, title, extra) => db.my_tasks.push(Object.assign({ id, title, col: "plan", board_id: "gb1", list_id: list, notes: null, checklist: [], labels: [], start_date: null, due: null, pos: 0, focus_min: 0, created_at: "2026-01-0" + id.slice(-1) + "T00:00:00Z" }, extra));
+    card("gt1", "gl1", "Сдать HSK 5", { labels: [{ c: "green", n: "Учёба" }], start_date: iso(-60), due: iso(150), notes: "Экзамен в мае" });
+    card("gt2", "gl2", "Уроки 5–10", { labels: [{ c: "red", n: "Срочно" }, { c: "yellow" }], due: iso(-2), pos: 1, checklist: [{ t: "Урок 5", d: true }, { t: "Урок 6", d: false }] });
+    card("gt3", "gl2", "Слова урока 7", { pos: 2, checklist: [{ t: "40 слов", d: true }] });
+    card("gt4", "gl3", "Каждое утро 2 часа", { labels: [{ c: "green", n: "Учёба" }] });
+    card("gt5", "gl4", "Урок 4", { col: "done", done_at: new Date().toISOString() });
+  }
   if (scn === "cab") buildCab(db, ws, mkClient, mkOrder);
   if (scn === "demo") buildDemo(db, ws, mkClient, mkOrder);
   // байер с файлом 64: у заказов есть поля пути заказа → в карточке виден блок «Путь заказа для клиента»
@@ -412,6 +423,12 @@ function rpc(db, name, a) {
     d.minutes = Math.min(1440, d.minutes + m);
     const t = a.p_task ? db.my_tasks.find((x) => x.id === a.p_task) : null; if (t) t.focus_min = (t.focus_min || 0) + m;
     return ok({ day_minutes: d.minutes, task_minutes: t ? t.focus_min : null });
+  }
+  if (name === "my_tasks_order") {   // файл 79: свой порядок карточек в списке
+    const ids = a.p_ids || []; if (ids.length > 500) return err("too_many_ids", "54000");
+    let n = 0; ids.forEach((id, i) => { const t = db.my_tasks.find((x) => x.id === id); if (t && t.pos !== i + 1) { t.pos = i + 1; n++; } });
+    db.writes.push("my_tasks_order:" + ids.length);
+    return ok(n);
   }
   db.rpc_log.push(name);
   { const r = clientRpc(db, name, a); if (r) return r; }

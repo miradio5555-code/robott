@@ -43,7 +43,7 @@
 | `inbox.js` | «Сообщения» WhatsApp: диалоги, расчёт клиенту. Тексты лежат внутри файла (`labels`), а не в `i18n`. |
 | `bulk.js`, `templates.js`, `import.js`, `xlsx.js`, `formsteps.js` | Массовая смена статуса, шаблоны заказа, импорт из Excel/CSV, выгрузка в Excel, формы шагами. |
 | `team.js`, `teamwork.js`, `teamtasks.js`, `teamorders.js`, `teamops.js`, `teamreports.js` | Раздел «Команда» (файлы 67–71). |
-| `goals.js` | «Мои цели» (файл 72). |
+| `goals.js` | «Мои цели» (файлы 72, 79): цели, доски как в Trello (метки, срок «с — по», свой порядок карточек), фокус дня. |
 | `profile.js`, `onboarding.js`, `tour.js`, `game.js` | Профиль, подсказки новичку, тур по кабинету, игра. |
 | `support.js` | Живой чат «байер ↔ админ» (`.sp-`), уведомления в Telegram. |
 | `alerts.js` | Звук, вибрация, push-подписка: `U.alerts.ping`, `U.alerts.push`, карточка «Включить уведомления». |
