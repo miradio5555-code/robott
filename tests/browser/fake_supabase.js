@@ -1,3 +1,4 @@
+var photoMem = {};
 // Поддельный клиент Supabase для проверки сайта (см. tests/browser/server.mjs). Только для проверок.
 // Страница клиента ходит по адресу из config.js (настоящая база) — в проверках все такие запросы уходят на сам стенд.
 (function () {
@@ -70,9 +71,10 @@
       mfa: { listFactors: function () { return Promise.resolve({ data: { totp: [] }, error: null }); }, getAuthenticatorAssuranceLevel: function () { return Promise.resolve({ data: { currentLevel: "aal1", nextLevel: "aal1" }, error: null }); } }
     },
     storage: { from: function () { return {
-      upload: function () { return Promise.resolve({ data: {}, error: null }); }, remove: function () { return Promise.resolve({ data: [], error: null }); },
+      // загруженные на стенде фото живут в памяти вкладки: по ним выдаются «временные ссылки» (фото мест в карте фабрик)
+      upload: function (p, blob) { try { if (blob instanceof Blob) photoMem[p] = URL.createObjectURL(blob); } catch (e) { /* ignore */ } return Promise.resolve({ data: { path: p }, error: null }); }, remove: function () { return Promise.resolve({ data: [], error: null }); },
       getPublicUrl: function (p) { return { data: { publicUrl: "/img/" + p } }; }, createSignedUrl: function () { return Promise.resolve({ data: { signedUrl: "" }, error: null }); },
-        createSignedUrls: function () { return Promise.resolve({ data: [], error: null }); } }; } },
+        createSignedUrls: function (ps) { return Promise.resolve({ data: (ps || []).filter(function (p) { return photoMem[p]; }).map(function (p) { return { path: p, signedUrl: photoMem[p], error: null }; }), error: null }); } }; } },
     functions: { invoke: function () { return Promise.resolve({ data: null, error: null }); } },
     channel: function () { return chan; }, removeChannel: function () {}
   };

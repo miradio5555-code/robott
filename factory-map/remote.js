@@ -7,7 +7,7 @@
   const cfg=window.CARGO_CONFIG||{};
   const client=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
   let version=null,mode=null,uid=null;
-  const empty=()=>({factories:[],areas:[],tasks:[],news:[],visits:[],logs:[],cities:[]});
+  const empty=()=>({factories:[],areas:[],tasks:[],news:[],visits:[],logs:[],cities:[],places:[]});
   const missing=e=>!!e&&(e.code==='PGRST205'||e.code==='42P01');
 
   const BUTTON='display:block;padding:12px 16px;border-radius:12px;background:#151417;color:#fff;font-weight:600;text-align:center;text-decoration:none;border:0;cursor:pointer;font:inherit';
@@ -51,7 +51,7 @@
   }
 
   function validate(data){
-    if(!data||!Array.isArray(data.areas)||!Array.isArray(data.factories)||!Array.isArray(data.tasks)||!Array.isArray(data.news||[])||!Array.isArray(data.visits||[]))throw Error('Неверная структура базы');
+    if(!data||!Array.isArray(data.areas)||!Array.isArray(data.factories)||!Array.isArray(data.tasks)||!Array.isArray(data.news||[])||!Array.isArray(data.visits||[])||!Array.isArray(data.places||[]))throw Error('Неверная структура базы');
     const seen=new Set();
     data.factories.forEach(f=>{
       if(!String(f.company_cn||'').trim())throw Error('У фабрики нет китайского юрлица');
@@ -149,8 +149,29 @@
     throw Error('нет доступа');
   }
 
+  // Фото «Полезных мест»: закрытое хранилище map-photos (файл 81), путь <мой id>/<имя>.jpg, ссылки — на час.
+  const PHOTOS='map-photos';
+  async function photoUpload(blob){
+    if(!uid)throw Error('Нужен вход');
+    const path=`${uid}/${crypto.randomUUID()}.jpg`;
+    const{error}=await client.storage.from(PHOTOS).upload(path,blob,{contentType:blob.type||'image/jpeg',upsert:false});
+    if(error)throw Error(/bucket|not found/i.test(error.message)?'Хранилище фото ещё не подключено (файл 81)':error.message);
+    return path;
+  }
+  async function photoUrls(paths){
+    const list=(paths||[]).filter(Boolean);
+    if(!list.length)return{};
+    const{data,error}=await client.storage.from(PHOTOS).createSignedUrls(list,3600);
+    if(error)return{};
+    return Object.fromEntries((data||[]).filter(x=>x.signedUrl).map(x=>[x.path,x.signedUrl]));
+  }
+  async function photoRemove(paths){
+    const list=(paths||[]).filter(p=>p&&uid&&p.startsWith(uid+'/'));
+    if(list.length)await client.storage.from(PHOTOS).remove(list);
+  }
+
   // mode: 'admin' — карта администратора, 'own' — личная карта байера (известно после загрузки).
-  window.FACTORY_MAP_REMOTE={request:(method,body)=>method==='PUT'?save(body):load(),get mode(){return mode}};
+  window.FACTORY_MAP_REMOTE={request:(method,body)=>method==='PUT'?save(body):load(),get mode(){return mode},photoUpload,photoUrls,photoRemove};
 
   // Обратный путь в основное приложение: логотип на компьютере и строка в «Ещё» на телефоне.
   document.addEventListener('DOMContentLoaded',()=>{

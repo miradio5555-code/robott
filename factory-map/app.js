@@ -546,9 +546,10 @@ async function initMap(){
     }
   }).addTo(map);
   pinLayer=L.layerGroup().addTo(map);
+  placeLayer=L.layerGroup().addTo(map);
   map.on('movestart',()=>{moving=true});
   map.on('moveend',()=>{moving=false;persist();declutterPins()});
-  map.on('zoomend',declutterPins);
+  map.on('zoomend',()=>{declutterPins();renderPlacePins()});
   new ResizeObserver(onMapResize).observe($('#leafletMap'));
   lastMapWidth=map.getSize().x;
 }
@@ -723,6 +724,7 @@ function renderLayers(){
     if(c)addPin(c,{title:shortName(factoryById(nav.factory).company_cn),kind:'factory-pin',selected:true},()=>{setSheet(true)});
   }
   declutterPins();
+  renderPlacePins();
 }
 
 // Близкие районы (大岭山 и 松山湖) разводятся на экране, чтобы по каждому можно было попасть пальцем.
@@ -865,15 +867,16 @@ function chinaPanel(){
   // Города, где сосредоточены фабрики: одно нажатие — и вы в нужном городе с районами.
   const hubs=cities.filter(c=>c.industries?.length).sort((x,y)=>factoriesOfCity(y.id).length-factoriesOfCity(x.id).length||(y.id==='dongguan')-(x.id==='dongguan')).map(c=>row({action:'city',id:c.id,title:`${shortCn(c.cn)} ${c.ru}`,sub:c.industries.join(', '),count:factoriesOfCity(c.id).length||null})).join('');
   const add=`<div class="actions"><button type="button" class="primary" data-action="add-factory" data-id="">+ Добавить фабрику</button></div>`;
+  const placesRow=group(row({action:'page',id:'places',title:'⭐ Полезные места',sub:db.places.length?'Отели, кафе, рынки — с фото':'Сохраните отель, кафе или рынок',count:db.places.length||null}));
   if(!isAdmin())return{
     title:'Китай',
     sub:'Выберите провинцию на карте',
-    html:group(list,'Провинции с данными')+`<details class="more"><summary>Все провинции</summary><div class="group">${others}</div></details>`
+    html:placesRow+group(list,'Провинции с данными')+`<details class="more"><summary>Все провинции</summary><div class="group">${others}</div></details>`
   };
   return{
     title:'Китай',
     sub:db.factories.length?`Ваших фабрик: ${db.factories.length}`:'Добавьте первую фабрику или выберите город',
-    html:(db.factories.length?'':add)+group(list,'Мои фабрики по провинциям')+group(hubs,'Где искать фабрики')+`<details class="more"><summary>Все провинции</summary><div class="group">${others}</div></details>`+(isAdmin()?group(row({action:'page',id:'news',title:'Новости для бизнеса',count:newsCount})):'')
+    html:(db.factories.length?'':add)+placesRow+group(list,'Мои фабрики по провинциям')+group(hubs,'Где искать фабрики')+`<details class="more"><summary>Все провинции</summary><div class="group">${others}</div></details>`+(isAdmin()?group(row({action:'page',id:'news',title:'Новости для бизнеса',count:newsCount})):'')
   };
 }
 
@@ -1043,6 +1046,13 @@ const actions={
   copy:(_,button)=>navigator.clipboard.writeText(button.dataset.text).then(()=>toast('Скопировано'),()=>toast('Не удалось скопировать')),
   edit:id=>openFactory(factoryById(id)),
   'add-factory':id=>addFactoryHere(id),
+  place:id=>openPlace(id),
+  'edit-place':id=>openPlaceForm(placeById(id)),
+  'add-place':()=>openPlaceForm(null,{city:nav.city||''}),
+  'place-kind':id=>{placeKind=id;renderPlaces()},
+  'photo-del':id=>{placeDraft.remove.push(id);renderDraftPhotos()},
+  'photo-del-new':id=>{const x=placeDraft.add.splice(+id,1)[0];if(x)URL.revokeObjectURL(x.url);renderDraftPhotos()},
+  photo:id=>{const v=$('#photoView');v.querySelector('img').src=photoCache[id]||'';v.showModal()},
   'place-point':id=>placePoint(id),
   'toggle-visit':id=>toggleVisit(id),
   'save-visit':id=>saveVisit(id),
@@ -1154,7 +1164,7 @@ function cancelPicking(){
 }
 
 function placePoint(id){
-  const f=factoryById(id);
+  const f=factoryById(id)||placeById(id),isPlace=!factoryById(id);
   if(!f||pickHandler)return;
   pickingPoint=true;
   $('#mapScreen').classList.add('picking');
@@ -1171,8 +1181,9 @@ function placePoint(id){
     }
     const before={lat:f.lat,lng:f.lng,pointSource:f.pointSource};
     Object.assign(f,candidate,{pointSource:`Поставлена вручную на карте ${today()}`});
-    if(!await save(`Точка на карте: ${f.company_cn}`))Object.assign(f,before);
+    if(!await save(`Точка на карте: ${f.company_cn||f.name}`))Object.assign(f,before);
     renderAll();
+    if(isPlace){refreshPlacePanel(id);renderBack();return}
     renderNav();
     moveForNav();
   };
@@ -1647,6 +1658,253 @@ $('#clientForm').onsubmit=e=>{
     <h3>Перевозка: требуется проверка</h3><textarea readonly>${esc(text)}</textarea>`;
 };
 
+/* ---------- Полезные места: отели, кафе, рынки, интересное — с фото и точкой на карте ---------- */
+const PLACE_KINDS={
+  hotel:{ico:'🏨',ru:'Отель'},
+  food:{ico:'🍜',ru:'Кафе'},
+  market:{ico:'🛍️',ru:'Рынок'},
+  cool:{ico:'⭐',ru:'Интересное'},
+  other:{ico:'📍',ru:'Другое'}
+};
+const PHOTO_MAX=6;
+const placeById=id=>(db.places||[]).find(x=>x.id===id);
+const kindOf=p=>PLACE_KINDS[p.kind]||PLACE_KINDS.other;
+const photosOn=()=>!!window.FACTORY_MAP_REMOTE?.photoUpload;
+let placeKind='',placeDraft=null,placeLayer=null;
+const photoCache={};   // путь → временная ссылка (на час)
+
+// Временные ссылки на фото: просим только те, которых ещё нет, и потом ставим их в картинки на экране.
+async function fillPhotos(root=document){
+  const imgs=[...root.querySelectorAll('img[data-photo]')];
+  const need=[...new Set(imgs.map(i=>i.dataset.photo).filter(x=>!photoCache[x]))];
+  if(need.length&&photosOn()){
+    try{Object.assign(photoCache,await window.FACTORY_MAP_REMOTE.photoUrls(need))}catch(e){console.warn('фото',e)}
+  }
+  imgs.forEach(i=>{const u=photoCache[i.dataset.photo];if(u&&i.src!==u){i.src=u;i.closest('.ph')?.classList.add('ready')}});
+}
+const photoImg=(path,cls='')=>`<span class="ph ${cls}"><img data-photo="${esc(path)}" alt="" loading="lazy" decoding="async"></span>`;
+
+function placeCityName(p){const c=cityById(p.city);return c?c.ru:''}
+function placeAmap(p){
+  const c=coordsOf(p);
+  return c?`https://uri.amap.com/marker?position=${encodeURIComponent(c[1])},${encodeURIComponent(c[0])}&name=${encodeURIComponent(p.name)}`:`https://www.amap.com/search?query=${encodeURIComponent(p.address||p.name)}`;
+}
+
+function renderPlaceKinds(){
+  const all=db.places||[];
+  const chip=(k,label,n)=>`<button type="button" class="kind-chip ${placeKind===k?'on':''}" data-action="place-kind" data-id="${k}" aria-pressed="${placeKind===k}">${label}${n?` <em>${n}</em>`:''}</button>`;
+  $('#placeKinds').innerHTML=chip('','Все',all.length)+Object.entries(PLACE_KINDS).map(([k,v])=>chip(k,`${v.ico} ${v.ru}`,all.filter(p=>(PLACE_KINDS[p.kind]?p.kind:'other')===k).length)).join('');
+}
+
+function renderPlaces(){
+  if(!$('#placeList'))return;
+  renderPlaceKinds();
+  const q=$('#placeSearch').value.trim().toLowerCase();
+  const list=(db.places||[]).filter(p=>(!placeKind||(PLACE_KINDS[p.kind]?p.kind:'other')===placeKind)&&(!q||[p.name,p.address,p.note,p.contact,placeCityName(p)].join(' ').toLowerCase().includes(q)));
+  if(!(db.places||[]).length){
+    $('#placeList').innerHTML=`<article class="notice empty-places"><b>Здесь будут ваши места</b><p>Сохраните отель, где жили, вкусное кафе, рынок или красивое место — с фото и адресом. В следующий раз всё будет под рукой.</p><button type="button" class="primary" data-action="add-place">+ Добавить первое место</button></article>`;
+    return;
+  }
+  $('#placeList').innerHTML=list.length?list.map(p=>{
+    const k=kindOf(p),c=placeCityName(p),photo=(p.photos||[])[0];
+    return `<article class="card place-card">
+      <button type="button" class="place-open" data-action="place" data-id="${esc(p.id)}" aria-label="${esc(p.name)}">
+        ${photo?photoImg(photo,'place-cover'):`<span class="ph place-cover no-photo" aria-hidden="true">${k.ico}</span>`}
+        <span class="place-main"><small>${k.ico} ${esc(k.ru)}${c?` · ${esc(c)}`:''}${(p.photos||[]).length>1?` · фото ${(p.photos||[]).length}`:''}</small><b>${esc(p.name)}</b>${p.note?`<span class="place-note">${esc(p.note)}</span>`:''}</span>
+      </button>
+      <div class="actions">
+        ${p.address?`<button type="button" class="mini" data-action="copy" data-text="${esc(p.address)}">Копировать адрес</button>`:''}
+        <a class="button mini" href="${esc(placeAmap(p))}" target="_blank" rel="noopener">高德</a>
+        <button type="button" class="mini" data-action="edit-place" data-id="${esc(p.id)}">Изменить</button>
+      </div>
+    </article>`;
+  }).join(''):'<p class="empty">Ничего не найдено. Сбросьте поиск или выберите «Все».</p>';
+  fillPhotos($('#placeList'));
+}
+
+function placePanel(p){
+  const k=kindOf(p),point=coordsOf(p),c=placeCityName(p),photos=p.photos||[];
+  return{
+    title:p.name,
+    sub:[`${k.ico} ${k.ru}`,c].filter(Boolean).join(' · '),
+    place:p.id,
+    html:`${photos.length?`<div class="photo-strip">${photos.map(x=>`<button type="button" class="ph-btn" data-action="photo" data-id="${esc(x)}">${photoImg(x)}</button>`).join('')}</div>`:''}
+      ${p.note?`<p class="lead place-note-full">${esc(p.note)}</p>`:''}
+      <div class="group">
+        <div class="row row-static"><span class="row-main"><small>Адрес</small><b class="address">${esc(p.address||'Не указан')}</b></span>${p.address?`<button type="button" class="mini" data-action="copy" data-text="${esc(p.address)}">Копировать</button>`:''}</div>
+        ${p.contact?`<div class="row row-static"><span class="row-main"><small>Телефон или WeChat</small><b>${esc(p.contact)}</b></span><button type="button" class="mini" data-action="copy" data-text="${esc(p.contact)}">Копировать</button></div>`:''}
+      </div>
+      <div class="actions">
+        ${point?'':`<button type="button" class="primary" data-action="place-point" data-id="${esc(p.id)}">Поставить точку на карте</button>`}
+        <a class="button ${point?'primary':''}" href="${esc(placeAmap(p))}" target="_blank" rel="noopener">Найти в 高德</a>
+        <button type="button" data-action="edit-place" data-id="${esc(p.id)}">Изменить</button>
+      </div>
+      ${point?`<div class="actions"><button type="button" data-action="place-point" data-id="${esc(p.id)}">Переставить точку</button></div>`:''}`
+  };
+}
+
+function openPlace(id){
+  const p=placeById(id);
+  if(!p)return;
+  showPage('map');
+  clearSearchOnly();
+  transient=placePanel(p);
+  sheetOpen=true;
+  renderBack();
+  renderPanel();
+  applySheet();
+  renderLayers();
+  const c=coordsOf(p);
+  if(c)focusPoint(c,Math.max(map.getZoom(),15));
+  else if(cityById(p.city))focusPoint(cityCenter(cityById(p.city)),11);
+  fillPhotos($('#contextPanel'));
+}
+// Панель места обновляется после правки, если она сейчас открыта.
+function refreshPlacePanel(id){
+  if(transient?.place!==id)return;
+  const p=placeById(id);
+  if(!p){transient=null;renderNav();return}
+  transient=placePanel(p);
+  renderPanel({keepScroll:true});
+  renderLayers();
+  fillPhotos($('#contextPanel'));
+}
+
+// Значки мест на карте — с приближения уровня города; выбранное место видно всегда.
+function renderPlacePins(){
+  if(!placeLayer)return;
+  placeLayer.clearLayers();
+  const near=map.getZoom()>=8,sel=transient?.place;
+  (db.places||[]).forEach(p=>{
+    const c=coordsOf(p);
+    if(!c||(!near&&p.id!==sel))return;
+    const k=kindOf(p);
+    const m=L.marker(c,{icon:L.divIcon({className:'place-pin-root',html:`<div class="place-pin ${p.id===sel?'selected':''}"><span>${k.ico}</span>${map.getZoom()>=13||p.id===sel?`<b>${esc(p.name.length>18?p.name.slice(0,17)+'…':p.name)}</b>`:''}</div>`,iconSize:[0,0]}),title:`${k.ru}: ${p.name}`,zIndexOffset:p.id===sel?3000:1500,keyboard:true}).addTo(placeLayer);
+    m.on('click',()=>{if(!pickingPoint)openPlace(p.id)});
+  });
+}
+
+/* окно места */
+function placeKindSeg(current){
+  $('#placeKindSeg').innerHTML=Object.entries(PLACE_KINDS).map(([k,v])=>`<label><input type="radio" name="kind" value="${k}" ${k===current?'checked':''}><span><i aria-hidden="true">${v.ico}</i>${esc(v.ru)}</span></label>`).join('');
+}
+
+function renderDraftPhotos(){
+  const d=placeDraft,box=$('#placePhotos');
+  const kept=d.photos.filter(x=>!d.remove.includes(x));
+  const items=kept.map(x=>`<span class="thumb">${photoImg(x)}<button type="button" class="thumb-x" data-action="photo-del" data-id="${esc(x)}" aria-label="Убрать фото">×</button></span>`)
+    .concat(d.add.map((x,i)=>`<span class="thumb"><span class="ph ready"><img src="${esc(x.url)}" alt=""></span><button type="button" class="thumb-x" data-action="photo-del-new" data-id="${i}" aria-label="Убрать фото">×</button></span>`));
+  const free=PHOTO_MAX-kept.length-d.add.length;
+  box.innerHTML=items.join('')+(!photosOn()?'<p class="meta">Фото можно добавлять на сайте после входа.</p>':free>0?`<label class="thumb add-photo"><input type="file" accept="image/*" multiple hidden id="placePhotoInput"><span>＋<small>Фото</small></span></label>`:'');
+  const input=$('#placePhotoInput');
+  if(input)input.onchange=()=>addDraftPhotos(input.files);
+  fillPhotos(box);
+}
+
+// Фото уменьшаются до 1600 px по длинной стороне (JPEG): быстро грузятся даже по мобильной сети.
+async function shrinkPhoto(file){
+  try{
+    const bmp=await createImageBitmap(file);
+    const scale=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+    const cv=document.createElement('canvas');
+    cv.width=Math.round(bmp.width*scale);cv.height=Math.round(bmp.height*scale);
+    cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
+    bmp.close?.();
+    const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.82));
+    if(blob)return blob;
+  }catch(e){console.warn('фото не уменьшено',e)}
+  if(/^image\/(jpeg|png|webp)$/.test(file.type)&&file.size<=3*1024*1024)return file;
+  throw Error('Это фото не получилось открыть. Попробуйте другое (JPEG или PNG).');
+}
+
+async function addDraftPhotos(files){
+  const d=placeDraft;
+  for(const f of [...files]){
+    if(d.photos.length-d.remove.length+d.add.length>=PHOTO_MAX){toast(`Не больше ${PHOTO_MAX} фото`);break}
+    try{const blob=await shrinkPhoto(f);d.add.push({blob,url:URL.createObjectURL(blob)})}
+    catch(e){toast(e.message)}
+  }
+  renderDraftPhotos();
+}
+
+function openPlaceForm(p,preset={}){
+  const form=$('#placeForm');
+  form.reset();
+  $('#placeTitle').textContent=p?'Место':'Новое место';
+  placeKindSeg(p?.kind||preset.kind||'hotel');
+  ['id','name','address','contact','note','lat','lng'].forEach(k=>{form.elements[k].value=p?.[k]??''});
+  form.elements.city.innerHTML=$('#factoryForm').elements.city.innerHTML;
+  form.elements.city.value=p?.city||preset.city||'';
+  $('#placeMore').open=!!(p&&(p.lat||p.lng));
+  $('#deletePlace').hidden=!p;
+  (placeDraft?.add||[]).forEach(x=>URL.revokeObjectURL(x.url));
+  placeDraft={photos:[...(p?.photos||[])],add:[],remove:[]};
+  renderDraftPhotos();
+  $('#placeDialog').showModal();
+  if(!p&&!isPhone())form.elements.name.focus();
+}
+
+$('#placeForm').onsubmit=async e=>{
+  e.preventDefault();
+  const form=e.target,x=Object.fromEntries(new FormData(form)),d=placeDraft;
+  if((x.lat||x.lng)&&!coordsOf(x))return toast('Проверьте координаты: нужны широта и долгота в пределах Китая');
+  const btn=$('#placeSave');
+  btn.disabled=true;
+  try{
+    // сначала фото: не загрузились — место не сохраняем, чтобы не потерять выбранные снимки
+    const uploaded=[];
+    for(let i=0;i<d.add.length;i++){
+      btn.textContent=`Фото ${i+1} из ${d.add.length}…`;
+      const path=await window.FACTORY_MAP_REMOTE.photoUpload(d.add[i].blob);
+      photoCache[path]=d.add[i].url;
+      uploaded.push(path);
+    }
+    btn.textContent='Сохраняю…';
+    const before=placeById(x.id);
+    const place={...(before||{}),id:x.id||crypto.randomUUID(),kind:PLACE_KINDS[x.kind]?x.kind:'other',name:x.name.trim(),city:x.city||'',
+      address:x.address.trim(),contact:x.contact.trim(),note:x.note.trim(),lat:x.lat,lng:x.lng,
+      photos:d.photos.filter(p=>!d.remove.includes(p)).concat(uploaded),updatedAt:today()};
+    if(!before)place.createdAt=today();
+    if(before&&(before.lat!==place.lat||before.lng!==place.lng))delete place.pointSource;
+    const list=db.places;
+    const index=list.findIndex(p=>p.id===place.id);
+    if(index<0)list.unshift(place);else list[index]=place;
+    if(!await save(`Место ${place.name} сохранено`)){
+      if(index<0)list.shift();else list[index]=before;
+      if(uploaded.length)window.FACTORY_MAP_REMOTE.photoRemove(uploaded).catch(()=>{});
+      return;
+    }
+    if(d.remove.length)window.FACTORY_MAP_REMOTE.photoRemove(d.remove).catch(()=>{});
+    d.add=[];
+    $('#placeDialog').close();
+    renderPlaces();
+    if(index<0){
+      openPlace(place.id);
+      if(!coordsOf(place))setTimeout(()=>toast('Готово. Нажмите «Поставить точку на карте», чтобы отметить место.'),400);
+    }else refreshPlacePanel(place.id);
+  }catch(err){
+    toast('Не сохранено: '+err.message);
+  }finally{
+    btn.disabled=false;
+    btn.textContent='Сохранить';
+  }
+};
+
+$('#deletePlace').onclick=async()=>{
+  const id=$('#placeForm').elements.id.value,p=placeById(id);
+  if(!p||!confirm(`Удалить место «${p.name}»? Его фото тоже удалятся.`))return;
+  const before=db.places;
+  db.places=db.places.filter(x=>x.id!==id);
+  if(!await save(`Место удалено: ${p.name}`)){db.places=before;return}
+  if((p.photos||[]).length&&photosOn())window.FACTORY_MAP_REMOTE.photoRemove(p.photos).catch(()=>{});
+  $('#placeDialog').close();
+  renderPlaces();
+  if(transient?.place===id){transient=null;renderNav()}
+};
+
+$('#addPlace').onclick=()=>openPlaceForm(null,{city:nav.city||''});
+$('#placeSearch').oninput=renderPlaces;
+
 /* ---------- Запуск ---------- */
 function fillSelects(){
   const option=a=>`<option value="${esc(a.id)}">${esc(a.ru)} · ${esc(a.cn)}</option>`;
@@ -1661,6 +1919,7 @@ function fillSelects(){
 
 function renderAll(){
   renderFactories();
+  renderPlaces();
   renderTasks();
   renderNews();
   renderTrips();
@@ -1682,6 +1941,7 @@ async function boot(){
   db.visits||=[];
   db.logs||=[];
   db.cities||=[];
+  db.places||=[];
   await loadCities();
   await loadAreas();
   fillSelects();

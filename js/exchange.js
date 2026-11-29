@@ -1746,14 +1746,16 @@
         catch (eq) { console.error(eq); toast(t("fx_rv_qr_fail"), "error"); }
       }
       rcptDrop(pub.rv); pub.rv.method = "";
-      // сообщить байеру в Telegram (если подключён)
-      try { if (r.id) c.db().functions.invoke("telegram-notify", { body: { action: "exchange_notify", id: r.id } }).catch(function () {}); if (U.alerts) U.alerts.push({ action: "exchange", id: r.id }); } catch (e) { /* ignore */ }
+      // сообщить обменнику: Telegram (если подключён) и push на телефон
+      var pings = r.id ? [notifyFx("exchange_notify", "exchange", r.id)] : [];
       // чек уже выбран: сразу прикладываем к заявке. Не получилось — клиент увидит «Прикрепить чек» ещё раз
       if (r.id) {
-        try { await sendProof(r.id, pub.file); pub.step = "done"; rcptDrop(pub); }
+        try { pings.push((await sendProof(r.id, pub.file)).sent); pub.step = "done"; rcptDrop(pub); }
         catch (e2) { console.error(e2); pub.error = proofErr(e2); }
-        // страница обмена: сразу на страницу заявки — там статус и чат с обменником
-        if (pub.step === "done" && pub.kind === "shop") { location.assign(statusUrl(r.id) + "&new=1"); return; }
+        // страница обмена: сразу на страницу заявки — там статус и чат с обменником.
+        // Сначала дождаться отправки уведомлений (не дольше 4 с): переход на другую страницу обрывает запросы,
+        // и обменник не узнавал о заявке и оплате.
+        if (pub.step === "done" && pub.kind === "shop") { await settle(pings, 4000); location.assign(statusUrl(r.id) + "&new=1"); return; }
       }
     } catch (err) {
       console.error(err);
@@ -1774,7 +1776,20 @@
     return t("rq_err");
   }
 
-  // загрузить скриншот к заявке и отметить «оплачено» (общая часть для блока и страницы статуса)
+  // уведомить обменника об обмене: Telegram и push. Promise завершается, когда оба запроса ушли (ошибки не мешают)
+  function notifyFx(tgAction, pushAction, id) {
+    var list = [];
+    try { list.push(c.db().functions.invoke("telegram-notify", { body: { action: tgAction, id: id } }).catch(function () {})); } catch (e) { /* ignore */ }
+    try { if (U.alerts) list.push(Promise.resolve(U.alerts.push({ action: pushAction, id: id }))); } catch (e) { /* ignore */ }
+    return Promise.all(list);
+  }
+  // дождаться обещаний, но не дольше ms
+  function settle(list, ms) {
+    return Promise.race([Promise.all(list).catch(function () {}), new Promise(function (r) { setTimeout(r, ms); })]);
+  }
+
+  // загрузить скриншот к заявке и отметить «оплачено» (общая часть для блока и страницы статуса).
+  // Возвращает { sent: Promise отправки уведомлений об оплате }.
   async function sendProof(id, file) {
     var blob = await prepImg(file);
     var path = id + "/" + Date.now().toString(36) + "." + imgExt(blob);
@@ -1782,7 +1797,7 @@
     if (up.error) throw up.error;
     var at = await c.db().rpc("fx_attach_proof", { p_id: id, p_path: path });
     if (at.error) throw at.error;
-    try { c.db().functions.invoke("telegram-notify", { body: { action: "exchange_paid", id: id } }).catch(function () {}); if (U.alerts) U.alerts.push({ action: "exchange_paid", id: id }); } catch (e) { /* ignore */ }
+    return { sent: notifyFx("exchange_paid", "exchange_paid", id) };   // в обёртке: await sendProof не ждёт уведомлений
   }
   function proofErr(err) {
     var m = String((err && err.message) || "");
