@@ -154,9 +154,10 @@
       return false;
     });
   }
-  // попросить сервер разослать push (после записи в базу); ошибка не мешает
+  // попросить сервер разослать push (после записи в базу); ошибка не мешает.
+  // Возвращает Promise: перед переходом на другую страницу его можно дождаться, иначе браузер оборвёт запрос.
   function push(body) {
-    try { U.core.db().functions.invoke("push-notify", { body: body }).catch(function () {}); } catch (e) { /* ignore */ }
+    try { return U.core.db().functions.invoke("push-notify", { body: body }).catch(function () {}); } catch (e) { return Promise.resolve(); }
   }
 
   // ---------- Карточка на главной: включить уведомления ----------

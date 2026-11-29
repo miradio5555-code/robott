@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://ulafactory.com/news.json; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-<script src="../js/move.js?v=20261223h"></script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://ulafactory.com/news.json; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<script src="../js/move.js?v=20261229b"></script>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,13 +12,13 @@
 <title>ULA Factory · Карта фабрик Китая</title>
 <link rel="icon" href="vendor/ula/favicon.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="vendor/ula/apple-touch-icon.png">
-<link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=20261223h">
-<link rel="stylesheet" href="styles.css?v=20261223h">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=20261229b">
+<link rel="stylesheet" href="styles.css?v=20261229b">
 <!-- справочники и границы провинций начинают грузиться сразу, вместе со скриптами -->
-<link rel="preload" as="fetch" crossorigin href="data/geo/china-adm1.geojson?v=20261223h">
-<link rel="preload" as="fetch" crossorigin href="data/china-cities.json?v=20261223h">
-<link rel="preload" as="fetch" crossorigin href="data/china-districts.json?v=20261223h">
-<link rel="preload" as="font" type="font/woff2" crossorigin href="vendor/ula/fonts/onest-cyrillic.woff2?v=20261223h">
+<link rel="preload" as="fetch" crossorigin href="data/geo/china-adm1.geojson?v=20261229b">
+<link rel="preload" as="fetch" crossorigin href="data/china-cities.json?v=20261229b">
+<link rel="preload" as="fetch" crossorigin href="data/china-districts.json?v=20261229b">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="vendor/ula/fonts/onest-cyrillic.woff2?v=20261229b">
 </head>
 <body class="buyer"><!-- админские разделы открываются после загрузки, если это администратор -->
 
@@ -27,6 +27,7 @@
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></symbol>
   <symbol id="i-factory" viewBox="0 0 24 24"><path d="M3 21V10l6 4v-4l6 4V4h6v17H3Z"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><path d="M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm12-12a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/></symbol>
   <symbol id="i-news" viewBox="0 0 24 24"><path d="M4 5h13v14a1 1 0 0 0 1 1H6a2 2 0 0 1-2-2V5Zm13 4h3v9a2 2 0 0 1-2 2M8 9h5M8 13h5M8 16h5"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
@@ -91,6 +92,17 @@
   </div>
   <div id="importPreview" class="notice"></div>
   <div id="factoryList"></div>
+</section>
+
+<section id="places" class="page">
+  <div class="page-head">
+    <h2>Полезные места</h2>
+    <p class="meta">Отели, кафе, рынки и интересные места — с фото и адресом, чтобы не забыть.</p>
+    <div class="page-actions"><button id="addPlace" type="button" class="primary">+ Добавить место</button></div>
+  </div>
+  <div id="placeKinds" class="kind-chips" role="group" aria-label="Вид места"></div>
+  <div class="filters place-filters"><input id="placeSearch" type="search" placeholder="Название, город, заметка" aria-label="Поиск по местам"></div>
+  <div id="placeList" class="place-grid"></div>
 </section>
 
 <section id="trips" class="page">
@@ -196,6 +208,7 @@
   <div class="brand tab-brand"><svg class="brand-mark" aria-hidden="true"><use href="#ula-mark"/></svg><span class="brand-name"><b>ULA</b> Factory</span></div>
   <button type="button" data-page="map" class="active"><svg class="icon tab-icon-map"><use href="#i-map"/></svg><svg class="tab-mark" aria-hidden="true"><use href="#ula-mark"/></svg>Карта</button>
   <button type="button" data-page="factories"><svg class="icon"><use href="#i-factory"/></svg>Фабрики</button>
+  <button type="button" data-page="places"><svg class="icon"><use href="#i-pin"/></svg>Места</button>
   <button type="button" data-page="trips"><svg class="icon"><use href="#i-route"/></svg>Поездка</button>
   <button type="button" data-page="news" class="admin-only"><svg class="icon"><use href="#i-news"/></svg>Новости</button>
   <button type="button" data-page="more"><svg class="icon"><use href="#i-more"/></svg>Ещё</button>
@@ -234,23 +247,53 @@
 <dialog id="factoryDialog"><form id="factoryForm" class="form" method="dialog">
   <div class="dialog-head"><h2 id="formTitle">Фабрика</h2><button type="button" class="close" aria-label="Закрыть">×</button></div>
   <input name="id" type="hidden">
-  <label>Название фабрики<input name="company_cn" required placeholder="东莞市…有限公司 или как в каталоге" autocomplete="off"></label>
+  <label>Название фабрики<input name="company_cn" required placeholder="Как вы её называете или 东莞市…有限公司" autocomplete="off"></label>
   <label>Что производит<input name="product" required placeholder="Свитера / 毛衣" autocomplete="off"></label>
-  <label>Район<select name="area"></select></label>
+  <div class="two-col">
+    <label>Город<select name="city"></select></label>
+    <label id="areaField">Район<select name="area"></select></label>
+  </div>
   <label>Адрес<textarea name="address_cn" rows="2" placeholder="Адрес цеха, можно по-китайски"></textarea></label>
   <label>Контакт<input name="contact" placeholder="Имя, телефон, WeChat" autocomplete="off"></label>
-  <details id="factoryMore" class="more"><summary>Ещё поля: статус, условия, заметки</summary>
-    <label>Статус<select name="status"><option value="кандидат">кандидат</option><option value="производство подтверждено источниками">производство подтверждено источниками</option><option value="посещена лично">Посещена</option></select></label>
+  <fieldset class="seg-field"><legend>Насколько вы её знаете</legend>
+    <div class="seg">
+      <label><input type="radio" name="status" value="посещена лично" checked><span>Был(а) лично</span></label>
+      <label><input type="radio" name="status" value="производство подтверждено источниками"><span>Есть подтверждение</span></label>
+      <label><input type="radio" name="status" value="кандидат"><span>Не проверена</span></label>
+    </div>
+  </fieldset>
+  <label id="evidenceField" hidden>Чем подтверждено: ссылка, документ, дата<textarea name="evidence" rows="2"></textarea></label>
+  <details id="factoryMore" class="more"><summary>Ещё: условия, заметки, координаты</summary>
     <label>MOQ, образец, срок<textarea name="terms"></textarea></label>
     <label>Что делают на месте (операции)<textarea name="process"></textarea></label>
-    <label>Источник: ссылка и дата проверки<textarea name="evidence"></textarea></label>
     <label>Заметка о визите<textarea name="visitNotes"></textarea></label>
     <label>Следующий шаг<textarea name="next"></textarea></label>
     <label>Координаты, если точно известны: широта и долгота<input name="lat" placeholder="22.948" inputmode="decimal"><input name="lng" placeholder="113.927" inputmode="decimal"></label>
-    <p class="meta">Точку можно поставить и пальцем: после сохранения нажмите «Поставить точку».</p>
   </details>
-  <button class="primary">Сохранить</button>
+  <p class="meta">Точку на карте поставите пальцем сразу после сохранения.</p>
+  <div class="form-actions"><button class="primary">Сохранить</button><button id="deleteFactory" type="button" class="danger" hidden>Удалить фабрику</button></div>
 </form></dialog>
+
+<dialog id="placeDialog"><form id="placeForm" class="form" method="dialog">
+  <div class="dialog-head"><h2 id="placeTitle">Новое место</h2><button type="button" class="close" aria-label="Закрыть">×</button></div>
+  <input name="id" type="hidden">
+  <fieldset class="seg-field"><legend>Что это</legend><div id="placeKindSeg" class="kind-pick"></div></fieldset>
+  <label>Название<input name="name" required placeholder="Например: Отель Vienna у вокзала" autocomplete="off"></label>
+  <div class="seg-field"><span class="field-label">Фото</span>
+    <div id="placePhotos" class="photo-row"></div>
+  </div>
+  <label>Город<select name="city"></select></label>
+  <label>Адрес<textarea name="address" rows="2" placeholder="Можно по-китайски — удобно показать таксисту"></textarea></label>
+  <label>Телефон или WeChat<input name="contact" autocomplete="off"></label>
+  <label>Заметка<textarea name="note" rows="3" placeholder="Цена, что понравилось, что заказать, как пройти"></textarea></label>
+  <details id="placeMore" class="more"><summary>Координаты, если точно известны</summary>
+    <label>Широта и долгота<input name="lat" placeholder="22.948" inputmode="decimal"><input name="lng" placeholder="113.927" inputmode="decimal"></label>
+  </details>
+  <p class="meta">Точку на карте поставите пальцем сразу после сохранения.</p>
+  <div class="form-actions"><button id="placeSave" class="primary">Сохранить</button><button id="deletePlace" type="button" class="danger" hidden>Удалить место</button></div>
+</form></dialog>
+
+<dialog id="photoView" class="photo-view" aria-label="Фото"><button type="button" class="close" aria-label="Закрыть">×</button><img alt=""></dialog>
 
 <dialog id="statusDialog"><form id="statusForm" class="form" method="dialog">
   <div class="dialog-head"><h2>Статус района</h2><button type="button" class="close" aria-label="Закрыть">×</button></div>
@@ -278,10 +321,10 @@
 </form></dialog>
 
 <div id="toast" role="status"></div>
-<script src="vendor/leaflet/leaflet.js?v=20261223h"></script>
-<script src="../config.js?v=20261223h"></script>
+<script src="vendor/leaflet/leaflet.js?v=20261229b"></script>
+<script src="../config.js?v=20261229b"></script>
 <script src="../supabase.js"></script>
-<script src="remote.js?v=20261223h"></script>
-<script src="app.js?v=20261223h"></script>
+<script src="remote.js?v=20261229b"></script>
+<script src="app.js?v=20261229b"></script>
 </body>
 </html>

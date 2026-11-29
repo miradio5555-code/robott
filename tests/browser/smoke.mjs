@@ -203,6 +203,24 @@ const SCREENS = [
   { id: "goals-board", name: "Мои цели: доска", go: async () => { await open("?scn=goalsboard"); await tab("goals"); await click('[data-gl="view"][data-v="boards"]'); await waitFor(visible('[data-gl="open-board"][data-id="gb1"]'), "плитка доски"); await click('[data-gl="open-board"][data-id="gb1"]'); await waitFor(visible(".gl-canvas .gl-lbl"), "метки на карточках"); }, see: ".gl-canvas .gl-lcol" },
   { id: "goals-card", name: "Мои цели: окно карточки", go: async () => { await click('.gl-card[data-id="gt2"]'); await waitFor(visible("#gl-dlg[open] #glf-lbls .gl-lbl"), "метки в окне карточки"); }, see: "#gl-dlg[open] #glf-pos",
     after: async () => { await ev(`(function(){var d=document.getElementById("gl-dlg");if(d&&d.open)d.close();return true})()`); } },
+  { id: "fmap-form", name: "Карта фабрик: окно новой фабрики", go: async () => {
+      events.length = 0;
+      await cdp("Page.navigate", { url: BASE.replace("/index.html", "/factory-map/") + "?scn=fmadmin" });
+      // карта загрузилась целиком: списки городов заполнены, кнопка «+ Фабрика» видна (на медленной машине это не сразу)
+      await waitFor(`${visible("#addHere")} && document.querySelector('#factoryForm select[name="city"]').options.length > 1`, "карта загрузилась", 20000);
+      await click("#addHere");
+      await waitFor(visible('#factoryDialog[open] input[name="company_cn"]'), "окно новой фабрики"); },
+    see: "#factoryDialog[open] .form-actions",
+    after: async () => { await ev(`(function(){var d=document.getElementById("factoryDialog");if(d&&d.open)d.close();return true})()`); } },
+  { id: "fmap-places", name: "Карта фабрик: полезные места", go: async () => {
+      await click('#tabbar [data-page="places"]');
+      await waitFor(visible("#places.active #placeKinds .kind-chip"), "раздел «Места»"); },
+    see: "#places .empty-places" },
+  { id: "fmap-place-form", name: "Карта фабрик: окно нового места", go: async () => {
+      await click("#addPlace");
+      await waitFor(visible('#placeDialog[open] #placeKindSeg input[value="hotel"]'), "окно нового места"); },
+    see: "#placeDialog[open] .add-photo",
+    after: async () => { await ev(`(function(){var d=document.getElementById("placeDialog");if(d&&d.open)d.close();var t=document.querySelector('#tabbar [data-page="map"]');if(t)t.click();return true})()`); } },
   { id: "public-order", name: "Страница клиента по ссылке", go: async () => { await open("?scn=cab&order=f" + "1".padStart(31, "0")); await waitFor(visible("#view-client"), "страница клиента"); }, see: "#view-client" },
   { id: "public-cabinet", name: "Кабинет клиента", go: async () => { await open("?scn=cab&c=" + "1".repeat(32)); await waitFor(visible("#view-client"), "кабинет клиента"); }, see: "#view-client" },
 ];

@@ -39,6 +39,8 @@ function build(scn) {
     // файл 73: «Карта фабрик» — своя карта человека (модель: строка с user_id = я; правила проверяет tests/factory_maps_test.sh).
     // Чужая карта лежит рядом, чтобы видеть, что страница её не берёт. Сценарий nofmap — файл 73 ещё не запущен.
     factory_maps: scn === "nofmap" ? undefined : [{ user_id: "u-other", version: 4, data: { factories: [{ id: "x1", company_cn: "别人的工厂有限公司" }], areas: [], tasks: [] } }],
+    // Сценарий fmadmin — карта администратора (factory_map_data, строка main): после файла 80 фабрик и поездок в ней нет.
+    factory_map_data: scn === "fmadmin" ? [{ name: "main", version: 5, data: { factories: [], visits: [], areas: [], tasks: [], news: [], logs: [], cities: [] } }] : undefined,
   };
   if (scn === "fxoff") { ws.module_exchange = false; db.exchange_requests.push({ id: "fx1", workspace_id: "ws1", status: "sent", dispute: null }, { id: "fx2", workspace_id: "ws1", status: "paid", dispute: "open" }); }
   if (scn === "fxoff0") { ws.module_exchange = false; ws.module_shop = false; }
@@ -424,6 +426,7 @@ function rpc(db, name, a) {
     const t = a.p_task ? db.my_tasks.find((x) => x.id === a.p_task) : null; if (t) t.focus_min = (t.focus_min || 0) + m;
     return ok({ day_minutes: d.minutes, task_minutes: t ? t.focus_min : null });
   }
+  if (name === "is_admin") return ok(db.scn === "fmadmin");
   if (name === "my_tasks_order") {   // файл 79: свой порядок карточек в списке
     const ids = a.p_ids || []; if (ids.length > 500) return err("too_many_ids", "54000");
     let n = 0; ids.forEach((id, i) => { const t = db.my_tasks.find((x) => x.id === id); if (t && t.pos !== i + 1) { t.pos = i + 1; n++; } });
@@ -539,7 +542,16 @@ function query(db, q) {
     }
     return ok(pick(mine).map((r) => ({ version: r.version, data: r.data })));
   }
-  if (q.table === "factory_map_data") return err("permission denied for table factory_map_data", "42501");
+  if (q.table === "factory_map_data") {
+    if (!t) return err("permission denied for table factory_map_data", "42501");
+    const pick = (rows) => rows.filter((r) => (q.filters || []).every((f) => match(r, f)));
+    if (q.method === "update") {
+      const rows = pick(t);
+      rows.forEach((r) => { if (q.payload.version !== r.version + 1) throw new Error("stale_version"); Object.assign(r, q.payload); });
+      db.writes.push("fmap-admin-update:" + rows.length); return ok(rows.map((r) => ({ version: r.version })));
+    }
+    return ok(pick(t).map((r) => ({ data: r.data, version: r.version })));
+  }
   if (!Array.isArray(t)) return ok(q.single || q.maybe ? null : []);
   let rows = t.filter((r) => (q.filters || []).every((f) => match(r, f)));
   if (q.method === "insert") {

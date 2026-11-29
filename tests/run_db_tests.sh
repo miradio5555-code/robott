@@ -103,6 +103,10 @@ echo "▶ Реквизиты клиента в заявке на обмен (ф�
 bash tests/exchange_recv_test.sh
 echo "▶ Доски «Мои цели»: метки, срок «с — по», свой порядок карточек (файл 79)…"
 bash tests/board_cards_test.sh
+echo "▶ Карта фабрик администратора: старые фабрики убраны, копия сохранена (файл 80)…"
+bash tests/factory_map_reset_test.sh
+echo "▶ Фото «Полезных мест» в карте фабрик (файл 81)…"
+bash tests/map_photos_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"
