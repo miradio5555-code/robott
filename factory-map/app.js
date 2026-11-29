@@ -524,7 +524,7 @@ function provinceStyle(key){
 const provincesClickable=()=>nav.level==='china'||nav.level==='province';
 
 async function initMap(){
-  map=L.map('leafletMap',{zoomControl:false,attributionControl:false,zoomSnap:.25,minZoom:2.5,maxZoom:18}).setView([35,104],4);
+  map=L.map('leafletMap',{tapHold:false,zoomControl:false,attributionControl:false,zoomSnap:.25,minZoom:2.5,maxZoom:18}).setView([35,104],4);
   L.control.zoom({position:'bottomleft',zoomInTitle:'Приблизить',zoomOutTitle:'Отдалить'}).addTo(map);
   L.control.attribution({position:'topleft',prefix:false}).addTo(map);
   baseLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'});
@@ -547,6 +547,8 @@ async function initMap(){
   }).addTo(map);
   pinLayer=L.layerGroup().addTo(map);
   placeLayer=L.layerGroup().addTo(map);
+  map.on('contextmenu',e=>{if(Date.now()-longPressAt>1000)openAddPopup(e.latlng)});
+  watchLongPress();
   map.on('movestart',()=>{moving=true});
   map.on('moveend',()=>{moving=false;persist();declutterPins()});
   map.on('zoomend',()=>{declutterPins();renderPlacePins()});
@@ -1138,9 +1140,113 @@ function setWorkPoint(lat,lng,accuracy=0,label='Выбранная точка'){
   try{sessionStorage.setItem('china-map-workpoint',JSON.stringify(workPoint))}catch{}
   if(workPointLayer)map.removeLayer(workPointLayer);
   workPointLayer=L.layerGroup().addTo(map);
-  L.circleMarker([lat,lng],{radius:8,color:'#1d1d1f',weight:3,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(workPointLayer);
-  if(accuracy>0)L.circle([lat,lng],{radius:accuracy,color:ACCENT,weight:1,fillOpacity:.08,interactive:false}).addTo(workPointLayer);
+  const me=label==='Моё местоположение';
+  if(accuracy>0)L.circle([lat,lng],{radius:accuracy,color:me?'#2f7cf6':ACCENT,weight:1,fillOpacity:.08,interactive:false}).addTo(workPointLayer);
+  const dot=me
+    ?L.marker([lat,lng],{icon:L.divIcon({className:'me-dot',html:'<i></i>',iconSize:[22,22]}),title:'Вы здесь',zIndexOffset:3000,keyboard:false})
+    :L.circleMarker([lat,lng],{radius:8,color:'#1d1d1f',weight:3,fillColor:'#fff',fillOpacity:1});
+  dot.on('click',e=>{L.DomEvent.stop(e);openAddPopup(L.latLng(lat,lng),me?'Вы здесь':'Выбранная точка')});
+  dot.addTo(workPointLayer);
 }
+
+/* ---------- «Где я» и «Добавить сюда» ----------
+   Кнопка с прицелом показывает, где вы, и дальше следит за перемещением, пока карта открыта.
+   Долгое нажатие на карту (на компьютере — правая кнопка) открывает «Добавить сюда: место или фабрику». */
+let watchId=null,meFollowed=false,longPressAt=0;
+// Долгое нажатие пальцем. Своё, потому что в приложении iPhone браузер сам «долгое нажатие» не присылает.
+function watchLongPress(){
+  const el=map.getContainer();
+  let timer=null,start=null;
+  const cancel=()=>{clearTimeout(timer);timer=null};
+  el.addEventListener('touchstart',e=>{
+    cancel();
+    if(e.touches.length!==1)return;
+    const t=e.touches[0];
+    start={x:t.clientX,y:t.clientY};
+    timer=setTimeout(()=>{
+      timer=null;
+      longPressAt=Date.now();
+      if(navigator.vibrate)try{navigator.vibrate(15)}catch{}
+      openAddPopup(map.mouseEventToLatLng({clientX:start.x,clientY:start.y}));
+    },550);
+  },{passive:true});
+  el.addEventListener('touchmove',e=>{
+    if(!timer)return;
+    const t=e.touches[0];
+    if(e.touches.length!==1||Math.hypot(t.clientX-start.x,t.clientY-start.y)>10)cancel();
+  },{passive:true});
+  el.addEventListener('touchend',cancel,{passive:true});
+  el.addEventListener('touchcancel',cancel,{passive:true});
+  // нажатие, которое было долгим, не должно ещё и открыть провинцию под пальцем
+  el.addEventListener('click',e=>{if(Date.now()-longPressAt<800){e.stopPropagation();e.preventDefault()}},true);
+}
+function nearestCityId(lat,lng){
+  let best=null,bestKm=80;   // дальше 80 км — город не подставляем
+  cities.forEach(c=>{
+    if(c.lat==null)return;
+    const d=kmBetween({lat,lng},{lat:+c.lat,lng:+c.lng});
+    if(d<bestKm){bestKm=d;best=c.id}
+  });
+  return best||'';
+}
+function openAddPopup(latlng,title='Это место'){
+  if(pickingPoint)return;
+  const lat=+latlng.lat.toFixed(6),lng=+latlng.lng.toFixed(6);
+  if(!coordsOf({lat,lng}))return toast('Эта точка вне Китая — сюда добавить нельзя');
+  const box=document.createElement('div');
+  box.className='add-pop';
+  box.innerHTML=`<b>${esc(title)}</b><small>Добавить сюда:</small>
+    <button type="button" class="primary" data-add="place"><svg class="icon"><use href="#i-pin"/></svg>Место</button>
+    ${isAdmin()?'<button type="button" data-add="factory"><svg class="icon"><use href="#i-factory"/></svg>Фабрику</button>':''}`;
+  box.addEventListener('click',e=>{
+    const b=e.target.closest('[data-add]');
+    if(!b)return;
+    map.closePopup();
+    const city=nearestCityId(lat,lng);
+    if(b.dataset.add==='place')return openPlaceForm(null,{city:city||nav.city||'',lat,lng});
+    addFactoryHere(city);
+    const form=$('#factoryForm');
+    form.elements.lat.value=lat;
+    form.elements.lng.value=lng;
+    $('#factoryMore').open=true;
+  });
+  L.popup({className:'add-popup',closeButton:true,autoPanPaddingTopLeft:[10,120],minWidth:180}).setLatLng([lat,lng]).setContent(box).openOn(map);
+}
+function stopWatching(){
+  if(watchId!=null)navigator.geolocation.clearWatch(watchId);
+  watchId=null;
+}
+function locateMe(){
+  if(!navigator.geolocation)return askForPoint('Геолокация недоступна. Нажмите точку на карте.');
+  const btn=$('#locateBtn');
+  // уже знаем, где вы — просто вернуться к точке
+  if(watchId!=null&&workPoint&&workPoint.label==='Моё местоположение'){
+    whenMapReady(()=>map.flyTo([workPoint.lat,workPoint.lng],Math.max(map.getZoom(),14),{animate:animateOption()}));
+    return;
+  }
+  btn.classList.add('busy');
+  meFollowed=false;
+  stopWatching();
+  watchId=navigator.geolocation.watchPosition(p=>{
+    btn.classList.remove('busy');
+    btn.classList.add('on');
+    setWorkPoint(p.coords.latitude,p.coords.longitude,p.coords.accuracy,'Моё местоположение');
+    if(!meFollowed){
+      meFollowed=true;
+      whenMapReady(()=>map.flyTo([p.coords.latitude,p.coords.longitude],15,{animate:animateOption()}));
+      toast('Вы на карте. Удерживайте палец на карте, чтобы добавить место');
+    }
+  },err=>{
+    btn.classList.remove('busy','on');
+    stopWatching();
+    askForPoint(err&&err.code===1?'Нет доступа к геолокации: разрешите его в настройках. Или нажмите точку на карте.':'Не удалось определить место. Нажмите точку на карте.');
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
+}
+// карта в фоне — не тратим батарею; вернулись — снова следим
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(watchId!=null){stopWatching();$('#locateBtn').dataset.resume='1'}}
+  else if($('#locateBtn').dataset.resume){delete $('#locateBtn').dataset.resume;meFollowed=true;locateMe()}
+});
 
 function askForPoint(message){
   toast(message);
@@ -1191,15 +1297,8 @@ function placePoint(id){
 }
 
 $('#manualPoint').onclick=()=>{closeFilters();askForPoint('Нажмите нужную точку на карте')};
-$('#myLocation').onclick=()=>{
-  closeFilters();
-  if(!navigator.geolocation)return askForPoint('Геолокация недоступна. Нажмите точку на карте.');
-  navigator.geolocation.getCurrentPosition(p=>{
-    setWorkPoint(p.coords.latitude,p.coords.longitude,p.coords.accuracy,'Моё местоположение');
-    whenMapReady(()=>map.flyTo([p.coords.latitude,p.coords.longitude],14,{animate:animateOption()}));
-    toast('Местоположение показано только для этого сеанса');
-  },()=>askForPoint('Нет доступа к геолокации. Нажмите точку на карте.'),{enableHighAccuracy:true,timeout:10000,maximumAge:0});
-};
+$('#myLocation').onclick=()=>{closeFilters();locateMe()};
+$('#locateBtn').onclick=locateMe;
 $('#nearbyBtn').onclick=()=>{
   closeFilters();
   if(!workPoint)return toast('Сначала нажмите «Где я» или выберите точку на карте');
@@ -1832,7 +1931,7 @@ function openPlaceForm(p,preset={}){
   form.reset();
   $('#placeTitle').textContent=p?'Место':'Новое место';
   placeKindSeg(p?.kind||preset.kind||'hotel');
-  ['id','name','address','contact','note','lat','lng'].forEach(k=>{form.elements[k].value=p?.[k]??''});
+  ['id','name','address','contact','note','lat','lng'].forEach(k=>{form.elements[k].value=p?.[k]??preset[k]??''});
   form.elements.city.innerHTML=$('#factoryForm').elements.city.innerHTML;
   form.elements.city.value=p?.city||preset.city||'';
   $('#placeMore').open=!!(p&&(p.lat||p.lng));
