@@ -206,9 +206,10 @@ const SCREENS = [
   { id: "fmap-form", name: "Карта фабрик: окно новой фабрики", go: async () => {
       events.length = 0;
       await cdp("Page.navigate", { url: BASE.replace("/index.html", "/factory-map/") + "?scn=fmadmin" });
-      await waitFor(visible("#addHere"), "кнопка «+ Фабрика»", 15000);
+      // карта загрузилась целиком: списки городов заполнены, кнопка «+ Фабрика» видна (на медленной машине это не сразу)
+      await waitFor(`${visible("#addHere")} && document.querySelector('#factoryForm select[name="city"]').options.length > 1`, "карта загрузилась", 20000);
       await click("#addHere");
-      await waitFor(visible('#factoryDialog[open] input[name="status"]'), "окно новой фабрики"); },
+      await waitFor(visible('#factoryDialog[open] input[name="company_cn"]'), "окно новой фабрики"); },
     see: "#factoryDialog[open] .form-actions",
     after: async () => { await ev(`(function(){var d=document.getElementById("factoryDialog");if(d&&d.open)d.close();return true})()`); } },
   { id: "fmap-places", name: "Карта фабрик: полезные места", go: async () => {
