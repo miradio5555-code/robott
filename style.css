@@ -5889,3 +5889,38 @@ html[data-theme="dark"] .xc-file { background: rgba(255, 255, 255, .08); }
 .fx-sum-list li { display: flex; align-items: center; gap: 6px; color: var(--green); }
 .fx-pub .btn-block + .btn-block { margin-top: 8px; }
 .fx-pub [data-fxc="next"], .fx-pub #fxc-form [type="submit"] { margin-top: 14px; }
+
+/* ===== Мои цели: доска как в Trello (файл 79) — цветной фон доски, метки, место для перетаскивания ===== */
+.gl-canvas { --bgc: #6b7280; background: color-mix(in srgb, var(--bgc) 14%, var(--surface-sunken)); border-radius: var(--r-xl); padding: 12px; }
+.gl-canvas .gl-col { background: color-mix(in srgb, var(--surface-sunken) 70%, var(--surface)); border-color: color-mix(in srgb, var(--bgc) 18%, var(--border-strong)); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+.gl-canvas .gl-col.over { border-color: var(--accent); background: var(--accent-tint); }
+.gl-canvas .gl-newlist { background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.gl-canvas .gl-lrow { padding-bottom: 4px; }
+.gl-bg-blue { --bgc: #2f6fdb; } .gl-bg-green { --bgc: #2e9e5b; } .gl-bg-orange { --bgc: #e07a1f; } .gl-bg-red { --bgc: #d64545; }
+.gl-bg-purple { --bgc: #7b5cd6; } .gl-bg-pink { --bgc: #d3509a; } .gl-bg-teal { --bgc: #1e9aa0; } .gl-bg-gray { --bgc: #6b7280; }
+.gl-c-yellow { background: #d9a400; }
+@media (max-width: 640px) { .gl-canvas { padding: 8px; margin: 0 -4px; } }
+
+.gl-lbls { display: flex; flex-wrap: wrap; gap: 4px; }
+.gl-lbl { display: inline-flex; align-items: center; gap: 4px; min-height: 18px; max-width: 100%; padding: 1px 8px; border: 0; border-radius: 4px; color: #fff; font: inherit; font-size: var(--fs-xs); font-weight: 600; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-lbl.gl-c-yellow { color: #2b2100; }
+.gl-lbl.bar { width: 40px; min-height: 8px; height: 8px; padding: 0; }
+.gl-card .gl-lbls { margin-bottom: -1px; padding-right: 16px; }
+.gl-lbled .gl-lbl, .gl-lq .gl-lbl { min-height: 30px; padding: 4px 10px; font-size: var(--fs-sm); cursor: pointer; }
+.gl-lq .gl-lbl.bar { width: 48px; height: 30px; }
+.gl-lbled .gl-lbl:hover, .gl-lq .gl-lbl:hover { filter: brightness(.92); }
+.gl-lq { align-items: center; }
+.gl-lq .gl-meta { margin-right: 2px; }
+.gl-lbl-add { min-height: 30px; padding: 4px 12px; border: 1px dashed var(--border-strong); border-radius: 4px; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.gl-lbl-add:hover { color: var(--text); border-color: var(--text-3); }
+.gl-lnew { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--r-md); background: var(--surface-sunken); }
+.gl-lsw { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.gl-chip.ok { background: var(--success-tint); color: var(--success-text); font-weight: 600; }
+.gl-chip.gl-ico { font-weight: 700; }
+.gl-dropm { min-height: 38px; border-radius: var(--r-md); border: 2px dashed var(--accent); background: var(--accent-tint); flex: none; }
+.gl-cprog { display: flex; align-items: center; gap: 8px; }
+.gl-cprog .gl-bar { flex: 1; margin: 0; }
+.gl-cprog .gl-meta { min-width: 34px; }
+.gl-lt { min-height: 28px; }
+@media (max-width: 640px) { .gl-check.sm { width: 24px; height: 24px; margin-top: -1px; } }

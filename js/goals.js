@@ -19,10 +19,12 @@
   var LEVEL = { "5y": 4, year: 3, month: 2, week: 1 };
   var COLS = ["inbox", "plan", "doing", "done"];
   var COLORS = ["blue", "green", "orange", "red", "purple", "pink", "teal", "gray"];
+  var LBL = ["green", "yellow", "orange", "red", "purple", "blue", "teal", "pink"], LBL_MAX = 6;   // цвета меток (файл 79)
   var TPL = [["goal", "green"], ["kanban", "blue"], ["day", "orange"], ["study", "purple"], ["kaizen", "teal"], ["year", "red"]];
   var FOCUS_MAX = 3, UNDO_MS = 8000;
   var S = { goals: [], tasks: [], boards: [], lists: [], days: {}, loaded: false, loading: false, missing: false, view: "today", board: null, q: "", compose: null,
-    boardCol: "plan", goalFilter: "", calMonth: null, calSel: null, dlg: null, uid: null, bound: false };
+    boardCol: "plan", goalFilter: "", calMonth: null, calSel: null, dlg: null, uid: null, bound: false, ext: false };
+  // S.ext — в базе запущен файл 79: у карточек есть метки, начало и свой порядок. Без него доска работает как раньше.
 
   function db() { return c.db(); }
   function pad(n) { return String(n).padStart(2, "0"); }
@@ -31,7 +33,10 @@
   function today() { return ymd(new Date()); }
   function addDays(s, n) { var d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); }
   function daysBetween(a, b) { return Math.round((parseYmd(b) - parseYmd(a)) / 86400000); }
-  function fmtDay(s) { try { return parseYmd(s).toLocaleDateString(c.locale(), { day: "numeric", month: "long" }); } catch (e) { return s; } }
+  // год пишем, только если он не текущий: «25 июня» / «25 июня 2035 г.»
+  function fmtDay(s, short) {
+    try { var dt = parseYmd(s), o = { day: "numeric", month: short ? "short" : "long" }; if (dt.getFullYear() !== new Date().getFullYear()) o.year = "numeric"; return dt.toLocaleDateString(c.locale(), o); } catch (e) { return s; }
+  }
   function hz(h) { return t("gl_hz_" + h); }
   function areas() { return t("gl_areas").split("|"); }
   function byId(arr, id) { return id ? arr.filter(function (r) { return r.id === id; })[0] || null : null; }
@@ -42,6 +47,12 @@
   function boardLists(bid) { return S.lists.filter(function (l) { return l.board_id === bid; }).sort(function (a, b) { return (a.pos || 0) - (b.pos || 0) || String(a.created_at || "").localeCompare(String(b.created_at || "")); }); }
   function boardCards(bid) { return S.tasks.filter(function (x) { return bid === "main" ? !x.board_id : x.board_id === bid; }); }
   function byDue(a, b) { return String(a.due || "9999").localeCompare(String(b.due || "9999")) || String(a.created_at || "").localeCompare(String(b.created_at || "")); }
+  // Порядок в списке как в Trello: свой (pos, меньше — выше). У старых карточек pos = 0 — они стоят по сроку, сделанные ниже.
+  function byPos(a, b) { return (a.pos || 0) - (b.pos || 0) || (a.col === "done") - (b.col === "done") || byDue(a, b); }
+  function inSlot(x, key) { return key.indexOf("l:") === 0 ? x.list_id === key.slice(2) : !x.board_id && x.col === key.slice(2); }
+  function nextPos(key) { var m = 0; S.tasks.forEach(function (x) { if (inSlot(x, key)) m = Math.max(m, x.pos || 0); }); return Math.floor(m) + 1; }
+  function lblColor(c) { return LBL.indexOf(c) === -1 ? "gray" : c; }
+  function labelsOf(x) { return Array.isArray(x.labels) ? x.labels.filter(function (l) { return l && typeof l === "object"; }).slice(0, LBL_MAX) : []; }
   function focusList(d) { return S.tasks.filter(function (x) { return x.focus_date === d; }).sort(function (a, b) { return (a.focus_order || 0) - (b.focus_order || 0); }); }
   function dayMin(d) { return S.days[d] || 0; }
   function isMissing(e) { var m = String((e && e.message) || ""); return !!e && (e.code === "42P01" || e.code === "PGRST205" || e.code === "PGRST202" || /could not find the (table|function)|does not exist/i.test(m)); }
@@ -66,8 +77,10 @@
         db().from("my_tasks").select("*").or("col.neq.done,done_at.gte." + since).order("created_at", { ascending: true }).limit(3000),
         db().from("my_focus_days").select("day, minutes").gte("day", sinceDay),
         db().from("my_boards").select("*").order("created_at", { ascending: true }).limit(100),
-        db().from("my_lists").select("*").order("pos", { ascending: true }).limit(3000)
+        db().from("my_lists").select("*").order("pos", { ascending: true }).limit(3000),
+        db().from("my_tasks").select("id, pos, labels, start_date").limit(1)   // есть ли файл 79
       ]);
+      S.ext = !r[5].error;
       var err = r[0].error || r[1].error || r[2].error || r[3].error || r[4].error;
       if (err) { if (isMissing(err)) S.missing = true; else c.handleError(err); }
       else {
@@ -105,6 +118,33 @@
   function saveGoal(id, patch) { return saveRow("my_goals", "goals", id, patch); }
   function saveBoard(id, patch, quiet) { return saveRow("my_boards", "boards", id, patch, quiet); }
   function setCol(id, col) { return saveTask(id, { col: col }); }
+  function withPos(row, key) { if (S.ext) row.pos = nextPos(key); return row; }
+  // новый порядок списка: сразу на экране, потом одним запросом в базу (файл 79); не вышло — перечитываем доску
+  async function applyOrder(ids) {
+    ids.forEach(function (k, i) { var y = task(k); if (y) y.pos = i + 1; });
+    render();
+    var r = await db().rpc("my_tasks_order", { p_ids: ids });
+    if (r.error) { fail(r.error); load(); }
+  }
+  // карточку перетащили: в другой список (или колонку) и/или на новое место
+  async function dropCard(id, patch, ids) {
+    var x = task(id); if (!x) return;
+    var moved = Object.keys(patch).length > 0;
+    if (!S.ext) { if (moved) saveTask(id, patch); return; }
+    var cur = ids.map(task).filter(Boolean).sort(byPos).map(function (y) { return y.id; });
+    if (!moved && cur.join() === ids.join()) return;
+    var prev = Object.assign({}, x);
+    Object.assign(x, patch);
+    ids.forEach(function (k, i) { var y = task(k); if (y) y.pos = i + 1; });
+    render();
+    if (moved) {
+      var res = await db().from("my_tasks").update(Object.assign({ pos: ids.indexOf(id) + 1 }, patch)).eq("id", id).select().single();
+      if (res.error) { Object.assign(x, prev); fail(res.error); load(); return; }
+      if (res.data) Object.assign(x, res.data);
+    }
+    var r = await db().rpc("my_tasks_order", { p_ids: ids });
+    if (r.error) { fail(r.error); load(); }
+  }
   function toggleDone(id) { var x = task(id); if (x) return setCol(id, x.col === "done" ? "plan" : "done"); }
   function setFocus(id) {
     var d = today();
@@ -246,13 +286,16 @@
     if (!out.length) return "";
     return '<span class="gl-chain">' + out.map(function (x) { return "<span><b>" + esc(hz(x.horizon)) + "</b> " + esc(x.title) + "</span>"; }).join("<i>→</i>") + "</span>";
   }
+  // срок карточки; с началом (файл 79) — «1 сент. — 25 июня», как в Trello
   function dueChip(x) {
-    if (!x.due) return "";
-    var d = today();
-    if (x.col !== "done" && x.due < d) return '<span class="gl-chip late">' + esc(t("gl_late")) + " · " + esc(fmtDay(x.due)) + "</span>";
-    if (x.due === d) return '<span class="gl-chip now">' + esc(t("gl_today_chip")) + "</span>";
-    if (x.due === addDays(d, 1)) return '<span class="gl-chip">' + esc(t("gl_tomorrow")) + "</span>";
-    return '<span class="gl-chip">' + esc(fmtDay(x.due)) + "</span>";
+    var d = today(), st = x.start_date;
+    if (!x.due) return st ? '<span class="gl-chip">' + esc(t("gl_since", { d: fmtDay(st) })) + "</span>" : "";
+    var pre = st && st !== x.due ? esc(fmtDay(st, true)) + " — " : "";
+    if (x.col === "done") return '<span class="gl-chip ok">' + pre + esc(fmtDay(x.due, !!pre)) + "</span>";
+    if (x.due < d) return '<span class="gl-chip late">' + esc(t("gl_late")) + " · " + pre + esc(fmtDay(x.due, !!pre)) + "</span>";
+    if (x.due === d) return '<span class="gl-chip now">' + pre + esc(t("gl_today_chip")) + "</span>";
+    if (x.due === addDays(d, 1)) return '<span class="gl-chip">' + pre + esc(t("gl_tomorrow")) + "</span>";
+    return '<span class="gl-chip">' + pre + esc(fmtDay(x.due, !!pre)) + "</span>";
   }
   function goalChip(x) { var g = goal(x.goal_id); return g ? '<span class="gl-chip goal">' + esc(g.title) + "</span>" : ""; }
   function boardChip(x) { var b = x.board_id && brd(x.board_id); return b ? '<span class="gl-chip brd"><i class="gl-sw gl-c-' + esc(b.color) + '"></i>' + esc(b.title) + "</span>" : ""; }
@@ -347,7 +390,7 @@
     var q = S.q.trim().toLowerCase();
     function has(s) { return String(s || "").toLowerCase().indexOf(q) !== -1; }
     var bs = S.boards.filter(function (b) { return has(b.title); });
-    var cs = S.tasks.filter(function (x) { return has(x.title) || has(x.notes) || (x.checklist || []).some(function (i) { return has(i.t); }); }).sort(function (a, b) { return (a.col === "done") - (b.col === "done") || byDue(a, b); });
+    var cs = S.tasks.filter(function (x) { return has(x.title) || has(x.notes) || (x.checklist || []).some(function (i) { return has(i.t); }) || labelsOf(x).some(function (l) { return has(l.n); }); }).sort(function (a, b) { return (a.col === "done") - (b.col === "done") || byDue(a, b); });
     var gs = S.goals.filter(function (g) { return has(g.title) || has(g.why) || has(g.strategy); });
     if (!bs.length && !cs.length && !gs.length) return '<p class="gl-hzempty">' + esc(t("gl_sr_none")) + "</p>";
     var out = "";
@@ -379,12 +422,17 @@
   }
 
   // ---------- Основная доска «Мои задачи» (колонки = статус) ----------
+  function lblHtml(x) {
+    var ls = labelsOf(x); if (!ls.length) return "";
+    return '<div class="gl-lbls">' + ls.map(function (l) { var n = String(l.n || "").trim(); return '<span class="gl-lbl gl-c-' + lblColor(l.c) + (n ? "" : " bar") + '"' + (n ? "" : ' aria-hidden="true"') + ">" + esc(n) + "</span>"; }).join("") + "</div>";
+  }
   function card(x, withCheck) {
-    var d = today(), ck = x.checklist || [], cd = ck.filter(function (i) { return i.d; }).length;
+    var d = today(), ck = x.checklist || [], cd = ck.filter(function (i) { return i.d; }).length, nt = String(x.notes || "").trim();
     return '<article class="gl-card' + (x.col === "done" ? " is-done" : "") + '" draggable="true" data-gl="edit-task" data-id="' + x.id + '" tabindex="0">' +
-      (x.focus_date === d ? '<span class="gl-star" title="' + esc(t("gl_focus")) + '">★</span>' : "") +
+      (x.focus_date === d ? '<span class="gl-star" title="' + esc(t("gl_focus")) + '">★</span>' : "") + lblHtml(x) +
       '<div class="gl-ctr">' + (withCheck ? checkBtn(x, true) : "") + '<div class="gl-ct">' + esc(x.title) + '</div></div><div class="gl-chips">' + dueChip(x) + goalChip(x) +
-      (ck.length ? '<span class="gl-chip">☑ ' + cd + "/" + ck.length + "</span>" : "") + (x.focus_min ? '<span class="gl-chip">' + esc(t("gl_min", { n: x.focus_min })) + "</span>" : "") + "</div></article>";
+      (nt ? '<span class="gl-chip gl-ico" title="' + esc(t("gl_has_notes")) + '" aria-label="' + esc(t("gl_has_notes")) + '">≡</span>' : "") +
+      (ck.length ? '<span class="gl-chip' + (cd === ck.length ? " ok" : "") + '">☑ ' + cd + "/" + ck.length + "</span>" : "") + (x.focus_min ? '<span class="gl-chip">' + esc(t("gl_min", { n: x.focus_min })) + "</span>" : "") + "</div></article>";
   }
   function boardHead(b) {
     var g = !b.main && goal(b.goal_id);
@@ -410,16 +458,16 @@
     var by = {}; COLS.forEach(function (k) { by[k] = []; });
     list.forEach(function (x) { (by[x.col] || by.inbox).push(x); });
     by.done.sort(function (a, b) { return String(b.done_at || "").localeCompare(String(a.done_at || "")); });
-    ["inbox", "plan", "doing"].forEach(function (k) { by[k].sort(byDue); });
+    ["inbox", "plan", "doing"].forEach(function (k) { by[k].sort(byPos); });
     return boardHead(mainBoard()) +
       '<div class="gl-colswitch">' + COLS.map(function (k) { return '<button type="button" data-gl="boardcol" data-c="' + k + '" aria-pressed="' + (S.boardCol === k) + '">' + esc(t("gl_c_" + k)) + " · " + by[k].length + "</button>"; }).join("") + "</div>" +
-      '<div class="gl-board">' + COLS.map(function (k) {
+      '<div class="gl-canvas gl-bg-gray"><div class="gl-board">' + COLS.map(function (k) {
         var arr = by[k], shown = k === "done" ? arr.slice(0, 30) : arr;
         return '<section class="gl-col" data-col="' + k + '"' + (S.boardCol === k ? " data-active" : "") + '><div class="gl-colh"><h3>' + esc(t("gl_c_" + k)) + '</h3><span class="gl-meta">' + arr.length + "</span></div>" +
           (k !== "done" ? '<div class="gl-colhint">' + esc(t("gl_h_" + k)) + "</div>" : "") + shown.map(function (x) { return card(x); }).join("") +
           (arr.length > shown.length ? '<span class="gl-meta">' + esc(t("gl_hidden", { n: arr.length - shown.length })) + "</span>" : "") +
           (k !== "done" ? composer("c:" + k) : "") + "</section>";
-      }).join("") + '</div><p class="gl-meta gl-foot">' + esc(t("gl_board_hint")) + "</p>";
+      }).join("") + '</div></div><p class="gl-meta gl-foot">' + esc(t("gl_board_hint")) + "</p>";
   }
 
   // ---------- Своя доска (свои списки) ----------
@@ -427,14 +475,13 @@
     var ls = boardLists(b.id);
     var html = boardHead(b);
     if (b.archived) html += '<div class="gl-banner"><span>' + esc(t("gl_b_in_archive")) + '</span><button type="button" class="btn btn-sm" data-gl="unarchive" data-id="' + b.id + '">' + esc(t("gl_b_restore")) + "</button></div>";
-    html += '<div class="gl-lrow">' + ls.map(function (l) {
-      var cs = S.tasks.filter(function (x) { return x.list_id === l.id; });
-      var open = cs.filter(function (x) { return x.col !== "done"; }).sort(byDue), done = cs.filter(function (x) { return x.col === "done"; }).sort(function (a, z) { return String(z.done_at || "").localeCompare(String(a.done_at || "")); });
+    html += '<div class="gl-canvas gl-bg-' + esc(b.color) + '"><div class="gl-lrow">' + ls.map(function (l) {
+      var cs = S.tasks.filter(function (x) { return x.list_id === l.id; }).sort(byPos);
       return '<section class="gl-col gl-lcol" data-list="' + l.id + '"><div class="gl-colh"><button type="button" class="gl-lt" data-gl="edit-list" data-id="' + l.id + '" title="' + esc(t("gl_list")) + '">' + esc(l.title) + '</button><span class="gl-meta">' + cs.length + "</span></div>" +
-        open.concat(done).map(function (x) { return card(x, true); }).join("") +
+        cs.map(function (x) { return card(x, true); }).join("") +
         composer("l:" + l.id) + "</section>";
     }).join("") +
-      '<form class="gl-col gl-newlist" data-gl-form="addlist"><input id="gl-al" class="input" maxlength="100" autocomplete="off" placeholder="' + esc(t("gl_add_list_ph")) + '" aria-label="' + esc(t("gl_add_list_ph")) + '"><button type="submit" class="btn btn-sm">' + esc(t("gl_add")) + "</button></form></div>" +
+      '<form class="gl-col gl-newlist" data-gl-form="addlist"><input id="gl-al" class="input" maxlength="100" autocomplete="off" placeholder="' + esc(t("gl_add_list_ph")) + '" aria-label="' + esc(t("gl_add_list_ph")) + '"><button type="submit" class="btn btn-sm">' + esc(t("gl_add")) + "</button></form></div></div>" +
       '<p class="gl-meta gl-foot">' + esc(t("gl_cboard_hint")) + "</p>";
     return html;
   }
@@ -555,6 +602,38 @@
       sel.innerHTML = ls.map(function (l) { return '<option value="' + l.id + '"' + (l.id === want ? " selected" : "") + ">" + esc(l.title) + "</option>"; }).join("");
     }
     $("#glf-done-w").classList.toggle("hidden", !bid);
+    fillPos();
+  }
+  // «Место в списке» — как «Переместить» в Trello: на телефоне карточку не перетащишь, а место выбрать можно
+  function fillPos() {
+    var w = document.getElementById("glf-pos-w"); if (!w) return;
+    var bid = $("#glf-board").value, cv = $("#glf-col").value, slot = (bid ? "l:" : "c:") + cv;
+    var hide = !cv || (!bid && cv === "done"); w.classList.toggle("hidden", hide); if (hide) return;
+    var all = S.tasks.filter(function (y) { return inSlot(y, slot); }).sort(byPos), me = S.dlg.id ? all.indexOf(task(S.dlg.id)) : -1;
+    var n = all.length + (me === -1 ? 1 : 0), cur = me === -1 ? n : me + 1, o = "";
+    for (var i = 1; i <= n; i++) o += '<option value="' + i + '"' + (i === cur ? " selected" : "") + ">" + i + (i === n && n > 1 ? " · " + esc(t("gl_pos_last")) : "") + "</option>";
+    $("#glf-pos").innerHTML = o;
+  }
+  // метки уже есть на карточках этой доски — их можно поставить одним нажатием
+  function boardLabels(bid) {
+    var seen = {}, out = [];
+    S.tasks.forEach(function (y) {
+      if ((y.board_id || "") !== (bid || "")) return;
+      labelsOf(y).forEach(function (l) { var c0 = lblColor(l.c), n = String(l.n || "").trim(), k = c0 + "|" + n; if (c0 !== "gray" && !seen[k]) { seen[k] = 1; out.push({ c: c0, n: n }); } });
+    });
+    return out.slice(0, 24);
+  }
+  function renderLabels() {
+    var box = document.getElementById("glf-lbls"); if (!box) return;
+    var cur = S.dlg.labels, key = function (l) { return l.c + "|" + l.n; }, have = cur.map(key), full = cur.length >= LBL_MAX;
+    box.innerHTML = cur.map(function (l, k) {
+      return '<button type="button" class="gl-lbl gl-c-' + l.c + '" data-gd="lbl-del" data-li="' + k + '" aria-label="' + esc(t("gl_lbl_remove", { name: l.n || t("gl_lbl_noname") })) + '">' + esc(l.n) + ' <span aria-hidden="true">✕</span></button>';
+    }).join("") + (full ? "" : '<button type="button" class="gl-lbl-add" data-gd="lbl-new" aria-expanded="' + !!S.dlg.lnew + '">+ ' + esc(t("gl_lbl_add")) + "</button>");
+    S.dlg.quick = full ? [] : boardLabels($("#glf-board").value).filter(function (l) { return have.indexOf(key(l)) === -1; });
+    var q = document.getElementById("glf-lq");
+    q.innerHTML = S.dlg.quick.length ? '<span class="gl-meta">' + esc(t("gl_lbl_quick")) + "</span>" + S.dlg.quick.map(function (l, k) { return '<button type="button" class="gl-lbl gl-c-' + l.c + (l.n ? "" : " bar") + '" data-gd="lbl-pick" data-li="' + k + '" aria-label="' + esc(l.n || t("gl_lbl_noname")) + '">' + esc(l.n) + "</button>"; }).join("") : "";
+    q.classList.toggle("hidden", !S.dlg.quick.length);
+    document.getElementById("glf-lnew").classList.toggle("hidden", full || !S.dlg.lnew);
   }
   function openTask(id, preset) {
     preset = preset || {};
@@ -563,25 +642,35 @@
     if (!x) return;
     if (!x.list_id && pb) { var l0 = boardLists(pb.id)[0]; x.list_id = l0 ? l0.id : null; }
     var d = dlg(), f = d.querySelector("form");
-    S.dlg = { kind: "task", id: id || null, x: x, list: x.list_id, check: (x.checklist || []).map(function (i) { return { t: i.t, d: !!i.d }; }) };
+    S.dlg = { kind: "task", id: id || null, x: x, list: x.list_id, check: (x.checklist || []).map(function (i) { return { t: i.t, d: !!i.d }; }),
+      labels: labelsOf(x).filter(function (l) { return LBL.indexOf(l.c) !== -1; }).map(function (l) { return { c: l.c, n: String(l.n || "").trim().slice(0, 40) }; }), lnew: false, quick: [] };
+    var due = '<label class="gl-fld"><span>' + esc(t("gl_f_due")) + '</span><input id="glf-due" class="input" type="date" value="' + esc(x.due || "") + '"></label>';
+    var gsel = '<label class="gl-fld"><span>' + esc(t("gl_f_goal")) + '</span><select id="glf-goal" class="input"><option value="">' + esc(t("gl_f_nogoal")) + "</option>" + goalOptions(x.goal_id) + "</select></label>";
     f.innerHTML = "<h2>" + esc(t(id ? "gl_task" : "gl_task_new")) + "</h2>" +
       '<label class="gl-fld"><span>' + esc(t("gl_f_title")) + '</span><textarea id="glf-title" class="input gl-grow" rows="1" maxlength="200">' + esc(x.title) + '</textarea></label>' +
+      (S.ext ? '<div class="gl-fld"><span>' + esc(t("gl_f_labels")) + '</span><div id="glf-lbls" class="gl-lbls gl-lbled"></div><div id="glf-lq" class="gl-lbls gl-lq hidden"></div>' +
+        '<div id="glf-lnew" class="gl-lnew hidden"><div class="gl-lsw" role="radiogroup" aria-label="' + esc(t("gl_b_color")) + '">' + LBL.map(function (k, i) { return '<label class="gl-swl"><input type="radio" name="glf-lc" value="' + k + '"' + (i === 0 ? " checked" : "") + '><i class="gl-sw lg gl-c-' + k + '"></i><span class="sr-only">' + esc(t("gl_lc_" + k)) + "</span></label>"; }).join("") + "</div>" +
+        '<div class="gl-rowf"><input id="glf-lname" class="input" maxlength="40" autocomplete="off" placeholder="' + esc(t("gl_lbl_name_ph")) + '" aria-label="' + esc(t("gl_lbl_name_ph")) + '"><button type="button" class="btn btn-sm" data-gd="lbl-add">' + esc(t("gl_add")) + "</button></div></div></div>" : "") +
       '<div class="gl-fr"><label class="gl-fld"><span>' + esc(t("gl_f_board")) + '</span><select id="glf-board" class="input">' + boardOptions(x.board_id) + "</select></label>" +
       '<label class="gl-fld"><span id="glf-col-l"></span><select id="glf-col" class="input"></select></label></div>' +
-      '<div class="gl-fr"><label class="gl-fld"><span>' + esc(t("gl_f_due")) + '</span><input id="glf-due" class="input" type="date" value="' + esc(x.due || "") + '"></label>' +
-      '<label class="gl-fld"><span>' + esc(t("gl_f_goal")) + '</span><select id="glf-goal" class="input"><option value="">' + esc(t("gl_f_nogoal")) + "</option>" + goalOptions(x.goal_id) + "</select></label></div>" +
+      (S.ext ? '<div class="gl-fr"><label class="gl-fld"><span>' + esc(t("gl_f_start")) + '</span><input id="glf-start" class="input" type="date" value="' + esc(x.start_date || "") + '"></label>' + due + "</div>" +
+        '<div class="gl-fr"><label class="gl-fld" id="glf-pos-w"><span>' + esc(t("gl_f_pos")) + '</span><select id="glf-pos" class="input"></select></label>' + gsel + "</div>"
+        : '<div class="gl-fr">' + due + gsel + "</div>") +
       '<label class="gl-cb" id="glf-done-w"><input type="checkbox" id="glf-done"' + (x.col === "done" ? " checked" : "") + "> " + esc(t("gl_f_done")) + "</label>" +
       '<label class="gl-cb"><input type="checkbox" id="glf-focus"' + (x.focus_date === today() ? " checked" : "") + "> " + esc(t("gl_f_focus")) + "</label>" +
       '<label class="gl-fld"><span>' + esc(t("gl_f_notes")) + '</span><textarea id="glf-notes" class="input" rows="3" maxlength="4000">' + esc(x.notes || "") + "</textarea></label>" +
-      '<div class="gl-fld"><span>' + esc(t("gl_f_check")) + '</span><ul id="glf-check" class="gl-cl"></ul><div class="gl-rowf"><input id="glf-cnew" class="input" maxlength="300" autocomplete="off" placeholder="' + esc(t("gl_f_check_ph")) + '"><button type="button" class="btn btn-sm" data-gd="check-add">' + esc(t("gl_add")) + "</button></div></div>" +
+      '<div class="gl-fld"><span>' + esc(t("gl_f_check")) + '</span><div id="glf-cprog" class="gl-cprog hidden"></div><ul id="glf-check" class="gl-cl"></ul><div class="gl-rowf"><input id="glf-cnew" class="input" maxlength="300" autocomplete="off" placeholder="' + esc(t("gl_f_check_ph")) + '"><button type="button" class="btn btn-sm" data-gd="check-add">' + esc(t("gl_add")) + "</button></div></div>" +
       (x.focus_min ? '<p class="gl-meta">' + esc(t("gl_f_total", { n: x.focus_min })) + "</p>" : "") +
       '<div class="gl-dacts">' + (id ? '<button type="button" class="btn gl-danger" data-gd="delete">' + esc(t("gl_delete")) + "</button>" : "") + (id && x.due ? '<button type="button" class="btn" data-gd="ics">' + esc(t("gl_ics_btn")) + "</button>" : "") +
       '<span class="gl-sp"></span><button type="button" class="btn" data-gd="cancel">' + esc(t("gl_cancel")) + '</button><button type="submit" class="btn btn-primary">' + esc(t("gl_save")) + '</button></div><p class="gl-msg" id="glf-msg"></p>';
-    fillCols(); renderCheck(); d.showModal(); f.querySelectorAll(".gl-grow").forEach(grow);
+    fillCols(); renderCheck(); renderLabels(); d.showModal(); f.querySelectorAll(".gl-grow").forEach(grow);
     if (!id) setTimeout(function () { var i = document.getElementById("glf-title"); if (i) i.focus(); }, 30);
   }
   function renderCheck() {
     var ul = document.getElementById("glf-check"); if (!ul) return;
+    var all = S.dlg.check.length, dn = S.dlg.check.filter(function (i) { return i.d; }).length, pct = all ? Math.round(dn * 100 / all) : 0, pg = document.getElementById("glf-cprog");
+    pg.classList.toggle("hidden", !all); pg.classList.toggle("ok", all > 0 && dn === all);
+    pg.innerHTML = '<span class="gl-meta">' + pct + '%</span><span class="gl-bar"><span style="width:' + pct + '%"></span></span>';
     ul.innerHTML = S.dlg.check.map(function (i, k) { return '<li class="' + (i.d ? "d" : "") + '"><input type="checkbox" data-ci="' + k + '"' + (i.d ? " checked" : "") + '><span>' + esc(i.t) + '</span><button type="button" class="gl-x" data-gd="check-del" data-ci="' + k + '" aria-label="' + esc(t("gl_delete")) + '">✕</button></li>'; }).join("");
   }
   function err(msg) { var m = $("#glf-msg"); m.textContent = msg; m.className = "gl-msg err"; }
@@ -594,13 +683,26 @@
     var row0 = { title: title, due: $("#glf-due").value || null, goal_id: $("#glf-goal").value || null, notes: $("#glf-notes").value.trim() || null, checklist: S.dlg.check };
     if (bid) { row0.board_id = bid; row0.list_id = cv; row0.col = $("#glf-done").checked ? "done" : (old && old.board_id && old.col !== "done" ? old.col : "plan"); }
     else { row0.board_id = null; row0.list_id = null; row0.col = cv; }
+    var slot = (bid ? "l:" : "c:") + cv, want = null;
+    if (S.ext) {
+      row0.start_date = $("#glf-start").value || null;
+      if (row0.start_date && row0.due && row0.start_date > row0.due) { err(t("gl_e_dates")); return; }
+      row0.labels = S.dlg.labels.filter(function (l) { return LBL.indexOf(l.c) !== -1; }).slice(0, LBL_MAX).map(function (l) { return l.n ? { c: l.c, n: l.n } : { c: l.c }; });
+      if (!old || !inSlot(old, slot)) row0.pos = nextPos(slot);   // в новый список — вниз, как в Trello
+      if (!$("#glf-pos-w").classList.contains("hidden")) want = Number($("#glf-pos").value) || null;
+    }
     if (wantFocus && (!old || old.focus_date !== day)) {
       if (focusList(day).filter(function (y) { return y.id !== id; }).length >= FOCUS_MAX) { err(t("gl_e_focus_full")); return; }
       var max = 0; focusList(day).forEach(function (y) { max = Math.max(max, y.focus_order || 0); });
       row0.focus_date = day; row0.focus_order = max + 1;
     } else if (!wantFocus && old && old.focus_date === day) row0.focus_date = null;
     d.close();
-    await saveTask(id, row0);
+    var res = await saveTask(id, row0);
+    if (res && want) {
+      var cur = S.tasks.filter(function (y) { return inSlot(y, slot); }).sort(byPos).map(function (y) { return y.id; });
+      var ids = cur.filter(function (k) { return k !== res.id; }); ids.splice(Math.min(want - 1, ids.length), 0, res.id);
+      if (ids.join() !== cur.join()) applyOrder(ids);
+    }
   }
   function descendants(id) { var out = [id], i = 0; while (i < out.length) { var cur = out[i++]; S.goals.forEach(function (g) { if (g.parent_id === cur && out.indexOf(g.id) === -1) out.push(g.id); }); } return out; }
   function fillParent(sel) {
@@ -705,7 +807,7 @@
       if (S.dlg.kind === "pick") {
         var v = $("#glp-new").value.trim(); if (!v) return;
         var day = today(), max = 0; focusList(day).forEach(function (y) { max = Math.max(max, y.focus_order || 0); });
-        d.close(); await saveTask(null, { title: v.slice(0, 200), col: "plan", focus_date: day, focus_order: max + 1 });
+        d.close(); await saveTask(null, withPos({ title: v.slice(0, 200), col: "plan", focus_date: day, focus_order: max + 1 }, "c:plan"));
       }
     });
     f.addEventListener("click", async function (e) {
@@ -715,6 +817,14 @@
       else if (a === "pick") { var r = await setFocus(b.getAttribute("data-id")); if (r) d.close(); }
       else if (a === "check-add") { var i = $("#glf-cnew"), v = i.value.trim(); if (v && S.dlg.check.length < 50) { S.dlg.check.push({ t: v.slice(0, 300), d: false }); i.value = ""; renderCheck(); i.focus(); } }
       else if (a === "check-del") { S.dlg.check.splice(Number(b.getAttribute("data-ci")), 1); renderCheck(); }
+      else if (a === "lbl-new") { S.dlg.lnew = !S.dlg.lnew; renderLabels(); if (S.dlg.lnew) $("#glf-lname").focus(); }
+      else if (a === "lbl-add") {
+        var lc = f.querySelector('input[name="glf-lc"]:checked'), ln = $("#glf-lname").value.replace(/\s+/g, " ").trim().slice(0, 40), nl = { c: lc ? lc.value : LBL[0], n: ln };
+        if (S.dlg.labels.length < LBL_MAX && !S.dlg.labels.some(function (l) { return l.c === nl.c && l.n === nl.n; })) S.dlg.labels.push(nl);
+        $("#glf-lname").value = ""; S.dlg.lnew = false; renderLabels();
+      }
+      else if (a === "lbl-del") { S.dlg.labels.splice(Number(b.getAttribute("data-li")), 1); renderLabels(); }
+      else if (a === "lbl-pick") { var qp = S.dlg.quick[Number(b.getAttribute("data-li"))]; if (qp && S.dlg.labels.length < LBL_MAX) S.dlg.labels.push({ c: qp.c, n: qp.n }); renderLabels(); }
       else if (a === "ics") { var x = task(id); if (x && x.due) icsDeadline(x.title, x.due, x.notes || ""); }
       else if (a === "delete") { if (!armed(b, t("gl_delete_sure"))) return; d.close(); if (S.dlg.kind === "goal") deleteGoal(id); else deleteTask(id); }
       else if (a === "board-archive") { d.close(); if (await saveBoard(id, { archived: true, starred: false }, true)) { S.board = null; render(); toast(t("gl_b_archived")); } }
@@ -727,9 +837,14 @@
       var el = e.target;
       if (el.hasAttribute("data-ci") && el.type === "checkbox") { S.dlg.check[Number(el.getAttribute("data-ci"))].d = el.checked; renderCheck(); }
       if (el.id === "glg-h") fillParent($("#glg-parent").value);
-      if (el.id === "glf-board") { S.dlg.list = null; fillCols(); }
+      if (el.id === "glf-board") { S.dlg.list = null; fillCols(); renderLabels(); }
+      if (el.id === "glf-col") fillPos();
     });
-    f.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.id === "glf-cnew") { e.preventDefault(); var b = f.querySelector('[data-gd="check-add"]'); if (b) b.click(); } });
+    f.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+      var gd = e.target.id === "glf-cnew" ? "check-add" : e.target.id === "glf-lname" ? "lbl-add" : null;
+      if (gd) { e.preventDefault(); var b = f.querySelector('[data-gd="' + gd + '"]'); if (b) b.click(); }
+    });
   }
 
   // ---------- Главная платформы: «Фокус дня» ----------
@@ -820,25 +935,45 @@
       var kind = e.target.getAttribute("data-gl-form"); if (!kind) return; e.preventDefault();
       var i = e.target.querySelector("input, textarea"), v = i.value.replace(/\s+/g, " ").trim(); if (!v) { i.focus(); return; } i.value = "";
       if (i.classList.contains("gl-grow")) grow(i);
-      if (kind === "quick") saveTask(null, { title: v.slice(0, 200), col: "inbox" }).then(function (r) { if (r) toast(t("gl_quick_ok")); });
+      if (kind === "quick") saveTask(null, withPos({ title: v.slice(0, 200), col: "inbox" }, "c:inbox")).then(function (r) { if (r) toast(t("gl_quick_ok")); });
       else if (kind === "addcard") {
         var k = e.target.getAttribute("data-k") || "", job = null;
-        if (k.indexOf("l:") === 0) { var l = lst(k.slice(2)), b = l && brd(l.board_id); if (l) job = saveTask(null, { title: v.slice(0, 200), col: "plan", board_id: l.board_id, list_id: l.id, goal_id: (b && b.goal_id) || null }); }
-        else if (k.indexOf("c:") === 0) job = saveTask(null, { title: v.slice(0, 200), col: k.slice(2), goal_id: S.goalFilter || null });
+        if (k.indexOf("l:") === 0) { var l = lst(k.slice(2)), b = l && brd(l.board_id); if (l) job = saveTask(null, withPos({ title: v.slice(0, 200), col: "plan", board_id: l.board_id, list_id: l.id, goal_id: (b && b.goal_id) || null }, k)); }
+        else if (k.indexOf("c:") === 0) job = saveTask(null, withPos({ title: v.slice(0, 200), col: k.slice(2), goal_id: S.goalFilter || null }, k));
         if (job) Promise.resolve(job).then(focusCompose, focusCompose); else focusCompose();   // поле остаётся открытым для следующей карточки
       }
       else if (kind === "addlist" && S.board && S.board !== "main") addList(S.board, v);
     });
     root.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.classList && e.target.classList.contains("gl-card")) { e.preventDefault(); openTask(e.target.getAttribute("data-id")); } });
+    // Перетаскивание как в Trello: полоска показывает, куда встанет карточка — в другой список и на любое место
     function dropZone(e) { return e.target.closest && e.target.closest(".gl-col[data-col], .gl-col[data-list]"); }
-    root.addEventListener("dragstart", function (e) { var k = e.target.closest && e.target.closest(".gl-card"); if (!k) return; e.dataTransfer.setData("text/plain", k.getAttribute("data-id")); e.dataTransfer.effectAllowed = "move"; k.classList.add("dragging"); });
-    root.addEventListener("dragend", function (e) { var k = e.target.closest && e.target.closest(".gl-card"); if (k) k.classList.remove("dragging"); root.querySelectorAll(".gl-col.over").forEach(function (z) { z.classList.remove("over"); }); });
-    root.addEventListener("dragover", function (e) { var col = dropZone(e); if (!col) return; e.preventDefault(); root.querySelectorAll(".gl-col.over").forEach(function (z) { if (z !== col) z.classList.remove("over"); }); col.classList.add("over"); });
+    function marker() { var m = document.getElementById("gl-dropm"); if (!m) { m = document.createElement("div"); m.id = "gl-dropm"; m.className = "gl-dropm"; m.setAttribute("aria-hidden", "true"); } return m; }
+    function unmark() { var m = document.getElementById("gl-dropm"); if (m) m.remove(); root.querySelectorAll(".gl-col.over").forEach(function (z) { z.classList.remove("over"); }); }
+    function ordered(col) { return col.getAttribute("data-col") !== "done"; }   // «Сделано» на основной доске идёт по времени
+    function place(col, y) {
+      var m = marker(); if (!ordered(col)) { m.remove(); return; }
+      var cards = [].slice.call(col.querySelectorAll(".gl-card:not(.dragging)")), before = null;
+      for (var i = 0; i < cards.length; i++) { var r = cards[i].getBoundingClientRect(); if (y < r.top + r.height / 2) { before = cards[i]; break; } }
+      var ref = before || (cards.length ? cards[cards.length - 1].nextSibling : col.querySelector(".gl-addc, .gl-addf"));
+      if (ref === m) return;
+      if (ref) col.insertBefore(m, ref); else col.appendChild(m);
+    }
+    root.addEventListener("dragstart", function (e) { var k = e.target.closest && e.target.closest(".gl-card"); if (!k) return; e.dataTransfer.setData("text/plain", k.getAttribute("data-id")); e.dataTransfer.effectAllowed = "move"; setTimeout(function () { k.classList.add("dragging"); }, 0); });
+    root.addEventListener("dragend", function (e) { var k = e.target.closest && e.target.closest(".gl-card"); if (k) k.classList.remove("dragging"); unmark(); });
+    root.addEventListener("dragover", function (e) {
+      var col = dropZone(e); if (!col) return; e.preventDefault();
+      root.querySelectorAll(".gl-col.over").forEach(function (z) { if (z !== col) z.classList.remove("over"); }); col.classList.add("over");
+      if (S.ext) place(col, e.clientY);
+    });
     root.addEventListener("drop", function (e) {
-      var col = dropZone(e); if (!col) return; e.preventDefault(); col.classList.remove("over");
-      var id = e.dataTransfer.getData("text/plain"), x = task(id), lid = col.getAttribute("data-list"); if (!x) return;
-      if (lid) { var l = lst(lid); if (l && x.list_id !== lid) saveTask(id, { board_id: l.board_id, list_id: lid }); }
-      else if (x.col !== col.getAttribute("data-col")) setCol(id, col.getAttribute("data-col"));
+      var col = dropZone(e); if (!col) return; e.preventDefault();
+      var id = e.dataTransfer.getData("text/plain"), x = task(id), lid = col.getAttribute("data-list"), ck = col.getAttribute("data-col"), m = document.getElementById("gl-dropm"), ids = [], patch = {};
+      if (x && m && m.parentNode === col) [].forEach.call(col.children, function (k) { if (k === m) ids.push(id); else if (k.classList.contains("gl-card") && k.getAttribute("data-id") !== id) ids.push(k.getAttribute("data-id")); });
+      unmark(); if (!x) return;
+      if (lid) { var l = lst(lid); if (!l) return; if (x.list_id !== lid) { patch.board_id = l.board_id; patch.list_id = lid; } }
+      else if (x.col !== ck) patch.col = ck;
+      if (!ids.length || !ordered(col)) { if (Object.keys(patch).length) saveTask(id, S.ext && ordered(col) ? withPos(patch, lid ? "l:" + lid : "c:" + ck) : patch); return; }
+      dropCard(id, patch, ids);
     });
   }
 
