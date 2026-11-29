@@ -137,13 +137,22 @@
         .then(function (r2) { if (!r2.data) throw new Error("no_key"); return r2.data; });
     }).then(function (key) {
       return navigator.serviceWorker.ready.then(function (reg) {
+        function fresh() { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) }); }
+        function save(s) {
+          var j = s.toJSON();
+          return db.from("push_subs").upsert({ endpoint: j.endpoint, user_id: st.me.id, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: "endpoint" });
+        }
         return reg.pushManager.getSubscription().then(function (s) {
-          return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+          if (!s) return fresh().then(save);
+          return save(s).then(function (r) {
+            // подписка этого браузера записана на другой аккаунт (раньше здесь входили под ним) — берём новую
+            if (r && r.error && (r.error.code === "42501" || /row-level security/i.test(r.error.message || ""))) {
+              return s.unsubscribe().catch(function () {}).then(fresh).then(save);
+            }
+            return r;
+          });
         });
       });
-    }).then(function (s) {
-      var j = s.toJSON();
-      return db.from("push_subs").upsert({ endpoint: j.endpoint, user_id: st.me.id, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: "endpoint" });
     }).then(function (r) {
       if (r && r.error) throw r.error;
       sub.ok = true; sub.err = ""; sub.checked = true;
