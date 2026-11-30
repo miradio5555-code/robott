@@ -254,6 +254,7 @@
     if (name === "admin" && ULA.home) ULA.home.rememberSignedIn();
     // пришёл по приглашению помощника — подсказать, что делать
     if (name === "login" && ULA.team) $("#login-team-note").classList.toggle("hidden", !ULA.team.pendingCode());
+    if (name === "login") fillLogin();
   }
 
   function photoUrl(path) {
@@ -328,7 +329,27 @@
     } catch (e) { /* нет сети — кнопку не показываем */ }
   }
 
-  // глазок «показать пароль»
+  // глазок «показать пароль» — у каждого поля пароля на странице (кнопки в разметке и добавленные здесь)
+  var EYE_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  function addPwEyes(root) {
+    Array.prototype.forEach.call((root || document).querySelectorAll('input[type="password"]'), function (inp) {
+      if (inp.closest(".pw-wrap")) return;
+      var wrap = document.createElement("span");
+      wrap.className = "pw-wrap";
+      inp.parentNode.insertBefore(wrap, inp);
+      wrap.appendChild(inp);
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pw-eye";
+      b.setAttribute("data-pw-eye", "");
+      b.setAttribute("data-i18n-title", "pw_show");
+      b.title = t("pw_show");
+      b.setAttribute("aria-label", t("pw_show"));
+      b.innerHTML = EYE_SVG;
+      wrap.appendChild(b);
+    });
+  }
+  addPwEyes();
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-pw-eye]");
     if (!b) return;
@@ -337,8 +358,31 @@
     var show = inp.type === "password";
     inp.type = show ? "text" : "password";
     b.classList.toggle("on", show);
+    b.setAttribute("aria-pressed", show ? "true" : "false");
+    b.setAttribute("data-i18n-title", show ? "pw_hide" : "pw_show");
+    b.title = t(show ? "pw_hide" : "pw_show");
+    b.setAttribute("aria-label", b.title);
     inp.focus();
   });
+
+  // «Запомнить меня»: почта последнего входа остаётся на этом устройстве и после выхода (пароль хранит браузер)
+  var LOGIN_KEY = "ula_login_email";
+  function rememberedEmail() { try { return localStorage.getItem(LOGIN_KEY) || ""; } catch (e) { return ""; } }
+  function fillLogin() {
+    var em = $("#login-email"), pw = $("#login-password"), saved = rememberedEmail();
+    if (!em || em.value || !saved) return;
+    em.value = saved;
+    // на компьютере курсор сразу в пароль; на телефоне клавиатуру сами не открываем
+    if (pw && window.matchMedia && window.matchMedia("(pointer: fine)").matches) setTimeout(function () { try { pw.focus({ preventScroll: true }); } catch (x) { /* ignore */ } }, 50);
+  }
+  function saveLogin(email, password) {
+    var on = !$("#login-remember") || $("#login-remember").checked;
+    try { if (on && email) localStorage.setItem(LOGIN_KEY, email); else localStorage.removeItem(LOGIN_KEY); } catch (e) { /* ignore */ }
+    // форма не перезагружает страницу — явно предлагаем браузеру сохранить пароль (Chrome, Edge, Android)
+    if (on && window.PasswordCredential && navigator.credentials && navigator.credentials.store) {
+      try { navigator.credentials.store(new window.PasswordCredential({ id: email, password: password })).catch(function () {}); } catch (e) { /* ignore */ }
+    }
+  }
 
   async function signInWithGoogle() {
     var res = await db.auth.signInWithOAuth({
@@ -349,7 +393,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261230c"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261230d"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1085,7 +1129,7 @@
           options: cTok ? { captchaToken: cTok } : undefined
         });
         if (res.error) setLoginError(/captcha/i.test(res.error.message || "") ? t("captcha_err") : t("login_error"));
-        else await enterAdminOnce(res.data.user);
+        else { saveLogin($("#login-email").value.trim(), $("#login-password").value); await enterAdminOnce(res.data.user); }
       } catch (err) {
         console.error(err);
         setLoginError(/captcha/i.test(String(err && err.message)) ? t("captcha_err") : t("error_generic"));

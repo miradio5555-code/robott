@@ -5985,3 +5985,7 @@ html[data-theme="dark"] .xc-file { background: rgba(255, 255, 255, .08); }
 /* Telegram на странице заявки обмена */
 .fx-tg { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 .fx-tg h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: var(--fs-md, 16px); }
+
+/* «Запомнить меня» на экране входа */
+.check-line.login-remember { min-height: 44px; padding: 4px 0; margin-bottom: 4px; font-weight: 500; color: var(--text-2); }
+.check-line.login-remember input { flex: none; accent-color: var(--accent); }
