@@ -1271,6 +1271,8 @@ I18N.en = {
   cd_phone_hint: "With country code, e.g. +1…, +86…, +971…",
   cd_telegram: "Telegram",
   cd_optional: "optional",
+  mem_title: "You entered before",
+  mem_forget: "Remove suggestion",
   cd_city: "City",
   cd_method: "How to receive the order",
   cd_m_address: "Delivery to address",

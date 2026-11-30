@@ -349,7 +349,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261229e"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261230a"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1097,6 +1097,7 @@
 
     $("#logout-btn").addEventListener("click", async function () {
       closeSectionMenu();
+      if (ULA.memory) ULA.memory.clear();   // подсказки полей этого человека не остаются следующему
       await db.auth.signOut();
       state.orders = [];
       state.clients = [];

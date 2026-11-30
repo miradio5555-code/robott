@@ -1246,6 +1246,8 @@ I18N.vi = {
   cd_phone_hint: "Kèm mã quốc gia, ví dụ +1…, +86…, +971…",
   cd_telegram: "Telegram",
   cd_optional: "không bắt buộc",
+  mem_title: "Bạn đã nhập trước đây",
+  mem_forget: "Xóa gợi ý",
   cd_city: "Thành phố",
   cd_method: "Cách nhận hàng",
   cd_m_address: "Giao đến địa chỉ",

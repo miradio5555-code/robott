@@ -1271,6 +1271,8 @@ I18N.zh = {
   cd_phone_hint: "请带国家区号，例如 +1…、+86…、+971…",
   cd_telegram: "Telegram",
   cd_optional: "选填",
+  mem_title: "您之前填写过",
+  mem_forget: "删除提示",
   cd_city: "城市",
   cd_method: "收货方式",
   cd_m_address: "送货上门",
