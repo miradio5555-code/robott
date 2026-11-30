@@ -44,7 +44,7 @@
       var res = await c.db().rpc("get_shop", { p_token: sp.token });
       if (res.error) throw res.error;
       if (!res.data) { sp.step = "notfound"; }
-      else { sp.name = res.data.name || ""; sp.logo = res.data.logo || ""; sp.fx = res.data.fx || null; sp.items = res.data.products || []; sp.step = "list"; }
+      else { sp.name = res.data.name || ""; sp.logo = res.data.logo || ""; sp.avatar = res.data.avatar || ""; sp.fx = res.data.fx || null; sp.items = res.data.products || []; sp.step = "list"; }
     } catch (err) {
       console.error(err);
       sp.step = "error";
@@ -65,7 +65,7 @@
   function renderPublic() {
     var box = $("#shop-content");
     if (!box) return;
-    if (U.client) U.client.applyBrand(sp.logo ? { name: sp.name, logo: sp.logo } : null);
+    if (U.client) U.client.applyBrand(sp.logo || sp.avatar ? { name: sp.name, logo: sp.logo, avatar: sp.avatar } : null);
     if (sp.step === "cart") readDraft();
     if (sp.step === "loading") { box.innerHTML = '<div id="sp-loading" class="state-box">' + esc(t("loading")) + "</div>"; return; }
     if (sp.step === "notfound" || sp.step === "error") {

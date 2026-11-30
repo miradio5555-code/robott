@@ -734,15 +734,22 @@
     return ((state.client && state.client.photos) || []).map(photoUrl);
   }
 
-  // Логотип и название компании байера вместо «ULA Factory» (если логотип загружен)
+  // Картинка байера для клиента: логотип кабинета, а если его нет — фото владельца из профиля (avatar, файл 82)
+  function brandPic(b) {
+    if (!b) return null;
+    if (b.logo) return { url: c.db().storage.from("logos").getPublicUrl(b.logo).data.publicUrl, round: false };
+    if (b.avatar) return { url: c.db().storage.from("avatars").getPublicUrl(b.avatar).data.publicUrl, round: true };
+    return null;
+  }
+  // Логотип (или фото) и название компании байера вместо «ULA Factory»
   function applyBrand(b) {
+    var pic = brandPic(b);
     ["#view-client .brand", "#view-shop .brand"].forEach(function (sel) {
       var el = $(sel);
       if (!el) return;
       if (el.dataset.orig === undefined) el.dataset.orig = el.innerHTML;
-      var url = b && b.logo ? c.db().storage.from("logos").getPublicUrl(b.logo).data.publicUrl : "";
-      el.innerHTML = url
-        ? '<img class="brand-logo" src="' + esc(url) + '" alt=""><span class="brand-co">' + esc(b.name || "") + "</span>"
+      el.innerHTML = pic
+        ? '<img class="brand-logo' + (pic.round ? " brand-ava" : "") + '" src="' + esc(pic.url) + '" alt=""><span class="brand-co">' + esc(b.name || "") + "</span>"
         : el.dataset.orig;
     });
   }
@@ -797,6 +804,8 @@
     // Когда данные есть — уходит вниз, под оплату.
     var delivery = deliveryBlockHtml();
     var deliveryFirst = !dlv(o) || cd.editing;
+    // клиент ещё не подписан на Telegram — предложение стоит сразу под статусом, чтобы его заметили
+    var tgTop = !cab.token && tgc.bot && !tgc.subscribed ? tgHtml(o) : "";
 
     // Сохраняем, где стоял курсор, чтобы смена языка не сбивала ввод
     var active = document.activeElement;
@@ -814,11 +823,12 @@
 
       (TK ? TK.routeHtml(o, dest) : "") +
       nextStepHtml(o) +
+      tgTop +
       (deliveryFirst ? delivery : "") +
       etaBlockHtml(o) +
       trackHtml(o) +
       (TK ? TK.historyHtml(o) : "") +
-      (cab.token ? cabTgHtml(o) : tgHtml(o)) +
+      (tgTop ? "" : cab.token ? cabTgHtml(o) : tgHtml(o)) +
 
       '<section class="client-block">' +
         "<h2>" + esc(t("cl_product")) + "</h2>" +
@@ -857,5 +867,5 @@
     }
   }
 
-  U.client = { init: initClient, initCabinet: initCabinet, render: renderClient, applyBrand: applyBrand };
+  U.client = { brandPic: brandPic, init: initClient, initCabinet: initCabinet, render: renderClient, applyBrand: applyBrand };
 })(window.ULA);

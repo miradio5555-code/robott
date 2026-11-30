@@ -621,7 +621,19 @@ const server = http.createServer(async (req, res) => {
     if (out.error) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify(out.error)); } else { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify(out.data)); }
     return;
   }
-  if (u.pathname.startsWith("/functions/v1/")) { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: false })); return; }
+  if (u.pathname.startsWith("/functions/v1/")) {
+    // Telegram клиента обмена (файл 82): бот есть, подписка включается кнопкой «Проверить подключение»
+    let out = { ok: false };
+    if (u.pathname === "/functions/v1/telegram-notify" && req.method === "POST") {
+      let b = ""; for await (const ch of req) b += ch;
+      const q = JSON.parse(b || "{}"), db = get(new URLSearchParams(String(req.headers["x-stand-q"] || "")).get("scn") || "cab");
+      db.fxTg = db.fxTg || {};
+      if (q.action === "fx_client_info") out = { ok: true, bot: "ula_test_bot", subscribed: !!db.fxTg[q.id] };
+      else if (q.action === "fx_client_connect") { db.fxTg[q.id] = true; out = { ok: true, subscribed: true }; }
+      else if (q.action === "fx_client_disconnect") { delete db.fxTg[q.id]; out = { ok: true, subscribed: false }; }
+    }
+    res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify(out)); return;
+  }
   if (u.pathname.startsWith("/storage/v1/object/fx-proofs/") && req.method === "POST") { for await (const _ of req) { /* тело не нужно */ } res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ Key: "ok" })); return; }
   if (u.pathname.startsWith("/storage/")) { res.writeHead(404); res.end("no"); return; }
   if (u.pathname === "/__reset") { DBS.delete(u.searchParams.get("scn") || "veteran"); res.writeHead(200); res.end("ok"); return; }

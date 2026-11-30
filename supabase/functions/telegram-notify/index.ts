@@ -22,6 +22,9 @@
 //   "client_info"       — как зовут бота и подписан ли уже кто-то на этот заказ.
 //   "client_connect"    — клиент нажал Start со ссылкой «o<токен>» → запомнить его чат для заказа.
 //   "client_disconnect" — отключить уведомления по этому заказу.
+//   Для страницы заявки на обмен (без входа, по секретному номеру заявки, файл 82):
+//   "fx_client_info" / "fx_client_connect" («/start x<номер>») / "fx_client_disconnect" — то же для заявки на обмен.
+//                      Сами сообщения (оплата подтверждена, юани отправлены…) отправляет очередь (order-notify-worker).
 //   Для байера:
 //   "order_status"   — (устарело, файл 57) раньше браузер звал её после смены статуса. Теперь сообщения отправляет очередь
 //                      (order-notify-worker); эта ветка при наличии очереди ничего не отправляет и нужна только старым вкладкам.
@@ -275,6 +278,37 @@ Deno.serve(async (req) => {
         ru: "✅ Готово! Теперь я сам напишу вам, когда заказ № " + o.order_number + " поедет, прибудет и будет готов к выдаче.",
         en: "✅ Done! I'll message you when order No. " + o.order_number + " is shipped, arrives and is ready for pickup.",
         zh: "✅ 已开通！订单 " + o.order_number + " 发货、到货和可以取货时，我会主动通知您。",
+      }[lang];
+      await tg("sendMessage", { chat_id: hit.chat_id, text: hello });
+      return json({ ok: true, subscribed: true });
+    }
+
+    // ---------- страница заявки на обмен (без входа, по секретному номеру заявки, файл 82) ----------
+    if (action === "fx_client_info" || action === "fx_client_connect" || action === "fx_client_disconnect") {
+      const id = String(body.id ?? "").toLowerCase();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return json({ ok: false, error: "bad_token" });
+      const { data: x } = await db.from("exchange_requests").select("id, cny, status, created_at").eq("id", id).maybeSingle();
+      if (!x || Date.parse(x.created_at) < Date.now() - 60 * 86400000) return json({ ok: false, error: "not_found" });
+      if (action === "fx_client_info") {
+        const me = await tg("getMe");
+        const { count } = await db.from("fx_tg_subs").select("chat_id", { count: "exact", head: true }).eq("request_id", id);
+        return json({ ok: true, bot: me.ok ? me.result?.username ?? null : null, subscribed: (count ?? 0) > 0 });
+      }
+      if (action === "fx_client_disconnect") {
+        await db.from("fx_tg_subs").delete().eq("request_id", id);
+        return json({ ok: true, subscribed: false });
+      }
+      // fx_client_connect: ищем «/start x<номер заявки без дефисов>»
+      if (!(await drain())) return json({ ok: false, error: "bad_bot" });
+      const hit = await lastStart("/start x" + id.replace(/-/g, ""));
+      if (!hit) return json({ ok: false, error: "no_start" });
+      const lang = langOf(hit.lang ?? "");
+      const { error } = await db.from("fx_tg_subs").upsert({ request_id: id, chat_id: hit.chat_id, lang }, { onConflict: "request_id,chat_id" });
+      if (error) return json({ ok: false, error: "no_table" });   // файл 82 ещё не запущен
+      const hello = {
+        ru: "✅ Готово! Я сам напишу вам, когда обменник подтвердит оплату и отправит ¥ " + x.cny + ", а также если он ответит в чате заявки.",
+        en: "✅ Done! I'll message you when the exchanger confirms your payment and sends ¥ " + x.cny + ", and when they reply in the request chat.",
+        zh: "✅ 已开通！兑换方确认收款、汇出 ¥ " + x.cny + " 以及在聊天中回复时，我会主动通知您。",
       }[lang];
       await tg("sendMessage", { chat_id: hit.chat_id, text: hello });
       return json({ ok: true, subscribed: true });

@@ -101,6 +101,7 @@ echo "▶ Чат по заявке на обмен и push о сообщения
 bash tests/exchange_chat_test.sh
 echo "▶ Реквизиты клиента в заявке на обмен (файл 78)…"
 bash tests/exchange_recv_test.sh
+bash tests/fx_notify_test.sh
 echo "▶ Доски «Мои цели»: метки, срок «с — по», свой порядок карточек (файл 79)…"
 bash tests/board_cards_test.sh
 echo "▶ Карта фабрик администратора: старые фабрики убраны, копия сохранена (файл 80)…"

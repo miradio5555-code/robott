@@ -18,6 +18,8 @@ DENO="$(command -v deno || true)"
 export DENO_NO_PACKAGE_JSON=1
 
 node --check supabase/functions/_shared/order_notify.js || { echo "❌ _shared/order_notify.js: ошибка синтаксиса"; fail=1; }
+node --check supabase/functions/_shared/fx_notify.js || { echo "❌ _shared/fx_notify.js: ошибка синтаксиса"; fail=1; }
+node tests/fx_notify_worker_test.mjs >/dev/null 2>&1 || { echo "❌ tests/fx_notify_worker_test.mjs"; fail=1; }
 
 for dir in supabase/functions/*/; do
   name="$(basename "$dir")"
