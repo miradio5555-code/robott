@@ -125,9 +125,13 @@
   async function uploadPhoto(file) {
     var db = c.db();
     if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) { c.toast(t("logo_err_type"), "error"); return; }
+    // сначала — кадрирование: фото ровно в круге, квадрат 512 px (без окна — как раньше, просто уменьшаем)
+    var blob = null;
+    try { blob = U.crop ? await U.crop.open(file, { size: 512 }) : await c.shrinkImage(file, 512, 200 * 1024); }
+    catch (err) { console.error(err); c.toast(t("logo_err_type"), "error"); return; }
+    if (!blob) return;   // «Отмена»
     me.busy = true; render();
     try {
-      var blob = await c.shrinkImage(file, 400, 120 * 1024);
       if (blob.size > 1024 * 1024) { c.toast(t("logo_err_size"), "error"); return; }
       var ext = blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg";
       var path = state.me.id + "/" + c.uid() + "." + ext;
@@ -184,6 +188,14 @@
     }
   }
 
+  // что видят клиенты на своих страницах: логотип кабинета, а без него — это фото (файл 82)
+  function seenHtml(owner) {
+    if (!owner || !me.canPhoto) return "";
+    var logo = state.ws && state.ws.logo_path;
+    return '<p class="pf-seen">' + U.icon("users", 14) + "<span>" + esc(t(logo ? "pf_seen_logo" : me.avatar ? "pf_seen_photo" : "pf_seen_none")) + "</span>" +
+      (logo ? ' <button type="button" class="link-btn" data-pf-logo>' + esc(t("pf_logo_change")) + "</button>" : "") + "</p>";
+  }
+
   function render() {
     var box = $("#profile-body");
     if (!box || !state.me) return;
@@ -203,6 +215,7 @@
       '<p class="pf-sub">' + esc([state.ws && state.ws.name, roleLabel(), state.ws && state.ws.country ? c.countryFlag(state.ws.country) + " " + c.countryName(state.ws.country) : ""].filter(Boolean).join(" · ")) + "</p>" +
       (state.me.email ? '<p class="pf-mail">' + esc(state.me.email) + "</p>" : "") +
       (me.avatar ? '<button type="button" class="link-btn pf-photo-del" data-pf-photo-del>' + esc(t("pf_photo_del")) + "</button>" : "") +
+      seenHtml(owner) +
       (me.edit ? "" : '<button type="button" class="btn btn-sm pf-edit-btn" data-pf-edit>' + esc(t("pf_edit")) + "</button>") +
       '<input type="file" id="pf-photo-file" accept="image/png,image/jpeg,image/webp" hidden>' +
       "</div>";

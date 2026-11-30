@@ -1885,6 +1885,7 @@
     }
     noteNew();
     renderPage();
+    if (page.state === "ok" && !fxTg.loaded && !fxTg.busy) fxTgCall("fx_client_info");
     // пока заявка не завершена — обновляем сами каждые 30 секунд; пока открыт чат — каждые 5 секунд
     clearTimeout(page.timer);
     var chatOn = page.st && page.st.chat_open;
@@ -1904,6 +1905,40 @@
       }
     }
     page.chat.last = max;
+  }
+
+  // ---------- Telegram-уведомления клиенту по заявке (файл 82): «/start x<номер>» у бота ----------
+  var fxTg = { loaded: false, bot: null, subscribed: false, opened: false, busy: false, error: "" };
+  async function fxTgCall(action) {
+    if (fxTg.busy) return;
+    fxTg.busy = true; fxTg.error = "";
+    if (action !== "fx_client_info") renderPage();
+    try {
+      var res = await c.db().functions.invoke("telegram-notify", { body: { action: action, id: page.id } });
+      var d = (res && res.data) || {};
+      if (action === "fx_client_info") { fxTg.loaded = true; if (d.ok) { fxTg.bot = d.bot || null; fxTg.subscribed = !!d.subscribed; } }
+      else if (d.ok) { fxTg.subscribed = !!d.subscribed; fxTg.opened = false; c.toast(t(fxTg.subscribed ? "tgc_done" : "tgc_off_done"), "ok"); }
+      else fxTg.error = d.error === "no_start" ? "tgc_e_start" : "tgc_e";
+    } catch (e) { fxTg.loaded = true; if (action !== "fx_client_info") fxTg.error = "tgc_e"; }
+    fxTg.busy = false;
+    renderPage();
+  }
+  function fxTgHtml(s) {
+    if (!fxTg.bot || (FINAL.indexOf(s.status) !== -1 && s.dispute !== "open")) return "";
+    var body;
+    if (fxTg.subscribed) {
+      body = '<p class="tgc-on">' + U.icon("check", 16) + esc(t("fxtg_on")) + "</p>" +
+        '<button type="button" class="mini-link" data-fxtg="off"' + (fxTg.busy ? " disabled" : "") + ">" + esc(t("tgc_off")) + "</button>";
+    } else {
+      var link = "https://t.me/" + encodeURIComponent(fxTg.bot) + "?start=x" + page.id.replace(/-/g, "");
+      body = '<p class="muted">' + esc(t("fxtg_text")) + "</p>" +
+        '<div class="track-actions"><a class="btn btn-primary tgc-btn" target="_blank" rel="noopener" data-fxtg="open" href="' + esc(link) + '">' + U.icon("send", 16) + esc(t("tgc_btn")) + "</a>" +
+        (fxTg.opened ? '<button type="button" class="btn" data-fxtg="check"' + (fxTg.busy ? " disabled" : "") + ">" + esc(t(fxTg.busy ? "tgc_checking" : "tgc_check")) + "</button>" : "") +
+        "</div>" +
+        (fxTg.opened ? '<p class="fine-print">' + esc(t("tgc_hint")) + "</p>" : "") +
+        (fxTg.error ? '<p class="im-error">' + esc(t(fxTg.error)) + "</p>" : "");
+    }
+    return '<div class="tgc-block fx-tg"><h2>' + U.icon("bell", 18) + esc(t("tgc_title")) + "</h2>" + body + "</div>";
   }
 
   var STEPS = ["new", "paid", "confirmed", "sent", "done"];
@@ -1943,6 +1978,7 @@
         return '<li class="' + (n < i ? "ok" : n === i ? "cur" : "") + '">' + esc(t(STEP_KEY[k])) + "</li>";
       }).join("") + "</ol>";
     }
+    html += fxTgHtml(s);
     html += statusRecvHtml(s);
     if (s.status === "new") {
       html += reqHtml(s.note, "", t("fx_requisites")) +
@@ -2060,7 +2096,7 @@
       '<button type="button" class="btn btn-sm" id="fxs-copy">' + U.icon("link", 16) + esc(t("xc_copy_link")) + "</button></div></div>";
   }
   function brandAva(b, big) {
-    var url = b && b.logo ? c.db().storage.from("logos").getPublicUrl(b.logo).data.publicUrl : "";
+    var pic = U.client && U.client.brandPic ? U.client.brandPic(b) : null, url = pic ? pic.url : "";
     var letter = String((b && b.name) || "U").trim().charAt(0).toUpperCase() || "U";
     return '<span class="xc-ava' + (big ? " lg" : "") + '" aria-hidden="true">' + (url ? '<img alt="" src="' + esc(url) + '">' : esc(letter)) + "</span>";
   }
@@ -2178,10 +2214,19 @@
     document.addEventListener("visibilitychange", function () {
       if (page.mode !== "status" || document.hidden) return;
       if (page.titleWas) { document.title = page.titleWas; page.titleWas = ""; }
+      // вернулись из Telegram после «Start» — проверяем подключение сами
+      if (fxTg.opened && !fxTg.subscribed && !fxTg.busy) fxTgCall("fx_client_connect");
       if (page.st) loadStatus();
     });
     box.addEventListener("click", function (e) {
       if (page.mode !== "status") return;
+      var tg = e.target.closest("[data-fxtg]");
+      if (tg) {
+        var act = tg.getAttribute("data-fxtg");
+        if (act === "open") { fxTg.opened = true; fxTg.error = ""; setTimeout(renderPage, 300); return; }   // ссылка откроется сама
+        if (act === "check") { fxTgCall("fx_client_connect"); return; }
+        if (act === "off") { if (confirm(t("fxtg_off_confirm"))) fxTgCall("fx_client_disconnect"); return; }
+      }
       if (e.target.closest("#fxs-tochat")) {
         var ch = $("#fxs-chat");
         if (ch) ch.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
@@ -2282,7 +2327,7 @@
     if (!box) return;
     if (page.mode === "status") {
       var b = page.st && page.st.brand;
-      if (U.client) U.client.applyBrand(b && b.logo ? b : null);
+      if (U.client) U.client.applyBrand(b && (b.logo || b.avatar) ? b : null);
       if (page.state === "loading") { box.innerHTML = '<div class="state-box">' + esc(t("loading")) + "</div>"; return; }
       if (page.state !== "ok") {
         box.innerHTML = '<section class="client-block notfound"><h1>' + esc(t(page.state === "error" ? "rq_err_title" : "fx_st_none")) + "</h1>" +
@@ -2315,7 +2360,7 @@
       return;
     }
     var d = page.data || {};
-    if (U.client) U.client.applyBrand(d.logo ? { name: d.name, logo: d.logo } : null);
+    if (U.client) U.client.applyBrand(d.logo || d.avatar ? { name: d.name, logo: d.logo, avatar: d.avatar } : null);
     if (page.state === "loading") { box.innerHTML = '<div class="state-box">' + esc(t("loading")) + "</div>"; return; }
     if (page.state !== "ok") {
       box.innerHTML = '<section class="client-block notfound"><h1>' + esc(t(page.state === "error" ? "rq_err_title" : "fx_page_none")) + "</h1>" +
