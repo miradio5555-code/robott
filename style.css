@@ -5944,7 +5944,8 @@ html[data-theme="dark"] .xc-file { background: rgba(255, 255, 255, .08); }
 .f-ready { grid-column: 1 / -1; margin: 0; font-size: var(--fs-sm); color: var(--muted); text-align: center; }
 .f-ready.ok { color: var(--green); }
 .f-ready:empty { display: none; }
-.f-ready-go { padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* ссылка в строке, но область нажатия 44 px — палец попадает и на телефоне */
+.f-ready-go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; margin: 0 -2px; vertical-align: middle; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 @media (min-width: 700px) { .f-ready { text-align: right; } }
 /* в короткой форме поле «Товар» одно в ряду — на всю ширину */
 #order-form.form-short [data-fs="product"] .grid-2 > .field:not(.adv) { grid-column: 1 / -1; }
