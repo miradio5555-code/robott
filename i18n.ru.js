@@ -1280,6 +1280,8 @@ I18N.ru = {
   cd_phone_hint: "С кодом страны, например +7…, +86…, +971…",
   cd_telegram: "Telegram",
   cd_optional: "необязательно",
+  mem_title: "Вы вводили раньше",
+  mem_forget: "Удалить подсказку",
   cd_city: "Город",
   cd_method: "Как получить заказ",
   cd_m_address: "Доставка по адресу",
