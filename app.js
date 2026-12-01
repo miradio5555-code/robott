@@ -393,7 +393,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261230d"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261230e"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1365,9 +1365,11 @@
     // Открываем одно меню со всеми разделами кабинета.
     var sectionMenu = $("#section-menu");
     var sectionMenuBtn = $("#section-menu-btn");
+    initMenuAccordion();
     sectionMenuBtn.addEventListener("click", function () {
       var open = sectionMenuBtn.getAttribute("aria-expanded") !== "true";
       sectionMenu.classList.toggle("hidden", !open);
+      if (open) openMenuGroupOf(state.tab);
       sectionMenuBtn.setAttribute("aria-expanded", String(open));
     });
     // Закрыть: нажатие мимо меню (в т. ч. по затемнению под шторкой — оно часть .section-menu-wrap,
@@ -2440,8 +2442,9 @@
   // Заголовок группы прячем, если в ней не осталось видимых разделов (простой режим, права, выключенные модули).
   // mg-bn — все её разделы уже на нижней панели телефона: тогда группа не нужна только в «Ещё» на телефоне.
   function refreshMenuGroups() {
-    var bn = $$(".section-menu .tab.in-bn");
+    var bn = $$(".section-menu .tab.in-bn"), folded = $$(".section-menu .tab.mg-hidden");
     bn.forEach(function (b) { b.classList.toggle("in-bn", false); });
+    folded.forEach(function (b) { b.classList.remove("mg-hidden"); });   // свёрнутая группа — не пустая
     var vis = {};
     $$(".section-menu .tab[data-group]").forEach(function (b) {
       if (b.classList.contains("menu-profile") || getComputedStyle(b).display === "none") return;
@@ -2451,11 +2454,53 @@
       if (bn.indexOf(b) !== -1) vis[k].bn++;
     });
     bn.forEach(function (b) { b.classList.toggle("in-bn", true); });
+    folded.forEach(function (b) { b.classList.add("mg-hidden"); });
     $$("[data-group-toggle]").forEach(function (g) {
       var v = vis[g.getAttribute("data-group-toggle")];
       g.classList.toggle("simple-hidden", !v);
       g.classList.toggle("mg-bn", !!v && v.bn === v.all);
     });
+  }
+
+  // Группы меню открываются по одной («гармошка»): длинный список не вываливается целиком.
+  // При открытии меню раскрыта группа текущего раздела; нажатие на заголовок открывает её и закрывает остальные.
+  var openMenuGroup = null;
+  function applyMenuAccordion() {
+    $$("[data-group-toggle]").forEach(function (g) {
+      var open = g.getAttribute("data-group-toggle") === openMenuGroup;
+      g.classList.toggle("closed", !open);
+      g.setAttribute("aria-expanded", String(open));
+    });
+    $$(".section-menu .tab[data-group]").forEach(function (b) {
+      if (b.classList.contains("menu-profile")) return;
+      b.classList.toggle("mg-hidden", b.getAttribute("data-group") !== openMenuGroup);
+    });
+  }
+  function openMenuGroupOf(tab) {
+    var b = tab && $('.section-menu .tab[data-tab="' + tab + '"]:not(.menu-profile)');
+    openMenuGroup = (b && b.getAttribute("data-group")) || "main";
+    // на телефоне группа, чьи разделы уже на нижней панели, в шторке спрятана — тогда раскрываем первую видимую
+    var heads = $$("[data-group-toggle]").filter(function (g) { return g.getClientRects().length; });
+    if (heads.length && !heads.some(function (g) { return g.getAttribute("data-group-toggle") === openMenuGroup; })) {
+      openMenuGroup = heads[0].getAttribute("data-group-toggle");
+    }
+    applyMenuAccordion();
+  }
+  function initMenuAccordion() {
+    $$("[data-group-toggle]").forEach(function (g) {
+      g.setAttribute("role", "button");
+      g.setAttribute("tabindex", "0");
+      if (!g.querySelector(".mg-caret")) g.insertAdjacentHTML("beforeend", '<b class="mg-caret" aria-hidden="true">▾</b>');
+      function toggle(e) {
+        e.preventDefault(); e.stopPropagation();
+        var k = g.getAttribute("data-group-toggle");
+        openMenuGroup = openMenuGroup === k ? null : k;
+        applyMenuAccordion();
+      }
+      g.addEventListener("click", toggle);
+      g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") toggle(e); });
+    });
+    openMenuGroupOf(state.tab);
   }
 
   function applyOptionalTabs() {
