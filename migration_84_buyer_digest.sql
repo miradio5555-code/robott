@@ -189,7 +189,7 @@ begin
     update public.ws_telegram set digest_tries = 0 where workspace_id = p_ws;
   elsif p_result = 'retry' then
     update public.ws_telegram
-       set digest_tries = digest_tries + 1,
+       set digest_tries = case when digest_tries + 1 < 3 then digest_tries + 1 else 0 end,   -- сдались до завтра: счёт заново
            digest_last  = case when digest_tries + 1 < 3 then digest_last - 1 else digest_last end
      where workspace_id = p_ws;
   elsif p_result = 'failed' then
