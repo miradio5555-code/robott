@@ -3291,3 +3291,7 @@ I18N.vi.tgw_digest = "Bản tóm tắt buổi sáng lúc 9:00";
 I18N.vi.tgw_digest_hint = "Mỗi sáng bot cho bạn biết việc cần làm hôm nay: yêu cầu mới, thanh toán quá hạn, hạn giao hàng, đơn bị kẹt và công nợ khách hàng. Nếu không có việc gì, bot sẽ không gửi.";
 I18N.vi.tgw_digest_on = "Đã bật bản tóm tắt buổi sáng";
 I18N.vi.tgw_digest_off = "Đã tắt bản tóm tắt buổi sáng";
+I18N.vi.f_quick = "⚡ Nhanh: 3 trường";
+I18N.vi.f_quick_hint = "Đơn nhanh: khách hàng, sản phẩm và giá cho khách. Giá nhân dân tệ, tỷ giá, vận chuyển và ảnh có thể bổ sung sau.";
+I18N.vi.f_quick_more = "Điền chi tiết ▾";
+I18N.vi.f_quick_saved = "Bổ sung giá nhân dân tệ và vận chuyển khi đã biết";

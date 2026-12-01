@@ -3319,3 +3319,7 @@ I18N.en.tgw_digest = "Morning summary at 9:00";
 I18N.en.tgw_digest_hint = "Every morning the bot tells you what to do today: new requests, overdue payments, delivery dates, stuck orders and client debts. If there is nothing to do, it stays silent.";
 I18N.en.tgw_digest_on = "Morning summary is on";
 I18N.en.tgw_digest_off = "Morning summary is off";
+I18N.en.f_quick = "⚡ Quick: 3 fields";
+I18N.en.f_quick_hint = "Quick order: client, product and client price. Yuan price, rate, delivery and photos can be added later.";
+I18N.en.f_quick_more = "Fill in details ▾";
+I18N.en.f_quick_saved = "Add the yuan price and delivery when you know them";

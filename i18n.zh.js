@@ -3319,3 +3319,7 @@ I18N.zh.tgw_digest = "每天 9:00 早间汇总";
 I18N.zh.tgw_digest_hint = "每天早上机器人告诉您今天要做的事：新询价、逾期付款、交货期限、停滞订单和客户欠款。没有待办事项时不发送。";
 I18N.zh.tgw_digest_on = "早间汇总已开启";
 I18N.zh.tgw_digest_off = "早间汇总已关闭";
+I18N.zh.f_quick = "⚡ 快速：3 个字段";
+I18N.zh.f_quick_hint = "快速订单：客户、商品和客户价格。人民币价格、汇率、运费和照片可以稍后补充。";
+I18N.zh.f_quick_more = "填写详细信息 ▾";
+I18N.zh.f_quick_saved = "知道后再补充人民币价格和运费";
