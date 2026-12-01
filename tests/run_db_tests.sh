@@ -114,6 +114,8 @@ echo "▶ Утренняя сводка байеру в Telegram (файл 84)�
 bash tests/buyer_digest_test.sh
 echo "▶ Напоминания об оплате по умолчанию (файл 85)…"
 bash tests/reminders_default_test.sh
+echo "▶ Карточка байера и адресные новости (файл 86)…"
+bash tests/buyer_card_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"
