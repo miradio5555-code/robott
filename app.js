@@ -393,7 +393,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261230i"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261230j"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1469,9 +1469,15 @@
     // форма
     $("#order-form").addEventListener("submit", saveOrder);
     $("#f-more").addEventListener("click", function () {
+      if ($("#order-form").classList.contains("form-quick")) { saveQuickPref(false); setFormQuick(false); return; }
       var short = !$("#order-form").classList.contains("form-short");
       try { localStorage.setItem("ula_form_full", short ? "0" : "1"); } catch (e) { /* ignore */ }
       setFormShort(short);
+    });
+    $("#f-quick").addEventListener("click", function () {
+      var on = !$("#order-form").classList.contains("form-quick");
+      saveQuickPref(on);
+      setFormQuick(on);
     });
     // несохранённые изменения, выбор клиента, снятие пометок ошибок
     $("#f-unsaved-keep").addEventListener("click", function () { $("#f-unsaved").classList.add("hidden"); });
@@ -3633,10 +3639,25 @@
   // Выбор «показывать всё» запоминается на этом устройстве. Изменение заказа — всегда полная форма.
   function formFullPref() { try { return localStorage.getItem("ula_form_full") === "1"; } catch (e) { return false; } }
   function setFormShort(on) {
+    if (!on) $("#order-form").classList.remove("form-quick");   // «все поля» — значит, и не быстрый заказ
     $("#order-form").classList.toggle("form-short", on);
     $("#f-more").textContent = t(on ? "f_more_show" : "f_more_hide");
     $("#f-more").classList.remove("hidden");   // короткий режим работает и при правке
   }
+
+  // Быстрый заказ: у нового заказа видно только 3 поля — клиент, товар, цена для клиента. Юани, курс, доставка, фото и
+  // остальное дополняются потом в полной форме (пустое подскажет «Сегодня»). Скрытые поля сохраняются со своими значениями
+  // (количество 1, курс по умолчанию). Выбор запоминается на этом устройстве; по умолчанию включён.
+  function formQuickPref() { try { return localStorage.getItem("ula_form_quick") !== "0"; } catch (e) { return true; } }
+  function setFormQuick(on) {
+    var f = $("#order-form");
+    f.classList.toggle("form-quick", on);
+    $("#f-quick").classList.toggle("active", on);
+    $("#f-quick").setAttribute("aria-pressed", on ? "true" : "false");
+    if (on) $("#f-more").textContent = t("f_quick_more");
+    else setFormShort(f.classList.contains("form-short"));
+  }
+  function saveQuickPref(on) { try { localStorage.setItem("ula_form_quick", on ? "1" : "0"); } catch (e) { /* ignore */ } }
 
   // Поля по этапу работы: вес и трек-номер нужны не при первой заявке, а когда заказ дошёл до склада в Китае.
   // Скрытое поле остаётся в форме со своим значением: при сохранении оно НЕ стирается.
@@ -3784,6 +3805,7 @@
     $("#f-supplier_link").setAttribute("placeholder", "https://");
     $("#order-form-title").textContent = t(o ? "edit_order" : "new_order");
     setFormShort(!formFullPref());
+    setFormQuick(!o && formQuickPref());
     fillStatusSelect(o ? o.status : "new");
     applyFormStage();
 
@@ -3867,6 +3889,7 @@
   // «Заказ с 1688» / «Заказ с Taobao»: закупка в юанях, сегодняшний курс, название площадки в поставщике, поле ссылки
   function applyTemplate(kind, quiet) {
     if (form.editing || !ULA.templates) return;
+    if (!quiet) setFormQuick(false);   // шаблон заполняет поставщика и курс — их видно
     var names = ULA.templates.kinds().map(function (k) { return ULA.templates.platform(k, {}).supplier; });
     var sup = $("#f-supplier"), link = $("#f-supplier_link");
     if (form.template === kind && !quiet) {   // повторное нажатие — снять шаблон
@@ -3927,6 +3950,7 @@
   // Открыть форму нового заказа, уже заполненную из «Расчёта цены» (js/quote.js)
   function openOrderPrefill(d) {
     openOrderForm(null);
+    setFormQuick(false);   // из «Расчёта» перенесено много цифр — показываем их
     var set = function (id, v) { $("#f-" + id).value = v == null || v === 0 ? "" : String(v); };
     fillCurrencySelect($("#f-purchase_currency"), d.purchase_currency, PURCHASE_CURRENCIES);
     fillCurrencySelect($("#f-client_currency"), d.client_currency);
@@ -4183,6 +4207,7 @@
     // клиент: выбранный по постоянному номеру; не выбран — его определит база (по полному номеру телефона или создаст нового)
     if (form.clientId) v.client_id = form.clientId;
     var btn = $("#order-save");
+    var quick = !form.editing && $("#order-form").classList.contains("form-quick");
     form.saving = true;
     btn.disabled = true;
     btn.textContent = t("saving");
@@ -4225,7 +4250,7 @@
       form.snapshot = null;
       closeModal("modal-order");
       if (failed) toast(t("photo_failed", { n: failed }), "error");
-      else toast(form.editing ? t("saved") : t("saved") + ": № " + ins.data.order_number, "ok");
+      else toast(form.editing ? t("saved") : t("saved") + ": № " + ins.data.order_number + (quick ? ". " + t("f_quick_saved") : ""), "ok");
       // заявка клиента: напомнить, что ещё пусто (не мешает сохранению)
       if (form.editing && form.editing.source === "request") {
         var left = missingFields(Object.assign({}, form.editing, v));

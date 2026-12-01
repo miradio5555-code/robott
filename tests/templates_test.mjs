@@ -95,7 +95,7 @@ ok(Object.keys(T.repeat(null, {}).fields).length > 0 && !("client_id" in T.repea
 // Если в форму добавят новое поле, проверка заставит решить: переносить его в повтор или нет.
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const ids = [...new Set([...html.matchAll(/id="f-([a-z_]+)"/g)].map((m) => m[1]))];
-const UI_ONLY = ["client_search", "more", "photos", "unsaved", "ready", "status"];   // не данные заказа: поиск, «ещё», выбор фото, плашка, строка «что осталось»; статус — в NEVER
+const UI_ONLY = ["client_search", "more", "quick", "photos", "unsaved", "ready", "status"];   // не данные заказа: поиск, «ещё», «быстро: 3 поля», выбор фото, плашка, строка «что осталось»; статус — в NEVER
 const known = new Set([...T.COPY, ...T.NEVER, ...T.FRESH, ...T.IF_CONFIRMED, ...UI_ONLY]);
 const unknown = ids.filter((k) => !known.has(k));
 ok(!unknown.length, "каждое поле формы заказа отнесено к «переносить» или «не переносить»" + (unknown.length ? ": не учтены " + unknown.join(", ") : ""));

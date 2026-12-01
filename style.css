@@ -6052,3 +6052,14 @@ html[data-theme="dark"] .xc-file { background: rgba(255, 255, 255, .08); }
 
 /* Окно ссылки сразу после нового заказа: подсказка про следующий шаг */
 .link-new { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--soft); border-left: 4px solid var(--primary); font-weight: 600; }
+
+/* ---------- Быстрый заказ: 3 поля (клиент, товар, цена для клиента) ---------- */
+.q-hint { display: none; margin: 0 0 8px; }
+#order-form.form-quick .q-hint { display: block; }
+#order-form.form-quick .fstep:not(.q-step),
+#order-form.form-quick .q-step > :not(.q-wrap),
+#order-form.form-quick .q-wrap:not(.q-all) > :not(.q-keep),
+#order-form.form-quick .q-keep .field-hint,
+#order-form.form-quick .stage-hint { display: none !important; }
+#order-form.form-quick .q-wrap { grid-template-columns: 1fr; }
+#order-form.form-quick .q-step { padding-top: 4px; padding-bottom: 4px; }

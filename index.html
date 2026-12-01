@@ -10,8 +10,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob: data:; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://open.er-api.com; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <!-- в ссылках есть секретные номера (?order=, ?xr=) — не передавать адрес страницы другим сайтам -->
   <meta name="referrer" content="no-referrer">
-  <script src="js/move.js?v=20261230i"></script>
-  <script src="js/head.js?v=20261230i"></script>
+  <script src="js/move.js?v=20261230j"></script>
+  <script src="js/head.js?v=20261230j"></script>
   <title>ULA Factory</title>
   <!-- Карточка ссылки в WhatsApp, Telegram и соцсетях (картинка — scripts/landing_shots.mjs → img/og.jpg).
        Общая для всех страниц, в том числе ссылок клиентов: ничего секретного в ней нет. -->
@@ -47,7 +47,7 @@
     #style-fallback div { max-width: 420px; }
     #style-fallback a { display: inline-block; padding: 10px 18px; border-radius: 10px; background: #1d1d1f; color: #fff; text-decoration: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261230i">
+  <link rel="stylesheet" href="style.css?v=20261230j">
 </head>
 <body>
   <div id="style-fallback" role="alert"><div><p>Не удалось загрузить оформление. Проверьте интернет и обновите страницу.</p><p>Could not load the page style. Check your connection and reload.</p><a href="">Обновить / Reload</a></div></div>
@@ -71,7 +71,7 @@
       </b>
     </div>
   </div>
-  <script src="js/boot.js?v=20261230i"></script>
+  <script src="js/boot.js?v=20261230j"></script>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -1263,10 +1263,13 @@
         <!-- быстрые шаблоны нового заказа (js/templates.js): только подставляют значения в форму -->
         <div id="tpl-row" class="tpl-row hidden" role="group" aria-labelledby="tpl-row-t" data-skip-autofocus>
           <span id="tpl-row-t" class="tpl-row-t" data-i18n="tpl_title"></span>
+          <!-- быстрый заказ: только клиент, товар и цена для клиента (остальное — потом) -->
+          <button type="button" class="chip" id="f-quick" aria-pressed="false" data-i18n="f_quick"></button>
           <button type="button" class="chip" data-tpl="1688" aria-pressed="false" data-i18n="tpl_1688"></button>
           <button type="button" class="chip" data-tpl="taobao" aria-pressed="false" data-i18n="tpl_taobao"></button>
         </div>
         <p id="tpl-note" class="tpl-note hidden" role="status"></p>
+        <p class="fine-print q-hint" data-i18n="f_quick_hint"></p>
         <fieldset class="adv fstep" data-fs="main">
           <legend class="sr-only" data-i18n="sec_main"></legend>
           <div class="fstep-head"><i class="fstep-num fstep-ico" data-ico="file"></i><span class="fstep-t"><b data-i18n="sec_main"></b><small data-i18n="fs_main_sub"></small></span><em class="fstep-sum" data-fs-sum></em></div>
@@ -1280,18 +1283,18 @@
           </div>
         </fieldset>
 
-        <fieldset class="fstep" data-fs="client">
+        <fieldset class="fstep q-step" data-fs="client">
           <legend class="sr-only" data-i18n="sec_client"></legend>
           <div class="fstep-head"><i class="fstep-num">1</i><span class="fstep-t"><b data-i18n="sec_client"></b><small data-i18n="fs_client_sub"></small></span><em class="fstep-sum" data-fs-sum></em></div>
           <!-- выбор существующего клиента по постоянному номеру (clients.id), в том числе клиента без адреса -->
-          <div class="client-pick">
+          <div class="client-pick q-wrap q-all">
             <label class="field"><span data-i18n="cp_search"></span>
               <input id="f-client_search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="cp_ph" aria-controls="f-client-results"></label>
             <div id="f-client-results" class="cp-results hidden" role="listbox"></div>
             <div id="f-client-chosen" class="cp-chosen hidden"><span id="f-client-chosen-t"></span><button type="button" id="f-client-clear" class="btn btn-light btn-sm" data-i18n="cp_clear"></button></div>
           </div>
-          <div class="grid-3">
-            <label class="field"><span data-i18n="f_client"></span>
+          <div class="grid-3 q-wrap">
+            <label class="field q-keep"><span data-i18n="f_client"></span>
               <input id="f-client_name" type="text" required></label>
             <label class="field"><span data-i18n="f_phone"></span>
               <input id="f-client_phone" type="tel" inputmode="tel"></label>
@@ -1300,11 +1303,11 @@
           </div>
         </fieldset>
 
-        <fieldset class="fstep" data-fs="product">
+        <fieldset class="fstep q-step" data-fs="product">
           <legend class="sr-only" data-i18n="sec_product"></legend>
           <div class="fstep-head"><i class="fstep-num">2</i><span class="fstep-t"><b data-i18n="sec_product"></b><small data-i18n="fs_product_sub"></small></span><em class="fstep-sum" data-fs-sum></em></div>
-          <div class="grid-2">
-            <label class="field"><span data-i18n="f_product_ru"></span>
+          <div class="grid-2 q-wrap">
+            <label class="field q-keep"><span data-i18n="f_product_ru"></span>
               <input id="f-product_ru" type="text" required></label>
             <label class="field adv"><span data-i18n="f_product_zh"></span>
               <input id="f-product_zh" type="text" lang="zh-CN"></label>
@@ -1367,14 +1370,14 @@
         </fieldset>
 
         <!-- Цена для клиента и оплата. Клиент видит только «к оплате», «оплачено», «осталось» -->
-        <fieldset class="fstep" data-fs="price">
+        <fieldset class="fstep q-step" data-fs="price">
           <legend class="sr-only" data-i18n="fs_price"></legend>
           <div class="fstep-head"><i class="fstep-num">5</i><span class="fstep-t"><b data-i18n="fs_price"></b><small data-i18n="fs_price_sub"></small></span><em class="fstep-sum" data-fs-sum></em></div>
-          <div class="grid-3">
+          <div class="grid-3 q-wrap">
             <label class="field adv"><span data-i18n="f_markup"></span>
               <input id="f-markup" type="text" inputmode="decimal" placeholder="15">
               <p class="field-hint" data-i18n="f_markup_hint"></p></label>
-            <label class="field"><span id="lbl-client-price"></span>
+            <label class="field q-keep"><span id="lbl-client-price"></span>
               <input id="f-client_price" type="text" inputmode="decimal">
               <p class="field-hint" data-i18n="f_client_price_hint"></p></label>
             <label class="field"><span id="lbl-paid"></span>
@@ -2417,66 +2420,66 @@
 
   <!-- ?v=… — номер версии. При каждом обновлении сайта меняйте его (например на дату),
        чтобы браузеры сразу брали новые файлы, а не старые из кэша. -->
-  <script src="config.js?v=20261230i"></script>
-  <script src="js/errors.js?v=20261230i"></script>
-  <script src="i18n.js?v=20261230i"></script>
+  <script src="config.js?v=20261230j"></script>
+  <script src="js/errors.js?v=20261230j"></script>
+  <script src="i18n.js?v=20261230j"></script>
   <script src="supabase.js"></script>
-  <script src="app.js?v=20261230i"></script>
+  <script src="app.js?v=20261230j"></script>
   <!-- части сайта в отдельных файлах (после app.js) -->
-  <script src="js/fx.js?v=20261230i"></script>
-  <script src="js/alerts.js?v=20261230i"></script>
-  <script src="js/device.js?v=20261230i"></script>
-  <script src="js/adminedit.js?v=20261230i"></script>
-  <script src="js/live.js?v=20261230i"></script>
-  <script src="js/support.js?v=20261230i"></script>
-  <script src="js/notify.js?v=20261230i"></script>
-  <script src="js/icons.js?v=20261230i"></script>
-  <script src="js/xlsx.js?v=20261230i"></script>
-  <script src="js/analytics.js?v=20261230i"></script>
-  <script src="js/inbox.js?v=20261230i"></script>
-  <script src="js/business.js?v=20261230i"></script>
-  <script src="js/bulk.js?v=20261230i"></script>
-  <script src="js/onboarding.js?v=20261230i"></script>
-  <script src="js/tgws.js?v=20261230i"></script>
-  <script src="js/notifyq.js?v=20261230i"></script>
-  <script src="js/deadlines.js?v=20261230i"></script>
-  <script src="js/tracking.js?v=20261230i"></script>
-  <script src="js/daily.js?v=20261230i"></script>
-  <script src="js/mfa.js?v=20261230i"></script>
-  <script src="js/passkey.js?v=20261230i"></script>
-  <script src="js/captcha.js?v=20261230i"></script>
-  <script src="js/tour.js?v=20261230i"></script>
-  <script src="js/recovery.js?v=20261230i"></script>
-  <script src="js/shop.js?v=20261230i"></script>
-  <script src="js/broadcast.js?v=20261230i"></script>
-  <script src="js/tools.js?v=20261230i"></script>
-  <script src="js/expenses.js?v=20261230i"></script>
-  <script src="js/exchange.js?v=20261230i"></script>
-  <script src="js/board.js?v=20261230i"></script>
-  <script src="js/import.js?v=20261230i"></script>
-  <script src="js/requests.js?v=20261230i"></script>
-  <script src="js/team.js?v=20261230i"></script>
-  <script src="js/teamwork.js?v=20261230i"></script>
-  <script src="js/teamtasks.js?v=20261230i"></script>
-  <script src="js/teamorders.js?v=20261230i"></script>
-  <script src="js/teamops.js?v=20261230i"></script>
-  <script src="js/teamreports.js?v=20261230i"></script>
-  <script src="js/goals.js?v=20261230i"></script>
-  <script src="js/shipments.js?v=20261230i"></script>
-  <script src="js/report.js?v=20261230i"></script>
-  <script src="js/debts.js?v=20261230i"></script>
-  <script src="js/wallet.js?v=20261230i"></script>
-  <script src="js/clientlinks.js?v=20261230i"></script>
-  <script src="js/crop.js?v=20261230i"></script>
-  <script src="js/profile.js?v=20261230i"></script>
-  <script src="js/game.js?v=20261230i"></script>
-  <script src="js/templates.js?v=20261230i"></script>
-  <script src="js/clientcard.js?v=20261230i"></script>
-  <script src="js/formsteps.js?v=20261230i"></script>
-  <script src="js/memory.js?v=20261230i"></script>
-  <script src="js/quote.js?v=20261230i"></script>
-  <script src="js/client.js?v=20261230i"></script>
-  <script src="js/pwa.js?v=20261230i"></script>
-  <script src="js/home.js?v=20261230i"></script>
+  <script src="js/fx.js?v=20261230j"></script>
+  <script src="js/alerts.js?v=20261230j"></script>
+  <script src="js/device.js?v=20261230j"></script>
+  <script src="js/adminedit.js?v=20261230j"></script>
+  <script src="js/live.js?v=20261230j"></script>
+  <script src="js/support.js?v=20261230j"></script>
+  <script src="js/notify.js?v=20261230j"></script>
+  <script src="js/icons.js?v=20261230j"></script>
+  <script src="js/xlsx.js?v=20261230j"></script>
+  <script src="js/analytics.js?v=20261230j"></script>
+  <script src="js/inbox.js?v=20261230j"></script>
+  <script src="js/business.js?v=20261230j"></script>
+  <script src="js/bulk.js?v=20261230j"></script>
+  <script src="js/onboarding.js?v=20261230j"></script>
+  <script src="js/tgws.js?v=20261230j"></script>
+  <script src="js/notifyq.js?v=20261230j"></script>
+  <script src="js/deadlines.js?v=20261230j"></script>
+  <script src="js/tracking.js?v=20261230j"></script>
+  <script src="js/daily.js?v=20261230j"></script>
+  <script src="js/mfa.js?v=20261230j"></script>
+  <script src="js/passkey.js?v=20261230j"></script>
+  <script src="js/captcha.js?v=20261230j"></script>
+  <script src="js/tour.js?v=20261230j"></script>
+  <script src="js/recovery.js?v=20261230j"></script>
+  <script src="js/shop.js?v=20261230j"></script>
+  <script src="js/broadcast.js?v=20261230j"></script>
+  <script src="js/tools.js?v=20261230j"></script>
+  <script src="js/expenses.js?v=20261230j"></script>
+  <script src="js/exchange.js?v=20261230j"></script>
+  <script src="js/board.js?v=20261230j"></script>
+  <script src="js/import.js?v=20261230j"></script>
+  <script src="js/requests.js?v=20261230j"></script>
+  <script src="js/team.js?v=20261230j"></script>
+  <script src="js/teamwork.js?v=20261230j"></script>
+  <script src="js/teamtasks.js?v=20261230j"></script>
+  <script src="js/teamorders.js?v=20261230j"></script>
+  <script src="js/teamops.js?v=20261230j"></script>
+  <script src="js/teamreports.js?v=20261230j"></script>
+  <script src="js/goals.js?v=20261230j"></script>
+  <script src="js/shipments.js?v=20261230j"></script>
+  <script src="js/report.js?v=20261230j"></script>
+  <script src="js/debts.js?v=20261230j"></script>
+  <script src="js/wallet.js?v=20261230j"></script>
+  <script src="js/clientlinks.js?v=20261230j"></script>
+  <script src="js/crop.js?v=20261230j"></script>
+  <script src="js/profile.js?v=20261230j"></script>
+  <script src="js/game.js?v=20261230j"></script>
+  <script src="js/templates.js?v=20261230j"></script>
+  <script src="js/clientcard.js?v=20261230j"></script>
+  <script src="js/formsteps.js?v=20261230j"></script>
+  <script src="js/memory.js?v=20261230j"></script>
+  <script src="js/quote.js?v=20261230j"></script>
+  <script src="js/client.js?v=20261230j"></script>
+  <script src="js/pwa.js?v=20261230j"></script>
+  <script src="js/home.js?v=20261230j"></script>
 </body>
 </html>
