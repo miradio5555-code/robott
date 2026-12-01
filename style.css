@@ -5989,3 +5989,29 @@ html[data-theme="dark"] .xc-file { background: rgba(255, 255, 255, .08); }
 /* «Запомнить меня» на экране входа */
 .check-line.login-remember { min-height: 44px; padding: 4px 0; margin-bottom: 4px; font-weight: 500; color: var(--text-2); }
 .check-line.login-remember input { flex: none; accent-color: var(--accent); }
+
+/* Профиль по шагам: блоки-«гармошка», открыт один за раз */
+.pf-accs { display: grid; gap: 10px; margin-top: 18px; }
+.pf-acc { border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
+.pf-acc-h { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 14px; border: 0; background: none;
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.pf-acc-h:hover { background: var(--soft); }
+.pf-acc-h:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
+.pf-acc-ico { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--soft); color: var(--primary); font-size: var(--fs-lg); }
+.pf-acc-h b { flex: 1; min-width: 0; font-weight: 700; }
+.pf-acc-h em { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: var(--fs-sm); color: var(--muted); }
+.pf-acc-chev { flex: none; font-style: normal; font-size: 22px; line-height: 1; color: var(--muted); transition: transform .15s; }
+.pf-acc.open .pf-acc-chev { transform: rotate(90deg); }
+.pf-acc-b { padding: 4px 14px 16px; border-top: 1px solid var(--line); animation: pfAccIn .18s ease-out; }
+.pf-acc-b > .pf-cap:first-child, .pf-acc-b > .pf-row:first-child { margin-top: 10px; }
+.pf-acc-b .pf-cap { margin: 18px 2px 8px; }
+.pf-acc-b .pf-card { border: 0; padding: 0; background: none; }
+.pf-acc-b > .pf-progress:first-child { margin-top: 12px; }
+.pf-acc-b > h3.pf-cap:first-child { display: none; }   /* «Ваш уровень» уже в заголовке блока */
+.pf-acc-b > h3.pf-cap:first-child + .pf-card { margin-top: 14px; }
+@keyframes pfAccIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pf-acc-b { animation: none; } .pf-acc-chev { transition: none; } }
+/* меню разделов: заголовок группы — кнопка со стрелкой */
+.section-menu .menu-group[data-group-toggle] { display: flex; align-items: center; min-height: 40px; }
+.section-menu .menu-group .mg-caret { margin-left: auto; color: var(--muted); font-size: 14px; }
+.section-menu .menu-group:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }

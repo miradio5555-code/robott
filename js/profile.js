@@ -38,7 +38,17 @@
     return ((p[0] || "U").charAt(0) + (p[1] ? p[1].charAt(0) : "")).toUpperCase();
   }
   // Личное фото (profiles.avatar_path, файл 36). Грузим отдельно: если файл 36 не запущен — просто нет фото.
-  var me = { avatar: null, loadedFor: null, canPhoto: false, edit: false, busy: false };
+  var me = { avatar: null, loadedFor: null, canPhoto: false, edit: false, busy: false, sec: null };
+
+  // Блок-«гармошка»: заголовок с итогом справа, содержимое видно, только когда блок открыт (открыт один за раз)
+  function sec(id, ico, title, value, body) {
+    var open = me.sec === id;
+    return '<section class="pf-acc' + (open ? " open" : "") + '">' +
+      '<button type="button" class="pf-acc-h" data-pf-sec="' + id + '" aria-expanded="' + open + '">' +
+        '<span class="pf-acc-ico">' + ico + "</span><b>" + esc(title) + "</b>" +
+        (value ? "<em>" + esc(value) + "</em>" : "") + '<i class="pf-acc-chev" aria-hidden="true">›</i></button>' +
+      (open ? '<div class="pf-acc-b">' + body + "</div>" : "") + "</section>";
+  }
   async function loadAvatar() {
     var db = c.db();
     if (!db || !state.me || me.loadedFor === state.me.id) return;
@@ -228,33 +238,36 @@
         '<button type="button" data-pf-tab="clients"><b>' + money(Object.keys(clients).length) + "</b><span>" + esc(t("pf_clients")) + "</span></button>" +
         "</div>";
     }
-    if (U.game) h += U.game.profileHtml();   // уровень, награды, значки
+    // Дальше — блоки по одному: заголовок с коротким итогом, нажали — раскрылся (остальные свернулись)
+    h += '<div class="pf-accs">';
+    var gm = U.game ? U.game.profileHtml() : "";   // уровень, награды, значки
+    if (gm) { var L = U.game.level(); h += sec("game", U.icon("target", 18), t("gm_level"), t("gm_lv_" + L.id) + " · " + t("gm_points", { n: L.points }), gm); }
 
     if (owner) {
       var cs = checks(), ok = cs.filter(function (x) { return x.ok; }).length;
-      h += '<h3 class="pf-cap">' + esc(t("pf_ready")) + '<em>' + esc(t("pf_ready_n", { a: ok, b: cs.length })) + "</em></h3>" +
-        '<div class="pf-card"><div class="pf-progress"><i style="width:' + Math.round(ok / cs.length * 100) + '%"></i></div><div class="pf-chips">' +
+      h += sec("ready", U.icon("select", 18), t("pf_ready"), t("pf_ready_n", { a: ok, b: cs.length }),
+        '<div class="pf-progress"><i style="width:' + Math.round(ok / cs.length * 100) + '%"></i></div><div class="pf-chips">' +
         cs.map(function (x) {
           return chip((x.ok ? U.icon("check", 14) : "<b>+</b>") + esc(t(x.label)), x.ok ? "ok" : "todo", ' data-pf-go="' + (x.go || "") + '"');
-        }).join("") + "</div></div>";
+        }).join("") + "</div>");
 
       var m = monthStats();
-      h += '<h3 class="pf-cap">' + esc(t("pf_month")) + '</h3><div class="pf-card"><div class="pf-chips">' +
+      h += sec("month", U.icon("chart", 18), t("pf_month"), m.n ? t("pf_m_new", { n: m.n }) : "",
+        '<div class="pf-chips">' +
         (m.n ? chip(esc(t("pf_m_new", { n: m.n })), "info", ' data-pf-tab="orders"') + chip(esc(t("pf_m_done", { n: m.done })), "info", ' data-pf-tab="orders"') +
           (m.top ? chip(esc(t("pf_m_top", { name: m.top })), "info", ' data-pf-tab="clients"') : "")
           : '<p class="muted">' + esc(t("pf_m_empty")) + "</p>") +
-        "</div></div>";
+        "</div>");
     }
 
     // Внешний вид
     var dark = isDark(), acc = getLook("accent"), ts = getLook("tsize"), ui = getLook("ui");
-    h += '<h3 class="pf-cap">' + esc(t("pf_look")) + "</h3>" +
-      '<div class="pf-card pf-row"><span class="pf-row-ico">' + (dark ? "☾" : "☀") + "</span>" +
+    var look = '<div class="pf-row"><span class="pf-row-ico">' + (dark ? "☾" : "☀") + "</span>" +
       '<span class="pf-row-t"><b>' + esc(t("pf_dark")) + "</b><small>" + esc(t("pf_dark_sub")) + "</small></span>" +
       '<button type="button" id="pf-dark" class="pf-switch' + (dark ? " on" : "") + '" role="switch" aria-checked="' + dark + '" aria-label="' + esc(t("pf_dark")) + '"><i></i></button></div>';
 
-    h += '<h3 class="pf-cap">' + esc(t("pf_color")) + "<em>" + esc(t("pf_col_" + acc)) + "</em></h3>" +
-      '<div class="pf-card pf-swatches">' + LOOK.accent.list.map(function (k) {
+    look += '<h4 class="pf-cap">' + esc(t("pf_color")) + "<em>" + esc(t("pf_col_" + acc)) + "</em></h4>" +
+      '<div class="pf-swatches">' + LOOK.accent.list.map(function (k) {
         // «Золотой» — награда за уровень «Профи»: до него кнопка с замком и подсказкой
         if (k === "gold" && k !== acc && !(U.game && U.game.reward("gold"))) {
           return '<button type="button" class="pf-sw pf-sw-lock" disabled style="--sw:' + SWATCH[k] + '" title="' + esc(t("gm_rw_gold")) + '" aria-label="' + esc(t("pf_col_gold") + " — " + t("gm_rw_gold")) + '"><i class="pf-lock">' + U.icon("shield", 14) + "</i></button>";
@@ -262,17 +275,19 @@
         return '<button type="button" class="pf-sw' + (k === acc ? " on" : "") + '" data-pf-accent="' + k + '" style="--sw:' + SWATCH[k] + '" aria-label="' + esc(t("pf_col_" + k)) + '" aria-pressed="' + (k === acc) + '"><i>' + U.icon("check", 16) + "</i></button>";
       }).join("") + "</div>";
 
-    h += '<h3 class="pf-cap">' + esc(t("pf_text")) + "<em>" + esc(t("pf_ts_" + ts)) + "</em></h3>" +
-      '<div class="pf-card pf-seg">' + LOOK.tsize.list.map(function (k) {
+    look += '<h4 class="pf-cap">' + esc(t("pf_text")) + "<em>" + esc(t("pf_ts_" + ts)) + "</em></h4>" +
+      '<div class="pf-seg">' + LOOK.tsize.list.map(function (k) {
         return '<button type="button" class="pf-ts pf-ts-' + k + (k === ts ? " on" : "") + '" data-pf-tsize="' + k + '" aria-pressed="' + (k === ts) + '" aria-label="' + esc(t("pf_ts_" + k)) + '">Aa</button>';
       }).join("") + "</div>";
 
-    h += '<h3 class="pf-cap">' + esc(t("pf_style")) + "<em>" + esc(t("pf_ui_" + ui)) + "</em></h3>" +
+    look += '<h4 class="pf-cap">' + esc(t("pf_style")) + "<em>" + esc(t("pf_ui_" + ui)) + "</em></h4>" +
       '<div class="pf-styles">' + LOOK.ui.list.map(function (k) {
         return '<button type="button" class="pf-st pf-st-' + k + (k === ui ? " on" : "") + '" data-pf-ui="' + k + '" aria-pressed="' + (k === ui) + '">' +
           "<span class=\"pf-st-demo\"><i></i></span><b>" + esc(t("pf_ui_" + k)) + "</b></button>";
       }).join("") + "</div>" +
       '<p class="fine-print pf-note">' + esc(t("pf_device_note")) + "</p>";
+    h += sec("look", dark ? "☾" : "☀", t("pf_look"), t("pf_col_" + acc) + " · " + t("pf_ts_" + ts), look);
+    h += "</div>";
 
     if (owner) h += '<button type="button" id="pf-settings" class="btn btn-block">' + U.icon("shield", 18) + " " + esc(t("pf_settings")) + "</button>";
 
@@ -284,6 +299,14 @@
     var box = $("#profile-body");
     box.addEventListener("click", function (e) {
       var b;
+      if ((b = e.target.closest("[data-pf-sec]"))) {
+        var id = b.getAttribute("data-pf-sec");
+        me.sec = me.sec === id ? null : id;
+        render();
+        var hd = $('[data-pf-sec="' + id + '"]');
+        if (hd) { hd.focus({ preventScroll: true }); if (me.sec && hd.scrollIntoView) hd.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+        return;
+      }
       if ((b = e.target.closest("#pf-dark"))) { c.applyTheme(isDark() ? "light" : "dark"); render(); return; }
       if ((b = e.target.closest("[data-pf-accent]"))) { setLook("accent", b.getAttribute("data-pf-accent")); render(); return; }
       if ((b = e.target.closest("[data-pf-tsize]"))) { setLook("tsize", b.getAttribute("data-pf-tsize")); render(); return; }
