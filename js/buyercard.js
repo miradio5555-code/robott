@@ -214,6 +214,12 @@
       "</section>";
 
     $("#bc-body").innerHTML = html;
+    // тариф кабинета (файл 87): включить Pro/VIP до даты
+    if (U.plans && w.id) U.plans.adminHtml(w.id).then(function (ph) {
+      if (!ph || bc.card !== d) return;
+      var note = $("#bc-body .bc-note");
+      if (note) note.insertAdjacentHTML("beforebegin", ph); else $("#bc-body").insertAdjacentHTML("beforeend", ph);
+    });
     // устройства владельца (файл 47): js/device.js рисует сам; нет устройств — короткая подпись
     var box = $("#bc-devices");
     if (U.device && ow.id) {
@@ -264,6 +270,7 @@
   }
 
   function bind() {
+    if (U.plans) U.plans.adminBind($("#bc-body"), function () { if (bc.card && bc.card.ws) open(bc.card.ws.id); });
     $("#bc-body").addEventListener("click", function (e) {
       var tg = e.target.closest("[data-bc-tag]");
       if (tg) {

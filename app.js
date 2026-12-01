@@ -212,6 +212,7 @@
   function handleError(err) {
     console.error(err);
     var msg = String((err && err.message) || "");
+    if (ULA.plans && ULA.plans.fromError(err)) return;   // лимит тарифа (файл 87): окно «Тарифы», не «ошибка»
     if (ULA.support) ULA.support.rememberError(msg || (err && err.code) || "error");
     if (err && err.code === "23505") toast(t("dup_number"), "error");
     else if (err && (err.status === 401 || err.code === "42501" || /JWT|not authenticated/i.test(msg))) toast(t("error_session"), "error");
@@ -393,7 +394,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261230l"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231a"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1040,6 +1041,7 @@
     if (ULA.fx && ULA.fx.load) ULA.fx.load(false).catch(function () { /* курс на сегодня — для новых заказов */ });
     await Promise.all([loadOrders(), loadSuppliers(), loadCountry(ws)]);
     ULA.board.load();           // новости и курс ULA на главной
+    if (ULA.plans) ULA.plans.load(ws);   // тариф и счётчик заказов месяца (файл 87)
     ULA.exchange.loadCount();   // значок новых заявок на обмен в меню
     if (ULA.daily) { await Promise.all([ULA.daily.loadPrefs(), ULA.daily.loadModules()]); ULA.daily.resetToday(); }   // файл 55: режим из профиля, модули кабинета
     decideSimple();
@@ -2286,6 +2288,7 @@
   //  ВКЛАДКА «КЛИЕНТЫ»
   // =====================================================
   function switchTab(name) {
+    if (ULA.plans && ULA.plans.locked(name)) { ULA.plans.offer("pro_" + name); return; }   // раздел только на Pro (файл 87)
     var isAdmin = state.me && state.me.role === "admin";
     if (state.limited && name !== "profile") name = "team";   // файл 69: сотрудник только со своими заказами
     state.tab = name === "home" || name === "inbox" || name === "clients" || name === "shop" || name === "expenses" || name === "shipments" || name === "debts" || name === "report" || name === "analytics" || name === "suppliers" || name === "quote" || name === "exchange" || name === "profile" || (name === "goals" && !!ULA.goals) || (name === "team" && ULA.teamwork && ULA.teamwork.isOn()) || ((name === "buyers" || name === "support" || name === "business") && isAdmin) ? name : "orders";
@@ -3809,6 +3812,7 @@
   }
 
   function openOrderForm(o) {
+    if (!o && ULA.plans && !ULA.plans.canCreate()) { ULA.plans.offer("limit"); return; }   // файл 87
     releasePending();
     form.editing = o || null;
     form.existing = o ? sortedPhotos(o) : [];
@@ -4313,6 +4317,7 @@
       }
       var wasNew = !form.editing;
       await loadOrders();
+      if (wasNew && ULA.plans) ULA.plans.load(state.ws);   // счётчик заказов месяца (файл 87)
       if (statusChanged) tgNotify([orderId]);   // клиенту в Telegram — новый статус
       // новый заказ: следующий шаг — отправить клиенту ссылку (на ней он подключит Telegram и дальше всё узнаёт сам)
       if (wasNew && !failed && !state.readOnly) {

@@ -98,7 +98,7 @@
     if(action==='disconnect'&&!window.confirm(l('pairConfirm')))return;
     busy=true;['wa-connect','wa-pair-refresh','wa-disconnect'].forEach(function(id){$('#'+id).disabled=true;});
     try{await rpc('wa_request_connection',{p_workspace:ws,p_action:action});await load();}
-    catch(e){c.toast(l('pairError'),'error');}
+    catch(e){if(U.plans&&U.plans.fromError(e))return;c.toast(l('pairError'),'error');}
     finally{busy=false;['wa-connect','wa-pair-refresh','wa-disconnect'].forEach(function(id){$('#'+id).disabled=false;});}
   }
   async function requestPhone(e){
@@ -107,7 +107,7 @@
     if(!/^[1-9][0-9]{8,14}$/.test(phone)){c.toast(l('pairInvalidPhone'),'error');return;}
     var w=ws,g=generation;busy=true;$('#wa-phone-submit').disabled=true;
     try{await rpc('wa_request_phone',{p_workspace:w,p_phone:phone});if(w!==ws||g!==generation)return;$('#wa-phone-number').value='';await load();}
-    catch(err){if(w===ws)c.toast(l(String(err.message||err).indexOf('rate_limit')>=0?'pairRateLimit':'pairError'),'error');}
+    catch(err){if(U.plans&&U.plans.fromError(err))return;if(w===ws)c.toast(l(String(err.message||err).indexOf('rate_limit')>=0?'pairRateLimit':'pairError'),'error');}
     finally{busy=false;if(w===ws)renderPairing();}
   }
   async function load(){

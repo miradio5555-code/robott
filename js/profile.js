@@ -237,6 +237,7 @@
         '<button type="button" data-pf-tab="orders"><b>' + money(active) + "</b><span>" + esc(t("pf_active")) + "</span></button>" +
         '<button type="button" data-pf-tab="clients"><b>' + money(Object.keys(clients).length) + "</b><span>" + esc(t("pf_clients")) + "</span></button>" +
         "</div>";
+      if (ULA.plans) h += ULA.plans.profileHtml();   // «Мой тариф» (файл 87)
     }
     // Дальше — блоки по одному: заголовок с коротким итогом, нажали — раскрылся (остальные свернулись)
     h += '<div class="pf-accs">';

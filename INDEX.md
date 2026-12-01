@@ -19,7 +19,7 @@
 | `sw.js` | Service worker: кэш по версии, push (`addEventListener("push"`), клик по уведомлению. | `notificationclick` |
 | `supabase.js` | Обёртка над библиотекой Supabase. | |
 | `supabase_schema.sql` | Схема базы, номер 0. | |
-| `migration_NN_*.sql` | Изменения базы по порядку, сейчас 01–85. Номер следующего файла записан в `DATABASE.md`. | |
+| `migration_NN_*.sql` | Изменения базы по порядку, сейчас 01–87. Номер следующего файла записан в `DATABASE.md`. | |
 | `privacy.html`, `terms.html` | Юридические страницы. Версия в них меняется вместе с сайтом. | |
 | `wrangler.jsonc`, `worker/index.js`, `_headers` | Cloudflare: выкладывается только `dist`, воркер собирает новости для «Карты фабрик», `_headers` задаёт срок кэша и `frame-ancestors`. | |
 | `manifest.webmanifest` | Настройки PWA. | |
@@ -43,6 +43,7 @@
 | `inbox.js` | «Сообщения» WhatsApp: диалоги, расчёт клиенту. Тексты лежат внутри файла (`labels`), а не в `i18n`. |
 | `bulk.js`, `templates.js`, `import.js`, `xlsx.js`, `formsteps.js`, `memory.js` | Массовая смена статуса, шаблоны заказа, импорт из Excel/CSV, выгрузка в Excel, формы шагами, подсказки полей из прежнего ввода (`ula_mem`). |
 | `team.js`, `teamwork.js`, `teamtasks.js`, `teamorders.js`, `teamops.js`, `teamreports.js` | Раздел «Команда» (файлы 67–71). |
+| `plans.js` | Тарифы free / Pro / VIP (файл 87): окно «Тарифы», плашка «осталось N заказов», замки на «Сообщениях», «Отчёте», «Аналитике», «Витрине», блок «Тариф» в карточке байера. Стенд: `?scn=planwarn`, `planfull`, `planpro`. |
 | `goals.js` | «Мои цели» (файлы 72, 79): цели, доски как в Trello (метки, срок «с — по», свой порядок карточек), фокус дня. |
 | `profile.js`, `onboarding.js`, `tour.js`, `game.js` | Профиль, подсказки новичку, тур по кабинету, игра. |
 | `support.js` | Живой чат «байер ↔ админ» (`.sp-`), уведомления в Telegram. |
