@@ -3315,3 +3315,7 @@ I18N.zh.td_g_no_weight = "已到中国仓库，未填重量";
 I18N.zh.td_g_no_tracking = "运输中，没有运单号";
 I18N.zh.td_g_stuck = "超过 2 周没有进展的订单";
 I18N.zh.link_new = "订单已创建。把链接发给客户：客户能看到状态并开通 Telegram 通知，之后这个订单和以后订单的进展会自动发给他。";
+I18N.zh.tgw_digest = "每天 9:00 早间汇总";
+I18N.zh.tgw_digest_hint = "每天早上机器人告诉您今天要做的事：新询价、逾期付款、交货期限、停滞订单和客户欠款。没有待办事项时不发送。";
+I18N.zh.tgw_digest_on = "早间汇总已开启";
+I18N.zh.tgw_digest_off = "早间汇总已关闭";

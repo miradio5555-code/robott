@@ -3,7 +3,7 @@
 //
 // Работает БЕЗ открытого сайта: его запускает расписание (supabase/notify_schedule.sql), раз в минуту.
 // Берёт из очереди (public.order_notify_queue) готовые задачи, отправляет сообщение клиенту в Telegram и записывает
-// результат. Затем так же — очередь клиентов обмена (public.fx_notify_queue, файл 82, ../_shared/fx_notify.js). Повторы, задержки, защита от параллельной обработки и проверка получателя — в базе (notify_claim,
+// результат. Затем утренняя сводка байерам (файл 84, ../_shared/digest.js). Затем так же — очередь клиентов обмена (public.fx_notify_queue, файл 82, ../_shared/fx_notify.js). Повторы, задержки, защита от параллельной обработки и проверка получателя — в базе (notify_claim,
 // notify_begin_send, notify_finish); тексты и разбор ответов Telegram — в ../_shared/order_notify.js.
 //
 // Доступ: только по секрету расписания в заголовке x-worker-secret (секрет NOTIFY_WORKER_SECRET). Сайт и вошедшие
@@ -15,6 +15,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { processBatch, safeError } from "../_shared/order_notify.js";
 import { processFx } from "../_shared/fx_notify.js";
+import { processDigest } from "../_shared/digest.js";
 
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
@@ -54,8 +55,10 @@ Deno.serve(async (req) => {
     const stats = await processBatch({ rpc, send, worker: "edge-" + crypto.randomUUID(), limit: 20 });
     // клиенты обмена (файл 82): своя очередь; без файла 82 или при её сбое заказы всё равно уходят
     const fx = await processFx({ rpc, send, limit: 20 }).catch(() => null);
+    // утренняя сводка байеру (файл 84); без файла 84 или при её сбое остальное всё равно уходит
+    const digest = await processDigest({ rpc, send, limit: 20 }).catch(() => null);
     await rpc("job_beat", { p_job: "order_notify_worker", p_ok: true, p_detail: null }).catch(() => {});   // «пульс» для администратора
-    return json({ ok: true, ...stats, fx });
+    return json({ ok: true, ...stats, fx, digest });
   } catch (e) {
     await rpc("job_beat", { p_job: "order_notify_worker", p_ok: false, p_detail: "worker_error" }).catch(() => {});
     return json({ ok: false, error: safeError((e as Error).message) }, 500);
