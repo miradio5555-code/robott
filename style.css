@@ -1174,7 +1174,7 @@ body.readonly [data-write] { display: none !important; }
 
 /* Строка байера на компьютере: имя | телефон | счётчики | статус | кнопки */
 @media (min-width: 860px) {
-  .buyer-row { grid-template-columns: minmax(180px, 1.3fr) minmax(140px, 1fr) minmax(180px, 1.4fr) auto auto; align-items: center; }
+  .buyer-row { grid-template-columns: minmax(150px, 1.3fr) minmax(120px, 1fr) minmax(140px, 1.4fr) auto auto; align-items: center; }
 }
 
 /* Подзаголовки внутри «Цена и оплата»: Товар / Доставка / Оплата клиента */
@@ -6063,3 +6063,54 @@ html[data-theme="dark"] .xc-file { background: rgba(255, 255, 255, .08); }
 #order-form.form-quick .stage-hint { display: none !important; }
 #order-form.form-quick .q-wrap { grid-template-columns: 1fr; }
 #order-form.form-quick .q-step { padding-top: 4px; padding-bottom: 4px; }
+
+/* ===== Карточка байера (js/buyercard.js, файл 86) ===== */
+.bh-green   { --st: var(--success-text); --st-bg: var(--success-tint); }
+.bh-yellow  { --st: var(--warning-text); --st-bg: var(--warning-tint); }
+.bh-red     { --st: var(--error-text);   --st-bg: var(--error-tint); }
+.bh-new     { --st: #1D4FBF; --st-bg: #E7EEFC; }
+.bh-blocked { --st: var(--muted); --st-bg: var(--soft); }
+html[data-theme="dark"] .bh-new { --st: #8DB0FF; --st-bg: rgba(77, 124, 255, 0.18); }
+.bc-row-health { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; font-size: var(--fs-sm); }
+.bc-row-health .pill { padding: 2px 9px; font-size: var(--fs-xs); }
+.bc-tag { display: inline-block; padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--soft); color: var(--ink); font: inherit; font-size: var(--fs-xs); font-weight: 600; }
+button.bc-tag { cursor: pointer; }
+button.bc-tag:hover { border-color: var(--ink); }
+#modal-buyer .modal-sheet { max-width: 720px; }
+.bc-body { display: grid; gap: 16px; }
+.bc-head { display: flex; align-items: center; gap: 12px; }
+.bc-ava { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--soft); font-size: var(--fs-xl); font-weight: 700; }
+.bc-who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.bc-who b { font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.bc-who span { font-size: var(--fs-sm); }
+.bc-why { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--st-bg); color: var(--st); font-weight: 600; font-size: var(--fs-md); }
+.bc-contacts { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--fs-md); }
+.bc-contacts a { overflow-wrap: anywhere; }
+.bc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bc-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bc-tile { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); min-width: 0; }
+.bc-tile span { font-size: var(--fs-xs); color: var(--muted); }
+.bc-tile b { font-size: var(--fs-2xl); font-variant-numeric: tabular-nums; }
+.bc-tile small { font-size: var(--fs-xs); color: var(--muted); }
+.bc-sec h3 { margin: 0 0 8px; font-size: var(--fs-base); }
+.bc-h4 { margin: 10px 0 6px; font-size: var(--fs-md); }
+.bc-months { display: grid; grid-template-columns: repeat(6, 1fr); align-items: end; gap: 6px; height: 120px; }
+.bc-month { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
+.bc-month span { width: 100%; max-width: 36px; border-radius: 4px 4px 0 0; background: var(--accent); }
+.bc-month i { font-style: normal; font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.bc-month small { font-size: var(--fs-xs); color: var(--muted); }
+.bc-problems { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); }
+.bc-problems li.bad b { color: var(--error-text); }
+.bc-err code { font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.bc-note textarea { width: 100%; margin-bottom: 10px; }
+.bc-tag-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 12px; }
+@media (max-width: 520px) { .bc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Новости: «Важное», для кого, кто прочитал (js/board.js, файл 86) */
+.bd-important { border-color: var(--error-text); background: var(--error-tint); }
+.bd-meta { margin: 0 0 6px; font-size: var(--fs-sm); color: var(--muted); }
+.bd-meta .link-btn { padding: 0; color: var(--accent-text); font-weight: 600; text-decoration: underline; }
+.bd-readers { display: grid; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; font-size: var(--fs-sm); }
+.bd-readers li { display: flex; justify-content: space-between; gap: 10px; }
+.bd-readers li.no span:first-child { font-weight: 600; }
+.bd-aud { margin: 0 0 6px; }

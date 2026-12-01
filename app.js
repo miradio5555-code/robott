@@ -393,7 +393,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261230k"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261230l"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1231,6 +1231,7 @@
     ULA.expenses.bind();
     ULA.exchange.bind();
     ULA.board.bind();
+    if (ULA.buyercard) ULA.buyercard.bind();
     ULA.importer.bind();
     $("#vol-menu").addEventListener("click", closeSectionMenu);
     $("#import-menu").addEventListener("click", closeSectionMenu);
@@ -1336,10 +1337,18 @@
       state.buyersCountry = k === "*" ? null : k;
       renderBuyers();
     });
+    $("#buyers-filter").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-bcf]");
+      if (!b || !ULA.buyercard) return;
+      ULA.buyercard.setFilter(b.getAttribute("data-bcf"));
+      renderBuyers();
+    });
     $("#buyers").addEventListener("click", function (e) {
       var o = e.target.closest("[data-ws-open]");
       var bl = e.target.closest("[data-ws-block]");
-      if (o) openWorkspaceById(o.getAttribute("data-ws-open"));
+      var card = e.target.closest("[data-bc-open]");
+      if (card) ULA.buyercard.open(card.getAttribute("data-bc-open"));
+      else if (o) openWorkspaceById(o.getAttribute("data-ws-open"));
       else if (bl) toggleBuyer(bl.getAttribute("data-ws-block"));
     });
 
@@ -3084,6 +3093,8 @@
         .order("created_at", { ascending: false });
       if (inv.error) throw inv.error;
       state.invites = inv.data || [];
+      // оценка «здоровья», метки и когда заходили (файл 86, js/buyercard.js); без файла 86 — как раньше
+      if (ULA.buyercard) await ULA.buyercard.loadOverview();
     } catch (err) {
       handleError(err);
     }
@@ -3124,6 +3135,13 @@
           (k ? countryFlag(k) + " " + esc(countryName(k)) : esc(t("country_none"))) + ' <b>' + byC[k] + "</b></button>";
       })).join("") : "";
     var shown = state.buyersCountry == null ? state.buyers : state.buyers.filter(function (w) { return (w.country || "") === state.buyersCountry; });
+    var bcard = ULA.buyercard;
+    if (bcard) {
+      var fh = bcard.filtersHtml(shown);
+      $("#buyers-filter").classList.toggle("hidden", !fh);
+      $("#buyers-filter").innerHTML = fh;
+      shown = bcard.sortList(bcard.filterList(shown));
+    }
 
     $("#buyers").innerHTML = shown.map(function (w) {
       var mine = state.myWs && state.myWs.id === w.id;
@@ -3132,6 +3150,7 @@
         "<div>" +
           '<div class="client-row-name">' + (w.country ? '<span class="b-flag" title="' + esc(countryName(w.country)) + '">' + countryFlag(w.country) + "</span> " : "") + esc(w.name) + "</div>" +
           '<div class="client-row-date">' + [w.owner_name, w.owner_email].filter(Boolean).map(esc).join(" · ") + "</div>" +
+          (bcard ? bcard.rowHtml(w) : "") +
         "</div>" +
         '<div class="client-row-contacts">' + (w.owner_phone ? phoneLink(w.owner_phone) : '<span class="muted">—</span>') + "</div>" +
         '<div class="client-row-place">' + esc(t("b_counts", { o: w.orders_count, c: w.clients_count })) +
@@ -3142,6 +3161,7 @@
         "</div>" +
         '<div class="buyer-actions">' +
           '<button type="button" class="btn btn-primary" data-ws-open="' + esc(w.id) + '">' + esc(t("b_open")) + "</button>" +
+          (bcard ? bcard.buttonHtml(w) : "") +
           (canBlock ? '<button type="button" class="btn ' + (w.owner_active ? "btn-danger" : "") + '" data-ws-block="' + esc(w.id) + '">' +
             esc(t(w.owner_active ? "b_block" : "b_unblock")) + "</button>" : "") +
         "</div>" +
@@ -4319,6 +4339,7 @@
   }
 
   // ---------- Помощники для частей сайта в отдельных файлах ----------
+  ULA.buyersRender = function () { renderBuyers(); };   // js/buyercard.js: перерисовать после сохранения меток
   ULA.core = {
     $: $, $$: $$, esc: esc, toast: toast, handleError: handleError,
     money: money, numStr: numStr, parseNum: parseNum, locale: locale,

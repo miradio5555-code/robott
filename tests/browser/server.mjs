@@ -2,7 +2,7 @@
 // СТЕНД ДЛЯ ПРОВЕРКИ САЙТА В БРАУЗЕРЕ (ничего не отправляет наружу, настоящая база не нужна).
 //   node tests/browser/server.mjs [порт]      → http://127.0.0.1:8765/index.html?scn=veteran
 // Настоящий index.html, app.js и стили, но вместо Supabase — поддельный клиент (tests/browser/fake_supabase.js),
-// который обращается к этому серверу. Данные — в памяти, по сценариям: empty, new1, veteran, staff, team, teamstaff, fxoff, fxoff0, clients, no55, no54, nqfail.
+// который обращается к этому серверу. Данные — в памяти, по сценариям: empty, new1, veteran, staff, team, teamstaff, fxoff, fxoff0, clients, no55, no54, nqfail, admin (раздел «Байеры», карточка байера, новости — файл 86).
 // Правила сервера повторяют файлы 56–59 в нужных местах (клиент заказа, пояс, модули, профиль), но это МОДЕЛЬ, а не база:
 // настоящие правила проверяет tests/run_db_tests.sh.
 // =====================================================
@@ -111,6 +111,25 @@ function build(scn) {
     const a = mkClient("Айбек", null), b = mkClient("Айбек", null), c = mkClient("Нурлан", "+996700111222");
     mkOrder({ client_name: "Айбек", client_id: a.id, product_ru: "Старый заказ А" });
     mkOrder({ client_name: "Айбек", client_id: b.id, product_ru: "Старый заказ Б" });
+  }
+  // Сценарий admin — администратор платформы: раздел «Байеры», карточка байера и адресные новости (файл 86)
+  if (scn === "admin") {
+    db.profiles[0].role = "admin"; db.profiles[0].full_name = "Админ";
+    const B = (id, name, owner, email, phone, country, health, reasons, seen, tags, extra = {}) => ({ id, name, owner_id: owner, owner_email: email, owner_name: owner === "u-b1" ? "Азамат" : owner === "u-b2" ? "Бермет" : "Канат",
+      owner_phone: phone, owner_active: health !== "blocked", owner_role: "buyer", orders_count: extra.orders || 0, clients_count: extra.clients || 0, created_at: days(-(extra.age || 100)), country,
+      _o: { health, reasons, last_seen: seen, tags } });
+    db.adminWs = [
+      B("ws-b1", "Азамат Карго", "u-b1", "azamat@test", "+996555123456", "KG", "red", [{ k: "away", n: 16 }, { k: "drop", n: 67 }], days(-16), ["VIP"], { orders: 214, clients: 58, age: 300 }),
+      B("ws-b2", "Бермет Опт", "u-b2", "bermet@test", "+996700222333", "KG", "new", [{ k: "new", n: 1 }], days(0), [], { orders: 1, clients: 1, age: 3 }),
+      B("ws-b3", "Канат Логистик", "u-b3", "kanat@test", "+77011234567", "KZ", "green", [], days(-1), ["Опт"], { orders: 96, clients: 31, age: 150 }),
+    ];
+    db.adminNotes = { "u-b1": { note: "Надёжный, просил скидку на доставку", tags: ["VIP"], updated_at: days(-2) }, "u-b3": { note: "", tags: ["Опт"], updated_at: days(-10) } };
+    db.invites = [];
+    db.platform_news = [
+      { id: 1, body: "С понедельника новый курс доставки авиа: 9 $/кг.", created_at: days(-1), audience_tag: null, important: true },
+      { id: 2, body: "Для VIP: скидка 5% на обмен до конца месяца.", created_at: days(-3), audience_tag: "VIP", important: false },
+    ];
+    db.newsReads = { 1: ["u-b3"], 2: [] };
   }
   return db;
 }
@@ -426,7 +445,42 @@ function rpc(db, name, a) {
     const t = a.p_task ? db.my_tasks.find((x) => x.id === a.p_task) : null; if (t) t.focus_min = (t.focus_min || 0) + m;
     return ok({ day_minutes: d.minutes, task_minutes: t ? t.focus_min : null });
   }
-  if (name === "is_admin") return ok(db.scn === "fmadmin");
+  if (name === "is_admin") return ok(db.scn === "fmadmin" || db.scn === "admin");
+  if (db.adminWs) {   // сценарий admin (файл 86)
+    const tagsOf = (u) => (db.adminNotes[u] || { tags: [] }).tags;
+    const aud = (tag) => db.adminWs.filter((w) => w.owner_active && (!tag || tagsOf(w.owner_id).includes(tag)));
+    if (name === "admin_list_workspaces") return ok(db.adminWs.map(({ _o, ...w }) => w));
+    if (name === "admin_buyers_overview") return ok(db.adminWs.map((w) => ({ ws_id: w.id, health: w._o.health, reasons: w._o.reasons, last_seen: w._o.last_seen, tags: tagsOf(w.owner_id) })));
+    if (name === "admin_buyer_tags") return ok([...new Set(Object.values(db.adminNotes).flatMap((n) => n.tags))].sort());
+    if (name === "admin_buyer_card") {
+      const w = db.adminWs.find((x) => x.id === a.p_ws); if (!w) return err("not_found", "P0002");
+      const red = w._o.health === "red";
+      return ok({ ws: { id: w.id, name: w.name, country: w.country, created_at: w.created_at },
+        owner: { id: w.owner_id, name: w.owner_name, email: w.owner_email, phone: w.owner_phone, avatar_path: null, active: w.owner_active, role: "buyer", registered: w.created_at, seen: w._o.last_seen },
+        health: { health: w._o.health, reasons: w._o.reasons, last_seen: red ? days(-3) : w._o.last_seen, days_away: 16, orders_total: w.orders_count, orders_30: red ? 4 : 18, orders_prev_30: red ? 12 : 15, overdue: red ? 6 : 0, errors_30: 0 },
+        orders: { total: w.orders_count, last_at: days(red ? -9 : -1), active: red ? 23 : 11, awaiting_payment: red ? 7 : 2, delivered: 150, cancelled: 4, no_price: red ? 3 : 0, by_status: {} },
+        months: [5, 4, 3, 2, 1, 0].map((k) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k); return { m: d.toISOString().slice(0, 7), n: red ? [22, 25, 19, 14, 9, 4][5 - k] : [12, 14, 15, 13, 15, 18][5 - k] }; }),
+        tasks: red ? { payment_overdue: 4, delivery_overdue: 2, delivery_soon: 3 } : {},
+        clients: w.clients_count, team: red ? 2 : 0, fx_30: red ? 5 : 0,
+        support: { last_at: days(-5), last_from_admin: false, unread: red ? 2 : 0 },
+        errors: red ? [{ message: "TypeError: Cannot read properties of null (reading 'value')", hits: 3, last_seen: days(-4) }] : [],
+        note: db.adminNotes[w.owner_id] || { note: "", tags: [], updated_at: null } });
+    }
+    if (name === "admin_buyer_note_save") {
+      const n = { note: String(a.p_note || "").slice(0, 2000), tags: (a.p_tags || []).slice(0, 8), updated_at: iso(NOW()) };
+      db.adminNotes[a.p_user] = n; db.writes.push("buyer_note:" + a.p_user + ":" + n.tags.join("|")); return ok(n);
+    }
+    if (name === "admin_post_news") {
+      const id = db.platform_news.reduce((m, n) => Math.max(m, n.id), 0) + 1;
+      db.platform_news.unshift({ id, body: a.p_body, created_at: iso(NOW()), audience_tag: a.p_tag || null, important: !!a.p_important }); db.newsReads[id] = [];
+      db.writes.push("news:" + (a.p_tag || "*") + ":" + !!a.p_important); return ok(id);
+    }
+    if (name === "admin_news_stats") return ok(db.platform_news.map((n) => ({ news_id: n.id, audience: aud(n.audience_tag).length, reads: aud(n.audience_tag).filter((w) => (db.newsReads[n.id] || []).includes(w.owner_id)).length })));
+    if (name === "admin_news_readers") {
+      const n = db.platform_news.find((x) => x.id === a.p_id); if (!n) return err("not_found", "P0002");
+      return ok(aud(n.audience_tag).map((w) => ({ ws_id: w.id, ws_name: w.name, owner_name: w.owner_name, read_at: (db.newsReads[n.id] || []).includes(w.owner_id) ? days(-1) : null })));
+    }
+  }
   if (name === "my_tasks_order") {   // файл 79: свой порядок карточек в списке
     const ids = a.p_ids || []; if (ids.length > 500) return err("too_many_ids", "54000");
     let n = 0; ids.forEach((id, i) => { const t = db.my_tasks.find((x) => x.id === id); if (t && t.pos !== i + 1) { t.pos = i + 1; n++; } });

@@ -6,7 +6,8 @@
 //   "notify"         — байер только что написал в поддержку → прислать админу сообщение в Telegram.
 //   "connect"        — (только админ) найти чат, где админ нажал Start у бота, и запомнить его.
 //   "status"         — (только админ) подключено ли, как зовут бота.
-//   "news_broadcast" — (только админ) новость платформы → всем байерам, у которых подключён Telegram кабинета.
+//   "news_broadcast" — (только админ) новость платформы → всем байерам, у которых подключён Telegram кабинета;
+//                      новость с меткой (файл 86) — только байерам с этой меткой.
 //                      Каждая новость рассылается один раз (отметка tg_sent_at).
 //   Для байера (заявки клиентов):
 //   "bot"            — (вошедший пользователь) как зовут бота, чтобы собрать ссылку «Start».
@@ -533,11 +534,23 @@ Deno.serve(async (req) => {
       if (!Number.isSafeInteger(id) || id <= 0) return json({ error: "bad_id" }, 400);
       // отметить заранее: даже при двойном нажатии новость уйдёт один раз
       const { data: news } = await db.from("platform_news").update({ tg_sent_at: new Date().toISOString() })
-        .eq("id", id).is("tg_sent_at", null).select("body").maybeSingle();
+        .eq("id", id).is("tg_sent_at", null).select("*").maybeSingle();
       if (!news) return json({ ok: true, sent: 0, reason: "already_sent" });
-      const { data: chats } = await db.from("ws_telegram").select("chat_id").not("chat_id", "is", null);
+      // новость с меткой (файл 86) — только кабинетам байеров с этой меткой
+      let chatQuery = db.from("ws_telegram").select("chat_id").not("chat_id", "is", null);
+      const tag = typeof (news as any).audience_tag === "string" ? (news as any).audience_tag : "";
+      if (tag) {
+        const { data: tagged } = await db.from("admin_buyer_notes").select("user_id").contains("tags", [tag]);
+        const owners = (tagged ?? []).map((r: any) => String(r.user_id));
+        if (!owners.length) return json({ ok: true, sent: 0, total: 0 });
+        const { data: wss } = await db.from("workspaces").select("id").in("owner_id", owners);
+        const wsIds = (wss ?? []).map((r: any) => String(r.id));
+        if (!wsIds.length) return json({ ok: true, sent: 0, total: 0 });
+        chatQuery = chatQuery.in("workspace_id", wsIds);
+      }
+      const { data: chats } = await chatQuery;
       const ids = [...new Set((chats ?? []).map((r: any) => String(r.chat_id)))];
-      const text = ("📢 Новости ULA Factory\n\n" + String(news.body)).slice(0, 3900) + "\n\n" + SITE_URL;
+      const text = (((news as any).important ? "❗ Важно — ULA Factory" : "📢 Новости ULA Factory") + "\n\n" + String(news.body)).slice(0, 3900) + "\n\n" + SITE_URL;
       let sent = 0;
       for (const chat of ids) {
         const r = await tg("sendMessage", { chat_id: chat, text, disable_web_page_preview: true });
