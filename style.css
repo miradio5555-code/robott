@@ -6015,3 +6015,23 @@ html[data-theme="dark"] .xc-file { background: rgba(255, 255, 255, .08); }
 .section-menu .menu-group[data-group-toggle] { display: flex; align-items: center; min-height: 40px; }
 .section-menu .menu-group .mg-caret { margin-left: auto; color: var(--muted); font-size: 14px; }
 .section-menu .menu-group:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
+
+/* Долги по шагам: заказы клиента свёрнуты, раскрываются кнопкой */
+.debt-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: var(--r-md, 10px); background: var(--soft); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.debt-toggle:hover { background: var(--paper); }
+.debt-toggle i { font-style: normal; font-size: 20px; line-height: 1; color: var(--muted); transition: transform .15s; }
+.debt-toggle[aria-expanded="true"] i { transform: rotate(90deg); }
+.debt-toggle:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* Настройки по шагам: блоки свёрнуты в заголовки, открыт один */
+.settings-body.s-acc .s-section { padding: 0; margin: 0; border-bottom: 1px solid var(--line); }
+.settings-body.s-acc .s-section:not(.open) > :not(h3) { display: none !important; }
+.settings-body.s-acc .s-section.open { padding-bottom: 18px; }
+.settings-body.s-acc .s-section > h3[data-s-toggle] { display: flex; align-items: center; gap: 10px; min-height: 54px; margin: 0; padding: 8px 2px; cursor: pointer; }
+.settings-body.s-acc .s-section > h3[data-s-toggle]::after { content: "›"; margin-left: auto; font-size: 22px; line-height: 1; color: var(--muted); transition: transform .15s; }
+.settings-body.s-acc .s-section.open > h3[data-s-toggle]::after { transform: rotate(90deg); }
+.settings-body.s-acc .s-section > h3[data-s-toggle]:hover { color: var(--primary); }
+.settings-body.s-acc .s-section > h3[data-s-toggle]:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .settings-body.s-acc .s-section > h3[data-s-toggle]::after { transition: none; } }
+.settings-body.s-acc #s-passkey > h3.ios-head { margin: 0; font-size: 15px; font-weight: 700; text-transform: none; letter-spacing: normal; color: inherit; }

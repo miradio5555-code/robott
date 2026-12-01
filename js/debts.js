@@ -19,7 +19,7 @@
   var OVERDUE_DAYS = 7;       // столько дней без оплаты — «просрочено»
   var FIRM_DAYS = 14;         // дольше — в напоминание добавляем строгую фразу
   var REMIND_KEY = "cc_debt_reminded";   // когда последний раз напоминали (в этом браузере)
-  var ui = { filter: "all" };
+  var ui = { filter: "all", limit: 20, open: null };   // limit — сколько клиентов видно; open — у кого раскрыт список заказов
 
   // ---------- Когда напоминали (запоминаем в браузере, по кабинетам) ----------
   function reminded() {
@@ -139,7 +139,10 @@
       return;
     }
     $("#debts-empty").classList.add("hidden");
-    $("#debts").innerHTML = shown.map(cardHtml).join("");
+    // по шагам: сначала 20 клиентов (самые срочные сверху), дальше — кнопкой «Показать ещё»
+    var part = shown.slice(0, ui.limit);
+    $("#debts").innerHTML = part.map(cardHtml).join("") +
+      (shown.length > part.length ? '<button type="button" class="btn btn-block more" data-debts-more>' + esc(t("td_more", { n: shown.length - part.length })) + "</button>" : "");
   }
 
   function cardHtml(g) {
@@ -153,7 +156,7 @@
     }).join("");
     return '<article class="debt-card' + (g.overdue ? " overdue" : "") + '" data-key="' + esc(g.key) + '">' +
       '<div class="debt-head"><div><h3>' + esc(g.name) + "</h3>" +
-        '<div class="debt-meta muted">' + (g.phone ? esc(fmtPhone(g.phone)) + " · " : "") + esc(t("d_orders", { n: g.orders.length })) + "</div></div>" +
+        (g.phone ? '<div class="debt-meta muted">' + esc(fmtPhone(g.phone)) + "</div>" : "") + "</div>" +
         '<div class="debt-sum">' + totalsText(g.totals) + "</div></div>" +
       (U.wallet ? U.wallet.chip(g.clientId, g.name) : "") +
       '<div class="debt-flags">' +
@@ -161,7 +164,10 @@
         (g.atClient ? '<span class="debt-flag late">' + esc(t("d_at_client")) + "</span>" : "") +
         '<span class="debt-flag muted-flag">' + esc(when ? t("d_reminded", { when: when }) : t("d_never")) + "</span>" +
       "</div>" +
-      '<div class="debt-orders">' + rows + "</div>" +
+      // список заказов свёрнут: раскрывается у одного клиента за раз
+      '<button type="button" class="debt-toggle" data-debt-toggle="' + esc(g.key) + '" aria-expanded="' + (ui.open === g.key) + '">' +
+        "<span>" + esc(t("d_orders", { n: g.orders.length })) + '</span><i aria-hidden="true">›</i></button>' +
+      (ui.open === g.key ? '<div class="debt-orders">' + rows + "</div>" : "") +
       '<button type="button" class="btn btn-primary" data-remind="' + esc(g.key) + '" data-write>' + esc(t("d_remind")) + "</button>" +
     "</article>";
   }
@@ -259,7 +265,15 @@
   function bind() {
     $("#tab-debts").addEventListener("click", function (e) {
       var f = e.target.closest("[data-filter]");
-      if (f) { ui.filter = f.getAttribute("data-filter"); render(); return; }
+      if (f) { ui.filter = f.getAttribute("data-filter"); ui.limit = 20; render(); return; }
+      if (e.target.closest("[data-debts-more]")) { ui.limit += 20; render(); return; }
+      var tg = e.target.closest("[data-debt-toggle]");
+      if (tg) {
+        var k = tg.getAttribute("data-debt-toggle");
+        ui.open = ui.open === k ? null : k;
+        render();
+        return;
+      }
       var r = e.target.closest("[data-remind]");
       if (r) { remind(r.getAttribute("data-remind")); return; }
       var op = e.target.closest("[data-open]");
