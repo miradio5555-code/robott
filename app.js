@@ -393,7 +393,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261230e"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261230f"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1673,7 +1673,41 @@
     openModal("modal-settings");
     var body = $("#settings-form .modal-body");
     var target = scrollTo && document.getElementById(scrollTo);
+    settingsAccordion(target && target.closest(".s-section"));
     if (body) body.scrollTop = target ? target.offsetTop - 12 : 0;
+  }
+
+  // Настройки по шагам: каждый блок свёрнут в строку-заголовок, открыт один за раз.
+  // Если настройки открыли «на нужном месте» (из профиля, подсказки) — сразу раскрыт этот блок.
+  function settingsAccordion(openSec) {
+    var body = $("#settings-form .modal-body");
+    if (!body) return;
+    body.classList.add("s-acc");
+    $$(".s-section", body).forEach(function (s) {
+      var h = s.querySelector(":scope > h3");
+      if (!h) { s.classList.add("open"); return; }
+      if (!h.hasAttribute("data-s-toggle")) {
+        h.setAttribute("data-s-toggle", "");
+        h.setAttribute("role", "button");
+        h.setAttribute("tabindex", "0");
+        var toggle = function (e) {
+          if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          var was = s.classList.contains("open");
+          $$(".s-section.open", body).forEach(function (x) { setSettingsSec(x, false); });
+          setSettingsSec(s, !was);
+          if (!was) h.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        };
+        h.addEventListener("click", toggle);
+        h.addEventListener("keydown", toggle);
+      }
+      setSettingsSec(s, s === openSec);
+    });
+  }
+  function setSettingsSec(s, open) {
+    s.classList.toggle("open", open);
+    var h = s.querySelector(":scope > h3");
+    if (h) h.setAttribute("aria-expanded", String(open));
   }
 
   function fillWsSettings(w) {
