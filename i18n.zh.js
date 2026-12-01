@@ -2105,7 +2105,7 @@ I18N.zh = {
   dl_h_missing_no_weight: "订单 {n}：已在中国仓库，但未填写重量。请称重并填写，用于计算运费。",
   dl_h_missing_no_tracking: "订单 {n}：运输中，但没有物流单号。请补充。",
   rm_title: "付款提醒",
-  rm_hint: "期限后自动通过 Telegram 提醒客户付款。默认关闭。仅适用于设置了付款期限且客户已连接 Telegram 的订单。送达延误不会通知客户。",
+  rm_hint: "期限后自动通过 Telegram 提醒客户付款。默认开启。付款期限自动设置——有价格的订单进入“待付款”后 3 天（可在订单中修改或删除）。消息只发给已连接 Telegram 的客户。送达延误不会通知客户。",
   rm_on: "当前：已开启。",
   rm_off: "当前：已关闭。",
   rm_enable: "开启自动提醒",
@@ -3323,3 +3323,6 @@ I18N.zh.f_quick = "⚡ 快速：3 个字段";
 I18N.zh.f_quick_hint = "快速订单：客户、商品和客户价格。人民币价格、汇率、运费和照片可以稍后补充。";
 I18N.zh.f_quick_more = "填写详细信息 ▾";
 I18N.zh.f_quick_saved = "知道后再补充人民币价格和运费";
+I18N.zh.f_rate_src_mine = "您在“我的汇率”中设置的汇率";
+I18N.zh.f_rate_src_market = "今日市场汇率。可在 设置 → 我的汇率 中设置自己的汇率";
+I18N.zh.f_rate_src_last = "上次输入的汇率——请确认是否仍然有效";

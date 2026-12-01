@@ -393,7 +393,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261230j"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261230k"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1037,6 +1037,7 @@
     renderWsBanner();
     renderWarehouse();
     switchTab("home");
+    if (ULA.fx && ULA.fx.load) ULA.fx.load(false).catch(function () { /* курс на сегодня — для новых заказов */ });
     await Promise.all([loadOrders(), loadSuppliers(), loadCountry(ws)]);
     ULA.board.load();           // новости и курс ULA на главной
     ULA.exchange.loadCount();   // значок новых заявок на обмен в меню
@@ -3868,6 +3869,7 @@
     setPickedClient(o && o.client_id ? o.client_id : null);
     form.snapshot = formSignature();
     openModal("modal-order");
+    if (!o) fillRatesWhenReady();
     var body = $("#order-form .modal-body");
     if (body) body.scrollTop = 0;
   }
@@ -3996,11 +3998,43 @@
   }
 
   // Курс для нового заказа: сначала «Мой курс» байера, иначе последний введённый в заказе
-  function lastRateFor(a, b) {
-    if (a === b) return "1";
+  // Курс подставляется сам: 1) «Мой курс» байера (Настройки → Мои курсы); 2) рыночный на сегодня (open.er-api.com,
+  // обновляется раз в день, в браузере хранится 6 часов); 3) последний введённый в заказе на этом устройстве.
+  // rateSource возвращает и откуда курс — это пишется под полем курса.
+  function rateSource(a, b) {
+    if (a === b) return { value: "1", src: "same" };
     var mine = ULA.fx.myRate(a, b);
-    if (mine != null) return numStr(Math.round(mine * 10000) / 10000);
-    try { return localStorage.getItem("cc_rate_" + a + "_" + b) || ""; } catch (e) { return ""; }
+    if (mine != null) return { value: numStr(Math.round(mine * 10000) / 10000), src: "mine" };
+    var m = ULA.fx.market(a, b);
+    if (m) return { value: numStr(m >= 1 ? Math.round(m * 100) / 100 : Math.round(m * 10000) / 10000), src: "market" };
+    var last = "";
+    try { last = localStorage.getItem("cc_rate_" + a + "_" + b) || ""; } catch (e) { /* ignore */ }
+    return { value: last, src: last ? "last" : "" };
+  }
+  function lastRateFor(a, b) { return rateSource(a, b).value; }
+
+  // Подсказка под курсом заказа: откуда взят курс (свой / рыночный на сегодня / последний введённый)
+  function updateRateHint() {
+    var el = $("#rate-src");
+    if (!el) return;
+    var a = $("#f-purchase_currency").value, b = $("#f-client_currency").value, v = $("#f-exchange_rate").value.trim();
+    var r = rateSource(a, b);
+    var key = a === b || !v ? "" : (r.value && String(r.value) === v ? { mine: "f_rate_src_mine", market: "f_rate_src_market", last: "f_rate_src_last" }[r.src] || "" : "");
+    el.textContent = key ? t(key) : "";
+    el.classList.toggle("hidden", !key);
+  }
+  // Рыночный курс пришёл позже, чем открылась форма: подставить, если поле курса пустое
+  function fillRatesWhenReady() {
+    if (!ULA.fx || !ULA.fx.load) return;
+    ULA.fx.load(false).then(function () {
+      if (!$("#modal-order").classList.contains("open") || form.editing) return;
+      var clean = !formDirty();
+      var a = $("#f-purchase_currency").value, b = $("#f-client_currency").value;
+      if (!$("#f-exchange_rate").value.trim()) $("#f-exchange_rate").value = lastRateFor(a, b);
+      if (!$("#f-delivery_rate").value.trim()) $("#f-delivery_rate").value = lastRateFor($("#f-delivery_currency").value, b);
+      updateCalc();
+      if (clean) form.snapshot = formSignature();   // подставленный курс — не «несохранённая правка»
+    }).catch(function () { /* без интернета — курс вводится руками */ });
   }
 
   // Подписи полей с кодом валюты: «Цена за единицу, CNY», «Курс: 1 CNY = ? KGS»
@@ -4045,6 +4079,7 @@
 
   function updateCalc() {
     updateCurrencyLabels();
+    updateRateHint();
     var a = $("#f-purchase_currency").value, b = $("#f-client_currency").value;
     var q = parseNum($("#f-quantity").value);
     var p = parseNum($("#f-unit_price_cny").value);
@@ -4295,7 +4330,7 @@
     clientUrl: clientUrl, copyText: copyText, closeModal: closeModal, uid: uid,
     loadClients: loadClients, renderClients: renderClients,
     switchTab: switchTab, openSettings: openSettings, getTheme: getTheme, applyTheme: applyTheme, deliveryCurrencies: deliveryCurrencies, PURCHASE_CURRENCIES: PURCHASE_CURRENCIES,
-    lastRateFor: lastRateFor, openOrderPrefill: openOrderPrefill, openOrderApply: openOrderApply, openDetail: openDetail,
+    lastRateFor: lastRateFor, rateSource: rateSource, openOrderPrefill: openOrderPrefill, openOrderApply: openOrderApply, openDetail: openDetail,
     openOrderForm: function (o) { openOrderForm(o || null); }, openOrderRepeat: openOrderRepeat, setPickedClient: setPickedClient,
     filteredOrders: function () { return filtered(); },
     tgNotify: tgNotify,

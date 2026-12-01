@@ -2105,7 +2105,7 @@ I18N.en = {
   dl_h_missing_no_weight: "Order No. {n}: at the China warehouse but no weight is set. Weigh it and enter the weight for the delivery calculation.",
   dl_h_missing_no_tracking: "Order No. {n}: in transit but has no tracking number. Add one.",
   rm_title: "Payment reminders",
-  rm_hint: "Automatically remind the client in Telegram about payment after the deadline. OFF by default. Only for orders with a payment deadline and a connected client Telegram. Delivery delays are never messaged to the client.",
+  rm_hint: "Automatically remind the client in Telegram about payment after the deadline. On by default. The payment deadline is set automatically — 3 days after an order with a price moves to “Awaiting payment” (you can change or remove it in the order). Messages go only to clients who connected Telegram. Delivery delays are never messaged to the client.",
   rm_on: "Currently: on.",
   rm_off: "Currently: off.",
   rm_enable: "Turn on automatic reminders",
@@ -3323,3 +3323,6 @@ I18N.en.f_quick = "⚡ Quick: 3 fields";
 I18N.en.f_quick_hint = "Quick order: client, product and client price. Yuan price, rate, delivery and photos can be added later.";
 I18N.en.f_quick_more = "Fill in details ▾";
 I18N.en.f_quick_saved = "Add the yuan price and delivery when you know them";
+I18N.en.f_rate_src_mine = "Your rate from “My rates”";
+I18N.en.f_rate_src_market = "Today's market rate. Set your own rate in Settings → My rates";
+I18N.en.f_rate_src_last = "Last rate you entered — check that it is still current";

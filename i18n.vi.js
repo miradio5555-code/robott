@@ -2077,7 +2077,7 @@ I18N.vi = {
   dl_h_missing_no_weight: "Đơn số {n}: đã ở kho Trung Quốc nhưng chưa có cân nặng. Hãy cân và nhập để tính phí giao.",
   dl_h_missing_no_tracking: "Đơn số {n}: đang vận chuyển nhưng chưa có mã vận đơn. Hãy bổ sung.",
   rm_title: "Nhắc thanh toán",
-  rm_hint: "Tự động nhắc khách qua Telegram sau hạn thanh toán. Mặc định TẮT. Chỉ cho đơn có hạn thanh toán và khách đã kết nối Telegram. Không nhắn khách về việc giao chậm.",
+  rm_hint: "Tự động nhắc khách qua Telegram sau hạn thanh toán. Bật theo mặc định. Hạn thanh toán được đặt tự động — 3 ngày sau khi đơn có giá chuyển sang “Chờ thanh toán” (có thể sửa hoặc xóa trong đơn). Tin nhắn chỉ gửi cho khách đã kết nối Telegram. Không nhắn khách về việc giao chậm.",
   rm_on: "Hiện tại: bật.",
   rm_off: "Hiện tại: tắt.",
   rm_enable: "Bật nhắc tự động",
@@ -3295,3 +3295,6 @@ I18N.vi.f_quick = "⚡ Nhanh: 3 trường";
 I18N.vi.f_quick_hint = "Đơn nhanh: khách hàng, sản phẩm và giá cho khách. Giá nhân dân tệ, tỷ giá, vận chuyển và ảnh có thể bổ sung sau.";
 I18N.vi.f_quick_more = "Điền chi tiết ▾";
 I18N.vi.f_quick_saved = "Bổ sung giá nhân dân tệ và vận chuyển khi đã biết";
+I18N.vi.f_rate_src_mine = "Tỷ giá của bạn trong “Tỷ giá của tôi”";
+I18N.vi.f_rate_src_market = "Tỷ giá thị trường hôm nay. Có thể đặt tỷ giá riêng trong Cài đặt → Tỷ giá của tôi";
+I18N.vi.f_rate_src_last = "Tỷ giá bạn nhập lần trước — hãy kiểm tra còn đúng không";

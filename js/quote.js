@@ -74,13 +74,11 @@
   }
 
   // ---------- Курсы ----------
-  // Свой курс (из «Мои курсы» или последний из заказа). Нет — рыночный, только для подсказки.
+  // Курс по умолчанию: свой («Мои курсы»), иначе рыночный на сегодня, иначе последний из заказа.
   function defaultRate(a, b) {
     if (a === b) return { value: "1", market: false };
-    var own = c.lastRateFor(a, b);
-    if (own) return { value: own, market: false };
-    var m = U.fx.market(a, b);
-    return m ? { value: String(Math.round(m * 100) / 100), market: true } : { value: "", market: false };
+    var r = c.rateSource(a, b);   // «Мой курс» → рыночный на сегодня → последний введённый (app.js)
+    return { value: r.value || "", market: r.src === "market" };
   }
 
   function setRate(which, force) {
