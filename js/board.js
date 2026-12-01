@@ -76,7 +76,9 @@
     var cny = $("#rc-cny") ? $("#rc-cny").value : "";
     fill(box, html);
     fill(rateBox, bd.rate);
-    fill(invBox, !admin && state.myWs && state.myWs.id && state.myRole !== "staff" ? inviteHtml() : "");
+    // «Пригласите друга» — только опытному байеру (10+ заказов): новичку главная нужна для работы, а не для рекламы
+    var seasoned = (state.orders || []).length >= 10;
+    fill(invBox, !admin && seasoned && state.myWs && state.myWs.id && state.myRole !== "staff" ? inviteHtml() : "");
     if ($("#bd-text")) { $("#bd-text").value = keep; if (wasOpen) box.querySelector(".bd-post").open = true; }
     if (rcOpen && rateBox.querySelector(".rc-more")) rateBox.querySelector(".rc-more").open = true;
     if (cny && $("#rc-cny")) { $("#rc-cny").value = cny; U.exchange.homeCalc(); }

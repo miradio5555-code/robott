@@ -94,6 +94,15 @@
   // ---------- «Сегодня» ----------
   function orderById(id) { return state.orders.filter(function (o) { return o.id === id; })[0]; }
   function active(o) { return c.CLOSED.indexOf(o.status) === -1; }
+  var STUCK_DAYS = 14;   // столько дней в одном статусе — «заказ застрял»
+  // дней с последней смены статуса (или с создания заказа, если смен не было)
+  function stuckDays(o) {
+    var ref = new Date(o.created_at || (o.order_date ? o.order_date + "T00:00:00" : Date.now())).getTime();
+    (o.status_history || []).forEach(function (h) {
+      if (!h.event_type || h.event_type === "status" || h.new_status) ref = Math.max(ref, new Date(h.created_at).getTime());
+    });
+    return Math.max(0, Math.floor((Date.now() - ref) / 864e5));
+  }
   function who(o) { return (o.client && o.client.name) || o.client_name || ""; }
 
   // список дел: { key, level, reason, o, btn:{ label, act } }; порядок = важность
@@ -103,7 +112,7 @@
       var k = o.id + ":" + reasonKey;
       if (seen[k]) return;           // один случай — одна строка
       seen[k] = 1;
-      items.push({ key: k, level: level, reason: t(reasonKey, vars), o: o, act: act, label: t(label) });
+      items.push({ key: k, type: reasonKey, level: level, reason: t(reasonKey, vars), o: o, act: act, label: t(label) });
     }
     var D = U.deadlines, serverTasks = D && D.ready() ? D.list() : null;
     // 1. новые заявки клиентов
@@ -119,7 +128,7 @@
     });
     // 2а. уведомления клиентам, которые не ушли (очередь файла 57, видит только владелец): клиент не знает о смене статуса
     var nqFailed = U.notifyq && U.notifyq.failed ? U.notifyq.failed() : 0;
-    if (nqFailed) items.push({ key: "nq", level: "bad", reason: t("td_r_nq_failed", { n: nqFailed }), o: null, act: "nq", label: t("td_btn_nq") });
+    if (nqFailed) items.push({ key: "nq", type: "nq", level: "bad", reason: t("td_r_nq_failed", { n: nqFailed }), o: null, act: "nq", label: t("td_btn_nq") });
     (serverTasks || []).forEach(function (k) {
       var o = orderById(k.order_id);
       if (!o) return;
@@ -142,6 +151,13 @@
         else if (o.status === "in_transit" && !o.tracking_number) add("warn", "td_r_no_tracking", {}, o, "track", "td_btn_track");
       });
     }
+    // 4. заказ застрял: давно нет движения по статусу, а других дел по нему уже нет
+    var busy = {};
+    items.forEach(function (it) { if (it.o) busy[it.o.id] = 1; });
+    state.orders.filter(function (o) { return active(o) && o.status !== "new" && !busy[o.id]; }).forEach(function (o) {
+      var d = stuckDays(o);
+      if (d >= STUCK_DAYS) add("warn", "td_r_stuck", { n: d, s: t("status_" + o.status) }, o, "open", "td_btn_open");
+    });
     return items;
   }
 
@@ -159,8 +175,12 @@
     if (!box || !state.ws) return;
     current = build();
     var cnt = $("#today-count");
-    cnt.textContent = current.length ? String(current.length) : "";
-    cnt.classList.toggle("hidden", !current.length);
+    // цифра — сколько строк в списке (группа считается одной строкой), а не все дела подряд: 9, а не 272
+    var types = {}, lines = 0;
+    current.forEach(function (it) { types[it.type] = (types[it.type] || 0) + 1; });
+    Object.keys(types).forEach(function (k) { lines += types[k] >= 3 ? 1 : types[k]; });
+    cnt.textContent = lines ? String(lines) : "";
+    cnt.classList.toggle("hidden", !lines);
     var g = U.game;
     if (g) g.onTodayRendered(current.length);   // серия дней «Всё сделано»
     var st = $("#today-streak"), wk = $("#home-week");
@@ -175,14 +195,41 @@
       box.innerHTML = ad || '<div class="td-empty">' + U.icon("check", 18) + esc(t("td_empty")) + "</div>";
       return;
     }
-    var shown = showAll ? current : current.slice(0, LIMIT);
-    box.innerHTML = shown.map(rowHtml).join("") +
-      (current.length > shown.length ? '<button type="button" class="btn btn-block td-more" data-td-more>' + esc(t("td_more", { n: current.length - shown.length })) + "</button>" : "");
+    // по шагам: однотипные дела (3 и больше) свёрнуты в одну строку «Новые заявки — 49», раскрыта одна группа
+    var groups = [], byType = {};
+    current.forEach(function (it, i) {
+      var g = byType[it.type];
+      if (!g) { g = byType[it.type] = { type: it.type, level: it.level, rows: [] }; groups.push(g); }
+      if (it.level === "bad") g.level = "bad";
+      g.rows.push(i);
+    });
+    var h = "";
+    groups.forEach(function (g) {
+      if (g.rows.length < 3) { h += g.rows.map(function (i) { return rowHtml(current[i], i); }).join(""); return; }
+      var open = openType === g.type;
+      h += '<button type="button" class="td-group ' + g.level + '" data-td-group="' + esc(g.type) + '" aria-expanded="' + open + '">' +
+        "<span>" + esc(t("td_g_" + g.type.replace("td_r_", ""))) + "</span><b>" + g.rows.length + '</b><i aria-hidden="true">›</i></button>';
+      if (!open) return;
+      var shown = showAll ? g.rows : g.rows.slice(0, LIMIT);
+      h += '<div class="td-group-list">' + shown.map(function (i) { return rowHtml(current[i], i); }).join("") +
+        (g.rows.length > shown.length ? '<button type="button" class="btn btn-block td-more" data-td-more>' + esc(t("td_more", { n: g.rows.length - shown.length })) + "</button>" : "") +
+        "</div>";
+    });
+    box.innerHTML = h;
   }
+  var openType = null;
 
   function onTodayClick(e) {
     var more = e.target.closest("[data-td-more]");
     if (more) { showAll = true; render(); return; }
+    var gr = e.target.closest("[data-td-group]");
+    if (gr) {
+      var ty = gr.getAttribute("data-td-group");
+      openType = openType === ty ? null : ty;
+      showAll = false;
+      render();
+      return;
+    }
     var b = e.target.closest("[data-td-act]");
     if (!b) return;
     var it = current[Number(b.getAttribute("data-td-act"))];
