@@ -1245,7 +1245,7 @@ I18N.zh = {
   link_revoked: "链接已停用",
   link_whatsapp: "通过 WhatsApp 发送",
   link_open: "以客户身份打开",
-  wa_text: "您的订单 {n}。打开链接可查看状态、付款和照片，并填写收货地址：",
+  wa_text: "您的订单 {n}。打开链接可查看状态、付款和照片，填写收货地址，并开通 Telegram 通知——之后订单进展会自动发给您：",
 
   cl_order: "订单 {n}",
   cl_product: "商品",
@@ -3314,3 +3314,4 @@ I18N.zh.td_g_no_price = "未填写客户价格";
 I18N.zh.td_g_no_weight = "已到中国仓库，未填重量";
 I18N.zh.td_g_no_tracking = "运输中，没有运单号";
 I18N.zh.td_g_stuck = "超过 2 周没有进展的订单";
+I18N.zh.link_new = "订单已创建。把链接发给客户：客户能看到状态并开通 Telegram 通知，之后这个订单和以后订单的进展会自动发给他。";

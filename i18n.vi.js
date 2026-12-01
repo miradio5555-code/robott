@@ -1222,7 +1222,7 @@ I18N.vi = {
   link_revoked: "Đã tắt link",
   link_whatsapp: "Gửi qua WhatsApp",
   link_open: "Mở như khách",
-  wa_text: "Đơn hàng {n} của bạn. Hãy dùng link này để xem trạng thái, thanh toán và ảnh, cũng như nhập địa chỉ giao hàng:",
+  wa_text: "Đơn hàng {n} của bạn. Mở link để xem trạng thái, thanh toán và ảnh, nhập địa chỉ giao hàng và bật thông báo Telegram — sau đó tin tức về đơn hàng sẽ tự đến với bạn:",
   cl_order: "Đơn hàng {n}",
   cl_product: "Sản phẩm",
   cl_status: "Trạng thái đơn hàng",
@@ -3286,3 +3286,4 @@ I18N.vi.td_g_no_price = "Chưa có giá cho khách";
 I18N.vi.td_g_no_weight = "Ở kho Trung Quốc, chưa có cân nặng";
 I18N.vi.td_g_no_tracking = "Đang vận chuyển, chưa có mã vận đơn";
 I18N.vi.td_g_stuck = "Đơn hàng không thay đổi hơn 2 tuần";
+I18N.vi.link_new = "Đã tạo đơn hàng. Gửi link cho khách: khách sẽ thấy trạng thái và có thể bật Telegram — sau đó tin tức về đơn này và các đơn sau sẽ tự đến với khách.";

@@ -1245,7 +1245,7 @@ I18N.en = {
   link_revoked: "Link disabled",
   link_whatsapp: "Send via WhatsApp",
   link_open: "Open as client",
-  wa_text: "Your order {n}. Use this link to see the status, payment and photos and to enter your delivery address:",
+  wa_text: "Your order {n}. Use this link to see the status, payment and photos, enter your delivery address and turn on Telegram notifications — then order updates will come to you automatically:",
 
   cl_order: "Order {n}",
   cl_product: "Product",
@@ -3314,3 +3314,4 @@ I18N.en.td_g_no_price = "No client price";
 I18N.en.td_g_no_weight = "At China warehouse, no weight";
 I18N.en.td_g_no_tracking = "In transit, no tracking number";
 I18N.en.td_g_stuck = "Orders stuck for over 2 weeks";
+I18N.en.link_new = "Order created. Send the client this link: they'll see the status and can turn on Telegram — after that, updates on this and future orders reach them automatically.";

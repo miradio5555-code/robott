@@ -19,7 +19,7 @@
 | `sw.js` | Service worker: кэш по версии, push (`addEventListener("push"`), клик по уведомлению. | `notificationclick` |
 | `supabase.js` | Обёртка над библиотекой Supabase. | |
 | `supabase_schema.sql` | Схема базы, номер 0. | |
-| `migration_NN_*.sql` | Изменения базы по порядку, сейчас 01–77. Номер следующего файла записан в `DATABASE.md`. | |
+| `migration_NN_*.sql` | Изменения базы по порядку, сейчас 01–83. Номер следующего файла записан в `DATABASE.md`. | |
 | `privacy.html`, `terms.html` | Юридические страницы. Версия в них меняется вместе с сайтом. | |
 | `wrangler.jsonc`, `worker/index.js`, `_headers` | Cloudflare: выкладывается только `dist`, воркер собирает новости для «Карты фабрик», `_headers` задаёт срок кэша и `frame-ancestors`. | |
 | `manifest.webmanifest` | Настройки PWA. | |

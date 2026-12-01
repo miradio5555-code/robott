@@ -108,6 +108,8 @@ echo "▶ Карта фабрик администратора: старые ф�
 bash tests/factory_map_reset_test.sh
 echo "▶ Фото «Полезных мест» в карте фабрик (файл 81)…"
 bash tests/map_photos_test.sh
+echo "▶ Telegram клиента на его новых заказах (файл 83)…"
+bash tests/tg_carry_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

@@ -393,7 +393,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261230g"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261230h"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -3471,9 +3471,11 @@
   }
 
   // ---------- Ссылка клиенту ----------
-  function openLink(o) {
+  function openLink(o, isNew) {
     state.linkOrderId = o.id;
     renderLinkModal(o);
+    var nh = $("#link-new");
+    if (nh) nh.classList.toggle("hidden", !isNew);
     openModal("modal-link");
     cabLoad(o);
     var url = clientUrl(o);
@@ -3490,8 +3492,10 @@
     $("#link-rotate").textContent = t(active ? "link_rotate" : "link_create");
     $("#link-rotate").classList.toggle("hidden", state.readOnly);
     $("#link-revoke").classList.toggle("hidden", !active || state.readOnly);
+    // есть телефон клиента — WhatsApp сразу открывает его чат, не нужно искать контакт
+    var ph = String(o.client_phone || (o.client && o.client.phone) || "").replace(/\D/g, "");
     $("#link-wa").href = active
-      ? "https://wa.me/?text=" + encodeURIComponent(t("wa_text", { n: o.order_number }) + " " + url)
+      ? "https://wa.me/" + (ph.length >= 9 ? ph : "") + "?text=" + encodeURIComponent(t("wa_text", { n: o.order_number }) + " " + url)
       : "#";
     $("#link-open").href = active ? url : "#";
   }
@@ -4227,8 +4231,14 @@
         var left = missingFields(Object.assign({}, form.editing, v));
         if (left.length) setTimeout(function () { toast(t("rq_fill_left", { f: missingText(left) })); }, 1200);
       }
+      var wasNew = !form.editing;
       await loadOrders();
       if (statusChanged) tgNotify([orderId]);   // клиенту в Telegram — новый статус
+      // новый заказ: следующий шаг — отправить клиенту ссылку (на ней он подключит Telegram и дальше всё узнаёт сам)
+      if (wasNew && !failed && !state.readOnly) {
+        var fresh = state.orders.filter(function (x) { return x.id === orderId; })[0];
+        if (fresh && clientUrl(fresh)) openLink(fresh, true);
+      }
     } catch (err) {
       // ошибку в спрятанном поле не прячем: поле показывается и подсвечивается
       var bf = fieldFromError(err);
