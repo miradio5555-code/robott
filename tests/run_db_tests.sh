@@ -112,6 +112,8 @@ echo "▶ Telegram клиента на его новых заказах (фай�
 bash tests/tg_carry_test.sh
 echo "▶ Утренняя сводка байеру в Telegram (файл 84)…"
 bash tests/buyer_digest_test.sh
+echo "▶ Напоминания об оплате по умолчанию (файл 85)…"
+bash tests/reminders_default_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"
