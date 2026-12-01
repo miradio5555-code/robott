@@ -116,6 +116,7 @@ echo "▶ Напоминания об оплате по умолчанию (фа
 bash tests/reminders_default_test.sh
 echo "▶ Карточка байера и адресные новости (файл 86)…"
 bash tests/buyer_card_test.sh
+bash tests/plans_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

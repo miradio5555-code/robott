@@ -424,6 +424,16 @@ function publicFx(db) {
 }
 function rpc(db, name, a) {
   if (name === "public_fx") return ok(publicFx(db));
+  // файл 87: тарифы. planwarn — 27 из 30, planfull — 30 из 30, planpro — Pro, осталось 3 дня; admin — блок в карточке байера
+  if ((name === "my_plan" || name === "admin_set_plan") && (/^plan/.test(db.scn || "") || db.adminWs)) {
+    const plans = [{ code: "free", price: 0, orders_month: 30, members: 0, whatsapp: false },
+      { code: "pro", price: 990, orders_month: null, members: 1, whatsapp: true }, { code: "vip", price: 2490, orders_month: null, members: null, whatsapp: true }];
+    if (!db.planState) db.planState = db.scn === "planpro" ? { plan: "pro", until: iso(new Date(NOW().getTime() + 3 * 86400000)) } : { plan: "free", until: null };
+    if (name === "admin_set_plan") db.planState = { plan: a.p_plan, until: a.p_plan === "free" || !a.p_until ? null : a.p_until + "T18:00:00Z" };
+    const st = db.planState, p = plans.find((x) => x.code === st.plan);
+    return ok({ plan: st.plan, set_plan: st.plan, until: st.until, expired: false, used: db.scn === "planfull" ? 30 : 27,
+      limit: p.orders_month, members: 0, members_limit: p.members, whatsapp: p.whatsapp, plans });
+  }
   // файл 76: чат заявки у обменника
   if (db.exchange_events && (name === "fx_chat_post" || name === "fx_chat_seen" || name === "fx_chat_unread")) {
     const ev = db.exchange_events, maxOf = (id) => ev.filter((e) => e.request_id === id).reduce((m, e) => Math.max(m, e.id), 0);
