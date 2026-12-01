@@ -51,6 +51,10 @@ LAST="${FILES[${#FILES[@]}-1]}"
 psql_run < "$LAST" >/dev/null 2>&1 || { echo "❌ Последний файл $LAST нельзя запустить повторно"; exit 1; }
 echo "   ✓ $LAST"
 
+# Файл 87: на бесплатном тарифе нет помощников и не больше 30 заказов в месяц. Проверки ниже написаны до тарифов
+# (приглашают помощников, создают много заказов), поэтому здесь лимиты выключены; сами лимиты — tests/plans_test.sh.
+echo "update public.platform_plans set orders_month = null, members = null, whatsapp = true where code = 'free';" | psql_run >/dev/null
+
 echo "▶ Проверка правил безопасности…"
 psql_run < tests/db_checks.sql
 
