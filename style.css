@@ -6035,3 +6035,17 @@ html[data-theme="dark"] .xc-file { background: rgba(255, 255, 255, .08); }
 .settings-body.s-acc .s-section > h3[data-s-toggle]:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { .settings-body.s-acc .s-section > h3[data-s-toggle]::after { transition: none; } }
 .settings-body.s-acc #s-passkey > h3.ios-head { margin: 0; font-size: 15px; font-weight: 700; text-transform: none; letter-spacing: normal; color: inherit; }
+
+/* «Что сделать сегодня»: однотипные дела свёрнуты в группу */
+.td-group { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 10px 14px; background: var(--surface);
+  border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 14px; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.td-group.warn { border-left-color: #DCA43A; }
+.td-group.bad { border-left-color: var(--red); }
+.td-group span { flex: 1; min-width: 0; font-weight: 700; }
+.td-group b { min-width: 28px; padding: 2px 8px; border-radius: var(--r-pill); background: var(--soft); text-align: center; font-variant-numeric: tabular-nums; }
+.td-group.bad b { background: var(--red-tint); color: var(--red); }
+.td-group i { font-style: normal; font-size: 22px; line-height: 1; color: var(--muted); transition: transform .15s; }
+.td-group[aria-expanded="true"] i { transform: rotate(90deg); }
+.td-group:hover { background: var(--soft); }
+.td-group:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.td-group-list { display: grid; gap: 8px; padding-left: 10px; }

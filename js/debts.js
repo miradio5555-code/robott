@@ -21,6 +21,14 @@
   var REMIND_KEY = "cc_debt_reminded";   // когда последний раз напоминали (в этом браузере)
   var ui = { filter: "all", limit: 20, open: null };   // limit — сколько клиентов видно; open — у кого раскрыт список заказов
 
+  // ---------- Какие просрочки уже видели (в этом браузере, по кабинетам) ----------
+  function seenKey() { return "ula_debt_seen_" + ((state.ws && state.ws.id) || ""); }
+  function seenLoad() {
+    try { var a = JSON.parse(localStorage.getItem(seenKey()) || "[]"), m = {}; a.forEach(function (k) { m[k] = 1; }); return m; }
+    catch (e) { return {}; }
+  }
+  function seenSave(keys) { try { localStorage.setItem(seenKey(), JSON.stringify(keys)); } catch (e) { /* без хранилища — не страшно */ } }
+
   // ---------- Когда напоминали (запоминаем в браузере, по кабинетам) ----------
   function reminded() {
     try { return JSON.parse(localStorage.getItem(REMIND_KEY) || "{}") || {}; } catch (e) { return {}; }
@@ -100,15 +108,19 @@
     var list = collect();
     var overdueN = list.filter(function (g) { return g.overdue; }).length;
 
-    // красная цифра у пункта меню — сколько клиентов просрочили оплату
-    var badge = $("#debts-badge");
-    if (badge) { badge.textContent = String(overdueN); badge.classList.toggle("hidden", overdueN === 0); }
-    var bnBadge = $("#bn-debts-badge");
-    if (bnBadge) { bnBadge.textContent = String(overdueN); bnBadge.classList.toggle("hidden", overdueN === 0); }
-    var moreBadge = $("#bn-more-badge");   // у байера «Долги» лежат в «Ещё»
-    if (moreBadge) { moreBadge.textContent = String(overdueN); moreBadge.classList.toggle("hidden", overdueN === 0); }
+    // красная цифра у пункта меню — только НОВЫЕ просрочки с последнего захода в «Долги»:
+    // когда красное всё время (267), его перестают замечать. Все просрочки видны в самом разделе.
+    var open = !$("#tab-debts").classList.contains("hidden");
+    var lateKeys = list.filter(function (g) { return g.overdue; }).map(function (g) { return g.key; });
+    if (open) seenSave(lateKeys);
+    var seen = seenLoad(), fresh = lateKeys.filter(function (k) { return !seen[k]; }).length;
+    var label = fresh > 99 ? "99+" : String(fresh);
+    ["#debts-badge", "#bn-debts-badge", "#bn-more-badge"].forEach(function (sel) {   // у байера «Долги» лежат в «Ещё»
+      var b = $(sel);
+      if (b) { b.textContent = label; b.classList.toggle("hidden", fresh === 0); }
+    });
 
-    if ($("#tab-debts").classList.contains("hidden")) return;
+    if (!open) return;
 
     // заказы с остатком, но без цены для клиента — в долги не входят, говорим об этом
     var unpriced = (state.orders || []).filter(function (o) {

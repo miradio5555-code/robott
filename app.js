@@ -393,7 +393,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261230f"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261230g"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1608,6 +1608,7 @@
     renderAssistant();
     if (ULA.game) ULA.game.sync();       // игра: уровень, значки, заполненность (до «Сегодня» — там серия дней)
     if (ULA.daily) ULA.daily.render();   // «Сегодня»
+    if (ULA.board) ULA.board.refresh();  // блок «Пригласите друга» зависит от числа заказов
     renderChips();
     renderOrders();
     if (ULA.shipments) ULA.shipments.refresh();   // список партий (если открыт)
@@ -2580,7 +2581,12 @@
   // Поиск по имени, телефону (можно вводить только цифры) и Telegram
   function filteredClients() {
     var q = state.clientsQ.trim().toLowerCase();
-    if (!q) return state.clientsAll ? state.clients : state.clients.filter(function (c) { return !!c.city; });
+    if (!q) {
+      if (state.clientsAll) return state.clients;
+      var withCard = state.clients.filter(function (c) { return !!c.city; });
+      // ни у кого ещё нет адреса — показываем всех, а не пустой экран «Ничего не найдено»
+      return withCard.length ? withCard : state.clients;
+    }
     var qDigits = q.replace(/\D/g, "");
     return state.clients.filter(function (c) {   // поиск идёт по всем клиентам, в том числе без адреса
       if (String(c.name).toLowerCase().indexOf(q) !== -1) return true;
@@ -2596,7 +2602,7 @@
     var nb = $("#clients-nocard-btn");
     if (nb) {
       var nStub = state.clients.filter(function (c) { return !c.city; }).length;
-      nb.classList.toggle("hidden", !nStub);
+      nb.classList.toggle("hidden", !nStub || nStub === state.clients.length);   // у всех нет адреса — кнопка не нужна
       nb.textContent = t(state.clientsAll ? "cl_hide_nocard" : "cl_show_nocard", { n: nStub });
     }
 
