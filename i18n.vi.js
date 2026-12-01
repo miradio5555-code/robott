@@ -3287,3 +3287,7 @@ I18N.vi.td_g_no_weight = "Ở kho Trung Quốc, chưa có cân nặng";
 I18N.vi.td_g_no_tracking = "Đang vận chuyển, chưa có mã vận đơn";
 I18N.vi.td_g_stuck = "Đơn hàng không thay đổi hơn 2 tuần";
 I18N.vi.link_new = "Đã tạo đơn hàng. Gửi link cho khách: khách sẽ thấy trạng thái và có thể bật Telegram — sau đó tin tức về đơn này và các đơn sau sẽ tự đến với khách.";
+I18N.vi.tgw_digest = "Bản tóm tắt buổi sáng lúc 9:00";
+I18N.vi.tgw_digest_hint = "Mỗi sáng bot cho bạn biết việc cần làm hôm nay: yêu cầu mới, thanh toán quá hạn, hạn giao hàng, đơn bị kẹt và công nợ khách hàng. Nếu không có việc gì, bot sẽ không gửi.";
+I18N.vi.tgw_digest_on = "Đã bật bản tóm tắt buổi sáng";
+I18N.vi.tgw_digest_off = "Đã tắt bản tóm tắt buổi sáng";

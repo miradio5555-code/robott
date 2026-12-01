@@ -110,6 +110,8 @@ echo "▶ Фото «Полезных мест» в карте фабрик (ф�
 bash tests/map_photos_test.sh
 echo "▶ Telegram клиента на его новых заказах (файл 83)…"
 bash tests/tg_carry_test.sh
+echo "▶ Утренняя сводка байеру в Telegram (файл 84)…"
+bash tests/buyer_digest_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

@@ -459,6 +459,9 @@ function rpc(db, name, a) {
   const w = db.workspaces[0], prof = db.profiles[0], owner = !db.staff;
   const has55 = db.has55, has54 = db.has54;
   switch (name) {
+    // Telegram кабинета (файл 20) + утренняя сводка (файл 84): на стенде Telegram подключён, сводка включена
+    case "tg_status": if (!owner) return err("forbidden", "42501"); return ok({ connected: true, name: "Байер", digest: db.digest !== false });
+    case "tg_digest_set": if (!owner) return err("forbidden", "42501"); db.digest = !!a.p_on; (db.writes = db.writes || []).push("digest:" + db.digest); return ok(db.digest);
     case "my_ui_prefs": if (!has55) break; return ok({ simple: prof.ui_simple, explicit: prof.ui_simple_explicit });
     case "my_ui_prefs_set":
       if (!has55) break;

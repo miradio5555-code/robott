@@ -3315,3 +3315,7 @@ I18N.en.td_g_no_weight = "At China warehouse, no weight";
 I18N.en.td_g_no_tracking = "In transit, no tracking number";
 I18N.en.td_g_stuck = "Orders stuck for over 2 weeks";
 I18N.en.link_new = "Order created. Send the client this link: they'll see the status and can turn on Telegram — after that, updates on this and future orders reach them automatically.";
+I18N.en.tgw_digest = "Morning summary at 9:00";
+I18N.en.tgw_digest_hint = "Every morning the bot tells you what to do today: new requests, overdue payments, delivery dates, stuck orders and client debts. If there is nothing to do, it stays silent.";
+I18N.en.tgw_digest_on = "Morning summary is on";
+I18N.en.tgw_digest_off = "Morning summary is off";
