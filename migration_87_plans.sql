@@ -64,8 +64,8 @@ revoke all on public.platform_plans from public, anon, authenticated;
 -- цены не перезаписываются при повторном запуске: если их уже поменяли — остаются
 insert into public.platform_plans (code, price_som, orders_month, members, whatsapp, sort) values
   ('free', 0,    30,   0,    false, 1),
-  ('pro',  990,  null, 1,    true,  2),
-  ('vip',  2490, null, null, true,  3)
+  ('pro',  1490, null, 1,    true,  2),
+  ('vip',  3990, null, null, true,  3)
 on conflict (code) do nothing;
 
 
