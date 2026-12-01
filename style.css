@@ -6049,3 +6049,6 @@ html[data-theme="dark"] .xc-file { background: rgba(255, 255, 255, .08); }
 .td-group:hover { background: var(--soft); }
 .td-group:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .td-group-list { display: grid; gap: 8px; padding-left: 10px; }
+
+/* Окно ссылки сразу после нового заказа: подсказка про следующий шаг */
+.link-new { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--soft); border-left: 4px solid var(--primary); font-weight: 600; }
