@@ -6461,3 +6461,9 @@ button.tw-pstat:disabled { opacity: .6; }
 .tw-ptasks { grid-column: 1 / -1; width: 100%; margin-top: 10px; }
 .op-person { padding: 0; border: 0; background: none; color: var(--primary, #2F6FDE); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
 .op-person:hover { text-decoration: underline; }
+
+/* «Сегодня»: подписи «Срочно» / «Сегодня» над делами */
+.td-sec { margin: 10px 2px 6px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.td-sec:first-child { margin-top: 0; }
+.td-sec-bad { color: #c23a3a; }
+.td-more-lines { margin-top: 6px; }

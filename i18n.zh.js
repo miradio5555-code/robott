@@ -398,7 +398,7 @@ I18N.zh = {
   sum_paid: "已付款",
   sum_debt: "客户欠款",
   sum_note: "不含已取消订单，不同币种分别统计。",
-  as_title: "今日待办",
+  as_title: "智能助手：订单问题",
   as_admin_title: "管理员助手",
   ai_title: "AI 助手",
   ai_placeholder: "可以询问采购商、订单、利润等任何问题，也可以让它给供应商写消息",
@@ -3496,3 +3496,7 @@ I18N.zh.tw_p_review = "待审核：{n}";
 I18N.zh.tw_p_remind = "WhatsApp 提醒";
 I18N.zh.tw_p_remind_hi = "{n} 您好！提醒您以下任务已逾期：";
 I18N.zh.tw_p_remind_ask = "完成后请告诉我。";
+// «Сегодня»: срочное сверху, не больше 6 строк
+I18N.zh.td_sec_bad = "紧急";
+I18N.zh.td_sec_warn = "今天";
+I18N.zh.td_more_lines = "再显示 {n} 项";

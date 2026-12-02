@@ -385,7 +385,7 @@ I18N.vi = {
   sum_paid: "Đã trả",
   sum_debt: "Khách còn nợ",
   sum_note: "Không tính đơn đã hủy. Mỗi loại tiền được cộng riêng.",
-  as_title: "Việc cần làm hôm nay",
+  as_title: "Trợ lý thông minh: vấn đề đơn hàng",
   as_admin_title: "Trợ lý quản trị",
   ai_title: "Trợ lý AI",
   ai_placeholder: "Hỏi bất cứ điều gì về người mua, đơn hàng, lợi nhuận — hoặc nhờ soạn tin nhắn cho nhà cung cấp",
@@ -3468,3 +3468,7 @@ I18N.vi.tw_p_review = "Chờ duyệt: {n}";
 I18N.vi.tw_p_remind = "Nhắc qua WhatsApp";
 I18N.vi.tw_p_remind_hi = "Chào {n}! Nhắc bạn các việc đã quá hạn:";
 I18N.vi.tw_p_remind_ask = "Hãy báo khi bạn hoàn thành nhé.";
+// «Сегодня»: срочное сверху, не больше 6 строк
+I18N.vi.td_sec_bad = "Gấp";
+I18N.vi.td_sec_warn = "Hôm nay";
+I18N.vi.td_more_lines = "Xem thêm {n}";

@@ -398,7 +398,7 @@ I18N.en = {
   sum_paid: "Paid",
   sum_debt: "Owed by clients",
   sum_note: "Cancelled orders excluded. Each currency is totalled separately.",
-  as_title: "To do today",
+  as_title: "Smart assistant: order issues",
   as_admin_title: "Admin assistant",
   ai_title: "AI assistant",
   ai_placeholder: "Ask anything about buyers, orders, profit — or ask for a message to a supplier",
@@ -3496,3 +3496,7 @@ I18N.en.tw_p_review = "In review: {n}";
 I18N.en.tw_p_remind = "Remind on WhatsApp";
 I18N.en.tw_p_remind_hi = "Hi {n}! A reminder about overdue tasks:";
 I18N.en.tw_p_remind_ask = "Please let me know when they are done.";
+// «Сегодня»: срочное сверху, не больше 6 строк
+I18N.en.td_sec_bad = "Urgent";
+I18N.en.td_sec_warn = "Today";
+I18N.en.td_more_lines = "Show {n} more";
