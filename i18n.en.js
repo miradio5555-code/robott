@@ -3489,3 +3489,10 @@ I18N.en.pl_off_remind = "You have {n} debtors owing {sum}. On Pro the bot remind
 // раздел «Команда»: вкладка «Обзор», короткая строка прав
 I18N.en.tw_g_home = "Overview";
 I18N.en.tw_full_access = "Full access";
+// «Команда → Люди»: задачи и просрочки каждого
+I18N.en.tw_p_tasks = "Tasks: {n}";
+I18N.en.tw_p_over = "Overdue: {n}";
+I18N.en.tw_p_review = "In review: {n}";
+I18N.en.tw_p_remind = "Remind on WhatsApp";
+I18N.en.tw_p_remind_hi = "Hi {n}! A reminder about overdue tasks:";
+I18N.en.tw_p_remind_ask = "Please let me know when they are done.";

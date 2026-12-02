@@ -3461,3 +3461,10 @@ I18N.vi.pl_off_remind = "Bạn có {n} khách nợ {sum}. Với Pro, bot nhắc 
 // раздел «Команда»: вкладка «Обзор», короткая строка прав
 I18N.vi.tw_g_home = "Tổng quan";
 I18N.vi.tw_full_access = "Toàn quyền";
+// «Команда → Люди»: задачи и просрочки каждого
+I18N.vi.tw_p_tasks = "Việc: {n}";
+I18N.vi.tw_p_over = "Quá hạn: {n}";
+I18N.vi.tw_p_review = "Chờ duyệt: {n}";
+I18N.vi.tw_p_remind = "Nhắc qua WhatsApp";
+I18N.vi.tw_p_remind_hi = "Chào {n}! Nhắc bạn các việc đã quá hạn:";
+I18N.vi.tw_p_remind_ask = "Hãy báo khi bạn hoàn thành nhé.";

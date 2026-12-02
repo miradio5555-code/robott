@@ -319,5 +319,12 @@
     });
   }
 
-  U.teamtasks = { bind: bind, renderList: renderList, openTask: openTask, openForm: openForm };
+  // для «Люди»: все задачи кабинета (нужно право видеть все задачи) и вид карточки
+  async function loadAll() {
+    var r = await db().rpc("task_list", { p_ws: W().ws().id, p_scope: "all" });
+    if (r.error) throw r.error;
+    return r.data || [];
+  }
+  U.teamtasks = { bind: bind, renderList: renderList, openTask: openTask, openForm: openForm,
+    loadAll: loadAll, card: card, closed: closed, overdue: overdue };
 })(window.ULA);

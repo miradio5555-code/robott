@@ -3489,3 +3489,10 @@ I18N.zh.pl_off_remind = "您有 {n} 位客户欠款 {sum}。Pro 版机器人一�
 // раздел «Команда»: вкладка «Обзор», короткая строка прав
 I18N.zh.tw_g_home = "概览";
 I18N.zh.tw_full_access = "完全权限";
+// «Команда → Люди»: задачи и просрочки каждого
+I18N.zh.tw_p_tasks = "任务：{n}";
+I18N.zh.tw_p_over = "逾期：{n}";
+I18N.zh.tw_p_review = "待审核：{n}";
+I18N.zh.tw_p_remind = "WhatsApp 提醒";
+I18N.zh.tw_p_remind_hi = "{n} 您好！提醒您以下任务已逾期：";
+I18N.zh.tw_p_remind_ask = "完成后请告诉我。";

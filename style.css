@@ -6448,3 +6448,16 @@ html[data-theme="dark"] .wa-meta { color: rgba(255,255,255,.55); }
 /* сводка команды: плитки с нулём бледнее — взгляд сразу падает на то, что требует действия */
 .op-tile.op-zero { opacity: .55; box-shadow: none; }
 .op-tile.op-zero:hover { opacity: .85; }
+
+/* «Команда → Люди»: цифры задач у каждого, список задач по нажатию */
+.tw-pstats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tw-pstat { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); color: var(--text-2, var(--muted)); font: inherit; font-size: var(--fs-xs); font-weight: 600; text-decoration: none; cursor: default; }
+button.tw-pstat { cursor: pointer; }
+button.tw-pstat:hover:not(:disabled), button.tw-pstat.on { background: var(--soft); color: var(--text); }
+button.tw-pstat:disabled { opacity: .6; }
+.tw-pstat.bad { border-color: rgba(214, 69, 69, .35); background: rgba(214, 69, 69, .08); color: #c23a3a; }
+.tw-pstat.wa { border-color: rgba(25, 164, 99, .35); background: rgba(25, 164, 99, .08); color: #19764d; cursor: pointer; }
+.tw-pstat.wa:hover { background: rgba(25, 164, 99, .16); }
+.tw-ptasks { grid-column: 1 / -1; width: 100%; margin-top: 10px; }
+.op-person { padding: 0; border: 0; background: none; color: var(--primary, #2F6FDE); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.op-person:hover { text-decoration: underline; }

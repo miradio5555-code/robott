@@ -247,6 +247,48 @@
   function emptyBox(key) { return '<div class="state-box"><p>' + esc(t(key)) + "</p></div>"; }
 
   // ---------- Сотрудники ----------
+  // ---------- Задачи по людям («Люди»): цифры у каждого, список — по нажатию ----------
+  var PT = { list: null, ws: null, open: null, seq: 0 };
+  function canSeeAll() { return can("tasks.view_all") || can("tasks.manage"); }
+  function tasksOf(uid) {
+    var T = U.teamtasks;
+    return (PT.list || []).filter(function (x) { return x.assignee_id === uid && !T.closed(x); })
+      .sort(function (a, b) { return (T.overdue(b) - T.overdue(a)) || (new Date(a.due_at || 8.64e15) - new Date(b.due_at || 8.64e15)); });
+  }
+  function statsHtml(m) {
+    if (!PT.list || !m.active) return "";
+    var T = U.teamtasks, list = tasksOf(m.user_id);
+    var over = list.filter(T.overdue).length, rev = list.filter(function (x) { return x.status === "submitted"; }).length;
+    var open = PT.open === m.user_id;
+    return '<div class="tw-pstats">' +
+      '<button type="button" class="tw-pstat' + (open ? " on" : "") + '" data-tw-ptasks="' + esc(m.user_id) + '" aria-expanded="' + open + '"' + (list.length ? "" : " disabled") + ">" +
+        esc(t("tw_p_tasks", { n: list.length })) + (list.length ? ' <i aria-hidden="true">' + (open ? "▴" : "▾") + "</i>" : "") + "</button>" +
+      (over ? '<span class="tw-pstat bad">' + esc(t("tw_p_over", { n: over })) + "</span>" : "") +
+      (rev ? '<span class="tw-pstat">' + esc(t("tw_p_review", { n: rev })) + "</span>" : "") +
+      (over && m.phone && m.user_id !== meId() ? '<a class="tw-pstat wa" target="_blank" rel="noopener" href="' + esc(remindUrl(m, list.filter(T.overdue))) + '">' + esc(t("tw_p_remind")) + "</a>" : "") +
+      "</div>" +
+      (open && list.length ? '<div class="tw-list tw-ptasks">' + list.map(T.card).join("") + "</div>" : "");
+  }
+  // напоминание сотруднику о просроченных задачах — в его WhatsApp (текст готов, байер только жмёт «Отправить»)
+  function remindUrl(m, over) {
+    var lines = [t("tw_p_remind_hi", { n: (m.full_name || "").split(" ")[0] || "" }), ""].concat(over.slice(0, 8).map(function (x) {
+      return "• " + t("tw_task_no", { n: x.number }) + " «" + x.title + "»" + (x.due_at ? " — " + c.fmtTime(x.due_at) : "");
+    }));
+    if (over.length > 8) lines.push("…+" + (over.length - 8));
+    lines.push("", t("tw_p_remind_ask"));
+    return "https://wa.me/" + String(m.phone).replace(/\D/g, "") + "?text=" + encodeURIComponent(lines.join("\n"));
+  }
+  async function loadPeopleTasks(el) {
+    if (!canSeeAll() || !U.teamtasks || !U.teamtasks.loadAll) return;
+    var my = ++PT.seq, wsId = S.ws.id;
+    try {
+      var list = await U.teamtasks.loadAll();
+      if (my !== PT.seq || !S.ws || S.ws.id !== wsId) return;
+      PT.list = list; PT.ws = wsId;
+      if (S.view === "people") renderPeople(el, true);
+    } catch (e) { /* без цифр раздел работает как раньше */ }
+  }
+
   function personRow(m) {
     var manage = can("team.manage"), mine = m.user_id === meId();
     var editable = manage && m.active && (isOwner() || (!mine && !hasManage(m)));
@@ -259,6 +301,7 @@
         '<span class="muted">' + esc(line) + "</span>" +
         (m.manager_id ? '<span class="muted">' + esc(t("tw_reports_to", { n: nameOf(m.manager_id) })) + "</span>" : "") +
         (contacts ? '<span class="muted">' + esc(contacts) + "</span>" : "") +
+        statsHtml(m) +
         (off && m.deactivated_at ? '<span class="tw-warn">' + esc(t("tw_off_since", { d: c.fmtDate(m.deactivated_at) })) +
           (m.deactivation_note ? " — " + esc(m.deactivation_note) : "") + "</span>" : "") +
       "</div>" +
@@ -286,7 +329,8 @@
       "</div></div>";
   }
 
-  function renderPeople(el) {
+  function renderPeople(el, fromLoad) {
+    if (!fromLoad) { if (PT.ws !== (S.ws && S.ws.id)) PT.list = null; loadPeopleTasks(el); }
     var manage = can("team.manage");
     var on = S.ov.members.filter(function (m) { return m.active; });
     var off = S.ov.members.filter(function (m) { return !m.active; });
@@ -566,6 +610,13 @@
   function bind() {
     $("#tab-team").addEventListener("click", async function (e) {
       var b;
+      // «Загрузка команды» в «Обзоре»: имя → «Люди» с раскрытыми задачами этого человека
+      if ((b = e.target.closest("[data-tw-person]"))) {
+        PT.open = b.getAttribute("data-tw-person"); S.view = "people"; renderChips(); renderView();
+        setTimeout(function () { var r = $('#tw-body [data-tw-ptasks="' + PT.open + '"]'); if (r) r.closest(".tw-row").scrollIntoView({ block: "center", behavior: "smooth" }); }, 400);
+        return;
+      }
+      if ((b = e.target.closest("[data-tw-ptasks]"))) { var u = b.getAttribute("data-tw-ptasks"); PT.open = PT.open === u ? null : u; renderPeople($("#tw-body"), true); return; }
       if ((b = e.target.closest("[data-tw-group]"))) { S.view = firstOf(b.getAttribute("data-tw-group")); renderChips(); renderView(); return; }
       if ((b = e.target.closest("[data-tw-view]"))) { S.view = b.getAttribute("data-tw-view"); renderChips(); renderView(); return; }
       if (e.target.closest("#tw-invite")) return openInvite();
