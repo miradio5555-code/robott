@@ -110,7 +110,20 @@ function build(scn) {
       { id: "wt2", workspace_id: ws.id, phone: "996555333444", display_name: "Нурлан", mode: "bot", unread: 0, assigned_to: null, last_message_at: at(5) },
       { id: "wt3", workspace_id: ws.id, phone: "996777888999", display_name: "Гульмира", mode: "bot", unread: 1, assigned_to: null, last_message_at: at(26) },
     ];
-    db.wa_messages = []; db.wa_thread_orders = []; db.wa_quotes = [];
+    const m = (h, dir, body, state, extra) => ({ id: "wm" + Math.round(h * 100) + dir, thread_id: "wt1", workspace_id: ws.id, direction: dir, kind: "text", body, state, attempts: 1, created_at: at(h), ...extra });
+    db.wa_pairing = [{ workspace_id: ws.id, state: "connected" }];
+    db.wa_messages = [
+      m(27, "in", "Здравствуйте! Сколько будет стоить доставка 20 кг кроссовок?", "received"),
+      m(26.9, "out", "Здравствуйте! Доставка 9 $/кг, срок 12–18 дней. Пришлите ссылку на товар — посчитаю итог.", "read"),
+      m(26, "in", "https://detail.1688.com/offer/777123.html", "received"),
+      m(3, "out", "Посчитал: товар 18 400 сом + доставка 15 300 сом. Отправляю расчёт.", "delivered"),
+      m(2.5, "out", "Если всё устраивает — подтвердите, и я оформлю заказ.", "failed", { attempts: 3 }),
+      m(1.2, "in", "А можно быстрее? Нужно к 20 декабря", "received"),
+      m(1, "in", "И скиньте фото с фабрики, пожалуйста", "received", { media_path: "x/1.jpg" }),
+    ];
+    const o1 = db.orders[0], o2 = db.orders[1];
+    db.wa_thread_orders = [{ thread_id: "wt1", order_id: o1.id }, { thread_id: "wt1", order_id: o2.id }];
+    db.wa_quotes = [{ id: "q1", thread_id: "wt1", order_id: o1.id, state: "pending", created_at: at(3) }];
   }
   if (scn === "cab") buildCab(db, ws, mkClient, mkOrder);
   if (scn === "demo") buildDemo(db, ws, mkClient, mkOrder);
@@ -465,6 +478,11 @@ function rpc(db, name, a) {
     const t = a.p_task ? db.my_tasks.find((x) => x.id === a.p_task) : null; if (t) t.focus_min = (t.focus_min || 0) + m;
     return ok({ day_minutes: d.minutes, task_minutes: t ? t.focus_min : null });
   }
+  if (db.scn === "wa" && name === "is_owner") return ok(true);
+  if (db.scn === "wa" && name === "wa_send") { db.wa_messages.push({ id: "wm-new" + db.wa_messages.length, thread_id: a.p_thread, workspace_id: "ws1", direction: "out", kind: "text", body: a.p_body, state: "queued", attempts: 0, created_at: new Date().toISOString() }); return ok(true); }
+  if (db.scn === "wa" && name === "wa_thread_action") { const th = db.wa_threads.find((x) => x.id === a.p_thread); if (th && a.p_action === "read") th.unread = 0; if (th && a.p_action === "take") th.mode = "human"; if (th && a.p_action === "bot") th.mode = "bot"; if (th && a.p_action === "close") th.mode = "closed"; return ok(true); }
+  if (db.scn === "wa" && /^wa_(retry|publish_quote|settings_save)$/.test(name)) return ok(true);
+  if (db.scn === "wa" && name === "wa_settings_owner") return ok({ workspace_id: a.p_workspace, enabled: true, bot_enabled: true, connection_ok: true, last_heartbeat: new Date().toISOString(), client_numbers: [], excluded_numbers: [] });
   if (name === "is_admin") return ok(db.scn === "fmadmin" || db.scn === "admin");
   if (db.adminWs) {   // сценарий admin (файл 86)
     const tagsOf = (u) => (db.adminNotes[u] || { tags: [] }).tags;
