@@ -564,15 +564,27 @@
   async function loadSupportThreads(quiet) {
     if (!isAdmin()) return;
     if (!quiet) loadTgStatus();
-    var res = await c.db().rpc("admin_support_threads");
+    var both = await Promise.all([c.db().rpc("admin_support_threads"), c.db().rpc("admin_support_plans")]);
+    var res = both[0];
     if (res.error) { if (!quiet) handleError(res.error); return; }
-    support.threads = res.data || [];
+    // тариф каждого (файл 89): обращения VIP — первыми и с пометкой «VIP» («Поддержка в первую очередь»)
+    var plans = {};
+    if (!both[1].error) (both[1].data || []).forEach(function (p) { plans[p.user_id] = p.plan; });
+    var rank = function (r) { return plans[r.user_id] === "vip" ? 2 : plans[r.user_id] === "pro" ? 1 : 0; };
+    support.threads = (res.data || []).slice().sort(function (a, b) {
+      var ua = a.unread > 0 ? 1 : 0, ub = b.unread > 0 ? 1 : 0;
+      if (ua !== ub) return ub - ua;                                  // сначала с новыми сообщениями
+      if (ua && rank(a) !== rank(b)) return rank(b) - rank(a);         // среди них — VIP, потом Pro
+      return new Date(b.last_at) - new Date(a.last_at);
+    });
+    support.plans = plans;
     $("#support-threads").innerHTML = support.threads.length ? support.threads.map(function (r) {
       var name = r.full_name || r.email || "—";
       var last = (r.last_from_admin ? t("support_team") + ": " : "") + (r.last_body || "📎 " + t("sp_file"));
-      return '<button type="button" class="support-thread' + (r.unread > 0 ? " unread" : "") + '" data-user="' + esc(r.user_id) + '">' +
+      return '<button type="button" class="support-thread' + (r.unread > 0 ? " unread" : "") + (support.plans && support.plans[r.user_id] === "vip" ? " is-vip" : "") + '" data-user="' + esc(r.user_id) + '">' +
         '<span class="sp-ava">' + esc(initials(name)) + "</span>" +
         '<span class="support-thread-body"><span class="support-thread-top"><b>' + esc(name) + "</b>" +
+        (support.plans && (support.plans[r.user_id] === "vip" || support.plans[r.user_id] === "pro") ? '<span class="sp-plan sp-plan-' + support.plans[r.user_id] + '">' + (support.plans[r.user_id] === "vip" ? "VIP" : "Pro") + "</span>" : "") +
         '<small class="muted">' + esc(fmtTime(r.last_at)) + "</small></span>" +
         '<small class="muted">' + esc([r.ws_name, r.phone].filter(Boolean).join(" · ")) + "</small>" +
         '<span class="support-thread-last">' + esc(last.length > 140 ? last.slice(0, 140) + "…" : last) +

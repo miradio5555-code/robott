@@ -125,6 +125,7 @@ function build(scn) {
     db.wa_thread_orders = [{ thread_id: "wt1", order_id: o1.id }, { thread_id: "wt1", order_id: o2.id }];
     db.wa_quotes = [{ id: "q1", thread_id: "wt1", order_id: o1.id, state: "pending", created_at: at(3) }];
   }
+  if (scn === "planpro") db.wa_settings = [{ workspace_id: ws.id, enabled: true, language: "ru" }];
   if (scn === "cab") buildCab(db, ws, mkClient, mkOrder);
   if (scn === "demo") buildDemo(db, ws, mkClient, mkOrder);
   // байер с файлом 64: у заказов есть поля пути заказа → в карточке виден блок «Путь заказа для клиента»
@@ -483,7 +484,27 @@ function rpc(db, name, a) {
   if (db.scn === "wa" && name === "wa_thread_action") { const th = db.wa_threads.find((x) => x.id === a.p_thread); if (th && a.p_action === "read") th.unread = 0; if (th && a.p_action === "take") th.mode = "human"; if (th && a.p_action === "bot") th.mode = "bot"; if (th && a.p_action === "close") th.mode = "closed"; return ok(true); }
   if (db.scn === "wa" && /^wa_(retry|publish_quote|settings_save)$/.test(name)) return ok(true);
   if (db.scn === "wa" && name === "wa_settings_owner") return ok({ workspace_id: a.p_workspace, enabled: true, bot_enabled: true, connection_ok: true, last_heartbeat: new Date().toISOString(), client_numbers: [], excluded_numbers: [] });
+  // напоминание о долге через бота (файл 89): на Pro — в «очередь», на бесплатном — plan_whatsapp
+  if (name === "wa_reminders") return ok(db.waRem || []);
+  if (name === "wa_remind") {
+    if (db.planState && db.planState.plan === "free") return err("plan_whatsapp", "P0001");
+    db.waRem = db.waRem || [];
+    const ph = String(a.p_phone || "").replace(/\D/g, "");
+    if (db.waRem.some((r) => r.phone === ph)) return err("already_reminded", "P0001");
+    db.waRem.push({ phone: ph, last_at: new Date().toISOString() }); (db.writes = db.writes || []).push("wa_remind:" + ph);
+    return ok("m-" + ph);
+  }
   if (name === "is_admin") return ok(db.scn === "fmadmin" || db.scn === "admin");
+  // поддержка у админа: обращения и тарифы (файл 89 — VIP первыми)
+  if (db.scn === "admin" && name === "admin_support_threads") {
+    const at = (h) => new Date(Date.now() - h * 3600000).toISOString();
+    return ok([
+      { user_id: "su1", full_name: "Азамат (бесплатный)", phone: "+996700000001", email: "a@x", ws_name: "Азамат Карго", last_body: "Как добавить заказ?", last_from_admin: false, last_at: at(0.2), unread: 1 },
+      { user_id: "su2", full_name: "Бакыт (VIP)", phone: "+996700000002", email: "b@x", ws_name: "Бакыт Трейд", last_body: "Срочно: не работает WhatsApp", last_from_admin: false, last_at: at(2), unread: 2 },
+      { user_id: "su3", full_name: "Чолпон (Pro)", phone: "+996700000003", email: "c@x", ws_name: "Чолпон Китай", last_body: "Спасибо!", last_from_admin: true, last_at: at(5), unread: 0 },
+    ]);
+  }
+  if (db.scn === "admin" && name === "admin_support_plans") return ok([{ user_id: "su1", plan: "free" }, { user_id: "su2", plan: "vip" }, { user_id: "su3", plan: "pro" }]);
   if (db.adminWs) {   // сценарий admin (файл 86)
     const tagsOf = (u) => (db.adminNotes[u] || { tags: [] }).tags;
     const aud = (tag) => db.adminWs.filter((w) => w.owner_active && (!tag || tagsOf(w.owner_id).includes(tag)));

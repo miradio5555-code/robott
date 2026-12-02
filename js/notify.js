@@ -198,6 +198,7 @@
     opts = opts || {};
     cd.order = o;
     cd.custom = null;
+    setBot(null);
     cd.afterStatus = !!opts.afterStatus;
     cd.lang = getLang();
     cd.hasLink = !!c.clientUrl(o);
@@ -227,8 +228,21 @@
     $("#notify-sub").textContent = cfg.sub || "";
     $("#notify-auto-row").classList.add("hidden");   // «предлагать после смены статуса» тут не нужно
     $("#notify-later").textContent = t("close");
+    setBot(cfg);
     fillText();
     openModal("modal-notify");
+  }
+
+  // Pro: «Отправить через бота» — главная кнопка, «Открыть WhatsApp» становится запасной.
+  // На бесплатном та же кнопка с пометкой Pro открывает тарифы.
+  function setBot(cfg) {
+    var b = $("#notify-bot"), wa = $("#notify-wa");
+    var on = !!(cfg && (cfg.bot || cfg.botLocked));
+    b.classList.toggle("hidden", !on);
+    b.disabled = false;
+    b.innerHTML = on ? c.esc(t("d_bot_send")) + (cfg.bot ? "" : ' <span class="pl-pro-tag">Pro</span>') : "";
+    b.classList.toggle("btn-primary", !!(cfg && cfg.bot));
+    wa.classList.toggle("btn-primary", !(cfg && cfg.bot));
   }
 
   function sent() { if (cd.custom && cd.custom.onSent) cd.custom.onSent(); }
@@ -294,6 +308,17 @@
     });
     $("#notify-text").addEventListener("input", refreshLinks);
     $("#notify-wa").addEventListener("click", sent);
+    $("#notify-bot").addEventListener("click", async function () {
+      var cfg = cd.custom, b = this;
+      if (!cfg) return;
+      if (!cfg.bot) { c.closeModal("modal-notify"); if (cfg.botLocked) cfg.botLocked(); return; }
+      var text = $("#notify-text").value.trim();
+      if (!text) return;
+      b.disabled = true;
+      try { await cfg.bot(text); sent(); c.closeModal("modal-notify"); }
+      catch (e) { /* причину уже показали */ }
+      finally { b.disabled = false; }
+    });
     $("#notify-copy").addEventListener("click", async function () {
       var ok = await c.copyText($("#notify-text").value);
       if (ok) sent();
