@@ -265,7 +265,12 @@
     var list = $("#shop-list");
     if (!sh.loaded) return;
     if (!sh.list.length) {
-      list.innerHTML = '<div id="shop-empty" class="state-box">' + esc(t("sh2_none")) + "</div>";
+      list.innerHTML = '<div id="shop-empty" class="shop-empty"><p>' + esc(t(state.readOnly ? "sh2_none" : "sh3_none")) + "</p>" +
+        (state.readOnly ? "" : '<div class="shop-ways">' +
+          '<button type="button" class="ha-tile" data-shop-way="orders"><i class="ha-ico">' + U.icon("package", 22) + "</i><b>" + esc(t("sh3_from_orders")) + "</b><small>" + esc(t("sh3_way_orders")) + "</small></button>" +
+          '<button type="button" class="ha-tile" data-shop-way="photos"><i class="ha-ico">' + U.icon("camera", 22) + "</i><b>" + esc(t("sh3_many")) + "</b><small>" + esc(t("sh3_way_photos")) + "</small></button>" +
+          '<button type="button" class="ha-tile" data-shop-way="one"><i class="ha-ico">' + U.icon("plus", 22) + "</i><b>" + esc(t("sh2_add")) + "</b><small>" + esc(t("sh3_way_one")) + "</small></button>" +
+        "</div>") + "</div>";
       return;
     }
     list.innerHTML = '<div class="sp-grid">' + sh.list.map(function (p) {
@@ -368,9 +373,12 @@
 
   function bind() {
     $("#shop-add").addEventListener("click", function () { openEdit(null); });
+    bindMany();
     $("#tab-shop").addEventListener("click", async function (e) {
       var ed = e.target.closest("[data-shop-edit]");
       if (ed) { if (state.readOnly) return; openEdit(sh.list.filter(function (p) { return p.id === ed.getAttribute("data-shop-edit"); })[0]); return; }
+      var way = e.target.closest("[data-shop-way]");
+      if (way) { var w = way.getAttribute("data-shop-way"); if (w === "orders") openFromOrders(); else if (w === "photos") $("#shop-many").click(); else openEdit(null); return; }
       var b = e.target.closest("[data-shop]");
       if (!b) return;
       var a = b.getAttribute("data-shop");
@@ -391,6 +399,150 @@
       preview(URL.createObjectURL(f));
     });
     $("#pr-photo-del").addEventListener("click", function () { sh.file = null; sh.removePhoto = true; $("#pr-file").value = ""; preview(""); });
+  }
+
+  // =====================================================
+  //  БЫСТРО ДОБАВИТЬ МНОГО ТОВАРОВ
+  //  «Из ваших заказов» — товары, которые уже возили: название, цена для клиента за штуку, фото из заказа.
+  //  «Много фото сразу» — выбрали фото, ввели название и цену в одной таблице, сохранили всё.
+  // =====================================================
+  var sm = { mode: "", rows: [] };
+  function key(s) { return String(s || "").trim().toLowerCase().replace(/\s+/g, " "); }
+  function fromOrders() {
+    var have = {}, seen = {}, rows = [];
+    sh.list.forEach(function (p) { have[key(p.title)] = 1; });
+    (state.orders || []).slice().sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); })
+      .forEach(function (o) {
+        var k = key(o.product_ru);
+        if (!k || have[k] || seen[k] || o.status === "cancelled") return;
+        seen[k] = 1;
+        var q = Number(o.quantity) || 0, cp = Number(o.client_price) || 0;
+        var ph = (o.order_photos || [])[0];
+        rows.push({ on: false, title: String(o.product_ru).trim().slice(0, 160), price: q > 0 && cp > 0 ? Math.round(cp / q) : "",
+          currency: o.client_currency || (state.ws && state.ws.default_client_currency) || "KGS", photoPath: ph ? ph.storage_path : null, order: o.order_number });
+      });
+    return rows.slice(0, 60);
+  }
+  function smRow(r, i) {
+    var thumb = r.preview ? '<img src="' + esc(r.preview) + '" alt="">' : U.icon("package", 22);
+    return '<div class="sm-row' + (r.on ? " on" : "") + '" data-sm="' + i + '">' +
+      (sm.mode === "orders" ? '<label class="sm-check"><input type="checkbox" data-sm-on="' + i + '"' + (r.on ? " checked" : "") + '><span class="sr-only">' + esc(r.title) + "</span></label>" : "") +
+      '<span class="sm-thumb">' + thumb + "</span>" +
+      '<input class="sm-title" type="text" maxlength="160" data-sm-title="' + i + '" value="' + esc(r.title) + '" placeholder="' + esc(t("sh3_title_ph")) + '">' +
+      '<input class="sm-price" type="text" inputmode="decimal" data-sm-price="' + i + '" value="' + esc(r.price === "" ? "" : c.numStr(r.price)) + '" placeholder="' + esc(t("sh3_price_ph")) + '">' +
+      '<span class="sm-cur">' + esc(r.currency) + "</span>" +
+      (r.order ? '<small class="sm-from">№ ' + esc(r.order) + "</small>" : "") + "</div>";
+  }
+  function smCount() { return sm.rows.filter(function (r) { return sm.mode !== "orders" || r.on; }).length; }
+  function smPaint() {
+    $("#sm-list").innerHTML = sm.rows.length ? sm.rows.map(smRow).join("") : '<div class="state-box">' + esc(t("sh3_orders_none")) + "</div>";
+    smButton();
+  }
+  function smButton() {
+    var n = smCount();
+    $("#sm-save").textContent = t("sh3_save", { n: n });
+    $("#sm-save").disabled = !n;
+  }
+  async function signOrderPhotos(rows) {
+    var paths = rows.filter(function (r) { return r.photoPath; }).map(function (r) { return r.photoPath; });
+    if (!paths.length) return;
+    var res = await c.db().storage.from("order-photos").createSignedUrls(paths, 600);
+    if (res.error) return;
+    var map = {};
+    (res.data || []).forEach(function (x) { if (x.signedUrl) map[x.path] = x.signedUrl; });
+    rows.forEach(function (r) { if (r.photoPath && map[r.photoPath]) r.preview = map[r.photoPath]; });
+  }
+  async function openFromOrders() {
+    if (!sh.loaded) await load();
+    sm.mode = "orders"; sm.rows = fromOrders();
+    $("#sm-title").textContent = t("sh3_from_orders");
+    $("#sm-sub").textContent = t("sh3_from_orders_sub");
+    $("#sm-error").classList.add("hidden");
+    smPaint();
+    c.openModal("modal-shop-many");
+    await signOrderPhotos(sm.rows);
+    if (sm.mode === "orders") smPaint();
+  }
+  function openMany(files) {
+    var cur = (state.ws && state.ws.default_client_currency) || "KGS";
+    sm.mode = "photos";
+    sm.rows = Array.prototype.slice.call(files, 0, 30).filter(function (f) { return /^image\//.test(f.type); }).map(function (f) {
+      var name = f.name.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").trim();
+      if (/^(img|dsc|photo|image|wechat|screenshot|скриншот|\d)/i.test(name)) name = "";   // имя камеры — не название товара
+      return { on: true, title: name.slice(0, 160), price: "", currency: cur, file: f, preview: URL.createObjectURL(f) };
+    });
+    if (!sm.rows.length) { toast(t("sh2_e_photo"), "error"); return; }
+    $("#sm-title").textContent = t("sh3_many");
+    $("#sm-sub").textContent = t("sh3_many_sub");
+    $("#sm-error").classList.add("hidden");
+    smPaint();
+    c.openModal("modal-shop-many");
+    var first = $("#sm-list [data-sm-title]");
+    if (first) first.focus();
+  }
+  async function uploadBlob(blob) {
+    var type = blob.type === "image/webp" || blob.type === "image/png" ? blob.type : "image/jpeg";
+    var path = state.ws.id + "/" + uid() + "." + (type === "image/webp" ? "webp" : type === "image/png" ? "png" : "jpg");
+    var up = await c.db().storage.from(BUCKET).upload(path, blob, { contentType: type, upsert: false });
+    if (up.error) throw up.error;
+    return path;
+  }
+  async function smSave() {
+    var pick = sm.rows.filter(function (r) { return sm.mode !== "orders" || r.on; });
+    var err = $("#sm-error");
+    var noTitle = pick.filter(function (r) { return !String(r.title).trim(); }).length;
+    if (noTitle) { err.textContent = t("sh3_e_titles", { n: noTitle }); err.classList.remove("hidden"); return; }
+    var badPrice = pick.some(function (r) { return r.price !== "" && !(parseNum(String(r.price)) >= 0); });
+    if (badPrice) { err.textContent = t("sh2_e_price"); err.classList.remove("hidden"); return; }
+    err.classList.add("hidden");
+    var btn = $("#sm-save"), uploaded = [];
+    btn.disabled = true;
+    try {
+      var out = [];
+      for (var i = 0; i < pick.length; i++) {
+        var r = pick[i], path = null;
+        btn.textContent = t("sh3_saving", { i: i + 1, n: pick.length });
+        try {
+          if (r.file) path = await uploadBlob(await compress(r.file));
+          else if (r.preview && r.photoPath) {   // фото из заказа копируем в витрину (у заказов фото закрытые)
+            var blob = await (await fetch(r.preview)).blob();
+            path = await uploadBlob(await compress(new File([blob], "p.jpg", { type: blob.type || "image/jpeg" })));
+          }
+        } catch (x) { path = null; }   // без фото товар всё равно добавится
+        if (path) uploaded.push(path);
+        out.push({ workspace_id: state.ws.id, title: String(r.title).trim().slice(0, 160), price: r.price === "" ? null : parseNum(String(r.price)),
+          currency: r.currency, is_active: true, photo_path: path });
+      }
+      var res = await c.db().from("shop_products").insert(out);
+      if (res.error) throw res.error;
+      c.closeModal("modal-shop-many");
+      toast(t("sh3_added", { n: out.length }), "ok");
+      await load();
+    } catch (x) {
+      if (uploaded.length) { try { await c.db().storage.from(BUCKET).remove(uploaded); } catch (y) { /* ignore */ } }
+      c.handleError(x);
+    } finally { btn.disabled = false; smButton(); }
+  }
+  function bindMany() {
+    $("#shop-from-orders").addEventListener("click", openFromOrders);
+    $("#shop-many").addEventListener("click", function () { $("#shop-many-file").value = ""; $("#shop-many-file").click(); });
+    $("#shop-many-file").addEventListener("change", function (e) { if (e.target.files && e.target.files.length) openMany(e.target.files); });
+    $("#sm-save").addEventListener("click", smSave);
+    var list = $("#sm-list");
+    list.addEventListener("input", function (e) {
+      var el = e.target, i;
+      if ((i = el.getAttribute("data-sm-title")) != null) sm.rows[+i].title = el.value;
+      else if ((i = el.getAttribute("data-sm-price")) != null) sm.rows[+i].price = el.value.trim();
+      else return;
+      if (sm.mode === "orders" && !sm.rows[+i].on) { sm.rows[+i].on = true; var cb = list.querySelector('[data-sm-on="' + i + '"]'); if (cb) cb.checked = true; el.closest(".sm-row").classList.add("on"); smButton(); }
+    });
+    list.addEventListener("change", function (e) {
+      var i = e.target.getAttribute("data-sm-on");
+      if (i == null) return;
+      sm.rows[+i].on = e.target.checked;
+      e.target.closest(".sm-row").classList.toggle("on", e.target.checked);
+      smButton();
+    });
   }
 
   function open() { render(); load(); }
