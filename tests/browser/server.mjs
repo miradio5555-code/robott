@@ -427,7 +427,7 @@ function rpc(db, name, a) {
   // файл 87: тарифы. planwarn — 27 из 30, planfull — 30 из 30, planpro — Pro, осталось 3 дня; admin — блок в карточке байера
   if ((name === "my_plan" || name === "admin_set_plan") && (/^plan/.test(db.scn || "") || db.adminWs)) {
     const plans = [{ code: "free", price: 0, orders_month: 30, members: 0, whatsapp: false },
-      { code: "pro", price: 1490, orders_month: null, members: 1, whatsapp: true }, { code: "vip", price: 3990, orders_month: null, members: null, whatsapp: true }];
+      { code: "pro", price: 1490, price_year: 13490, orders_month: null, members: 1, whatsapp: true }, { code: "vip", price: 3990, price_year: 35900, orders_month: null, members: null, whatsapp: true }];
     if (!db.planState) db.planState = db.scn === "planpro" ? { plan: "pro", until: iso(new Date(NOW().getTime() + 3 * 86400000)) } : { plan: "free", until: null };
     if (name === "admin_set_plan") db.planState = { plan: a.p_plan, until: a.p_plan === "free" || !a.p_until ? null : a.p_until + "T18:00:00Z" };
     const st = db.planState, p = plans.find((x) => x.code === st.plan);

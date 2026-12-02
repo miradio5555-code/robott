@@ -5,7 +5,8 @@
 //   • load(ws)        — узнаёт у базы тариф кабинета и сколько заказов уже в этом месяце (my_plan);
 //   • плашка над заказами: на бесплатном с 25-го заказа «осталось N», после 30 — «лимит»;
 //                          на платном — за 5 дней до конца «тариф заканчивается»;
-//   • окно «Тарифы» (#modal-plans): три тарифа, цены из базы, кнопка «Перейти» открывает чат поддержки
+//   • окно «Тарифы» (#modal-plans): три тарифа, цены из базы, переключатель «Помесячно / За год»
+//     (цена за год — файл 88, price_year; без него переключателя нет), кнопка «Перейти» открывает чат поддержки
 //     с готовым сообщением (платёжного сервиса пока нет: после оплаты тариф включает администратор);
 //   • canCreate()     — можно ли создать новый заказ (иначе окно с предложением);
 //   • locked(tab)     — разделы Pro на бесплатном: «Сообщения», «Отчёт», «Аналитика», «Витрина»;
@@ -20,7 +21,7 @@
 
   var PRO_TABS = ["inbox", "report", "analytics", "shop"];
   var WARN_AT = 5;          // за сколько заказов до лимита показывать плашку
-  var P = { on: false, info: null, ws: null, reason: "" };
+  var P = { on: false, info: null, ws: null, reason: "", period: "month" };
 
   function isAdmin() { return !!(state.me && state.me.role === "admin"); }
   function plan() { return (P.info && P.info.plan) || "free"; }
@@ -120,6 +121,29 @@
     pro:  ["pl_f_unlimited", "pl_f_whatsapp", "pl_f_reports", "pl_f_shop", "pl_f_helper1"],
     vip:  ["pl_f_allpro", "pl_f_team", "pl_f_priority", "pl_f_personal"]
   };
+  // скидка за год в процентах (наибольшая среди тарифов); 0 — оплаты за год нет
+  function yearOff() {
+    return plans().reduce(function (m, p) {
+      return p.price > 0 && p.price_year > 0 ? Math.max(m, Math.round((1 - p.price_year / (p.price * 12)) * 100)) : m;
+    }, 0);
+  }
+  function isYear(p) { return P.period === "year" && p && p.price_year > 0; }
+  function priceHtml(p) {
+    if (!(p.price > 0)) return '<p class="pl-price"><b>' + esc(t("pl_free_price")) + "</b></p>";
+    if (!isYear(p)) return '<p class="pl-price"><b>' + esc(c.money(p.price)) + "</b> " + esc(t("pl_per_month")) + "</p>";
+    return '<p class="pl-price"><b>' + esc(c.money(p.price_year)) + "</b> " + esc(t("pl_per_year")) + "</p>" +
+      '<p class="pl-year-sub">' + esc(t("pl_year_sub", { m: c.money(Math.round(p.price_year / 12)), s: c.money(p.price * 12 - p.price_year) })) + "</p>";
+  }
+  function periodHtml() {
+    var off = yearOff();
+    if (!off) return "";
+    var b = function (k, label) {
+      return '<button type="button" role="tab" aria-selected="' + (P.period === k) + '" class="pl-period-b' + (P.period === k ? " on" : "") +
+        '" data-plans-period="' + k + '">' + label + "</button>";
+    };
+    return '<div class="pl-period" role="tablist">' + b("month", esc(t("pl_period_month"))) +
+      b("year", esc(t("pl_period_year")) + ' <span class="pl-off">' + esc(t("pl_year_off", { p: off })) + "</span>") + "</div>";
+  }
   function offer(reason) {
     P.reason = reason || "";
     if (!P.on || !P.info) { if (reason) toast(t("pl_off_" + reason), "error"); return; }
@@ -140,7 +164,7 @@
       return '<article class="pl-card pl-' + code + (mine ? " pl-is-mine" : "") + (code === "pro" ? " pl-best" : "") + '">' +
         (code === "pro" ? '<span class="pl-badge">' + esc(t("pl_popular")) + "</span>" : "") +
         "<h3>" + esc(planName(code)) + "</h3>" +
-        '<p class="pl-price">' + (p.price > 0 ? "<b>" + esc(c.money(p.price)) + "</b> " + esc(t("pl_per_month")) : "<b>" + esc(t("pl_free_price")) + "</b>") + "</p>" +
+        priceHtml(p) +
         "<ul>" + FEATURES[code].map(function (k) { return "<li>" + esc(t(k, { n: (planOf("free") || {}).orders_month || 30 })) + "</li>"; }).join("") + "</ul>" +
         (mine && code !== "free" && i.until ? '<p class="muted pl-till">' + esc(t("pl_until", { d: c.fmtDate(lastDay(i.until)) })) + "</p>" : "") +
         btn + "</article>";
@@ -148,6 +172,7 @@
     $("#plans-body").innerHTML =
       (lead ? '<p class="pl-lead">' + esc(lead) + "</p>" : "") +
       (cur === "free" && i.limit != null ? usageHtml(i) : "") +
+      periodHtml() +
       '<div class="pl-cards">' + cards + "</div>" +
       '<p class="muted pl-how">' + esc(t("pl_how")) + "</p>";
   }
@@ -164,7 +189,8 @@
     U.support.open(null);
     var box = $("#support-text");
     if (box) {
-      box.value = t("pl_msg", { plan: planName(code), price: c.money(p.price), ws: (state.ws && state.ws.name) || "" });
+      var year = isYear(p);
+      box.value = t(year ? "pl_msg_year" : "pl_msg", { plan: planName(code), price: c.money(year ? p.price_year : p.price), ws: (state.ws && state.ws.name) || "" });
       try { box.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) { /* высота поля — не главное */ }
     }
   }
@@ -226,6 +252,8 @@
   function bind() {
     document.addEventListener("click", function (e) {
       if (e.target.closest("[data-plans-open]")) { e.preventDefault(); offer(""); return; }
+      var per = e.target.closest("[data-plans-period]");
+      if (per) { P.period = per.getAttribute("data-plans-period"); render(); return; }
       var b = e.target.closest("[data-plans-buy]");
       if (b) buy(b.getAttribute("data-plans-buy"));
     });
