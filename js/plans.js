@@ -144,15 +144,17 @@
     return '<div class="pl-period" role="tablist">' + b("month", esc(t("pl_period_month"))) +
       b("year", esc(t("pl_period_year")) + ' <span class="pl-off">' + esc(t("pl_year_off", { p: off })) + "</span>") + "</div>";
   }
-  function offer(reason) {
+  // vars — цифры самого байера для первой строки окна, например { n: 14, sum: "552 000 сом" }
+  function offer(reason, vars) {
     P.reason = reason || "";
-    if (!P.on || !P.info) { if (reason) toast(t("pl_off_" + reason), "error"); return; }
+    P.vars = vars || null;
+    if (!P.on || !P.info) { if (reason) toast(t("pl_off_" + reason, vars || {}), "error"); return; }
     render();
     c.openModal("modal-plans");
   }
   function render() {
     var i = P.info || {}, cur = plan();
-    var lead = P.reason ? t("pl_off_" + P.reason, { n: i.limit || 30 }) : "";
+    var lead = P.reason ? t("pl_off_" + P.reason, Object.assign({ n: i.limit || 30 }, P.vars || {})) : "";
     var cards = ["free", "pro", "vip"].map(function (code) {
       var p = planOf(code) || { price: 0 };
       var mine = code === cur;

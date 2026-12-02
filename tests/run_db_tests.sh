@@ -123,6 +123,8 @@ bash tests/buyer_card_test.sh
 bash tests/plans_test.sh
 echo "▶ Оплата тарифа за год (файл 88)…"
 bash tests/plans_year_test.sh
+echo "▶ Инструменты Pro и VIP (файл 89)…"
+bash tests/pro_tools_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

@@ -37,13 +37,13 @@
     var r = reminded()[state.ws && state.ws.id];
     return r && r[key] ? r[key] : null;
   }
-  function markReminded(key) {
+  function markReminded(key, quiet) {
     var all = reminded(), id = state.ws && state.ws.id;
     if (!id) return;
     all[id] = all[id] || {};
     all[id][key] = todayISO();
     try { localStorage.setItem(REMIND_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
-    render();
+    if (!quiet) render();
   }
   function todayISO() {
     var d = new Date();
@@ -103,6 +103,104 @@
   }
   function plain(s) { return String(s).replace(/[  ]/g, " "); }
 
+  // ---------- Бот напоминает сам (Pro, файл 89) ----------
+  // state: off — нет кабинета/только просмотр; free — тариф без WhatsApp; nowa — WhatsApp не включён;
+  //        ready — можно отправлять через бота; missing — файл 89 ещё не запущен (ничего не показываем)
+  var bot = { ws: null, state: "off", lang: "ru", last: {}, busy: false, loading: false };
+  function digits(p) { return String(p || "").replace(/\D/g, ""); }
+  async function loadBot() {
+    var ws = state.ws && state.ws.id;
+    if (!ws || !c.db() || state.readOnly || state.limited) { bot.state = "off"; return; }
+    if (bot.loading) return;
+    bot.loading = true;
+    try {
+      var info = U.plans && U.plans.isOn() ? U.plans.info() : null;
+      if (info && !info.whatsapp) { bot.state = "free"; bot.ws = ws; return; }
+      var r = await Promise.all([
+        c.db().from("wa_settings").select("enabled,language").eq("workspace_id", ws).maybeSingle(),
+        c.db().rpc("wa_reminders", { p_workspace: ws })
+      ]);
+      if (!state.ws || state.ws.id !== ws) return;
+      if (r[1].error || r[0].error) { bot.state = "missing"; return; }
+      var st = r[0].data || {};
+      bot.lang = st.language || "ru";
+      bot.state = st.enabled ? "ready" : "nowa";
+      bot.last = {};
+      (r[1].data || []).forEach(function (x) { bot.last[x.phone] = x.last_at; });
+      bot.ws = ws;
+    } catch (e) { bot.state = "missing"; }
+    finally { bot.loading = false; }
+  }
+  // последнее напоминание: из этого браузера или от бота (видно всей команде)
+  function lastReminded(g) {
+    var a = remindedAt(g.key), b = bot.last[digits(g.phone)];
+    var bd = b ? new Date(b) : null;
+    var bIso = bd ? bd.getFullYear() + "-" + String(bd.getMonth() + 1).padStart(2, "0") + "-" + String(bd.getDate()).padStart(2, "0") : null;
+    if (!a) return bIso;
+    if (!bIso) return a;
+    return a > bIso ? a : bIso;
+  }
+  function remindedToday(g) { var d = lastReminded(g); return !!d && daysSince(d) === 0; }
+  function botTargets(list) { return list.filter(function (g) { return g.overdue && g.phoneOk && !remindedToday(g); }); }
+  function botErr(err) {
+    var m = String((err && err.message) || "");
+    if (U.plans && U.plans.fromError(err)) return "plan";
+    var k = /already_reminded/.test(m) ? "already" : /opted_out/.test(m) ? "optout" : /excluded/.test(m) ? "excluded"
+      : /not_enabled/.test(m) ? "off" : /rate_limit/.test(m) ? "rate" : "fail";
+    return k;
+  }
+  async function sendBot(g, text) {
+    var res = await c.db().rpc("wa_remind", {
+      p_workspace: state.ws.id, p_phone: g.phone, p_name: g.name, p_body: text,
+      p_orders: g.orders.map(function (x) { return x.o.id; })
+    });
+    if (res.error) throw res.error;
+    bot.last[digits(g.phone)] = new Date().toISOString();
+    return res.data;
+  }
+  function botBarHtml(list) {
+    if (!list.length) return "";
+    var ico = '<span class="debts-bot-ico" aria-hidden="true">' + (U.icon ? U.icon("message", 20) : "") + "</span>";
+    if (bot.state === "free") {
+      var n = list.filter(function (g) { return g.phoneOk; }).length;
+      if (!n) return "";
+      return '<div class="debts-bot debts-bot-promo">' + ico + '<div class="debts-bot-copy"><b>' + esc(t("d_bot_free_t", { n: n })) + "</b><span>" + esc(t("d_bot_free_s")) + "</span></div>" +
+        '<button type="button" class="btn btn-primary" data-bot-offer><span class="pl-pro-tag">Pro</span> ' + esc(t("d_bot_pro_btn")) + "</button></div>";
+    }
+    if (bot.state === "nowa") {
+      return '<div class="debts-bot">' + ico + '<div class="debts-bot-copy"><b>' + esc(t("d_bot_nowa_t")) + "</b><span>" + esc(t("d_bot_ready_s")) + "</span></div>" +
+        '<button type="button" class="btn" data-bot-connect>' + esc(t("d_bot_nowa_btn")) + "</button></div>";
+    }
+    if (bot.state === "ready") {
+      var k = botTargets(list).length;
+      return '<div class="debts-bot debts-bot-on">' + ico + '<div class="debts-bot-copy"><b>' + esc(t("d_bot_ready_t")) + "</b><span>" + esc(t("d_bot_ready_s")) + "</span></div>" +
+        (k ? '<button type="button" class="btn btn-primary" data-bot-all data-write' + (bot.busy ? " disabled" : "") + ">" + esc(bot.busy || t("d_bot_all", { n: k })) + "</button>"
+           : '<span class="debts-bot-done">✓ ' + esc(t("d_bot_all_done")) + "</span>") + "</div>";
+    }
+    return "";
+  }
+  async function remindAll() {
+    if (bot.busy || bot.state !== "ready") return;
+    var targets = botTargets(collect());
+    if (!targets.length) return;
+    if (!window.confirm(t("d_bot_confirm", { n: targets.length }))) return;
+    var ok = 0, skip = 0, stop = "";
+    for (var i = 0; i < targets.length; i++) {
+      bot.busy = t("d_bot_progress", { i: i + 1, n: targets.length });
+      render();
+      try { await sendBot(targets[i], buildReminder(targets[i], bot.lang)); ok++; markReminded(targets[i].key, true); }
+      catch (err) {
+        var k = botErr(err);
+        if (k === "plan" || k === "off" || k === "rate") { stop = k; break; }
+        skip++;
+      }
+    }
+    bot.busy = false;
+    render();
+    if (stop && stop !== "plan") c.toast(t("d_bot_e_" + stop), "error");
+    c.toast(t("d_bot_done", { ok: ok, skip: skip + (stop ? targets.length - ok - skip : 0) }), ok ? "ok" : "error");
+  }
+
   // ---------- Показ ----------
   function render() {
     var list = collect();
@@ -136,7 +234,8 @@
       ? '<span class="debts-total-label">' + esc(t("d_total")) + "</span><b>" + totalsText(grand) + "</b>" +
         '<span class="debts-total-sub">' + esc(t("d_clients", { n: list.length })) + "</span>"
       : "";
-    $("#debts-total").insertAdjacentHTML("beforeend", U.wallet ? U.wallet.debtsNote() : "");   // предоплата клиентов (файл 50)
+    $("#debts-total").insertAdjacentHTML("beforeend", U.wallet ? U.wallet.debtsNote() : "");
+    $("#debts-bot").innerHTML = botBarHtml(list);   // предоплата клиентов (файл 50)
     $("#debts-chips").innerHTML = ["all", "overdue"].map(function (f) {
       var n = f === "all" ? list.length : overdueN;
       return '<button type="button" class="chip' + (ui.filter === f ? " active" : "") + '" data-filter="' + f + '"><span>' +
@@ -158,7 +257,7 @@
   }
 
   function cardHtml(g) {
-    var last = remindedAt(g.key);
+    var last = lastReminded(g);
     var when = last ? (daysSince(last) === 0 ? t("d_today") : t("d_ago", { n: daysSince(last) })) : "";
     var rows = g.orders.map(function (x) {
       var o = x.o;
@@ -269,8 +368,23 @@
       build: function (lang) { return buildReminder(g, lang); },
       phone: g.phoneOk ? g.phone : "",
       tg: /^[A-Za-z0-9_]{3,32}$/.test(g.telegram) ? g.telegram : "",
-      onSent: function () { markReminded(key); }
+      onSent: function () { markReminded(key); },
+      // Pro: отправить с подключённого номера через бота; на бесплатном — та же кнопка с пометкой Pro
+      bot: bot.state === "ready" && g.phoneOk ? function (text) {
+        return sendBot(g, text).then(function () { c.toast(t("d_bot_sent"), "ok"); }, function (err) {
+          var k = botErr(err);
+          if (k !== "plan") c.toast(t("d_bot_e_" + k), "error");
+          throw err;
+        });
+      } : null,
+      botLocked: bot.state === "free" && g.phoneOk ? function () { offerBot(); } : null
     });
+  }
+
+  function offerBot() {
+    var list = collect().filter(function (g) { return g.phoneOk; }), grand = {};
+    list.forEach(function (g) { Object.keys(g.totals).forEach(function (k) { grand[k] = (grand[k] || 0) + g.totals[k]; }); });
+    if (U.plans) U.plans.offer("remind", { n: list.length, sum: plain(totalsText(grand)) });
   }
 
   // ---------- События ----------
@@ -286,6 +400,9 @@
         render();
         return;
       }
+      if (e.target.closest("[data-bot-all]")) { remindAll(); return; }
+      if (e.target.closest("[data-bot-offer]")) { offerBot(); return; }
+      if (e.target.closest("[data-bot-connect]")) { c.switchTab("inbox"); return; }
       var r = e.target.closest("[data-remind]");
       if (r) { remind(r.getAttribute("data-remind")); return; }
       var op = e.target.closest("[data-open]");
@@ -303,5 +420,10 @@
     }
   }
 
-  U.debts = { open: render, refresh: render, bind: bind, _collect: collect, _build: buildReminder };
+  function open() {
+    render();
+    loadBot().then(function () { if (!$("#tab-debts").classList.contains("hidden")) render(); });
+  }
+
+  U.debts = { open: open, refresh: render, bind: bind, _collect: collect, _build: buildReminder };
 })(window.ULA);

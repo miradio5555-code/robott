@@ -75,6 +75,36 @@
       (writable()&&settings.enabled&&!thread.opted_out&&Number(o.total_som)>0&&['cancelled','delivered'].indexOf(o.status)<0?'<button type="button" class="btn btn-sm wa-quote-btn" data-wa-action="quote" data-wa-id="'+esc(o.id)+'">'+esc(l('quote'))+'</button>':'')+
       '</article>';
   }
+  // ---------- быстрые ответы (файл 89): общий список кабинета; пусто — готовые по умолчанию ----------
+  Object.assign(labels.ru,{qrTitle:'Быстрые ответы',qrEdit:'Изменить',qrHint:'По одному ответу в строке. Подстановки: {name} — имя клиента, {order} — номер заказа, {total} — сумма, {debt} — остаток к оплате, {link} — ссылка на заказ. Пусто — готовые ответы.',
+    qrDefaults:['Здравствуйте, {name}! Чем могу помочь?','Заказ №{order}: к оплате {total}. Подтвердите, пожалуйста, и я начну закупку.','Напоминаю об оплате заказа №{order}: осталось {debt}.','Статус заказа №{order} можно смотреть по ссылке: {link}','Оплату получил, спасибо! Заказ в работе.','Товар отправлен из Китая. Сообщу, как только он прибудет.']});
+  Object.assign(labels.en,{qrTitle:'Quick replies',qrEdit:'Edit',qrHint:'One reply per line. Placeholders: {name} — customer, {order} — order number, {total} — amount, {debt} — left to pay, {link} — order link. Empty — default replies.',
+    qrDefaults:['Hello, {name}! How can I help?','Order #{order}: {total} to pay. Please confirm and I will start purchasing.','A reminder about order #{order}: {debt} left to pay.','You can track order #{order} here: {link}','Payment received, thank you! Your order is in progress.','Your goods have left China. I will let you know when they arrive.']});
+  Object.assign(labels.zh,{qrTitle:'快捷回复',qrEdit:'编辑',qrHint:'每行一条回复。占位符：{name} 客户名，{order} 订单号，{total} 金额，{debt} 待付，{link} 订单链接。留空则使用默认回复。',
+    qrDefaults:['您好，{name}！有什么可以帮您？','订单 {order}：应付 {total}。请确认，我将开始采购。','提醒您订单 {order} 还需支付 {debt}。','订单 {order} 的状态可在此查看：{link}','已收到付款，谢谢！订单处理中。','货物已从中国发出，到达后我会通知您。']});
+  Object.assign(labels.vi,{qrTitle:'Trả lời nhanh',qrEdit:'Sửa',qrHint:'Mỗi dòng một câu trả lời. Biến: {name} — tên khách, {order} — số đơn, {total} — số tiền, {debt} — còn phải trả, {link} — liên kết đơn. Để trống — dùng mẫu sẵn.',
+    qrDefaults:['Xin chào {name}! Tôi có thể giúp gì?','Đơn #{order}: cần thanh toán {total}. Vui lòng xác nhận để tôi bắt đầu mua hàng.','Nhắc thanh toán đơn #{order}: còn {debt}.','Theo dõi đơn #{order} tại: {link}','Đã nhận thanh toán, cảm ơn! Đơn đang được xử lý.','Hàng đã rời Trung Quốc. Tôi sẽ báo khi hàng đến.']});
+  var quick=null;   // null — свои ещё не сохранены (или файла 89 нет): берём готовые
+  async function loadQuick(){
+    quick=null;if(!ws||!c.db())return;
+    var r=await c.db().from('wa_settings').select('quick_replies').eq('workspace_id',ws).maybeSingle();
+    if(!r.error&&r.data&&Array.isArray(r.data.quick_replies)&&r.data.quick_replies.length)quick=r.data.quick_replies;
+  }
+  function quickList(){return quick||l('qrDefaults');}
+  // подставляем данные открытого диалога: имя, последний незакрытый заказ, сумма, остаток, ссылка
+  function fillQuick(text){
+    var th=threads.find(function(x){return x.id===selected;})||{};
+    var o=orders.find(function(x){return ['cancelled','delivered'].indexOf(x.status)<0;})||orders[0];
+    var full=o&&(state.orders||[]).find(function(x){return x.id===o.id;});
+    var money=function(v){return c.money(v)+' '+(o.client_currency||'');};
+    var val={name:th.display_name||'',order:o?o.order_number:'—',total:o?money(o.total_som):'—',debt:o?money(Math.max(0,Number(o.total_som||0)-Number(o.paid_amount||0))):'—',link:(full&&c.clientUrl(full))||'—'};
+    return text.replace(/\{(name|order|total|debt|link)\}/g,function(_,k){return val[k];}).replace(/,\s*!/,'!').replace(/\s{2,}/g,' ').trim();
+  }
+  function renderQuick(){
+    $('#wa-qr-list').innerHTML=quickList().map(function(q,i){return '<button type="button" class="wa-qr-item" data-wa-qr="'+i+'">'+esc(fillQuick(q))+'</button>';}).join('');
+    $('#wa-qr-edit').hidden=!owner||state.readOnly;
+  }
+  function toggleQuick(open){var pop=$('#wa-qr-pop');open=open===undefined?pop.hidden:open;if(open)renderQuick();pop.hidden=!open;$('#wa-qr-btn').setAttribute('aria-expanded',String(open));}
   function back(){if(matchMedia('(max-width:760px)').matches)setTimeout(function(){$('#wa-layout').scrollIntoView({block:'start'});},0);selected=null;signature='';$('#wa-layout').classList.remove('has-chat');$('#wa-conversation').hidden=true;$('#wa-info').hidden=true;$('#wa-select-empty').hidden=false;renderList();}
   Object.assign(labels.ru,{today:'Сегодня',yesterday:'Вчера',back:'Назад к диалогам',openWa:'Открыть в WhatsApp',copyPhone:'Скопировать номер',phoneCopied:'Номер скопирован',sendOff:'Отправка выключена. Включите её в «Автоматизации».',noMessages:'Сообщений пока нет.',moreActions:'Ещё действия',enterHint:'Enter — отправить, Shift+Enter — новая строка'});
   Object.assign(labels.en,{today:'Today',yesterday:'Yesterday',back:'Back to conversations',openWa:'Open in WhatsApp',copyPhone:'Copy number',phoneCopied:'Number copied',sendOff:'Sending is off. Turn it on in Automation.',noMessages:'No messages yet.',moreActions:'More actions',enterHint:'Enter to send, Shift+Enter for a new line'});
@@ -238,7 +268,7 @@
     $('#wa-setting-new_contact_policy').value=settings.new_contact_policy||'first';
     ['client_numbers','excluded_numbers'].forEach(function(k){policyDraft[k]=(settings[k]||[]).slice();$('#wa-setting-'+k).value=policyDraft[k].join('\n');});
     ['welcome_message','delivery_message','conditions_message'].forEach(function(k){$('#wa-setting-'+k).value=settings[k]||'';});
-    $('#wa-setting-language').value=settings.language||'ru';$('#wa-setting-template').value=settings.status_template||'ULA Factory · №{order}: {status}';
+    $('#wa-setting-quick').value=(quick||[]).join('\n');$('#wa-setting-language').value=settings.language||'ru';$('#wa-setting-template').value=settings.status_template||'ULA Factory · №{order}: {status}';
   }
   async function select(id){selected=id;messageLimit=100;signature='';$('#wa-compose-text').value='';$('#wa-compose-text').style.height='';renderList();if(matchMedia('(max-width:760px)').matches)setTimeout(function(){$('#wa-layout').scrollIntoView({block:'start'});},0);await loadThread(true);}
   async function action(e){
@@ -275,12 +305,12 @@
     generation++;var previous=ws;ws=state.ws&&state.ws.id;
     if(previous!==ws){$('#wa-phone-code').textContent='';$('#wa-phone-number').value='';$('#wa-phone-form').hidden=true;$('#wa-code-wrap').hidden=true;pairing={};selected=null;threads=[];orders=[];signature='';$('#wa-list').innerHTML='';$('#wa-log').innerHTML='';$('#wa-orders').innerHTML='';$('#wa-compose-text').value='';}
     document.querySelectorAll('#tab-inbox [data-wa-label]').forEach(function(el){el.textContent=l(el.dataset.waLabel);});document.querySelectorAll('#tab-inbox [data-wa-label-title]').forEach(function(el){var v=l(el.dataset.waLabelTitle);el.title=v;el.setAttribute('aria-label',v);});
-    $('#wa-search').placeholder=l('search');$('#wa-compose-text').placeholder=l('placeholder');
+    $('#wa-search').placeholder=l('search');$('#wa-setting-quick').placeholder=l('qrDefaults').join('\n');$('#wa-compose-text').placeholder=l('placeholder');
     $('#wa-no-workspace').hidden=!!ws;$('#wa-layout').hidden=!ws;$('#wa-settings').hidden=true;$('#wa-gear').hidden=true;$('#wa-off').hidden=true;$('#wa-pairing').hidden=true;$('#wa-qr').src='';$('#wa-conversation').hidden=!selected;$('#wa-info').hidden=!selected;$('#wa-layout').classList.toggle('has-chat',!!selected);$('#wa-select-empty').hidden=!!selected;
     $('#wa-read-only').hidden=!state.readOnly;
     if(!ws||!c.db())return;
     var g=generation,own=await c.db().rpc('is_owner',{p_ws:ws});if(g!==generation||!live())return;owner=!!own.data;
-    await load();if(g!==generation||!live())return;renderSettings();
+    await load();if(g!==generation||!live())return;renderSettings();loadQuick().then(function(){if(live())$('#wa-setting-quick').value=(quick||[]).join('\n');}).catch(function(){});
     clearInterval(pairTimer);pairTimer=setInterval(function(){fastPairing().catch(function(){});},1000);
     clearInterval(timer);timer=setInterval(function(){if(live())renderPairing();if(live()&&document.visibilityState==='visible')load().catch(showError);},5000);
   }
@@ -307,6 +337,10 @@
     $('#wa-disconnect').addEventListener('click',function(){requestPair('disconnect');});
     $('#tab-inbox').addEventListener('click',function(e){action(e).catch(showError);});
     $('#wa-back').addEventListener('click',back);
+    $('#wa-qr-btn').addEventListener('click',function(e){e.stopPropagation();toggleQuick();});
+    $('#wa-qr-list').addEventListener('click',function(e){var b=e.target.closest('[data-wa-qr]');if(!b)return;var ta=$('#wa-compose-text'),txt=fillQuick(quickList()[+b.dataset.waQr]||'');ta.value=ta.value.trim()?ta.value.replace(/\s+$/,'')+'\n'+txt:txt;ta.dispatchEvent(new Event('input'));toggleQuick(false);ta.focus();});
+    $('#wa-qr-edit').addEventListener('click',function(){toggleQuick(false);var d=$('#wa-settings');d.open=true;$('#wa-gear').setAttribute('aria-expanded','true');renderSettings();setTimeout(function(){$('#wa-setting-quick').focus();$('#wa-setting-quick').scrollIntoView({behavior:'smooth',block:'center'});},50);});
+    document.addEventListener('click',function(e){if(!$('#wa-qr-pop').hidden&&!e.target.closest('.wa-qr'))toggleQuick(false);});
     $('#wa-info-copy').addEventListener('click',async function(){var ph=$('#wa-info-phone').textContent;try{await navigator.clipboard.writeText(ph);c.toast(l('phoneCopied'),'ok');}catch(e){c.toast(ph,'ok');}});
     (function(){var ta=$('#wa-compose-text');
       function grow(){ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,160)+'px';}
@@ -331,7 +365,9 @@
       }
       ['welcome_message','delivery_message','conditions_message'].forEach(function(k){data[k]=$('#wa-setting-'+k).value.trim();});
       data.language=$('#wa-setting-language').value;data.status_template=$('#wa-setting-template').value;busy=true;$('#wa-settings-save').disabled=true;
-      try{await rpc('wa_settings_save',{p_workspace:ws,p_settings:data});await load();c.toast(l('saved'),'ok');}catch(err){c.toast(l('writeError'),'error');}finally{busy=false;$('#wa-settings-save').disabled=false;}
+      var qLines=$('#wa-setting-quick').value.split('\n').map(function(x){return x.trim();}).filter(Boolean).slice(0,30).map(function(x){return x.slice(0,1000);});
+      try{await rpc('wa_settings_save',{p_workspace:ws,p_settings:data});
+      try{await rpc('wa_quick_replies_save',{p_workspace:ws,p_items:qLines.length?qLines:null});quick=qLines.length?qLines:null;}catch(qe){if(!/wa_quick_replies_save|PGRST202/.test(String(qe.message||qe.code||'')))throw qe;}await load();c.toast(l('saved'),'ok');}catch(err){c.toast(l('writeError'),'error');}finally{busy=false;$('#wa-settings-save').disabled=false;}
     });
   }
   U.inbox={bind:bind,open:open,load:load,welcome:welcome,clear:clearSensitive,unread:function(){return ws&&state.ws&&state.ws.id===ws?unreadTotal():0;}};

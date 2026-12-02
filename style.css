@@ -6347,7 +6347,7 @@ html[data-theme="dark"] .wa-meta { color: rgba(255,255,255,.55); }
 .wa-quote-btn { width: 100%; margin-top: 10px; }
 
 /* средний экран: карточка клиента уходит под чат */
-@media (max-width: 1199px) {
+@media (max-width: 1359px) {
   #tab-inbox .wa-layout, #tab-inbox .wa-layout:not(.has-chat) { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); }
   #tab-inbox .wa-layout.has-chat { grid-template-rows: minmax(0, 1fr) auto; height: auto; }
   #tab-inbox .wa-layout.has-chat .wa-sidebar { grid-row: 1 / span 2; max-height: clamp(540px, calc(100dvh - 250px), 900px); }
@@ -6390,3 +6390,45 @@ html[data-theme="dark"] .wa-meta { color: rgba(255,255,255,.55); }
 #tab-inbox .wa-pairing.is-connected .wa-pair-buttons .btn { padding: 6px 12px; font-size: var(--fs-xs); }
 #wa-feedback:empty { display: none; }
 #tab-inbox .wa-layout { scroll-margin-top: 76px; }
+
+/* =====================================================
+   «ДОЛГИ»: бот напоминает сам (Pro, файл 89)
+   ===================================================== */
+.pl-pro-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 6px; background: linear-gradient(135deg, #8A5CF6, #C2417A); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .04em; vertical-align: 1px; }
+.debts-bot { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.debts-bot-ico { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: rgba(25, 164, 99, .12); color: #19a463; }
+.debts-bot-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.debts-bot-copy b { font-size: var(--fs-md); }
+.debts-bot-copy span { color: var(--muted); font-size: var(--fs-xs); line-height: 1.4; }
+.debts-bot .btn { flex: none; white-space: nowrap; }
+.debts-bot-on { border-color: rgba(25, 164, 99, .35); background: linear-gradient(0deg, rgba(25, 164, 99, .05), rgba(25, 164, 99, .05)), var(--surface); }
+.debts-bot-promo { border-color: rgba(138, 92, 246, .35); background: linear-gradient(135deg, rgba(138, 92, 246, .07), rgba(194, 65, 122, .05)), var(--surface); }
+.debts-bot-promo .debts-bot-ico { background: rgba(138, 92, 246, .12); color: #8A5CF6; }
+.debts-bot-done { flex: none; color: #19764d; font-size: var(--fs-sm); font-weight: 600; }
+@media (max-width: 560px) {
+  .debts-bot { flex-wrap: wrap; }
+  .debts-bot .btn, .debts-bot-done { width: 100%; text-align: center; justify-content: center; }
+}
+
+/* быстрые ответы в чате (⚡ слева от поля ввода) */
+.wa-qr { position: relative; flex: none; }
+.wa-qr-btn { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--surface-sunken, var(--soft)); color: #b7791f; cursor: pointer; }
+.wa-qr-btn:hover, .wa-qr-btn[aria-expanded="true"] { background: rgba(183, 121, 31, .14); }
+.wa-qr-pop { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 6; width: min(420px, calc(100vw - 48px)); max-height: 340px; overflow-y: auto;
+  padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 14px 40px rgba(0,0,0,.16); }
+.wa-qr-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 8px; font-size: var(--fs-sm); }
+.wa-qr-head .wa-link { font-size: var(--fs-xs); color: var(--primary, #2F6FDE); }
+.wa-qr-list { display: flex; flex-direction: column; gap: 4px; }
+.wa-qr-item { display: block; width: 100%; padding: 9px 12px; border: 0; border-radius: 10px; background: var(--soft); color: var(--text); font: inherit; font-size: var(--fs-sm); line-height: 1.4; text-align: left; cursor: pointer;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wa-qr-item:hover { background: rgba(25, 164, 99, .1); }
+#wa-setting-quick { font-size: var(--fs-sm); line-height: 1.5; }
+#tab-inbox .wa-chat-head { flex-wrap: wrap; }
+.wa-head-copy { flex: 1 1 140px; }
+.wa-actions { margin-left: auto; }
+
+/* поддержка у админа: пометка тарифа, VIP — первыми (файл 89) */
+.sp-plan { display: inline-flex; align-items: center; height: 18px; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 10px; font-weight: 800; letter-spacing: .04em; vertical-align: 1px; }
+.sp-plan-vip { background: linear-gradient(135deg, #8A5CF6, #C2417A); color: #fff; }
+.sp-plan-pro { background: rgba(47, 111, 222, .12); color: #2F6FDE; }
+.support-thread.is-vip { box-shadow: inset 3px 0 0 #8A5CF6; }
