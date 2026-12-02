@@ -3451,3 +3451,16 @@ I18N.en.pl_admin_saved = "Plan {plan} saved";
 I18N.en.pl_admin_bad_date = "The end date is in the past";
 I18N.en.pl_admin_forever_q = "No end date — the plan will never expire. Save?";
 I18N.en.pl_admin_expired = "{plan} has ended";
+// меню по группам и раздел «Сообщения» (каналы)
+I18N.en.menu_work = "Work";
+I18N.en.menu_china = "China";
+I18N.en.menu_extra = "More";
+I18N.en.mh_clients = "Customers";
+I18N.en.mh_support = "ULA support";
+I18N.en.mh_fx = "Exchange";
+I18N.en.mh_team = "Team";
+I18N.en.mh_hint = "All your conversations in one place: customers, support, exchange and team";
+I18N.en.mh_wa_off = "WhatsApp is not connected yet";
+I18N.en.mh_wa_off_owner = "Link your number above — customer messages will appear here and the bot will reply automatically.";
+I18N.en.mh_wa_off_staff = "Ask the workspace owner to connect WhatsApp. Meanwhile, support and exchange chats are in the tabs above.";
+I18N.en.bn_msgs = "Chats";
