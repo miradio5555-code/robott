@@ -6432,3 +6432,19 @@ html[data-theme="dark"] .wa-meta { color: rgba(255,255,255,.55); }
 .sp-plan-vip { background: linear-gradient(135deg, #8A5CF6, #C2417A); color: #fff; }
 .sp-plan-pro { background: rgba(47, 111, 222, .12); color: #2F6FDE; }
 .support-thread.is-vip { box-shadow: inset 3px 0 0 #8A5CF6; }
+
+/* «Команда»: шапка короче — имя слева, доступ справа; права раскрываются по нажатию */
+#tw-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; }
+.tw-access { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; background: rgba(25, 164, 99, .1); color: #19764d; font-size: var(--fs-xs); font-weight: 700; }
+.tw-access::before { content: "✓"; }
+.tw-perms-box { font-size: var(--fs-sm); }
+.tw-perms-box > summary { cursor: pointer; color: var(--text-2, var(--muted)); font-weight: 600; list-style: none; }
+.tw-perms-box > summary::-webkit-details-marker { display: none; }
+.tw-perms-box > summary::after { content: " ▾"; }
+.tw-perms-box[open] > summary::after { content: " ▴"; }
+.tw-perms-box > summary b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 4px; padding: 0 6px; border-radius: 10px; background: var(--surface-sunken, var(--soft)); font-size: var(--fs-2xs); }
+.tw-perms-box[open] { flex-basis: 100%; }
+.tw-perms-box .tw-perms { margin-top: 8px; }
+/* сводка команды: плитки с нулём бледнее — взгляд сразу падает на то, что требует действия */
+.op-tile.op-zero { opacity: .55; box-shadow: none; }
+.op-tile.op-zero:hover { opacity: .85; }

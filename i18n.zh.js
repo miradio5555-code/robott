@@ -3486,3 +3486,6 @@ I18N.zh.d_bot_e_off = "WhatsApp 发送已关闭——请在“消息 → 自动�
 I18N.zh.d_bot_e_rate = "每分钟消息过多——请稍候";
 I18N.zh.d_bot_e_fail = "发送失败，请检查网络。";
 I18N.zh.pl_off_remind = "您有 {n} 位客户欠款 {sum}。Pro 版机器人一键在 WhatsApp 上提醒每一位。";
+// раздел «Команда»: вкладка «Обзор», короткая строка прав
+I18N.zh.tw_g_home = "概览";
+I18N.zh.tw_full_access = "完全权限";

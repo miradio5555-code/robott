@@ -39,7 +39,7 @@
 
   // ---------- Сводка ----------
   function tile(n, key, view, tone) {
-    return '<button type="button" class="op-tile' + (tone && n ? " op-" + tone : "") + '"' + (view ? ' data-tw-view="' + view + '"' : "") + ">" +
+    return '<button type="button" class="op-tile' + (tone && n ? " op-" + tone : "") + (!Number(n) ? " op-zero" : "") + '"' + (view ? ' data-tw-view="' + view + '"' : "") + ">" +
       '<b>' + esc(String(n || 0)) + "</b><span>" + esc(t(key)) + "</span></button>";
   }
 

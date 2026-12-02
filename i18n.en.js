@@ -3486,3 +3486,6 @@ I18N.en.d_bot_e_off = "WhatsApp sending is off — turn it on in Messages → Au
 I18N.en.d_bot_e_rate = "Too many messages per minute — please wait a moment";
 I18N.en.d_bot_e_fail = "Could not send. Check your connection.";
 I18N.en.pl_off_remind = "You have {n} debtors owing {sum}. On Pro the bot reminds each of them on WhatsApp in one tap.";
+// раздел «Команда»: вкладка «Обзор», короткая строка прав
+I18N.en.tw_g_home = "Overview";
+I18N.en.tw_full_access = "Full access";

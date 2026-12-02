@@ -84,7 +84,7 @@
   }
 
   async function start(ws) {
-    S.ws = ws || null; S.ov = null; S.view = "mine"; S.counts = {};
+    S.ws = ws || null; S.ov = null; S.view = "mine"; S.counts = {}; S.opened = false;
     renderBadge();
     if (!ws || state.readOnly) { setOn(false); return; }
     await refreshCounts();
@@ -118,9 +118,19 @@
   }
 
   // ---------- Раздел ----------
+  // куда открыть раздел: руководителю — «Обзор» (что требует внимания и загрузка людей);
+  // остальным — свои задачи, а если их нет, но есть задачи на проверку — «На проверке»
+  function defaultView() {
+    var c = S.counts;
+    if (c.full && c.ops) return "dashboard";
+    if (!c.mine && c.review) return "review";
+    return "mine";
+  }
   async function open(view) {
     if (!S.on || !S.ws) return;
     if (view) S.view = view;
+    else if (!S.opened) S.view = defaultView();
+    S.opened = true;
     if (!S.ov) $("#tw-body").innerHTML = loading();
     if (!(await reload())) return;
     renderHead();
@@ -159,13 +169,18 @@
           '<span class="muted">' + esc(bits.join(" · ")) + "</span>" +
           (me.manager_id ? '<span class="muted">' + esc(t("tw_reports_to", { n: nameOf(me.manager_id) })) + "</span>" : "") +
         "</div></div>" +
-      '<div class="tw-perms"><span class="muted">' + esc(t("tw_my_rights")) + "</span> " +
-        (mine || '<span class="muted">' + esc(t("tw_perm_none")) + "</span>") + "</div>";
+      // права — одной строкой: у владельца «Полный доступ», у остальных список раскрывается по нажатию
+      (me.role === "owner"
+        ? '<span class="tw-access">' + esc(t("tw_full_access")) + "</span>"
+        : '<details class="tw-perms-box"><summary>' + esc(t("tw_my_rights")) + " " +
+            '<b>' + perms().filter(can).length + "</b></summary>" +
+            '<div class="tw-perms">' + (mine || '<span class="muted">' + esc(t("tw_perm_none")) + "</span>") + "</div></details>");
     $("#tw-invite").classList.toggle("hidden", !can("team.manage"));
   }
 
   // Виды раздела по группам: [вид, ключ названия, число, группа]. Группы — первая строка, виды группы — вторая.
-  var GROUPS = [["tasks", "tw_g_tasks"], ["orders", "tw_g_orders"], ["ops", "tw_g_ops"], ["people", "tw_g_people"], ["reports", "tw_g_reports"], ["notif", "tw_v_notif"]];
+  // 5 вкладок: Обзор (сводка, уведомления, отчёты) · Задачи · Заказы · Операции · Люди
+  var GROUPS = [["home", "tw_g_home"], ["tasks", "tw_g_tasks"], ["orders", "tw_g_orders"], ["ops", "tw_g_ops"], ["people", "tw_g_people"]];
   function views() {
     var c = S.counts, v = [["mine", "tw_v_mine", c.mine, "tasks"], ["review", "tw_v_review", c.review, "tasks"], ["created", "tw_v_created", 0, "tasks"]];
     if (can("tasks.view_all") || can("tasks.manage")) v.push(["all", "tw_v_all", 0, "tasks"]);
@@ -177,14 +192,16 @@
     }
     // файл 70: сводка, инциденты, календарь, регламенты; файл 71: аналитика
     if (c.ops) {
-      if (c.full) v.push(["dashboard", "op_v_dashboard", 0, "ops"]);
+      if (c.full) v.push(["dashboard", "op_v_dashboard", 0, "home"]);
       v.push(["incidents", "op_v_incidents", c.incidents, "ops"], ["calendar", "op_v_calendar", 0, "ops"], ["sops", "op_v_sops", c.sops_unread, "ops"]);
-      v.push(["analytics", "op_v_analytics", 0, "reports"]);
     }
     v.push(["people", "tw_v_people", 0, "people"], ["depts", "tw_v_depts", 0, "people"], ["roles", "tw_v_roles", 0, "people"]);
     if (can("team.manage")) v.push(["audit", "tw_v_audit", 0, "people"]);
-    v.push(["notif", "tw_v_notif", c.unread, "notif"]);
-    return v;
+    v.push(["notif", "tw_v_notif", c.unread, "home"]);
+    if (c.ops) v.push(["analytics", "tw_g_reports", 0, "home"]);
+    // «Обзор» — первым: сводка (если есть), затем уведомления и отчёты
+    var home = v.filter(function (x) { return x[3] === "home"; });
+    return home.concat(v.filter(function (x) { return x[3] !== "home"; }));
   }
 
   function chip(attr, id, key, n, on) {
@@ -201,7 +218,7 @@
     $("#tw-chips").innerHTML =
       '<div class="chips tw-groups" role="tablist">' + groups.map(function (g) {
         var n = list.filter(function (v) { return v[3] === g[0] && g[0] !== "people"; }).reduce(function (a, v) { return a + (v[2] || 0); }, 0);
-        return chip("data-tw-group", g[0], g[1], g[0] === "tasks" ? (S.counts.mine || 0) + (S.counts.review || 0) : n, g[0] === cur);
+        return chip("data-tw-group", g[0], g[1], g[0] === "tasks" ? (S.counts.mine || 0) + (S.counts.review || 0) : g[0] === "home" ? (S.counts.unread || 0) : n, g[0] === cur);
       }).join("") + "</div>" +
       (sub.length > 1 ? '<div class="chips tw-sub" role="tablist">' + sub.map(function (v) { return chip("data-tw-view", v[0], v[1], v[2], v[0] === S.view); }).join("") + "</div>" : "");
     if (S.counts.overdue) {

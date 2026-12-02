@@ -3458,3 +3458,6 @@ I18N.vi.d_bot_e_off = "Đã tắt gửi WhatsApp — bật lại trong Tin nhắ
 I18N.vi.d_bot_e_rate = "Quá nhiều tin mỗi phút — vui lòng đợi";
 I18N.vi.d_bot_e_fail = "Không gửi được. Kiểm tra kết nối.";
 I18N.vi.pl_off_remind = "Bạn có {n} khách nợ {sum}. Với Pro, bot nhắc từng người qua WhatsApp chỉ bằng một chạm.";
+// раздел «Команда»: вкладка «Обзор», короткая строка прав
+I18N.vi.tw_g_home = "Tổng quan";
+I18N.vi.tw_full_access = "Toàn quyền";
