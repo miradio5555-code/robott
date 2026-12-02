@@ -3516,3 +3516,8 @@ I18N.zh.sh3_way_orders = "您运送过的商品——轻点几下";
 I18N.zh.sh3_way_photos = "选择照片——每张成为一件商品";
 I18N.zh.sh3_way_one = "单个商品及描述";
 I18N.zh.sh3_none = "还没有商品。选择添加方式：";
+// VIP — свой бренд (файл 90)
+I18N.zh.pf_brand_on = "VIP：客户只看到您的标志和名称——没有 ULA Factory（订单页、店铺、申请页、账单）。";
+I18N.zh.pf_brand_off = "VIP 版客户只看到您的品牌——没有 ULA Factory。";
+I18N.zh.pl_f_brand = "客户看到您自己的品牌：标志和名称，无 ULA";
+I18N.zh.pl_off_brand = "客户页面使用您自己的品牌——VIP 套餐：客户只看到您的标志和名称。";

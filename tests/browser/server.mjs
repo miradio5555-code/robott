@@ -70,7 +70,7 @@ function build(scn) {
     return r;
   };
   db.mkOrder = mkOrder; db.mkClient = mkClient;
-  const N = { cab: 0, demo: 0, empty: 0, new1: 3, veteran: 420, staff: 40, fxoff: 12, fxoff0: 12, clients: 4, no55: 30, no54: 30 }[scn] ?? 12;
+  const N = { cab: 0, demo: 0, demovip: 0, empty: 0, new1: 3, veteran: 420, staff: 40, fxoff: 12, fxoff0: 12, clients: 4, no55: 30, no54: 30 }[scn] ?? 12;
   const flow = ["new", "awaiting_payment", "purchasing", "china_warehouse", "in_transit", "arrived", "delivered", "cancelled"];
   for (let i = 0; i < N; i++) {
     const st = flow[i % flow.length];
@@ -128,7 +128,7 @@ function build(scn) {
   if (scn === "planpro") db.wa_settings = [{ workspace_id: ws.id, enabled: true, language: "ru" }];
   db.shop_products = db.shop_products || [];   // витрина: товары сохраняются (быстрое добавление — js/shop.js)
   if (scn === "cab") buildCab(db, ws, mkClient, mkOrder);
-  if (scn === "demo") buildDemo(db, ws, mkClient, mkOrder);
+  if (scn === "demo" || scn === "demovip") buildDemo(db, ws, mkClient, mkOrder);   // demovip — VIP: только бренд байера (файл 90)
   // байер с файлом 64: у заказов есть поля пути заказа → в карточке виден блок «Путь заказа для клиента»
   if (scn === "track") db.orders.forEach((o) => Object.assign(o, { track_stage: null, shipped_at: null, transit_days_min: null, transit_days_max: null, ship_to: null }));
   if (scn === "clients") {
@@ -324,7 +324,7 @@ function putDelivery(db, o, a, source) {
 function cardOf(db, o, needOk) { const c = db.clients.find((x) => x.id === o.client_id); return c && c.city && (!needOk || o.client_card_ok) ? { name: c.name, phone: c.phone, telegram: c.telegram, city: c.city, address: c.address, pickup_point: c.pickup_point } : null; }
 // только то, что видит клиент: никаких закупочных цен, прибыли, заметок, поставщика, чужих полей
 function orderView(db, o, needOk, extra) {
-  return { brand: { name: db.workspaces[0].name, logo: null, fx: null }, contact: contactOf(db), order_number: o.order_number, order_date: o.order_date, product_ru: o.product_ru, product_zh: o.product_zh,
+  return { brand: { name: db.workspaces[0].name, logo: null, fx: null, white: db.scn === "demovip" }, contact: contactOf(db), order_number: o.order_number, order_date: o.order_date, product_ru: o.product_ru, product_zh: o.product_zh,
     quantity: o.quantity, weight_kg: o.weight_kg, status: o.status, client_currency: o.client_currency, ...money(db, o),
     delivery_info: o.delivery_info, client_comment: o.client_comment, tracking_number: o.tracking_number, delivery_eta_from: dayOf(o.delivery_eta_from), delivery_eta_to: dayOf(o.delivery_eta_to),
     updated_at: o.updated_at, status_history: o.history || [], photos: [], ...(db.srv56 ? {} : { delivery: delView(delOf(db, o)) }), client: cardOf(db, o, needOk),

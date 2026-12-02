@@ -125,6 +125,11 @@
         '<span class="pf-pic-t"><b>' + esc(t("pf_logo")) + "</b><small>" + esc(t("pf_logo_hint")) + "</small>" +
         '<span class="pf-pic-btns"><button type="button" class="btn btn-sm" data-pf-logo>' + esc(t(logo ? "pf_logo_change" : "pf_logo_up")) + "</button>" +
         (logo ? '<button type="button" class="btn btn-sm btn-ghost" data-pf-logo-del>' + esc(t("pf_remove")) + "</button>" : "") + "</span></span></div>";
+      // VIP (файл 90): клиенты видят только бренд байера; на других тарифах — подсказка с переходом к тарифам
+      var pi = U.plans && U.plans.isOn() && U.plans.info();
+      if (pi) h += pi.plan === "vip"
+        ? '<p class="pf-brand on">' + U.icon("check", 14) + "<span>" + esc(t("pf_brand_on")) + "</span></p>"
+        : '<p class="pf-brand"><span class="pl-pro-tag">VIP</span><span>' + esc(t("pf_brand_off")) + '</span> <button type="button" class="link-btn" data-pf-brand>' + esc(t("pl_see")) + "</button></p>";
       if (state.countryOk) h += '<label class="field"><span>' + esc(t("join_country")) + '</span><select id="pf-country"></select></label>';
     }
     h += '<div class="pf-edit-actions"><button type="button" class="btn btn-ghost" data-pf-cancel>' + esc(t("pf_cancel")) + "</button>" +
@@ -330,6 +335,7 @@
           .then(function () { render(); refreshCard(); });
         return;
       }
+      if (e.target.closest("[data-pf-brand]")) { if (U.plans) U.plans.offer("brand"); return; }
       if (e.target.closest("[data-pf-logo]")) { $("#logo-file").click(); return; }
       if (e.target.closest("[data-pf-logo-del]")) { $("#logo-remove").click(); return; }
     });

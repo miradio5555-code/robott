@@ -3516,3 +3516,8 @@ I18N.en.sh3_way_orders = "What you have shipped — in a couple of taps";
 I18N.en.sh3_way_photos = "Pick photos — each becomes a product";
 I18N.en.sh3_way_one = "One product with a description";
 I18N.en.sh3_none = "No products yet. Choose how to add them:";
+// VIP — свой бренд (файл 90)
+I18N.en.pf_brand_on = "VIP: customers see only your logo and name — no ULA Factory (order page, shop, request form, invoice).";
+I18N.en.pf_brand_off = "On VIP customers see only your brand — no ULA Factory.";
+I18N.en.pl_f_brand = "Your own brand for customers: logo and name, no ULA";
+I18N.en.pl_off_brand = "Your own brand on customer pages is on the VIP plan: customers see only your logo and name.";

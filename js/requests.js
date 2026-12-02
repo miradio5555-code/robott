@@ -37,6 +37,9 @@
       var res = await c.db().rpc("get_request_form", { p_token: token.toLowerCase() });
       if (res.error) throw res.error;
       rq.name = res.data && res.data.name ? res.data.name : "";
+      // шапка байера: логотип/фото; на VIP — только его бренд (файл 90). Без файла 90 приходит одно название
+      var d = res.data || {};
+      if (U.client && (d.logo || d.avatar || d.white)) U.client.applyBrand({ name: d.name, logo: d.logo, avatar: d.avatar, white: d.white });
       rq.step = res.data ? "form" : "notfound";
     } catch (err) {
       console.error(err);

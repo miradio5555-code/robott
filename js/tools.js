@@ -238,7 +238,7 @@
         esc(x.left > 0 ? cur(x.left, code) : t("cl_paid_full")) + "</b></div></div>";
     }).join("");
     return '<section class="page">' +
-      '<header><div class="brand"><h1>' + esc(ws.name || "ULA Factory") + "</h1>" +
+      '<header><div class="brand">' + (vipLogo() ? '<img class="logo" src="' + esc(vipLogo()) + '" alt="">' : "") + "<h1>" + esc(ws.name || "ULA Factory") + "</h1>" +
         (me.phone ? "<p>" + esc(c.fmtPhone(me.phone)) + "</p>" : "") + (me.email ? "<p>" + esc(me.email) + "</p>" : "") + "</div>" +
         '<div class="doc"><h2>' + esc(t("inv_title")) + "</h2><p>№ " + esc(invoiceNo(list)) + "</p><p>" + esc(c.fmtDate(c.todayISO())) + "</p></div></header>" +
       '<div class="to"><span>' + esc(t("inv_to")) + "</span><b>" + esc(clientName(first)) + "</b>" +
@@ -251,6 +251,13 @@
       '<footer>' + esc(t("inv_thanks")) + "</footer></section>";
   }
 
+  // VIP (файл 90): в счёте — логотип байера, на этикетках — его название вместо «ULA»
+  function isVip() { var i = U.plans && U.plans.isOn() && U.plans.info(); return !!(i && i.plan === "vip"); }
+  function vipLogo() {
+    var p = state.ws && state.ws.logo_path;
+    return isVip() && p ? c.db().storage.from("logos").getPublicUrl(p).data.publicUrl : "";
+  }
+
   var INVOICE_CSS =
     "*{box-sizing:border-box}body{margin:0;background:#eef1f6;color:#0f172a;font:14px/1.45 -apple-system,'Segoe UI',Roboto,Arial,sans-serif}" +
     ".page{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:18mm 16mm;box-shadow:0 4px 24px rgba(15,23,42,.12);page-break-after:always;position:relative}" +
@@ -258,6 +265,7 @@
     "header{display:flex;justify-content:space-between;gap:24px;padding-bottom:14px;border-bottom:3px solid #2f6fde}" +
     "h1{margin:0 0 4px;font-size:22px}h2{margin:0 0 4px;font-size:26px;color:#2f6fde;letter-spacing:.04em;text-transform:uppercase}" +
     "header p{margin:0;color:#475569}.doc{text-align:right}" +
+    ".brand .logo{display:block;max-width:160px;max-height:56px;margin:0 0 8px;object-fit:contain}" +
     ".to{margin:18px 0;padding:12px 14px;background:#f5f7fb;border-radius:10px}.to span{display:block;font-size:11px;text-transform:uppercase;color:#64748b;letter-spacing:.06em}.to b{font-size:17px}.to p{margin:2px 0 0;color:#334155}" +
     "table{width:100%;border-collapse:collapse;margin-top:6px}th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;text-align:left;padding:8px 6px;border-bottom:1.5px solid #cbd5e1}" +
     "td{padding:9px 6px;border-bottom:1px solid #e2e8f0;vertical-align:top}td small{display:block;color:#64748b;font-size:11.5px}.r{text-align:right;white-space:nowrap}.b{font-weight:700}" +
@@ -311,7 +319,7 @@
   }
 
   function qrText(o, i, n) {
-    return ["ULA № " + o.order_number, clientName(o), clientPhone(o), clientPlace(o),
+    return [(isVip() && state.ws && state.ws.name ? state.ws.name : "ULA") + " № " + o.order_number, clientName(o), clientPhone(o), clientPlace(o),
       (o.product_ru || "") + " × " + money(o.quantity), num(o.weight_kg) > 0 ? money(o.weight_kg) + " " + t("kg") : "",
       n > 1 ? t("lb_place", { a: i, b: n }) : ""].filter(Boolean).join("\n").slice(0, 600);
   }
