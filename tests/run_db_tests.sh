@@ -125,6 +125,8 @@ echo "▶ Оплата тарифа за год (файл 88)…"
 bash tests/plans_year_test.sh
 echo "▶ Инструменты Pro и VIP (файл 89)…"
 bash tests/pro_tools_test.sh
+echo "▶ VIP — свой бренд (файл 90)…"
+bash tests/vip_brand_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

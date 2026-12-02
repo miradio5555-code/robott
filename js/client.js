@@ -741,18 +741,26 @@
     if (b.avatar) return { url: c.db().storage.from("avatars").getPublicUrl(b.avatar).data.publicUrl, round: true };
     return null;
   }
-  // Логотип (или фото) и название компании байера вместо «ULA Factory»
+  // Логотип (или фото) и название компании байера вместо «ULA Factory».
+  // VIP (white, файл 90): только бренд байера — даже без логотипа в шапке его название, в заголовке вкладки тоже,
+  // блока «сделано в ULA Factory» нет.
+  var origTitle = null;
   function applyBrand(b) {
-    var pic = brandPic(b);
-    ["#view-client .brand", "#view-shop .brand"].forEach(function (sel) {
+    var pic = brandPic(b), white = !!(b && b.white && b.name);
+    document.body.classList.toggle("brand-white", white);
+    if (origTitle === null) origTitle = document.title;
+    document.title = white ? b.name : origTitle;
+    ["#view-client .brand", "#view-shop .brand", "#view-request .brand"].forEach(function (sel) {
       var el = $(sel);
       if (!el) return;
       if (el.dataset.orig === undefined) el.dataset.orig = el.innerHTML;
       el.innerHTML = pic
         ? '<img class="brand-logo' + (pic.round ? " brand-ava" : "") + '" src="' + esc(pic.url) + '" alt=""><span class="brand-co">' + esc(b.name || "") + "</span>"
+        : white ? '<span class="brand-co brand-co-only">' + esc(b.name) + "</span>"
         : el.dataset.orig;
     });
   }
+  function isWhite(b) { return !!(b && b.white); }
 
   // Приглашение для клиента, который сам торгует: ссылка помнит, с чьей страницы он пришёл
   function promoHtml() {
@@ -855,7 +863,7 @@
       contactBlockHtml(o.contact, "contact" in o) +
       '<div id="fx-pub-slot"></div>' +
 
-      (cab.token ? "" : promoHtml()) +
+      (cab.token || isWhite(o.brand) ? "" : promoHtml()) +
 
       '<p class="fine-print">' + esc(t("cl_updated")) + ": " +
         esc(new Date(o.updated_at).toLocaleDateString(locale())) + "</p>";

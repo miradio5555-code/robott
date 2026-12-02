@@ -3488,3 +3488,8 @@ I18N.vi.sh3_way_orders = "Hàng đã giao — vài chạm";
 I18N.vi.sh3_way_photos = "Chọn ảnh — mỗi ảnh là một sản phẩm";
 I18N.vi.sh3_way_one = "Một sản phẩm có mô tả";
 I18N.vi.sh3_none = "Chưa có sản phẩm. Chọn cách thêm:";
+// VIP — свой бренд (файл 90)
+I18N.vi.pf_brand_on = "VIP: khách chỉ thấy logo và tên của bạn — không có ULA Factory (trang đơn, cửa hàng, yêu cầu, hóa đơn).";
+I18N.vi.pf_brand_off = "Với VIP, khách chỉ thấy thương hiệu của bạn — không có ULA Factory.";
+I18N.vi.pl_f_brand = "Thương hiệu riêng cho khách: logo và tên, không có ULA";
+I18N.vi.pl_off_brand = "Thương hiệu riêng trên trang của khách — gói VIP: khách chỉ thấy logo và tên của bạn.";

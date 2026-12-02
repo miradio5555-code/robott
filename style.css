@@ -6494,3 +6494,8 @@ button.tw-pstat:disabled { opacity: .6; }
   .sm-row > .sm-cur { display: none; }
 }
 @media (max-width: 760px) { #tab-shop .head-actions .btn { flex: 1 1 auto; } }
+
+/* VIP — свой бренд (файл 90): шапка страниц клиента только с названием байера; строка в «Профиле» */
+.brand-co-only { font-size: var(--fs-lg); font-weight: 800; max-width: 60vw; }
+.pf-brand { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 8px 0 4px; font-size: var(--fs-sm); color: var(--text-2, var(--muted)); }
+.pf-brand.on { color: #19764d; }
