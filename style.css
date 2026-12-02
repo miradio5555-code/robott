@@ -6141,6 +6141,12 @@ button.bc-tag:hover { border-color: var(--ink); }
   background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); font-weight: 600; }
 .pl-price { margin: 0; color: var(--text-2); font-size: var(--fs-sm); }
 .pl-price b { font-size: var(--fs-2xl); color: var(--text); }
+.pl-period { display: inline-flex; justify-self: center; gap: 4px; padding: 4px; border-radius: var(--r-pill); background: var(--fill); }
+.pl-period-b { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 16px; border: 0; border-radius: var(--r-pill);
+  background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.pl-period-b.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+.pl-off { padding: 1px 7px; border-radius: var(--r-pill); background: var(--green-tint); color: var(--green); font-size: var(--fs-xs); }
+.pl-year-sub { margin: -4px 0 0; font-size: var(--fs-xs); color: var(--green); }
 .pl-current { display: block; text-align: center; padding: 10px; color: var(--text-2); font-size: var(--fs-sm); }
 .pl-till { margin: 0; font-size: var(--fs-xs); }
 .pl-how { margin: 0; font-size: var(--fs-xs); }
