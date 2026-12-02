@@ -102,6 +102,16 @@ function build(scn) {
     card("gt4", "gl3", "Каждое утро 2 часа", { labels: [{ c: "green", n: "Учёба" }] });
     card("gt5", "gl4", "Урок 4", { col: "done", done_at: new Date().toISOString() });
   }
+  // «Сообщения» с диалогами WhatsApp: список, фильтр кнопками, цифры непрочитанных (js/inbox.js, js/msghub.js)
+  if (scn === "wa") {
+    const at = (h) => new Date(Date.now() - h * 3600000).toISOString();
+    db.wa_threads = [
+      { id: "wt1", workspace_id: ws.id, phone: "996700111222", display_name: "Айбек", mode: "human", unread: 2, assigned_to: null, last_message_at: at(1) },
+      { id: "wt2", workspace_id: ws.id, phone: "996555333444", display_name: "Нурлан", mode: "bot", unread: 0, assigned_to: null, last_message_at: at(5) },
+      { id: "wt3", workspace_id: ws.id, phone: "996777888999", display_name: "Гульмира", mode: "bot", unread: 1, assigned_to: null, last_message_at: at(26) },
+    ];
+    db.wa_messages = []; db.wa_thread_orders = []; db.wa_quotes = [];
+  }
   if (scn === "cab") buildCab(db, ws, mkClient, mkOrder);
   if (scn === "demo") buildDemo(db, ws, mkClient, mkOrder);
   // байер с файлом 64: у заказов есть поля пути заказа → в карточке виден блок «Путь заказа для клиента»

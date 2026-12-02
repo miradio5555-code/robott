@@ -6162,3 +6162,70 @@ button.bc-tag:hover { border-color: var(--ink); }
 .pl-admin-quick { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
 .pl-admin .btn { margin-top: 8px; }
 @media (max-width: 480px) { .pl-admin-row { grid-template-columns: 1fr; } }
+
+/* =====================================================
+   МЕНЮ ПО ГРУППАМ (Работа · Китай · Деньги · Ещё · Инструменты): все группы раскрыты.
+   Инструменты — компактные строки; служебные кнопки (Простой режим, Обучение, Настройки, Выйти) — сеткой внизу.
+   ===================================================== */
+.mg-goods { color: #A86F0C; }
+.mg-extra { color: #C2417A; }
+.section-menu-ico.g-extra { background: rgba(194, 65, 122, .12); color: #C2417A; }
+html[data-theme="dark"] .section-menu-ico.g-extra { background: rgba(240, 120, 170, .16); color: #F08DB6; }
+.menu-foot { display: flex; flex-direction: column; gap: 2px; }
+@media (min-width: 1024px) {
+  #view-admin .section-menu .menu-group { padding-top: 14px; }
+  #view-admin .section-menu .tab[data-group="more"] { min-height: 34px; font-size: var(--fs-sm); font-weight: 500; color: var(--text-2); }
+  #view-admin .section-menu .tab[data-group="more"] .tab-ico svg { width: 17px; height: 17px; }
+  #view-admin .menu-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 4px; }
+  #view-admin .menu-foot .menu-action { min-height: 36px; padding: 0 8px; gap: 8px; font-size: var(--fs-sm); }
+  #view-admin .menu-foot .menu-action svg { width: 17px; height: 17px; }
+  #view-admin .menu-foot .menu-action.hidden { display: none; }
+  #view-admin .menu-foot #refresh-menu-btn { display: none; }
+  #view-admin .menu-foot .menu-action { white-space: nowrap; }
+  #view-admin .menu-foot #simple-btn, #view-admin .menu-foot #logout-btn { grid-column: 1 / -1; }   /* на компьютере «Обновить» уже есть в шапке */
+}
+
+/* =====================================================
+   «СООБЩЕНИЯ»: полоса каналов (js/msghub.js), фильтр кнопками, шестерёнка автоматизации,
+   карточка «WhatsApp не подключён» вместо пустой таблицы
+   ===================================================== */
+.mh-bar { display: flex; gap: 8px; margin: 0 0 var(--sp-4, 16px); overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.mh-bar::-webkit-scrollbar { display: none; }
+.mh-ch { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 14px 0 10px;
+  border: 1px solid var(--line, #E2E5EA); border-radius: 999px; background: var(--surface); color: var(--text, var(--ink));
+  font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; }
+.mh-ch:hover { background: var(--soft); }
+.mh-ch:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
+.mh-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-sunken, var(--soft)); color: var(--text-2, var(--muted)); font-style: normal; }
+.mh-ch.on { background: var(--accent-tint, #FDECEC); border-color: transparent; color: var(--accent-text, #B42318); cursor: default; }
+.mh-ch.on .mh-ico { background: var(--surface); color: var(--accent-text, #B42318); }
+.mh-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--red, #d64545); color: #fff; font-size: var(--fs-2xs); line-height: 20px; text-align: center; }
+.mh-go { color: var(--muted); font-size: 18px; line-height: 1; margin-left: -2px; }
+
+.wa-sidebar > select#wa-filter { display: none; }
+.wa-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.wa-chip { min-height: 32px; padding: 0 11px; border: 1px solid var(--line, #E2E5EA); border-radius: 999px; background: transparent;
+  color: var(--text-2, var(--muted)); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
+.wa-chip:hover { background: var(--soft); }
+.wa-chip.on { background: var(--ink, #1d1d1f); border-color: var(--ink, #1d1d1f); color: var(--surface, #fff); }
+.wa-chip b { margin-left: 3px; color: var(--red, #d64545); }
+.wa-chip.on b { color: inherit; }
+
+.wa-gear { display: inline-flex; align-items: center; gap: 6px; }
+.wa-gear[aria-expanded="true"] { background: var(--soft); }
+#tab-inbox .wa-settings { margin: 0 0 var(--sp-4, 16px); }
+#tab-inbox .wa-settings > summary { display: none; }
+#tab-inbox .wa-settings form { margin-top: 0; }
+
+.wa-off { display: flex; align-items: center; gap: 16px; padding: 22px; border: 1px dashed var(--line, #E2E5EA); border-radius: 18px; background: var(--surface); }
+.wa-off-ico { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 16px; background: var(--green-tint, #E6F4EC); color: var(--green, #19764d); }
+.wa-off h2 { margin: 0 0 6px; font-size: var(--fs-lg); }
+.wa-off p { margin: 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
+@media (max-width: 760px) { .wa-off { align-items: flex-start; padding: 18px; } .wa-off-ico { width: 48px; height: 48px; } }
+@media (max-width: 760px) { #wa-refresh { display: none; } #tab-inbox .page-head .head-actions:not(:has(.wa-gear:not([hidden]))) { display: none; } }
+@media (max-width: 1023px) {
+  body:not(.no-bottom-nav) .menu-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+  body:not(.no-bottom-nav) .menu-foot .menu-action { min-height: 44px; font-size: var(--fs-sm); gap: 8px; border-radius: 10px; background: var(--surface-sunken); padding: 0 10px; }
+  body:not(.no-bottom-nav) .menu-foot .menu-action.hidden { display: none; }
+  body:not(.no-bottom-nav) .menu-foot #logout-btn { grid-column: 1 / -1; justify-content: center; }
+}

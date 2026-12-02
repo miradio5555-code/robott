@@ -3423,3 +3423,16 @@ I18N.vi.pl_admin_saved = "Đã lưu gói {plan}";
 I18N.vi.pl_admin_bad_date = "Ngày kết thúc đã qua";
 I18N.vi.pl_admin_forever_q = "Chưa có ngày — gói sẽ không hết hạn. Lưu?";
 I18N.vi.pl_admin_expired = "{plan} đã hết hạn";
+// меню по группам и раздел «Сообщения» (каналы)
+I18N.vi.menu_work = "Công việc";
+I18N.vi.menu_china = "Trung Quốc";
+I18N.vi.menu_extra = "Thêm";
+I18N.vi.mh_clients = "Khách hàng";
+I18N.vi.mh_support = "Hỗ trợ ULA";
+I18N.vi.mh_fx = "Đổi tiền";
+I18N.vi.mh_team = "Nhóm";
+I18N.vi.mh_hint = "Mọi cuộc trò chuyện ở một nơi: khách hàng, hỗ trợ, đổi tiền và nhóm";
+I18N.vi.mh_wa_off = "WhatsApp chưa được kết nối";
+I18N.vi.mh_wa_off_owner = "Liên kết số của bạn ở trên — tin nhắn của khách sẽ hiện ở đây và bot sẽ tự trả lời.";
+I18N.vi.mh_wa_off_staff = "Hãy nhờ chủ không gian kết nối WhatsApp. Trong lúc đó, hỗ trợ và đổi tiền ở các tab phía trên.";
+I18N.vi.bn_msgs = "Tin nhắn";

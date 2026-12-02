@@ -3451,3 +3451,16 @@ I18N.zh.pl_admin_saved = "已保存 {plan} 套餐";
 I18N.zh.pl_admin_bad_date = "结束日期已过";
 I18N.zh.pl_admin_forever_q = "未设置日期——套餐将长期有效。保存吗？";
 I18N.zh.pl_admin_expired = "{plan} 已到期";
+// меню по группам и раздел «Сообщения» (каналы)
+I18N.zh.menu_work = "工作";
+I18N.zh.menu_china = "中国";
+I18N.zh.menu_extra = "更多";
+I18N.zh.mh_clients = "客户";
+I18N.zh.mh_support = "ULA 客服";
+I18N.zh.mh_fx = "换汇";
+I18N.zh.mh_team = "团队";
+I18N.zh.mh_hint = "所有对话集中在一处：客户、客服、换汇和团队";
+I18N.zh.mh_wa_off = "WhatsApp 尚未连接";
+I18N.zh.mh_wa_off_owner = "在上方关联您的号码——客户消息将显示在这里，机器人会自动回复。";
+I18N.zh.mh_wa_off_staff = "请让工作区所有者连接 WhatsApp。客服和换汇对话在上方标签中。";
+I18N.zh.bn_msgs = "消息";

@@ -394,7 +394,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231b"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231c"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -2314,12 +2314,12 @@
     $("#tab-goals").classList.toggle("hidden", state.tab !== "goals");
     if (state.tab !== shownTab) { shownTab = state.tab; playIn($("#tab-" + state.tab), "tab-in"); }
     $("#fab").classList.toggle("hidden", state.tab !== "orders");
-    // нижнее меню: у байера — Главная, Заказы, «+», Клиенты (Долги и Витрина — в «Ещё»); у админа — Главная, Байеры, «+», Поддержка (Обмен — в «Ещё»)
+    // нижнее меню: у байера — Сегодня, Заказы, «+», Сообщения (Клиенты, Долги, Витрина — в «Ещё»); у админа — Главная, Байеры, «+», Поддержка (Обмен — в «Ещё»)
     // «plus» — круглая «+» посередине (новый заказ): есть, когда открыт свой кабинет. Порядок кнопок — как в списке.
     // админ в кабинете байера видит его разделы (Заказы, Клиенты), «Байеры» — чтобы вернуться к списку
     var plus = !!state.ws && !state.readOnly && !state.limited;
     var foreign = !!state.ws && !(state.myWs && state.myWs.id === state.ws.id);
-    var bnTabs = state.limited ? ["team", "profile"] : !isAdmin ? ["home", "orders", "plus", "clients"]
+    var bnTabs = state.limited ? ["team", "profile"] : !isAdmin ? ["home", "orders", "plus", "inbox"]
       : foreign ? (plus ? ["orders", "clients", "plus", "buyers"] : ["home", "orders", "clients", "buyers"])
       : plus ? ["home", "buyers", "plus", "support"] : state.ws ? ["home", "buyers", "support", "exchange"] : ["buyers", "support", "exchange", "quote"];
     $$("#bottom-nav [data-tab]").forEach(function (b) {
@@ -2437,7 +2437,7 @@
   // Кто уже работает (15+ заказов), у того меню не меняется. У админа простого режима нет.
   // Выбор хранится в профиле (файл 55) и действует на всех устройствах; в браузере остаётся копия на случай, если базы нет.
   // Решение «по числу заказов» принимается ОДИН раз, только пока ничего не выбрано, и явный выбор не заменяет.
-  var SIMPLE_TABS = ["home", "orders", "clients", "team", "goals", "shop", "debts", "profile"];   // team — задачи команды (файлы 67–68), без них пункт скрыт
+  var SIMPLE_TABS = ["home", "inbox", "orders", "clients", "team", "goals", "shop", "debts", "profile"];   // team — задачи команды (файлы 67–68), без них пункт скрыт
   function simpleKey() { return "ula_simple_" + ((state.me && state.me.id) || ""); }
   function isSimple() {
     if (!state.me || state.me.role === "admin") return false;
@@ -2516,45 +2516,11 @@
     });
   }
 
-  // Группы меню открываются по одной («гармошка»): длинный список не вываливается целиком.
-  // При открытии меню раскрыта группа текущего раздела; нажатие на заголовок открывает её и закрывает остальные.
-  var openMenuGroup = null;
-  function applyMenuAccordion() {
-    $$("[data-group-toggle]").forEach(function (g) {
-      var open = g.getAttribute("data-group-toggle") === openMenuGroup;
-      g.classList.toggle("closed", !open);
-      g.setAttribute("aria-expanded", String(open));
-    });
-    $$(".section-menu .tab[data-group]").forEach(function (b) {
-      if (b.classList.contains("menu-profile")) return;
-      b.classList.toggle("mg-hidden", b.getAttribute("data-group") !== openMenuGroup);
-    });
-  }
-  function openMenuGroupOf(tab) {
-    var b = tab && $('.section-menu .tab[data-tab="' + tab + '"]:not(.menu-profile)');
-    openMenuGroup = (b && b.getAttribute("data-group")) || "main";
-    // на телефоне группа, чьи разделы уже на нижней панели, в шторке спрятана — тогда раскрываем первую видимую
-    var heads = $$("[data-group-toggle]").filter(function (g) { return g.getClientRects().length; });
-    if (heads.length && !heads.some(function (g) { return g.getAttribute("data-group-toggle") === openMenuGroup; })) {
-      openMenuGroup = heads[0].getAttribute("data-group-toggle");
-    }
-    applyMenuAccordion();
-  }
+  // Все группы меню раскрыты: разделы видны сразу, ничего не прячется под заголовком.
+  // Заголовки групп — просто подписи (Работа, Китай, Деньги, Ещё, Инструменты).
+  function openMenuGroupOf() { /* группы больше не сворачиваются */ }
   function initMenuAccordion() {
-    $$("[data-group-toggle]").forEach(function (g) {
-      g.setAttribute("role", "button");
-      g.setAttribute("tabindex", "0");
-      if (!g.querySelector(".mg-caret")) g.insertAdjacentHTML("beforeend", '<b class="mg-caret" aria-hidden="true">▾</b>');
-      function toggle(e) {
-        e.preventDefault(); e.stopPropagation();
-        var k = g.getAttribute("data-group-toggle");
-        openMenuGroup = openMenuGroup === k ? null : k;
-        applyMenuAccordion();
-      }
-      g.addEventListener("click", toggle);
-      g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") toggle(e); });
-    });
-    openMenuGroupOf(state.tab);
+    $$("[data-group-toggle]").forEach(function (g) { g.classList.toggle("closed", false); });
   }
 
   function applyOptionalTabs() {
