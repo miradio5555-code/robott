@@ -398,7 +398,7 @@ I18N.zh = {
   sum_paid: "已付款",
   sum_debt: "客户欠款",
   sum_note: "不含已取消订单，不同币种分别统计。",
-  as_title: "今日待办",
+  as_title: "智能助手：订单问题",
   as_admin_title: "管理员助手",
   ai_title: "AI 助手",
   ai_placeholder: "可以询问采购商、订单、利润等任何问题，也可以让它给供应商写消息",
@@ -3489,3 +3489,30 @@ I18N.zh.pl_off_remind = "您有 {n} 位客户欠款 {sum}。Pro 版机器人一�
 // раздел «Команда»: вкладка «Обзор», короткая строка прав
 I18N.zh.tw_g_home = "概览";
 I18N.zh.tw_full_access = "完全权限";
+// «Команда → Люди»: задачи и просрочки каждого
+I18N.zh.tw_p_tasks = "任务：{n}";
+I18N.zh.tw_p_over = "逾期：{n}";
+I18N.zh.tw_p_review = "待审核：{n}";
+I18N.zh.tw_p_remind = "WhatsApp 提醒";
+I18N.zh.tw_p_remind_hi = "{n} 您好！提醒您以下任务已逾期：";
+I18N.zh.tw_p_remind_ask = "完成后请告诉我。";
+// «Сегодня»: срочное сверху, не больше 6 строк
+I18N.zh.td_sec_bad = "紧急";
+I18N.zh.td_sec_warn = "今天";
+I18N.zh.td_more_lines = "再显示 {n} 项";
+// Витрина: быстро добавить много товаров
+I18N.zh.sh3_from_orders = "从您的订单";
+I18N.zh.sh3_from_orders_sub = "您已运送过的商品。勾选需要的——单价和照片来自订单。";
+I18N.zh.sh3_many = "一次多张照片";
+I18N.zh.sh3_many_sub = "每张照片是一件商品。输入名称和价格，一键全部保存。";
+I18N.zh.sh3_title_ph = "商品名称";
+I18N.zh.sh3_price_ph = "价格";
+I18N.zh.sh3_save = "添加到店铺（{n}）";
+I18N.zh.sh3_saving = "添加中… {i}/{n}";
+I18N.zh.sh3_added = "已添加到店铺的商品：{n}";
+I18N.zh.sh3_e_titles = "请为 {n} 件商品填写名称";
+I18N.zh.sh3_orders_none = "订单中没有新商品——都已在店铺中。";
+I18N.zh.sh3_way_orders = "您运送过的商品——轻点几下";
+I18N.zh.sh3_way_photos = "选择照片——每张成为一件商品";
+I18N.zh.sh3_way_one = "单个商品及描述";
+I18N.zh.sh3_none = "还没有商品。选择添加方式：";

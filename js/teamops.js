@@ -71,7 +71,7 @@
       '<div class="op-table-wrap"><table class="op-table"><thead><tr><th>' + esc(t("to_f_person")) + "</th><th>" + esc(t("op_w_open")) + "</th><th>" + esc(t("op_d_overdue")) +
         "</th><th>" + esc(t("tw_v_review")) + "</th><th>" + esc(t("to_v_orders")) + "</th><th>" + esc(t("op_v_incidents")) + "</th></tr></thead><tbody>" +
         (d.workload || []).map(function (w) {
-          return "<tr><td>" + esc(w.name || t("tw_no_name")) + '<span class="op-bar" aria-hidden="true"><i style="width:' + Math.round(100 * w.open / max) + '%"></i></span></td>' +
+          return "<tr><td>" + (w.user_id ? '<button type="button" class="op-person" data-tw-person="' + esc(w.user_id) + '">' + esc(w.name || t("tw_no_name")) + "</button>" : esc(w.name || t("tw_no_name"))) + '<span class="op-bar" aria-hidden="true"><i style="width:' + Math.round(100 * w.open / max) + '%"></i></span></td>' +
             "<td>" + esc(w.open) + '</td><td class="' + (w.overdue ? "tw-overdue" : "") + '">' + esc(w.overdue) + "</td><td>" + esc(w.review) + "</td><td>" + esc(w.orders) + "</td><td>" + esc(w.incidents) + "</td></tr>";
         }).join("") + "</tbody></table></div>";
   }

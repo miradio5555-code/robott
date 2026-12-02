@@ -178,7 +178,7 @@
     // цифра — сколько строк в списке (группа считается одной строкой), а не все дела подряд: 9, а не 272
     var types = {}, lines = 0;
     current.forEach(function (it) { types[it.type] = (types[it.type] || 0) + 1; });
-    Object.keys(types).forEach(function (k) { lines += types[k] >= 3 ? 1 : types[k]; });
+    Object.keys(types).forEach(function (k) { lines += types[k] >= GROUP_MIN ? 1 : types[k]; });
     cnt.textContent = lines ? String(lines) : "";
     cnt.classList.toggle("hidden", !lines);
     var g = U.game;
@@ -203,9 +203,22 @@
       if (it.level === "bad") g.level = "bad";
       g.rows.push(i);
     });
-    var h = "";
+    // сначала срочное (красное), потом остальное; подписи «Срочно» / «Сегодня», если есть и то и другое
+    groups.sort(function (a, b) { return (b.level === "bad") - (a.level === "bad"); });
+    var both = groups.some(function (g) { return g.level === "bad"; }) && groups.some(function (g) { return g.level !== "bad"; });
+    // сразу видно не больше LINES строк (группа — одна строка), остальное — кнопкой «Показать ещё»
+    var units = [];
     groups.forEach(function (g) {
-      if (g.rows.length < 3) { h += g.rows.map(function (i) { return rowHtml(current[i], i); }).join(""); return; }
+      if (g.rows.length >= GROUP_MIN) units.push({ g: g, group: true });
+      else g.rows.forEach(function (i) { units.push({ g: g, row: i }); });
+    });
+    var hidden = moreLines || units.length <= LINES + 1 ? 0 : units.length - LINES;   // прятать одну строку нет смысла
+    if (hidden) units = units.slice(0, LINES);
+    var h = "", sec = null;
+    units.forEach(function (u) {
+      var g = u.g, lv = g.level === "bad" ? "bad" : "warn";
+      if (both && sec !== lv) { sec = lv; h += '<p class="td-sec td-sec-' + lv + '">' + esc(t(lv === "bad" ? "td_sec_bad" : "td_sec_warn")) + "</p>"; }
+      if (!u.group) { h += rowHtml(current[u.row], u.row); return; }
       var open = openType === g.type;
       h += '<button type="button" class="td-group ' + g.level + '" data-td-group="' + esc(g.type) + '" aria-expanded="' + open + '">' +
         "<span>" + esc(t("td_g_" + g.type.replace("td_r_", ""))) + "</span><b>" + g.rows.length + '</b><i aria-hidden="true">›</i></button>';
@@ -215,11 +228,14 @@
         (g.rows.length > shown.length ? '<button type="button" class="btn btn-block td-more" data-td-more>' + esc(t("td_more", { n: g.rows.length - shown.length })) + "</button>" : "") +
         "</div>";
     });
+    if (hidden) h += '<button type="button" class="btn btn-block td-more td-more-lines" data-td-lines>' + esc(t("td_more_lines", { n: hidden })) + "</button>";
     box.innerHTML = h;
   }
-  var openType = null;
+  var openType = null, moreLines = false;
+  var GROUP_MIN = 2, LINES = 6;   // однотипные дела от двух — одной строкой; сразу видно 6 строк
 
   function onTodayClick(e) {
+    if (e.target.closest("[data-td-lines]")) { moreLines = true; render(); return; }
     var more = e.target.closest("[data-td-more]");
     if (more) { showAll = true; render(); return; }
     var gr = e.target.closest("[data-td-group]");

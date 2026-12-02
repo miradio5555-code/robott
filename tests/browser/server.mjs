@@ -126,6 +126,7 @@ function build(scn) {
     db.wa_quotes = [{ id: "q1", thread_id: "wt1", order_id: o1.id, state: "pending", created_at: at(3) }];
   }
   if (scn === "planpro") db.wa_settings = [{ workspace_id: ws.id, enabled: true, language: "ru" }];
+  db.shop_products = db.shop_products || [];   // витрина: товары сохраняются (быстрое добавление — js/shop.js)
   if (scn === "cab") buildCab(db, ws, mkClient, mkOrder);
   if (scn === "demo") buildDemo(db, ws, mkClient, mkOrder);
   // байер с файлом 64: у заказов есть поля пути заказа → в карточке виден блок «Путь заказа для клиента»

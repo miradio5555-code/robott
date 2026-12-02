@@ -398,7 +398,7 @@ I18N.en = {
   sum_paid: "Paid",
   sum_debt: "Owed by clients",
   sum_note: "Cancelled orders excluded. Each currency is totalled separately.",
-  as_title: "To do today",
+  as_title: "Smart assistant: order issues",
   as_admin_title: "Admin assistant",
   ai_title: "AI assistant",
   ai_placeholder: "Ask anything about buyers, orders, profit — or ask for a message to a supplier",
@@ -3489,3 +3489,30 @@ I18N.en.pl_off_remind = "You have {n} debtors owing {sum}. On Pro the bot remind
 // раздел «Команда»: вкладка «Обзор», короткая строка прав
 I18N.en.tw_g_home = "Overview";
 I18N.en.tw_full_access = "Full access";
+// «Команда → Люди»: задачи и просрочки каждого
+I18N.en.tw_p_tasks = "Tasks: {n}";
+I18N.en.tw_p_over = "Overdue: {n}";
+I18N.en.tw_p_review = "In review: {n}";
+I18N.en.tw_p_remind = "Remind on WhatsApp";
+I18N.en.tw_p_remind_hi = "Hi {n}! A reminder about overdue tasks:";
+I18N.en.tw_p_remind_ask = "Please let me know when they are done.";
+// «Сегодня»: срочное сверху, не больше 6 строк
+I18N.en.td_sec_bad = "Urgent";
+I18N.en.td_sec_warn = "Today";
+I18N.en.td_more_lines = "Show {n} more";
+// Витрина: быстро добавить много товаров
+I18N.en.sh3_from_orders = "From your orders";
+I18N.en.sh3_from_orders_sub = "Products you have already shipped. Tick the ones you want — unit price and photo come from the order.";
+I18N.en.sh3_many = "Many photos at once";
+I18N.en.sh3_many_sub = "Each photo becomes a product. Enter a name and price, then save them all with one button.";
+I18N.en.sh3_title_ph = "Product name";
+I18N.en.sh3_price_ph = "Price";
+I18N.en.sh3_save = "Add to shop ({n})";
+I18N.en.sh3_saving = "Adding… {i} of {n}";
+I18N.en.sh3_added = "Products added to the shop: {n}";
+I18N.en.sh3_e_titles = "Enter a name for {n} products";
+I18N.en.sh3_orders_none = "No new products from orders — all are already in the shop.";
+I18N.en.sh3_way_orders = "What you have shipped — in a couple of taps";
+I18N.en.sh3_way_photos = "Pick photos — each becomes a product";
+I18N.en.sh3_way_one = "One product with a description";
+I18N.en.sh3_none = "No products yet. Choose how to add them:";

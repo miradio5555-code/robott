@@ -385,7 +385,7 @@ I18N.vi = {
   sum_paid: "Đã trả",
   sum_debt: "Khách còn nợ",
   sum_note: "Không tính đơn đã hủy. Mỗi loại tiền được cộng riêng.",
-  as_title: "Việc cần làm hôm nay",
+  as_title: "Trợ lý thông minh: vấn đề đơn hàng",
   as_admin_title: "Trợ lý quản trị",
   ai_title: "Trợ lý AI",
   ai_placeholder: "Hỏi bất cứ điều gì về người mua, đơn hàng, lợi nhuận — hoặc nhờ soạn tin nhắn cho nhà cung cấp",
@@ -3461,3 +3461,30 @@ I18N.vi.pl_off_remind = "Bạn có {n} khách nợ {sum}. Với Pro, bot nhắc 
 // раздел «Команда»: вкладка «Обзор», короткая строка прав
 I18N.vi.tw_g_home = "Tổng quan";
 I18N.vi.tw_full_access = "Toàn quyền";
+// «Команда → Люди»: задачи и просрочки каждого
+I18N.vi.tw_p_tasks = "Việc: {n}";
+I18N.vi.tw_p_over = "Quá hạn: {n}";
+I18N.vi.tw_p_review = "Chờ duyệt: {n}";
+I18N.vi.tw_p_remind = "Nhắc qua WhatsApp";
+I18N.vi.tw_p_remind_hi = "Chào {n}! Nhắc bạn các việc đã quá hạn:";
+I18N.vi.tw_p_remind_ask = "Hãy báo khi bạn hoàn thành nhé.";
+// «Сегодня»: срочное сверху, не больше 6 строк
+I18N.vi.td_sec_bad = "Gấp";
+I18N.vi.td_sec_warn = "Hôm nay";
+I18N.vi.td_more_lines = "Xem thêm {n}";
+// Витрина: быстро добавить много товаров
+I18N.vi.sh3_from_orders = "Từ đơn hàng của bạn";
+I18N.vi.sh3_from_orders_sub = "Sản phẩm bạn đã từng giao. Đánh dấu cái cần — giá mỗi chiếc và ảnh lấy từ đơn.";
+I18N.vi.sh3_many = "Nhiều ảnh cùng lúc";
+I18N.vi.sh3_many_sub = "Mỗi ảnh là một sản phẩm. Nhập tên và giá rồi lưu tất cả bằng một nút.";
+I18N.vi.sh3_title_ph = "Tên sản phẩm";
+I18N.vi.sh3_price_ph = "Giá";
+I18N.vi.sh3_save = "Thêm vào cửa hàng ({n})";
+I18N.vi.sh3_saving = "Đang thêm… {i}/{n}";
+I18N.vi.sh3_added = "Đã thêm vào cửa hàng: {n}";
+I18N.vi.sh3_e_titles = "Nhập tên cho {n} sản phẩm";
+I18N.vi.sh3_orders_none = "Không có sản phẩm mới từ đơn — tất cả đã có trong cửa hàng.";
+I18N.vi.sh3_way_orders = "Hàng đã giao — vài chạm";
+I18N.vi.sh3_way_photos = "Chọn ảnh — mỗi ảnh là một sản phẩm";
+I18N.vi.sh3_way_one = "Một sản phẩm có mô tả";
+I18N.vi.sh3_none = "Chưa có sản phẩm. Chọn cách thêm:";
