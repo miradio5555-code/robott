@@ -6499,3 +6499,20 @@ button.tw-pstat:disabled { opacity: .6; }
 .brand-co-only { font-size: var(--fs-lg); font-weight: 800; max-width: 60vw; }
 .pf-brand { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 8px 0 4px; font-size: var(--fs-sm); color: var(--text-2, var(--muted)); }
 .pf-brand.on { color: #19764d; }
+
+/* ===== Телефон: остальные кнопки под палец, 44 px (03.12.2026, tests/browser/smoke.mjs --verbose) =====
+   Растёт область нажатия; у круглых отметок видимый размер прежний — область нажатия шире за счёт ::after. */
+@media (pointer: coarse), (max-width: 640px) {
+  .btn-sm, a.btn-sm, .btn-primary, .link-btn, .xc-preview, #fxs-copy, .gl-tab, .gl-lt, .gl-addc,
+  .gl-lbl-add, .tw-pstat, .login-remember, .gl-cb { min-height: 44px; }
+  .link-btn { min-width: 44px; }
+  .gl-lbled .gl-lbl, .gl-lq .gl-lbl { min-height: 44px; min-width: 44px; justify-content: center; }
+  .gl-lq .gl-lbl.bar { height: 44px; }
+  .tw-pstat { height: auto; }
+  .gl-cb, .login-remember { display: inline-flex; align-items: center; }
+  .lp-logo { min-height: 44px; }
+  .icon-btn, .close, .to-x, .gl-x, .gl-bstar.inline, .gl-addact .gl-x, .gl-cl .gl-x { min-width: 44px; min-height: 44px; }
+  .lang-switch button { min-width: 44px; min-height: 44px; flex: none; }
+  .gl-check { position: relative; }
+  .gl-check::after { content: ""; position: absolute; inset: -10px; }
+}
