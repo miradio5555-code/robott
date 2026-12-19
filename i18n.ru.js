@@ -30,11 +30,11 @@ I18N.ru = {
   home_all_orders: "Все заказы ({n}) ›",
   nav_menu: "Разделы",
   nav_clients: "Клиенты",
-  nav_suppliers: "Поставщики",
-  suppliers_search: "Поиск по названию, контакту, телефону, WeChat",
-  suppliers_count: "Поставщиков: {n}",
-  supplier_add: "Добавить поставщика",
-  supplier_save: "Сохранить поставщика",
+  nav_suppliers: "Контакты",
+  suppliers_search: "Поиск: имя, WeChat, телефон, город, чем занимается",
+  suppliers_count: "Контактов: {n}",
+  supplier_add: "Добавить контакт",
+  supplier_save: "Сохранить",
   supplier_name: "Название компании или фабрики",
   supplier_contact: "Контактное лицо",
   supplier_phone: "Телефон",
@@ -43,11 +43,11 @@ I18N.ru = {
   supplier_category: "Категория товара",
   supplier_address: "Адрес",
   supplier_notes: "Заметки (видны только вам)",
-  suppliers_empty_title: "Поставщиков пока нет",
-  suppliers_empty_text: "Добавьте поставщика, чтобы сохранить его контакты здесь.",
-  supplier_saved: "Поставщик сохранён",
-  supplier_deleted: "Поставщик удалён",
-  supplier_confirm_delete: "Удалить поставщика «{name}»?",
+  suppliers_empty_title: "Контактов пока нет",
+  suppliers_empty_text: "Нажмите «Добавить контакт» и впишите WeChat — остальное можно позже. WeChat поставщиков из заказов попадает сюда сам.",
+  supplier_saved: "Контакт сохранён",
+  supplier_deleted: "Контакт удалён",
+  supplier_confirm_delete: "Удалить контакт «{name}»?",
   nav_calc: "Курс",
   fx_title: "Калькулятор валют",
   fx_amount: "Сумма",
@@ -752,7 +752,7 @@ I18N.ru = {
   an_detail: "Подробно: по месяцам, клиентам и товарам",
   s_menu_sections: "Разделы в меню",
   s_show_shipments: "Показывать «Партии»",
-  s_show_suppliers: "Показывать «Поставщики»",
+  s_show_suppliers: "Показывать «Контакты»",
   ob_title: "Начните с 4 шагов",
   ob_progress: "{a} из {b}",
   ob_wh: "Указать адрес склада в Китае",
@@ -778,7 +778,7 @@ I18N.ru = {
   pay_owe: "Долг {s}",
   pay_full: "Оплачено полностью",
   cl_page_hint: "Все ваши клиенты: контакты, адреса доставки и их заказы.",
-  sup_page_hint: "Фабрики и продавцы в Китае, у которых вы покупаете.",
+  sup_page_hint: "Поставщики, карго, склады и нужные люди в Китае — WeChat всегда под рукой.",
   s_current_password: "Текущий пароль",
   s_current_hint: "Нужен только если меняете пароль.",
   e_current_password: "Чтобы сменить пароль, введите текущий пароль.",
@@ -3531,3 +3531,41 @@ I18N.ru.pf_brand_on = "VIP: клиенты видят только ваш лог
 I18N.ru.pf_brand_off = "На VIP клиенты видят только ваш бренд — без ULA Factory.";
 I18N.ru.pl_f_brand = "Свой бренд для клиентов: логотип и название, без ULA";
 I18N.ru.pl_off_brand = "Свой бренд на страницах клиентов — на тарифе VIP: клиент видит только ваш логотип и название.";
+
+// Контакты WeChat (файл 91)
+I18N.ru.ct_all = "Все";
+I18N.ru.ct_kind_supplier = "Поставщик";
+I18N.ru.ct_kind_shop = "Магазин 1688";
+I18N.ru.ct_kind_cargo = "Карго";
+I18N.ru.ct_kind_warehouse = "Склад";
+I18N.ru.ct_kind_agent = "Посредник";
+I18N.ru.ct_kind_person = "Человек";
+I18N.ru.ct_kind_other = "Другое";
+I18N.ru.ct_kind_label = "Кто это";
+I18N.ru.ct_name = "Имя или компания";
+I18N.ru.ct_role = "Чем занимается";
+I18N.ru.ct_role_ph = "Переводчик, водитель, ткани, упаковка…";
+I18N.ru.ct_roles_default = "Переводчик|Водитель|Гид|Проверка качества|Фотограф|Таможня|Упаковка|Ткани|Обувь|Одежда|Электроника|Мебель";
+I18N.ru.ct_friend_q = "Уже в друзьях в WeChat";
+I18N.ru.ct_friend_on = "✓ В друзьях";
+I18N.ru.ct_friend_off = "Не в друзьях";
+I18N.ru.ct_met = "Где познакомились";
+I18N.ru.ct_met_ph = "Кантонская ярмарка, Иу, 1688…";
+I18N.ru.ct_met_show = "Познакомились: {v}";
+I18N.ru.ct_more = "Ещё: телефон, город, ссылка, заметки";
+I18N.ru.ct_paste = "Вставьте визитку или сообщение из WeChat — поля заполнятся сами";
+I18N.ru.ct_paste_ph = "微信: liu_factory  电话: 138 0013 8000";
+I18N.ru.ct_filled = "Заполнено из текста: {list}";
+I18N.ru.ct_w_wechat = "WeChat";
+I18N.ru.ct_w_phone = "телефон";
+I18N.ru.ct_w_link = "ссылка";
+I18N.ru.ct_w_name = "название";
+I18N.ru.ct_dup = "Этот WeChat уже есть: {name}.";
+I18N.ru.ct_open = "Открыть";
+I18N.ru.ct_dup_block = "Этот WeChat уже сохранён — откройте существующий контакт";
+I18N.ru.ct_need = "Впишите WeChat или имя";
+I18N.ru.ct_save_more = "Сохранить и ещё";
+I18N.ru.ct_copy = "Скопировать WeChat";
+I18N.ru.ct_copied = "WeChat скопирован — вставьте его в поиск WeChat";
+I18N.ru.ct_orders = "Заказы: {n}";
+I18N.ru.ct_from_order = "Взят из заказа";

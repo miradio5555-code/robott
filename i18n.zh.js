@@ -35,11 +35,11 @@ I18N.zh = {
   home_all_orders: "全部订单（{n}）›",
   nav_menu: "菜单",
   nav_clients: "客户",
-  nav_suppliers: "供应商",
-  suppliers_search: "按名称、联系人、电话或微信搜索",
-  suppliers_count: "供应商：{n}",
-  supplier_add: "添加供应商",
-  supplier_save: "保存供应商",
+  nav_suppliers: "联系人",
+  suppliers_search: "搜索：名称、微信、电话、城市、做什么",
+  suppliers_count: "联系人：{n}",
+  supplier_add: "添加联系人",
+  supplier_save: "保存",
   supplier_name: "公司或工厂名称",
   supplier_contact: "联系人",
   supplier_phone: "电话",
@@ -48,11 +48,11 @@ I18N.zh = {
   supplier_category: "商品类别",
   supplier_address: "地址",
   supplier_notes: "备注（仅您可见）",
-  suppliers_empty_title: "暂无供应商",
-  suppliers_empty_text: "添加供应商以保存联系方式。",
-  supplier_saved: "供应商已保存",
-  supplier_deleted: "供应商已删除",
-  supplier_confirm_delete: "删除供应商“{name}”？",
+  suppliers_empty_title: "还没有联系人",
+  suppliers_empty_text: "点击“添加联系人”，填写微信号即可，其他以后再补。订单里的供应商微信会自动保存到这里。",
+  supplier_saved: "联系人已保存",
+  supplier_deleted: "联系人已删除",
+  supplier_confirm_delete: "删除联系人“{name}”？",
   nav_calc: "汇率",
   fx_title: "汇率计算器",
   fx_amount: "金额",
@@ -747,7 +747,7 @@ I18N.zh = {
   an_detail: "详情：按月份、客户和商品",
   s_menu_sections: "菜单栏目",
   s_show_shipments: "显示“批次”",
-  s_show_suppliers: "显示“供应商”",
+  s_show_suppliers: "显示“联系人”",
   ob_title: "从这4步开始",
   ob_progress: "{a}/{b}",
   ob_wh: "填写中国仓库地址",
@@ -773,7 +773,7 @@ I18N.zh = {
   pay_owe: "欠款 {s}",
   pay_full: "已全部付清",
   cl_page_hint: "您的所有客户：联系方式、收货地址及其订单。",
-  sup_page_hint: "您采购的中国工厂和卖家。",
+  sup_page_hint: "供应商、货代、仓库和在中国用得上的人——微信随时可查。",
   s_current_password: "当前密码",
   s_current_hint: "仅在修改密码时需要。",
   e_current_password: "修改密码需要输入当前密码。",
@@ -3521,3 +3521,41 @@ I18N.zh.pf_brand_on = "VIP：客户只看到您的标志和名称——没有 UL
 I18N.zh.pf_brand_off = "VIP 版客户只看到您的品牌——没有 ULA Factory。";
 I18N.zh.pl_f_brand = "客户看到您自己的品牌：标志和名称，无 ULA";
 I18N.zh.pl_off_brand = "客户页面使用您自己的品牌——VIP 套餐：客户只看到您的标志和名称。";
+
+// Контакты WeChat (файл 91)
+I18N.zh.ct_all = "全部";
+I18N.zh.ct_kind_supplier = "供应商";
+I18N.zh.ct_kind_shop = "1688店铺";
+I18N.zh.ct_kind_cargo = "货代";
+I18N.zh.ct_kind_warehouse = "仓库";
+I18N.zh.ct_kind_agent = "中间人";
+I18N.zh.ct_kind_person = "个人";
+I18N.zh.ct_kind_other = "其他";
+I18N.zh.ct_kind_label = "身份";
+I18N.zh.ct_name = "姓名或公司";
+I18N.zh.ct_role = "做什么";
+I18N.zh.ct_role_ph = "翻译、司机、面料、包装…";
+I18N.zh.ct_roles_default = "翻译|司机|导游|验货|摄影|报关|包装|面料|鞋类|服装|电子|家具";
+I18N.zh.ct_friend_q = "已是微信好友";
+I18N.zh.ct_friend_on = "✓ 已加好友";
+I18N.zh.ct_friend_off = "未加好友";
+I18N.zh.ct_met = "在哪认识";
+I18N.zh.ct_met_ph = "广交会、义乌、1688…";
+I18N.zh.ct_met_show = "认识于：{v}";
+I18N.zh.ct_more = "更多：电话、城市、链接、备注";
+I18N.zh.ct_paste = "粘贴微信名片或消息——自动填写";
+I18N.zh.ct_paste_ph = "微信: liu_factory  电话: 138 0013 8000";
+I18N.zh.ct_filled = "已从文本填写：{list}";
+I18N.zh.ct_w_wechat = "微信";
+I18N.zh.ct_w_phone = "电话";
+I18N.zh.ct_w_link = "链接";
+I18N.zh.ct_w_name = "名称";
+I18N.zh.ct_dup = "该微信已存在：{name}。";
+I18N.zh.ct_open = "打开";
+I18N.zh.ct_dup_block = "该微信已保存——请打开已有联系人";
+I18N.zh.ct_need = "请填写微信号或姓名";
+I18N.zh.ct_save_more = "保存并继续添加";
+I18N.zh.ct_copy = "复制微信号";
+I18N.zh.ct_copied = "微信号已复制——粘贴到微信搜索即可";
+I18N.zh.ct_orders = "订单：{n}";
+I18N.zh.ct_from_order = "来自订单";

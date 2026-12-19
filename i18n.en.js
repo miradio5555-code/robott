@@ -35,11 +35,11 @@ I18N.en = {
   home_all_orders: "All orders ({n}) ›",
   nav_menu: "Sections",
   nav_clients: "Clients",
-  nav_suppliers: "Suppliers",
-  suppliers_search: "Search name, contact, phone or WeChat",
-  suppliers_count: "Suppliers: {n}",
-  supplier_add: "Add supplier",
-  supplier_save: "Save supplier",
+  nav_suppliers: "Contacts",
+  suppliers_search: "Search: name, WeChat, phone, city, what they do",
+  suppliers_count: "Contacts: {n}",
+  supplier_add: "Add contact",
+  supplier_save: "Save",
   supplier_name: "Company or factory name",
   supplier_contact: "Contact person",
   supplier_phone: "Phone",
@@ -48,11 +48,11 @@ I18N.en = {
   supplier_category: "Product category",
   supplier_address: "Address",
   supplier_notes: "Notes (only you can see these)",
-  suppliers_empty_title: "No suppliers yet",
-  suppliers_empty_text: "Add a supplier to keep their contact details here.",
-  supplier_saved: "Supplier saved",
-  supplier_deleted: "Supplier deleted",
-  supplier_confirm_delete: "Delete supplier “{name}”?",
+  suppliers_empty_title: "No contacts yet",
+  suppliers_empty_text: "Tap “Add contact” and enter a WeChat ID — the rest can wait. Supplier WeChat IDs from your orders are added here automatically.",
+  supplier_saved: "Contact saved",
+  supplier_deleted: "Contact deleted",
+  supplier_confirm_delete: "Delete contact “{name}”?",
   nav_calc: "Rates",
   fx_title: "Currency calculator",
   fx_amount: "Amount",
@@ -747,7 +747,7 @@ I18N.en = {
   an_detail: "Details: by month, client and product",
   s_menu_sections: "Menu sections",
   s_show_shipments: "Show “Shipments”",
-  s_show_suppliers: "Show “Suppliers”",
+  s_show_suppliers: "Show “Contacts”",
   ob_title: "Start with 4 steps",
   ob_progress: "{a} of {b}",
   ob_wh: "Add your warehouse address in China",
@@ -773,7 +773,7 @@ I18N.en = {
   pay_owe: "Owes {s}",
   pay_full: "Paid in full",
   cl_page_hint: "All your clients: contacts, delivery addresses and their orders.",
-  sup_page_hint: "Factories and sellers in China you buy from.",
+  sup_page_hint: "Suppliers, cargo, warehouses and useful people in China — WeChat always at hand.",
   s_current_password: "Current password",
   s_current_hint: "Only needed if you change your password.",
   e_current_password: "To change your password, enter your current password.",
@@ -3521,3 +3521,41 @@ I18N.en.pf_brand_on = "VIP: customers see only your logo and name — no ULA Fac
 I18N.en.pf_brand_off = "On VIP customers see only your brand — no ULA Factory.";
 I18N.en.pl_f_brand = "Your own brand for customers: logo and name, no ULA";
 I18N.en.pl_off_brand = "Your own brand on customer pages is on the VIP plan: customers see only your logo and name.";
+
+// Контакты WeChat (файл 91)
+I18N.en.ct_all = "All";
+I18N.en.ct_kind_supplier = "Supplier";
+I18N.en.ct_kind_shop = "1688 shop";
+I18N.en.ct_kind_cargo = "Cargo";
+I18N.en.ct_kind_warehouse = "Warehouse";
+I18N.en.ct_kind_agent = "Agent";
+I18N.en.ct_kind_person = "Person";
+I18N.en.ct_kind_other = "Other";
+I18N.en.ct_kind_label = "Who is it";
+I18N.en.ct_name = "Name or company";
+I18N.en.ct_role = "What they do";
+I18N.en.ct_role_ph = "Translator, driver, fabrics, packaging…";
+I18N.en.ct_roles_default = "Translator|Driver|Guide|Quality check|Photographer|Customs|Packaging|Fabrics|Shoes|Clothing|Electronics|Furniture";
+I18N.en.ct_friend_q = "Already a WeChat friend";
+I18N.en.ct_friend_on = "✓ Friends";
+I18N.en.ct_friend_off = "Not a friend yet";
+I18N.en.ct_met = "Where you met";
+I18N.en.ct_met_ph = "Canton Fair, Yiwu, 1688…";
+I18N.en.ct_met_show = "Met: {v}";
+I18N.en.ct_more = "More: phone, city, link, notes";
+I18N.en.ct_paste = "Paste a WeChat card or message — the fields fill in automatically";
+I18N.en.ct_paste_ph = "微信: liu_factory  电话: 138 0013 8000";
+I18N.en.ct_filled = "Filled from text: {list}";
+I18N.en.ct_w_wechat = "WeChat";
+I18N.en.ct_w_phone = "phone";
+I18N.en.ct_w_link = "link";
+I18N.en.ct_w_name = "name";
+I18N.en.ct_dup = "This WeChat is already saved: {name}.";
+I18N.en.ct_open = "Open";
+I18N.en.ct_dup_block = "This WeChat is already saved — open the existing contact";
+I18N.en.ct_need = "Enter a WeChat ID or a name";
+I18N.en.ct_save_more = "Save and add another";
+I18N.en.ct_copy = "Copy WeChat";
+I18N.en.ct_copied = "WeChat copied — paste it into WeChat search";
+I18N.en.ct_orders = "Orders: {n}";
+I18N.en.ct_from_order = "Taken from an order";

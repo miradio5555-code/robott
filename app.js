@@ -48,6 +48,10 @@
     suppliers: [],
     suppliersQ: "",
     suppliersLoading: false,
+    suppliersKind: "all",
+    suppliersRole: "",
+    contactsV2: true,
+    ctFormKind: "supplier",
     supplierEditing: null
   };
 
@@ -394,7 +398,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231l"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231m"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1445,12 +1449,12 @@
       if (supplier.wechat) $("#f-supplier_wechat").value = supplier.wechat;
       if (supplier.supplier_link) $("#f-supplier_link").value = supplier.supplier_link;
     });
-    $("#suppliers").addEventListener("click", function (e) {
-      var edit = e.target.closest("[data-supplier-edit]");
-      var del = e.target.closest("[data-supplier-delete]");
-      if (edit) openSupplierForm(edit.getAttribute("data-supplier-edit"));
-      if (del) deleteSupplier(del.getAttribute("data-supplier-delete"));
-    });
+    $("#tab-suppliers").addEventListener("click", onContactsClick);
+    $("#supplier-save-more").addEventListener("click", function () { saveSupplier(null, true); });
+    $("#sp-paste").addEventListener("input", onContactPaste);
+    $("#sp-wechat").addEventListener("input", ctCheckDup);
+    $("#sp-kind").addEventListener("click", function (e) { var b = e.target.closest("[data-k]"); if (b) ctSetKind(b.getAttribute("data-k")); });
+    $("#sp-dup").addEventListener("click", function (e) { var b = e.target.closest("[data-ct-open]"); if (b) openSupplierForm(b.getAttribute("data-ct-open"), true); });
 
     // список заказов и карточка
     $("#orders").addEventListener("click", onOrdersClick);
@@ -1475,8 +1479,9 @@
       if (b) applyTemplate(b.getAttribute("data-tpl"));
     });
     $("#f-supplier_link").addEventListener("input", onSupplierLinkInput);
-    $("#fab").addEventListener("click", function () { openOrderForm(null); });
-    $("#bn-plus").addEventListener("click", function () { openOrderForm(null); });
+    // «+» в разделе «Контакты» добавляет контакт, в остальных — заказ
+    $("#fab").addEventListener("click", function () { if (state.tab === "suppliers") openSupplierForm(null); else openOrderForm(null); });
+    $("#bn-plus").addEventListener("click", function () { if (state.tab === "suppliers") openSupplierForm(null); else openOrderForm(null); });
 
     // форма
     $("#order-form").addEventListener("submit", saveOrder);
@@ -2313,7 +2318,7 @@
     $("#tab-team").classList.toggle("hidden", state.tab !== "team");
     $("#tab-goals").classList.toggle("hidden", state.tab !== "goals");
     if (state.tab !== shownTab) { shownTab = state.tab; playIn($("#tab-" + state.tab), "tab-in"); }
-    $("#fab").classList.toggle("hidden", state.tab !== "orders");
+    $("#fab").classList.toggle("hidden", state.tab !== "orders" && state.tab !== "suppliers");
     // нижнее меню: у байера — Сегодня, Заказы, «+», Сообщения (Клиенты, Долги, Витрина — в «Ещё»); у админа — Главная, Байеры, «+», Поддержка (Обмен — в «Ещё»)
     // «plus» — круглая «+» посередине (новый заказ): есть, когда открыт свой кабинет. Порядок кнопок — как в списке.
     // админ в кабинете байера видит его разделы (Заказы, Клиенты), «Байеры» — чтобы вернуться к списку
@@ -2613,15 +2618,29 @@
     box.innerHTML = list.map(clientRowHtml).join("");
   }
 
-  // Загружаем только поставщиков текущего кабинета.
+  // =====================================================
+  //  КОНТАКТЫ WeChat (раньше «Поставщики», файл 91): тип, «чем занимается», фильтры, быстрое добавление.
+  //  База без файла 91 — работаем по-старому (state.contactsV2 = false): новых полей нет, они спрятаны.
+  // =====================================================
+  var CT_KINDS = ["supplier", "shop", "cargo", "warehouse", "agent", "person", "other"];
+  var CT_OLD_COLS = "id, name, contact_person, phone, wechat, supplier_link, city, category, address, notes, created_at";
+  function wxKey(v) { return String(v || "").trim().toLowerCase(); }
+  function ctKindOf(s) { return CT_KINDS.indexOf(s.kind) === -1 ? "supplier" : s.kind; }
+  function ctRoleKey(v) { return String(v || "").trim().toLowerCase(); }
+  function ctWhen(s) { return s.updated_at || s.created_at || ""; }
+
   async function loadSuppliers() {
     state.suppliersLoading = true;
     $("#suppliers-loading").classList.remove("hidden");
     try {
       var res = await db.from("suppliers")
-        .select("id, name, contact_person, phone, wechat, supplier_link, city, category, address, notes, created_at")
+        .select(CT_OLD_COLS + ", kind, role, met_at, is_friend, source, updated_at")
         .eq("workspace_id", state.ws.id)
         .order("name", { ascending: true });
+      if (res.error && (res.error.code === "42703" || /column/i.test(res.error.message || ""))) {
+        state.contactsV2 = false;   // файл 91 ещё не запущен
+        res = await db.from("suppliers").select(CT_OLD_COLS).eq("workspace_id", state.ws.id).order("name", { ascending: true });
+      } else if (!res.error) state.contactsV2 = true;
       if (res.error) throw res.error;
       state.suppliers = res.data || [];
     } catch (err) {
@@ -2632,20 +2651,72 @@
     $("#supplier-options").innerHTML = state.suppliers.map(function (s) {
       return '<option value="' + esc(s.name) + '"></option>';
     }).join("");
+    $$(".ct-v2").forEach(function (el) { el.classList.toggle("hidden", !state.contactsV2); });
     renderSuppliers();
+  }
+
+  // «Чем занимается»: свои варианты (по частоте) + подсказки по умолчанию
+  function ctRoles() {
+    var seen = {}, out = [];
+    state.suppliers.forEach(function (s) {
+      var k = ctRoleKey(s.role);
+      if (!k) return;
+      if (!seen[k]) { seen[k] = { name: s.role.trim(), n: 0 }; out.push(seen[k]); }
+      seen[k].n++;
+    });
+    return out.sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
+  }
+
+  function ctOrdersOf(s) {
+    var wx = wxKey(s.wechat), nm = wxKey(s.name);
+    return (state.orders || []).filter(function (o) {
+      return wx ? wxKey(o.supplier_wechat) === wx : !!nm && wxKey(o.supplier) === nm;
+    });
+  }
+
+  function ctChipsHtml(items, active, attr) {
+    return items.map(function (c) {
+      return '<button type="button" class="chip' + (c.key === active ? " active" : "") + '" ' + attr + '="' + esc(c.key) + '" aria-pressed="' + (c.key === active) + '">' +
+        esc(c.label) + " <b>" + c.n + "</b></button>";
+    }).join("");
   }
 
   function renderSuppliers() {
     var box = $("#suppliers");
     var empty = $("#suppliers-empty");
     if (state.suppliersLoading) return;
-    var q = state.suppliersQ.trim().toLowerCase();
-    var list = state.suppliers.filter(function (s) {
-      return !q || [s.name, s.contact_person, s.phone, s.wechat, s.city, s.category]
-        .filter(Boolean).join(" ").toLowerCase().indexOf(q) !== -1;
-    });
-    $("#suppliers-count").textContent = state.suppliers.length ? t("suppliers_count", { n: list.length }) : "";
-    if (!state.suppliers.length) {
+    var all = state.suppliers;
+    var kind = state.suppliersKind || "all", role = state.suppliersRole || "";
+    // фильтр «Кто это»: только типы, которые есть; «Чем занимается» — самые частые
+    var kindCount = {};
+    all.forEach(function (s) { var k = ctKindOf(s); kindCount[k] = (kindCount[k] || 0) + 1; });
+    if (kind !== "all" && !kindCount[kind]) kind = state.suppliersKind = "all";
+    var kindsBox = $("#ct-kinds"), rolesBox = $("#ct-roles");
+    var kinds = [{ key: "all", label: t("ct_all"), n: all.length }].concat(CT_KINDS.filter(function (k) { return kindCount[k]; })
+      .map(function (k) { return { key: k, label: t("ct_kind_" + k), n: kindCount[k] }; }));
+    kindsBox.innerHTML = state.contactsV2 && kinds.length > 2 ? ctChipsHtml(kinds, kind, "data-ct-kind") : "";
+    kindsBox.classList.toggle("hidden", !kindsBox.innerHTML);
+    var roles = ctRoles().filter(function (r) { return kind === "all" || all.some(function (s) { return ctKindOf(s) === kind && ctRoleKey(s.role) === ctRoleKey(r.name); }); });
+    if (role && !roles.some(function (r) { return ctRoleKey(r.name) === role; })) role = state.suppliersRole = "";
+    rolesBox.innerHTML = state.contactsV2 && roles.length ? ctChipsHtml(roles.slice(0, 16).map(function (r) { return { key: ctRoleKey(r.name), label: r.name, n: r.n }; }), role, "data-ct-role") : "";
+    rolesBox.classList.toggle("hidden", !rolesBox.innerHTML);
+    $("#ct-role-options").innerHTML = ctRoles().map(function (r) { return r.name; })
+      .concat(String(t("ct_roles_default")).split("|")).filter(function (v, i, arr) {
+        return v && arr.map(ctRoleKey).indexOf(ctRoleKey(v)) === i;
+      }).map(function (v) { return '<option value="' + esc(v) + '"></option>'; }).join("");
+
+    var q = state.suppliersQ.trim().toLowerCase(), q2 = q.replace(/\s+/g, "");
+    var list = all.filter(function (s) {
+      if (kind !== "all" && ctKindOf(s) !== kind) return false;
+      if (role && ctRoleKey(s.role) !== role) return false;
+      if (!q) return true;
+      var hay = [s.name, s.contact_person, s.phone, s.wechat, s.city, s.category, s.role, s.met_at, s.address, s.notes, s.supplier_link,
+        state.contactsV2 ? t("ct_kind_" + ctKindOf(s)) : ""].filter(Boolean).join(" ").toLowerCase();
+      // каждое слово где угодно («гуанчжоу водитель», «aigul gz»), или запрос без пробелов («138 0013» = «1380013»)
+      return q.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; }) || (q2 && hay.replace(/\s+/g, "").indexOf(q2) !== -1);
+    }).sort(function (a, b) { return ctWhen(b) < ctWhen(a) ? -1 : ctWhen(b) > ctWhen(a) ? 1 : 0; });
+    $("#suppliers-count").textContent = all.length ? t("suppliers_count", { n: list.length }) : "";
+    if (!all.length) {
       box.innerHTML = "";
       empty.innerHTML = "<strong>" + esc(t("suppliers_empty_title")) + "</strong><br>" + esc(t("suppliers_empty_text"));
       empty.classList.remove("hidden");
@@ -2658,24 +2729,86 @@
       return;
     }
     empty.classList.add("hidden");
-    box.innerHTML = list.map(function (s) {
-      var link = safeUrl(s.supplier_link);
-      return '<article class="client-row supplier-row"><div><div class="client-row-name">' + esc(s.name) +
-        '</div><div class="client-row-date">' + esc([s.category, s.city].filter(Boolean).join(" · ") || "—") + '</div></div>' +
-        '<div class="client-row-contacts">' + (s.contact_person ? '<span>' + esc(s.contact_person) + '</span>' : '') +
-        (s.phone ? phoneLink(s.phone) : '') + (s.wechat ? '<span>WeChat: ' + esc(s.wechat) + '</span>' : '') + '</div>' +
-        '<div class="client-row-place">' + (s.address ? '<span>' + esc(s.address) + '</span>' : '') +
-        (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(t("l_link")) + '</a>' : '') +
-        (s.notes ? '<p class="fine-print">' + esc(s.notes) + '</p>' : '') + '</div>' +
-        '<div class="client-row-orders"><button type="button" class="btn" data-write data-supplier-edit="' + esc(s.id) + '">' + esc(t("edit")) + '</button>' +
-        '<button type="button" class="btn btn-danger owner-only" data-write data-supplier-delete="' + esc(s.id) + '">' + esc(t("remove")) + '</button></div></article>';
-    }).join("");
+    box.innerHTML = list.map(ctRowHtml).join("");
   }
 
-  function openSupplierForm(id) {
+  function ctRowHtml(s) {
+    var link = safeUrl(s.supplier_link), v2 = state.contactsV2, n = ctOrdersOf(s).length;
+    var sub = [v2 ? s.role : "", s.category, s.city].filter(Boolean).join(" · ");
+    return '<article class="client-row supplier-row ct-row" data-ct-id="' + esc(s.id) + '"><div><div class="client-row-name">' + esc(s.name) +
+      (v2 ? ' <span class="ct-kind ct-k-' + ctKindOf(s) + '">' + esc(t("ct_kind_" + ctKindOf(s))) + "</span>" : "") +
+      '</div><div class="client-row-date">' + esc(sub || "—") + "</div>" +
+      (v2 && s.source === "order" ? '<div class="fine-print">' + esc(t("ct_from_order")) + "</div>" : "") + "</div>" +
+      '<div class="client-row-contacts">' +
+        (s.wechat ? '<button type="button" class="btn btn-sm ct-copy" data-ct-copy="' + esc(s.id) + '" title="' + esc(t("ct_copy")) + '">' +
+          '<span class="ct-copy-l">WeChat</span><b data-raw>' + esc(s.wechat) + '</b><span class="ct-copy-i" aria-hidden="true">⧉</span></button>' : "") +
+        (v2 && s.wechat ? '<button type="button" class="ct-friend' + (s.is_friend ? " on" : "") + '" data-write data-ct-friend="' + esc(s.id) + '" aria-pressed="' + !!s.is_friend + '">' +
+          esc(t(s.is_friend ? "ct_friend_on" : "ct_friend_off")) + "</button>" : "") +
+        (s.contact_person ? "<span>" + esc(s.contact_person) + "</span>" : "") +
+        (s.phone ? phoneLink(s.phone) : "") + "</div>" +
+      '<div class="client-row-place">' + (v2 && s.met_at ? "<span>" + esc(t("ct_met_show", { v: s.met_at })) + "</span>" : "") +
+        (s.address ? "<span>" + esc(s.address) + "</span>" : "") +
+        (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(t("l_link")) + "</a>" : "") +
+        (s.notes ? '<p class="fine-print">' + esc(s.notes) + "</p>" : "") + "</div>" +
+      '<div class="client-row-orders">' +
+        (n ? '<button type="button" class="btn" data-ct-orders="' + esc(s.id) + '">' + esc(t("ct_orders", { n: n })) + "</button>" : "") +
+        '<button type="button" class="btn" data-write data-supplier-edit="' + esc(s.id) + '">' + esc(t("edit")) + "</button>" +
+        '<button type="button" class="btn btn-danger owner-only" data-write data-supplier-delete="' + esc(s.id) + '">' + esc(t("remove")) + "</button></div></article>";
+  }
+
+  function onContactsClick(e) {
+    var b;
+    if ((b = e.target.closest("[data-ct-kind]"))) { state.suppliersKind = b.getAttribute("data-ct-kind"); state.suppliersRole = ""; return renderSuppliers(); }
+    if ((b = e.target.closest("[data-ct-role]"))) { var r = b.getAttribute("data-ct-role"); state.suppliersRole = state.suppliersRole === r ? "" : r; return renderSuppliers(); }
+    var id = (b = e.target.closest("[data-ct-copy], [data-ct-friend], [data-ct-orders], [data-supplier-edit], [data-supplier-delete]")) &&
+      (b.getAttribute("data-ct-copy") || b.getAttribute("data-ct-friend") || b.getAttribute("data-ct-orders") || b.getAttribute("data-supplier-edit") || b.getAttribute("data-supplier-delete"));
+    if (!id) return;
+    var s = state.suppliers.filter(function (x) { return x.id === id; })[0];
+    if (!s) return;
+    if (b.hasAttribute("data-ct-copy")) return copyText(s.wechat).then(function (okc) { toast(t(okc ? "ct_copied" : "error_generic"), okc ? "ok" : "error"); });
+    if (b.hasAttribute("data-ct-friend")) return toggleFriend(s);
+    if (b.hasAttribute("data-ct-orders")) {
+      switchTab("orders");
+      state.q = s.wechat || s.name; state.limit = PAGE_SIZE;
+      $("#search").value = state.q;
+      return renderOrders();
+    }
+    if (b.hasAttribute("data-supplier-edit")) return openSupplierForm(id);
+    if (b.hasAttribute("data-supplier-delete")) return deleteSupplier(id);
+  }
+
+  async function toggleFriend(s) {
+    if (state.readOnly || !state.contactsV2) return;
+    var was = !!s.is_friend;
+    s.is_friend = !was; renderSuppliers();
+    try {
+      var res = await db.from("suppliers").update({ is_friend: !was, updated_at: new Date().toISOString() }).eq("id", s.id);
+      if (res.error) throw res.error;
+    } catch (err) {
+      s.is_friend = was; renderSuppliers();
+      handleError(err);
+    }
+  }
+
+  // ---------- форма контакта ----------
+  var CT_MORE = ["#sp-contact", "#sp-phone", "#sp-city", "#sp-category", "#sp-met", "#sp-link", "#sp-address", "#sp-notes"];
+  function ctSetKind(k) {
+    state.ctFormKind = CT_KINDS.indexOf(k) === -1 ? "supplier" : k;
+    $$("#sp-kind [data-k]").forEach(function (b) {
+      var on = b.getAttribute("data-k") === state.ctFormKind;
+      b.classList.toggle("active", on); b.setAttribute("aria-pressed", String(on));
+    });
+  }
+
+  function openSupplierForm(id, keep) {
     var s = id ? state.suppliers.filter(function (item) { return item.id === id; })[0] : null;
     state.supplierEditing = s || null;
     $("#supplier-form-title").textContent = t(s ? "edit" : "supplier_add");
+    $("#sp-kind").innerHTML = CT_KINDS.map(function (k) {
+      return '<button type="button" class="chip" data-k="' + k + '" aria-pressed="false">' + esc(t("ct_kind_" + k)) + "</button>";
+    }).join("");
+    var keepMet = keep && !s ? $("#sp-met").value : "";
+    $("#sp-paste").value = "";
     $("#sp-name").value = s ? s.name || "" : "";
     $("#sp-contact").value = s ? s.contact_person || "" : "";
     $("#sp-phone").value = s ? s.phone || "" : "";
@@ -2685,40 +2818,98 @@
     $("#sp-link").value = s ? s.supplier_link || "" : "";
     $("#sp-address").value = s ? s.address || "" : "";
     $("#sp-notes").value = s ? s.notes || "" : "";
-    openModal("modal-supplier");
+    $("#sp-role").value = s ? s.role || "" : (!keep && state.suppliersRole ? (ctRoles().filter(function (r) { return ctRoleKey(r.name) === state.suppliersRole; })[0] || {}).name || "" : "");
+    $("#sp-met").value = s ? s.met_at || "" : keepMet;
+    $("#sp-friend").checked = !!(s && s.is_friend);
+    ctSetKind(s ? ctKindOf(s) : keep ? state.ctFormKind : state.suppliersKind && state.suppliersKind !== "all" ? state.suppliersKind : "supplier");
+    $("#sp-more").open = !!s && CT_MORE.some(function (sel) { return $(sel).value.trim(); });
+    $("#supplier-save-more").classList.toggle("hidden", !!s);
+    $$(".ct-v2").forEach(function (el) { el.classList.toggle("hidden", !state.contactsV2); });
+    ctCheckDup();
+    if (!keep) openModal("modal-supplier");
+    setTimeout(function () { var f = $(s ? "#sp-name" : "#sp-wechat"); if (f && window.matchMedia("(pointer: fine)").matches) f.focus(); }, 60);
   }
 
-  async function saveSupplier(e) {
-    e.preventDefault();
+  function ctDupOf(wx) {
+    var k = wxKey(wx), me = state.supplierEditing;
+    return k ? state.suppliers.filter(function (s) { return wxKey(s.wechat) === k && (!me || me.id !== s.id); })[0] || null : null;
+  }
+
+  function ctCheckDup() {
+    var d = ctDupOf($("#sp-wechat").value), box = $("#sp-dup");
+    box.classList.toggle("hidden", !d);
+    box.innerHTML = d ? esc(t("ct_dup", { name: d.name })) + ' <button type="button" class="link-btn" data-ct-open="' + esc(d.id) + '">' + esc(t("ct_open")) + "</button>" : "";
+  }
+
+  // Текст из WeChat (визитка, сообщение, подпись) → WeChat ID, телефон, ссылка, название
+  function parseContactText(text) {
+    var s = String(text || ""), out = {}, m;
+    if ((m = /https?:\/\/[^\s，。,；;）)]+/i.exec(s))) out.link = m[0];
+    var noLink = s.replace(/https?:\/\/\S+/gi, " ");
+    if ((m = /(?:微信号?|微信|wechat(?:\s*id)?|weixin|vx|v信|wx|вичат|вейчат)\s*(?:id|号)?\s*[:：=]?\s*([a-zA-Z][-_a-zA-Z0-9]{5,19})/i.exec(noLink))) out.wechat = m[1];
+    else if ((m = /^\s*([a-zA-Z][-_a-zA-Z0-9]{5,19})\s*$/.exec(noLink))) out.wechat = m[1];
+    if ((m = /(?:\+?86[\s-]?)?(1[3-9]\d)[\s-]?(\d{4})[\s-]?(\d{4})(?!\d)/.exec(noLink))) out.phone = "+86 " + m[1] + " " + m[2] + " " + m[3];
+    else if ((m = /\+\d[\d\s()-]{8,16}\d/.exec(noLink))) out.phone = m[0].trim();
+    var line = noLink.split(/\n|\r/).map(function (l) { return l.trim(); }).filter(function (l) {
+      return /有限公司|公司|工厂|厂|商行|贸易|factory|company|co\.|ltd|trading|ооо|фабрика/i.test(l);
+    })[0];
+    if (line) out.name = line.replace(/^(?:公司|名称|company|name|компания)\s*[:：]\s*/i, "").slice(0, 120);
+    return out;
+  }
+
+  function onContactPaste() {
+    var txt = $("#sp-paste").value, p = parseContactText(txt), got = [];
+    var put = function (sel, val, word) { if (val && !$(sel).value.trim()) { $(sel).value = val; got.push(t(word)); } };
+    put("#sp-wechat", p.wechat, "ct_w_wechat");
+    put("#sp-phone", p.phone, "ct_w_phone");
+    put("#sp-link", p.link, "ct_w_link");
+    put("#sp-name", p.name, "ct_w_name");
+    if (txt.trim() && !$("#sp-notes").value.trim()) $("#sp-notes").value = txt.trim().slice(0, 1000);
+    if (p.phone || p.link) $("#sp-more").open = true;
+    if (got.length) toast(t("ct_filled", { list: got.join(", ") }), "ok");
+    ctCheckDup();
+  }
+
+  async function saveSupplier(e, more) {
+    if (e && e.preventDefault) e.preventDefault();
     if (state.readOnly || !state.ws) return;
-    var name = $("#sp-name").value.trim();
-    if (!name) return $("#sp-name").focus();
+    var wx = $("#sp-wechat").value.trim(), name = $("#sp-name").value.trim(), person = $("#sp-contact").value.trim();
+    if (!wx && !name) { toast(t("ct_need"), "error"); return $("#sp-wechat").focus(); }
+    if (ctDupOf(wx)) { toast(t("ct_dup_block"), "error"); return $("#sp-wechat").focus(); }
     var record = {
       workspace_id: state.ws.id,
-      name: name,
-      contact_person: $("#sp-contact").value.trim() || null,
+      name: (name || person || wx).slice(0, 120),
+      contact_person: person || null,
       phone: $("#sp-phone").value.trim() || null,
-      wechat: $("#sp-wechat").value.trim() || null,
+      wechat: wx || null,
       supplier_link: $("#sp-link").value.trim() || null,
       city: $("#sp-city").value.trim() || null,
       category: $("#sp-category").value.trim() || null,
       address: $("#sp-address").value.trim() || null,
       notes: $("#sp-notes").value.trim() || null
     };
-    var button = $("#supplier-save");
-    button.disabled = true;
+    if (state.contactsV2) {
+      record.kind = state.ctFormKind || "supplier";
+      record.role = $("#sp-role").value.trim() || null;
+      record.met_at = $("#sp-met").value.trim() || null;
+      record.is_friend = $("#sp-friend").checked;
+      record.updated_at = new Date().toISOString();
+    }
+    var buttons = [$("#supplier-save"), $("#supplier-save-more")];
+    buttons.forEach(function (b) { b.disabled = true; });
     try {
       var res = state.supplierEditing
         ? await db.from("suppliers").update(record).eq("id", state.supplierEditing.id)
         : await db.from("suppliers").insert(record);
       if (res.error) throw res.error;
-      closeModal("modal-supplier");
       toast(t("supplier_saved"), "ok");
       await loadSuppliers();
+      if (more) openSupplierForm(null, true);   // «Сохранить и ещё»: тип и «где познакомились» остаются
+      else closeModal("modal-supplier");
     } catch (err) {
       handleError(err);
     } finally {
-      button.disabled = false;
+      buttons.forEach(function (b) { b.disabled = false; });
     }
   }
 
