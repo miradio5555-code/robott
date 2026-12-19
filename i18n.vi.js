@@ -24,11 +24,11 @@ I18N.vi = {
   home_all_orders: "Tất cả đơn ({n}) ›",
   nav_menu: "Mục",
   nav_clients: "Khách hàng",
-  nav_suppliers: "Nhà cung cấp",
-  suppliers_search: "Tìm theo tên, liên hệ, số điện thoại hoặc WeChat",
-  suppliers_count: "Nhà cung cấp: {n}",
-  supplier_add: "Thêm nhà cung cấp",
-  supplier_save: "Lưu nhà cung cấp",
+  nav_suppliers: "Danh bạ",
+  suppliers_search: "Tìm: tên, WeChat, điện thoại, thành phố, công việc",
+  suppliers_count: "Liên hệ: {n}",
+  supplier_add: "Thêm liên hệ",
+  supplier_save: "Lưu",
   supplier_name: "Tên công ty hoặc nhà máy",
   supplier_contact: "Người liên hệ",
   supplier_phone: "Điện thoại",
@@ -37,11 +37,11 @@ I18N.vi = {
   supplier_category: "Nhóm hàng",
   supplier_address: "Địa chỉ",
   supplier_notes: "Ghi chú (chỉ bạn thấy)",
-  suppliers_empty_title: "Chưa có nhà cung cấp",
-  suppliers_empty_text: "Thêm nhà cung cấp để lưu thông tin liên hệ của họ tại đây.",
-  supplier_saved: "Đã lưu nhà cung cấp",
-  supplier_deleted: "Đã xóa nhà cung cấp",
-  supplier_confirm_delete: "Xóa nhà cung cấp “{name}”?",
+  suppliers_empty_title: "Chưa có liên hệ",
+  suppliers_empty_text: "Bấm «Thêm liên hệ» và nhập WeChat — phần còn lại để sau. WeChat nhà cung cấp trong đơn hàng tự động được lưu vào đây.",
+  supplier_saved: "Đã lưu liên hệ",
+  supplier_deleted: "Đã xóa liên hệ",
+  supplier_confirm_delete: "Xóa liên hệ «{name}»?",
   nav_calc: "Tỷ giá",
   fx_title: "Máy tính tiền tệ",
   fx_amount: "Số tiền",
@@ -726,7 +726,7 @@ I18N.vi = {
   an_detail: "Chi tiết: theo tháng, khách hàng và sản phẩm",
   s_menu_sections: "Các mục trong menu",
   s_show_shipments: "Hiện mục “Lô hàng”",
-  s_show_suppliers: "Hiện mục “Nhà cung cấp”",
+  s_show_suppliers: "Hiện «Danh bạ»",
   ob_title: "Bắt đầu với 4 bước",
   ob_progress: "{a} trên {b}",
   ob_wh: "Thêm địa chỉ kho của bạn ở Trung Quốc",
@@ -752,7 +752,7 @@ I18N.vi = {
   pay_owe: "Nợ {s}",
   pay_full: "Đã trả đủ",
   cl_page_hint: "Tất cả khách hàng của bạn: liên hệ, địa chỉ giao hàng và đơn hàng của họ.",
-  sup_page_hint: "Nhà máy và người bán ở Trung Quốc mà bạn mua hàng.",
+  sup_page_hint: "Nhà cung cấp, cargo, kho và người cần liên hệ ở Trung Quốc — WeChat luôn trong tầm tay.",
   s_current_password: "Mật khẩu hiện tại",
   s_current_hint: "Chỉ cần khi bạn đổi mật khẩu.",
   e_current_password: "Để đổi mật khẩu, hãy nhập mật khẩu hiện tại.",
@@ -3493,3 +3493,41 @@ I18N.vi.pf_brand_on = "VIP: khách chỉ thấy logo và tên của bạn — kh
 I18N.vi.pf_brand_off = "Với VIP, khách chỉ thấy thương hiệu của bạn — không có ULA Factory.";
 I18N.vi.pl_f_brand = "Thương hiệu riêng cho khách: logo và tên, không có ULA";
 I18N.vi.pl_off_brand = "Thương hiệu riêng trên trang của khách — gói VIP: khách chỉ thấy logo và tên của bạn.";
+
+// Контакты WeChat (файл 91)
+I18N.vi.ct_all = "Tất cả";
+I18N.vi.ct_kind_supplier = "Nhà cung cấp";
+I18N.vi.ct_kind_shop = "Shop 1688";
+I18N.vi.ct_kind_cargo = "Cargo";
+I18N.vi.ct_kind_warehouse = "Kho";
+I18N.vi.ct_kind_agent = "Trung gian";
+I18N.vi.ct_kind_person = "Cá nhân";
+I18N.vi.ct_kind_other = "Khác";
+I18N.vi.ct_kind_label = "Đây là ai";
+I18N.vi.ct_name = "Tên hoặc công ty";
+I18N.vi.ct_role = "Làm gì";
+I18N.vi.ct_role_ph = "Phiên dịch, tài xế, vải, đóng gói…";
+I18N.vi.ct_roles_default = "Phiên dịch|Tài xế|Hướng dẫn viên|Kiểm hàng|Nhiếp ảnh|Hải quan|Đóng gói|Vải|Giày|Quần áo|Điện tử|Nội thất";
+I18N.vi.ct_friend_q = "Đã kết bạn WeChat";
+I18N.vi.ct_friend_on = "✓ Đã kết bạn";
+I18N.vi.ct_friend_off = "Chưa kết bạn";
+I18N.vi.ct_met = "Gặp ở đâu";
+I18N.vi.ct_met_ph = "Hội chợ Canton, Nghĩa Ô, 1688…";
+I18N.vi.ct_met_show = "Gặp ở: {v}";
+I18N.vi.ct_more = "Thêm: điện thoại, thành phố, liên kết, ghi chú";
+I18N.vi.ct_paste = "Dán danh thiếp hoặc tin nhắn WeChat — các ô tự điền";
+I18N.vi.ct_paste_ph = "微信: liu_factory  电话: 138 0013 8000";
+I18N.vi.ct_filled = "Đã điền từ văn bản: {list}";
+I18N.vi.ct_w_wechat = "WeChat";
+I18N.vi.ct_w_phone = "điện thoại";
+I18N.vi.ct_w_link = "liên kết";
+I18N.vi.ct_w_name = "tên";
+I18N.vi.ct_dup = "WeChat này đã có: {name}.";
+I18N.vi.ct_open = "Mở";
+I18N.vi.ct_dup_block = "WeChat này đã được lưu — hãy mở liên hệ có sẵn";
+I18N.vi.ct_need = "Nhập WeChat hoặc tên";
+I18N.vi.ct_save_more = "Lưu và thêm tiếp";
+I18N.vi.ct_copy = "Sao chép WeChat";
+I18N.vi.ct_copied = "Đã sao chép WeChat — dán vào ô tìm kiếm WeChat";
+I18N.vi.ct_orders = "Đơn hàng: {n}";
+I18N.vi.ct_from_order = "Lấy từ đơn hàng";

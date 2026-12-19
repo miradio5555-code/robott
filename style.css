@@ -6516,3 +6516,35 @@ button.tw-pstat:disabled { opacity: .6; }
   .gl-check { position: relative; }
   .gl-check::after { content: ""; position: absolute; inset: -10px; }
 }
+
+/* ===== Контакты WeChat (файл 91): фильтры, тип, «скопировать WeChat», «в друзьях», быстрая форма ===== */
+#tab-suppliers .ct-chips { margin-bottom: 8px; flex-wrap: wrap; overflow: visible; }
+#tab-suppliers .ct-roles .chip { min-height: 36px; font-size: var(--fs-md); font-weight: 600; }
+.ct-kind { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 2px 8px; border-radius: var(--r-pill); background: var(--fill); color: var(--ink-soft); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.ct-k-person { background: var(--info-tint); color: var(--info-text); }
+.ct-k-cargo, .ct-k-warehouse { background: var(--green-tint); color: var(--ink); }
+.ct-copy { justify-self: stretch; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 8px; max-width: 100%; height: auto; padding-top: 6px; padding-bottom: 6px; text-align: left; }
+.ct-copy-l { grid-column: 1; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); line-height: 1.2; }
+.ct-copy b { grid-column: 1; font-weight: 700; overflow-wrap: anywhere; line-height: 1.25; }
+.ct-copy-i { grid-column: 2; grid-row: 1 / span 2; font-size: 1.1em; }
+#tab-suppliers .client-row-contacts { gap: 6px; }
+.ct-friend { justify-self: start; min-height: 32px; padding: 0 12px; border: 1px dashed var(--line-strong); border-radius: var(--r-pill); background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.ct-friend.on { border-style: solid; border-color: var(--green); color: var(--green); background: var(--green-tint); }
+.ct-dup { margin: -4px 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--error-tint); color: var(--error-text); font-size: var(--fs-sm); font-weight: 600; }
+.ct-dup .link-btn { color: inherit; text-decoration: underline; font-weight: 700; }
+.ct-kind-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ct-kind-pick .chip { min-height: 38px; padding: 0 14px; font-size: var(--fs-md); }
+.ct-paste textarea { border-style: dashed; }
+.ct-more { margin-top: 4px; }
+.ct-more > summary { padding: 10px 0; font-weight: 700; color: var(--ink-soft); cursor: pointer; }
+.ct-more[open] > summary { margin-bottom: 6px; }
+@media (pointer: coarse), (max-width: 640px) {
+  .ct-copy, .ct-friend, .ct-kind-pick .chip, #tab-suppliers .ct-roles .chip, .ct-more > summary { min-height: 44px; }
+  #supplier-form .modal-foot { display: grid; grid-template-columns: 1fr 1fr; }
+  #supplier-form .modal-foot #supplier-save { order: -1; grid-column: 1 / -1; }
+  #supplier-form .modal-foot #supplier-save-more.hidden + #supplier-save { grid-column: 2; order: 0; }
+}
+#tab-suppliers .client-row-place > span { display: block; }
+@media (max-width: 640px) {
+  #tab-suppliers .ct-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 8px; padding: 2px 16px 6px; }
+}

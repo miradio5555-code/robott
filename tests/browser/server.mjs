@@ -126,6 +126,21 @@ function build(scn) {
     db.wa_quotes = [{ id: "q1", thread_id: "wt1", order_id: o1.id, state: "pending", created_at: at(3) }];
   }
   if (scn === "planpro") db.wa_settings = [{ workspace_id: ws.id, enabled: true, language: "ru" }];
+  db.suppliers = db.suppliers || [];   // контакты WeChat (файл 91); contactsold — база без файла 91
+  if (scn === "contacts" || scn === "contactsold") {
+    const c = (name, wechat, kind, extra = {}) => db.suppliers.push({ id: uid("sp"), workspace_id: "ws1", name, wechat, kind, role: null, met_at: null, is_friend: false, source: "manual",
+      contact_person: null, phone: null, supplier_link: null, city: null, category: null, address: null, notes: null, created_at: days(-30), updated_at: null, ...extra });
+    c("Фабрика Лю", "liu_factory", "supplier", { category: "Куртки", city: "Гуанчжоу", is_friend: true, phone: "+86 138 0013 8000", updated_at: days(-1) });
+    c("Сумки Ван", "bag_wang", "supplier", { source: "order", supplier_link: "https://detail.1688.com/offer/1.html" });
+    c("Карго «Быстрый путь»", "cargo_fast", "cargo", { role: "Авиа и авто до Бишкека", city: "Гуанчжоу" });
+    c("Склад Иу", "yiwu_wh", "warehouse", { city: "Иу", address: "Futian market, gate 5" });
+    c("Айгуль", "aigul_gz", "person", { role: "Переводчик", met_at: "Кантонская ярмарка", is_friend: true, updated_at: days(-2) });
+    c("Мадина", "madina_tr", "person", { role: "Переводчик", city: "Иу" });
+    c("Чэнь", "chen_driver", "person", { role: "Водитель", city: "Гуанчжоу" });
+    c("Лао Ли", "laoli_qc", "person", { role: "Проверка качества" });
+    db.orders.slice(0, 3).forEach((o) => { o.supplier = "Фабрика Лю"; o.supplier_wechat = "liu_factory"; });
+    if (scn === "contactsold") db.noCt91 = true;
+  }
   db.shop_products = db.shop_products || [];   // витрина: товары сохраняются (быстрое добавление — js/shop.js)
   if (scn === "cab") buildCab(db, ws, mkClient, mkOrder);
   if (scn === "demo" || scn === "demovip") buildDemo(db, ws, mkClient, mkOrder);   // demovip — VIP: только бренд байера (файл 90)
@@ -669,6 +684,7 @@ function query(db, q) {
     }
     return ok(pick(t).map((r) => ({ data: r.data, version: r.version })));
   }
+  if (q.table === "suppliers" && db.noCt91 && (/\bkind\b/.test(q.select || "") || (q.payload && "kind" in [].concat(q.payload)[0]))) return err("column suppliers.kind does not exist", "42703");
   if (!Array.isArray(t)) return ok(q.single || q.maybe ? null : []);
   let rows = t.filter((r) => (q.filters || []).every((f) => match(r, f)));
   if (q.method === "insert") {
