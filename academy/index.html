@@ -14,7 +14,7 @@
 @font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin-ext.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1230);--ink:light-dark(#0f1733,#eef2ff);--mute:light-dark(#4a5578,#a9b4d6);--card:light-dark(#eef2fb,#142050);--line:light-dark(#d5ddf0,#26336b);--lapis:#2342a0;--deep:#14286b;--tq:#35d0c0;--tqd:light-dark(#0f8f82,#35d0c0);--warn:#f2b33d}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Inter,system-ui,sans-serif;font-weight:800;letter-spacing:-.01em;line-height:1.1;margin:0}
 .wrap{max-width:1240px;margin:0 auto;padding:0 18px}
@@ -87,7 +87,7 @@ li.e small{display:block;color:var(--mute);font-size:13px}
  <div class="wrap">
   <div class="top">
    <h1>Путь стратега</h1>
-   <a class="add" href="#f">+ Записать занятие</a>
+   <div class="row"><a class="add" id="curM" href="m1/" style="background:#fff;color:#14286b">Миссия 1 →</a><a class="add" href="#f">+ Записать занятие</a></div>
    <div class="rank">Звание: <b id="rankName">Стажёр</b> <span id="rankCn"></span> · Уровень <b id="lvl">1</b> · <b id="xp">0</b> XP</div>
   </div>
   <div class="hero">
@@ -287,12 +287,14 @@ function render(){
  const B=[["Первый шаг","Первое занятие",sessions.length>0],["10 часов","Разгон",hours>=10],["100 часов","Серьёзный ученик",hours>=100],["500 часов","Полпути года",hours>=500],["1000 часов","Профессионал",hours>=1000],["7 дней в ритме","Серия 7 дней",sk>=7],["30 дней в ритме","Серия 30 дней",sk>=30],["Полевой агент","5 практик в реальности",cnt("practice")>=5],["Полиглот","20 сессий словаря",cnt("vocab")>=20],["Капитан","5 сессий с командой",cnt("team")>=5],["Без выгорания","20 дней учёбы, ни разу больше 6 ч",nDays>=20&&maxDay<=6],["Миссия 1","Урок 1 сдан",missions.some(m=>m.n==1&&m.status==="done")]];
  $("badges").innerHTML=B.map(([t,s,on])=>`<div class="badge ${on?"on":""}"><svg viewBox="0 0 30 30" aria-hidden="true"><polygon points="15,2 27,9 27,21 15,28 3,21 3,9" fill="${on?"#35d0c0":"none"}" stroke="${on?"#2342a0":"currentColor"}" stroke-width="2"/><circle cx="15" cy="15" r="4" fill="${on?"#2342a0":"currentColor"}"/></svg><b>${t}</b><span>${s}${on?"":" · закрыт"}</span></div>`).join("");
  const ms=[...shown()].sort((a,b)=>(a.n||0)-(b.n||0));
- if(ms.length)$("missions").innerHTML=ms.map(m=>`<li><b>Миссия ${esc(m.n)}: ${esc(m.title)}</b><div class="st">${m.status==="done"?"Пройдена":"В работе"}${m.test!=null?` · тест ${esc(m.test)}/10`:""}${m.case!=null?` · кейс ${esc(m.case)}/10`:""}${m.xp?` · +${esc(m.xp)} XP`:""}</div>${m.note?`<div class="note">${esc(m.note)}</div>`:""}</li>`).join("");
+ const cur=ms.find(m=>m.status!=="done"&&PAGES[m.n]);$("curM").hidden=!cur;if(cur){$("curM").href=PAGES[cur.n];$("curM").textContent=`Миссия ${cur.n} →`}
+ if(ms.length)$("missions").innerHTML=ms.map(m=>`<li><b>Миссия ${esc(m.n)}: ${esc(m.title)}</b><div class="st">${m.status==="done"?"Пройдена":"В работе"}${m.test!=null?` · тест ${esc(m.test)}/10`:""}${m.case!=null?` · кейс ${esc(m.case)}/10`:""}${m.xp?` · +${esc(m.xp)} XP`:""}</div>${m.note?`<div class="note">${esc(m.note)}</div>`:""}${PAGES[m.n]?`<a href='${PAGES[m.n]}' style="color:var(--tqd);font-weight:600">Открыть миссию →</a>`:""}</li>`).join("");
  const lg=[...sessions].sort((a,b)=>(b.date+b.ts).localeCompare(a.date+a.ts)).slice(0,20);
  $("log").innerHTML=lg.length?lg.map(s=>`<li class="e"><div><b>${esc(parse(s.date).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}))} · ${fmtH(s.min/60)} ч · ${esc((KINDS.find(k=>k[0]===s.kind)||KINDS[7])[1])}</b>${s.note?`<small>${esc(s.note)}</small>`:""}</div><button class="del${pendingDel===s.id?" sure":""}" data-id="${esc(s.id)}">${pendingDel===s.id?"Точно?":"Удалить"}</button></li>`).join(""):'<li class="note">Пока нет записей.</li>';
 }
 
 const KEY="ula-academy-v1";
+const PAGES={1:"m1/"};
 const MT={1:"Системное мышление: как государства понимают сложные проблемы"};
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&Array.isArray(x.sessions)){sessions=x.sessions.filter(v=>v&&v.date&&v.id).map(v=>({...v,min:Number(v.min)||0}));missions=Array.isArray(x.missions)?x.missions:[];bk=x.backup||null}}catch(e){}}
 let bk=null;
