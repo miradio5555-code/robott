@@ -294,7 +294,7 @@ function render(){
 
 const KEY="ula-academy-v1";
 const PAGES={1:"m1/"};
-const MT={1:"Системное мышление: как государства понимают сложные проблемы"};
+const MT={1:"Системное мышление и логика (10 дней)"};
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&Array.isArray(x.sessions)){sessions=x.sessions.filter(v=>v&&v.date&&v.id).map(v=>({...v,min:Number(v.min)||0}));missions=Array.isArray(x.missions)?x.missions:[];bk=x.backup||null}}catch(e){}}
 let bk=null;
 function save(){try{localStorage.setItem(KEY,JSON.stringify({v:1,sessions,missions,backup:bk}));return true}catch(e){return false}}
