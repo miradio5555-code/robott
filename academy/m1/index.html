@@ -5,275 +5,187 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Миссия 1 · Путь стратега</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#2342a0">
+<meta name="theme-color" content="#f6eed6">
 <style>
 @font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(/fonts/inter-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin-ext.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1230);--ink:light-dark(#0f1733,#eef2ff);--mute:light-dark(#4a5578,#a9b4d6);--card:light-dark(#eef2fb,#142050);--line:light-dark(#d5ddf0,#26336b);--lapis:#2342a0;--deep:#14286b;--tq:#35d0c0;--tqd:light-dark(#0f8f82,#35d0c0)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-weight:800;letter-spacing:-.01em;line-height:1.15;margin:0}
-.wrap{max-width:820px;margin:0 auto;padding:0 18px}
-header{background:var(--lapis);color:#fff;padding:18px 0 22px}
-header a{color:#d8e2ff}
-header h1{font-size:clamp(28px,6vw,42px);margin:10px 0 6px}
-header p{margin:0;color:#d8e2ff}
-.reward{display:inline-block;margin-top:12px;background:var(--deep);border-radius:10px;padding:8px 12px;font-size:15px}
+:root{color-scheme:light;--bg:#f6eed6;--paper:#fbf6e6;--ink:#2b2418;--mute:#6b5d45;--card:#efe4c5;--line:#dccea9;--lapis:#2a4a8a;--tq:#1f7a6e}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.7 "PT Serif",Georgia,"Noto Serif",serif;overflow-x:clip}
+h1,h2,h3,nav,.tag,.ui,button,label,table,.reward,.saved{font-family:Inter,system-ui,sans-serif}
+h1,h2,h3{font-weight:800;letter-spacing:-.01em;line-height:1.2;margin:0}
+.wrap{max-width:720px;margin:0 auto;padding:0 20px}
+header{background:var(--paper);border-bottom:1px solid var(--line);padding:18px 0 20px}
+header a{color:var(--lapis);font-size:15px}
+header h1{font-size:clamp(28px,6vw,40px);margin:12px 0 6px}
+header p{margin:0;color:var(--mute)}
+.reward{display:inline-block;margin-top:12px;background:var(--card);border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.4}
 .reward b{color:var(--tq)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:12px 0 4px}
+.bar i{display:block;height:100%;background:var(--tq)}
+.saved{font-size:14px;color:var(--mute)}
 nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-nav .scroll{display:flex;gap:6px;overflow-x:auto;padding:8px 18px;max-width:820px;margin:0 auto;scrollbar-width:none}
+nav .scroll{display:flex;gap:6px;overflow-x:auto;padding:8px 20px;max-width:720px;margin:0 auto;scrollbar-width:none}
 nav a{flex:none;font-size:14px;padding:8px 12px;border-radius:18px;background:var(--card);color:var(--ink);text-decoration:none;min-height:40px;display:flex;align-items:center}
-nav a.do{background:var(--tq);color:#06231f;font-weight:700}
+nav a.do{background:var(--tq);color:#fff;font-weight:700}
 html{scroll-padding-top:70px}
-section{padding:26px 0 6px;border-bottom:1px solid var(--line)}
-section h2{font-size:24px;margin-bottom:4px}
-.tag{font-size:14px;color:var(--tqd);font-weight:700;margin:0 0 4px}
-h3{font-size:19px;margin:20px 0 6px}
-p,li{max-width:70ch}
-.key{background:var(--card);border-left:4px solid var(--tq);border-radius:8px;padding:12px 14px;margin:14px 0}
-.task{background:var(--card);border-radius:12px;padding:14px 16px;margin:14px 0}
+section{padding:28px 0 8px;border-bottom:1px solid var(--line)}
+section h2{font-size:25px;margin-bottom:6px}
+h3{font-size:19px;margin:24px 0 4px}
+.tag{font-size:14px;color:var(--tq);font-weight:700;margin:0 0 4px}
+p,li{max-width:66ch}
+.key{background:var(--paper);border-left:4px solid var(--tq);border-radius:6px;padding:12px 16px;margin:16px 0}
+.ex{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:14px 0}
+.ex b.l{font-family:Inter,system-ui,sans-serif;font-size:14px;color:var(--lapis);display:block}
+.chain{font-family:Inter,system-ui,sans-serif;font-size:16px;line-height:1.5;background:var(--card);border-radius:8px;padding:10px 12px;margin:8px 0}
+.berg{display:grid;gap:6px;margin:14px 0}
+.berg div{border-radius:8px;padding:10px 14px;font-size:16px;line-height:1.45}
+.berg b{font-family:Inter,system-ui,sans-serif;font-size:13px;display:block;letter-spacing:.02em}
+.b1{background:#fbf6e6;border:1px solid var(--line)}.b2{background:#efe4c5}.b3{background:#e3d3a6}.b4{background:#d6c08a}
+.f{margin:16px 0}
+.f label{display:block;font-weight:600;font-size:16px;line-height:1.45;margin-bottom:6px}
+textarea{width:100%;font:16px/1.5 Inter,system-ui,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);min-height:110px;resize:vertical}
+.go{background:var(--tq);color:#fff;border:0;border-radius:10px;padding:14px 18px;font-weight:700;font-size:16px;min-height:50px;cursor:pointer;width:100%;margin-top:10px}
+.alt{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:16px;min-height:46px;cursor:pointer;width:100%;margin-top:8px}
+button:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--tq);outline-offset:2px}
+.msg{font-family:Inter,system-ui,sans-serif;font-size:15px;color:var(--tq);min-height:1.3em;margin-top:8px}
+details{margin:18px 0;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:4px 16px}
+summary{font-family:Inter,system-ui,sans-serif;font-weight:700;cursor:pointer;padding:12px 0;min-height:44px}
 .scroll-t{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
-th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--mute);font-weight:600;font-size:14px}
-pre{background:var(--card);border-radius:10px;padding:12px;overflow-x:auto;font-size:14px;line-height:1.5}
-.f{margin:14px 0}
-.f label{display:block;font-weight:600;margin-bottom:6px}
-.f small{display:block;color:var(--mute);font-weight:400;font-size:14px}
-textarea,select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-textarea{min-height:110px;resize:vertical}
-select{min-height:44px}
-.rates{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px}
-.rates label{font-weight:500;font-size:15px}
-.go{background:var(--tq);color:#06231f;border:0;border-radius:10px;padding:14px 18px;font:inherit;font-weight:700;min-height:50px;cursor:pointer;width:100%;margin-top:10px}
-.alt{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px 16px;font:inherit;min-height:46px;cursor:pointer;width:100%;margin-top:8px}
-button:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--tq);outline-offset:2px}
-.msg{font-size:15px;color:var(--tqd);min-height:1.3em;margin-top:8px}
-.saved{font-size:14px;color:var(--mute)}
-.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0}
-.bar i{display:block;height:100%;background:var(--tq)}
-footer{padding:26px 0 50px;color:var(--mute);font-size:14px}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:13px}
+footer{padding:26px 0 50px;color:var(--mute);font-size:14px;font-family:Inter,system-ui,sans-serif}
+@media(max-width:600px){body{font-size:17px}table{font-size:13px}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header>
  <div class="wrap">
   <a href="/academy/">← Путь стратега</a>
   <h1>Миссия 1. Системное мышление</h1>
-  <p>Как государства понимают сложные проблемы · Systems Thinking · 系统思维 xìtǒng sīwéi</p>
-  <div class="reward">Награда: <b>тест ×20 XP</b> · <b>кейс ×20 XP</b> · эссе <b>+200 XP</b> · ≈ 6–8 ч</div>
-  <div class="bar" aria-label="Заполнено ответов"><i id="pbar" style="width:0%"></i></div>
-  <div class="saved" id="prog" style="color:#d8e2ff">Ответов заполнено: 0</div>
+  <p>Простыми словами · на примерах вашего бизнеса</p>
+  <div class="reward">Попытка 2 · ≈ 45–60 минут · награда: <b>тест ×20 XP</b> и <b>кейс ×20 XP</b></div>
+  <div class="bar"><i id="pbar" style="width:0%"></i></div>
+  <div class="saved" id="prog">Ответов: 0 из 6</div>
  </div>
 </header>
 <nav><div class="scroll">
- <a href="#diag">Диагностика</a><a href="#brief">Брифинг</a><a href="#arsenal">Арсенал</a><a href="#mech">Механика</a><a href="#intel">Разведка</a><a href="#forces">Карта сил</a><a href="#op">Операция</a><a href="#traps">Ловушки</a><a href="#boss">Босс</a><a href="#quest">Квест</a><a class="do" href="#send">Отправить</a>
+ <a href="#simple">Простыми словами</a><a href="#city">Азимабад</a><a href="#try">6 вопросов</a><a class="do" href="#send">Отправить</a><a href="#more">Подробнее</a>
 </div></nav>
 
 <main class="wrap">
-<section>
- <p class="tag">Как проходить миссию</p>
- <p>Читайте по порядку и отвечайте прямо в полях: ответы сохраняются на этом телефоне сами. <b>Отвечайте без ИИ и без поиска</b>, «не знаю» — честный ответ. В конце нажмите «Скопировать ответы» и вставьте их в чат с Claude. После проверки вы получите код награды для трекера.</p>
+
+<section id="simple">
+ <p class="tag">Читать ≈ 15 минут</p>
+ <h2>Что такое система</h2>
+ <p><b>Система</b> — это несколько частей, которые влияют друг на друга. Вместе они ведут себя не так, как каждая часть по отдельности.</p>
+ <p>Ваш бизнес — система: завод, вы, склад, доставка, клиенты, деньги. Измените одну часть — изменятся и другие.</p>
+ <div class="key"><b>Главная мысль урока:</b> результат зависит от того, <b>как части связаны</b>, а не от одного человека или одного события. Если одна и та же проблема повторяется снова и снова — ищите причину в связях, а не виноватого.</div>
+
+ <h3>1. Запас и поток</h3>
+ <p><b>Запас</b> — то, что накапливается. <b>Поток</b> — то, что его увеличивает или уменьшает.</p>
+ <div class="ex"><b class="l">В вашем бизнесе</b>Товар на складе — запас. Поступления с завода и отправки клиентам — потоки. Деньги на счёте — тоже запас: оплата клиентов его увеличивает, оплата заводу уменьшает.</div>
+ <div class="ex"><b class="l">В государстве</b>Население страны — запас. Рождения и переезды в страну увеличивают его, смерти и отъезды — уменьшают. Запас меняется медленно: даже если рождаемость выросла сегодня, взрослых работников станет больше только через 20 лет.</div>
+
+ <h3>2. Петли: усиливающая и балансирующая</h3>
+ <p>Иногда одно событие запускает цепочку, которая возвращается к началу. Это <b>петля</b>.</p>
+ <p><b>Усиливающая петля (R)</b> — всё растёт или падает всё быстрее, как снежный ком:</p>
+ <div class="chain">Хорошие отзывы ↑ → клиентов ↑ → заказов ↑ → отзывов ещё больше ↑ (R)</div>
+ <p><b>Балансирующая петля (B)</b> — система сама возвращается к равновесию, как термостат:</p>
+ <div class="chain">Цена ↑ → клиентов ↓ → вы снижаете цену ↓ → клиенты возвращаются (B)</div>
+
+ <h3>3. Задержка</h3>
+ <p>Между действием и результатом проходит время. Из-за этого люди часто <b>перестараются</b>.</p>
+ <div class="ex"><b class="l">Эффект хлыста</b>Завод делает товар 30 дней, море везёт ещё 40. Клиенты вдруг стали больше заказывать — вы заказываете с запасом. Товар придёт через 2 месяца, а спрос к тому времени уже упал. Склад завален, деньги заморожены. В MIT ещё в 1960-х придумали учебную игру <i>Beer Game</i>, где студенты снова и снова совершают именно эту ошибку. Правительства делают то же самое: эффекта от решения не видно — и они «давят сильнее».</div>
+
+ <h3>4. Айсберг: четыре уровня проблемы</h3>
+ <p>Мы видим только верхушку. Чем глубже уровень, тем сильнее изменение.</p>
+ <div class="berg">
+  <div class="b1"><b>СОБЫТИЕ — что случилось</b>Клиент злится: груз опоздал</div>
+  <div class="b2"><b>ЗАКОНОМЕРНОСТЬ — что повторяется</b>Каждый сезон распродаж — задержки</div>
+  <div class="b3"><b>СТРУКТУРА — что это вызывает</b>Один логистический партнёр, нет запаса по времени</div>
+  <div class="b4"><b>ОБРАЗ МЫСЛЕЙ — во что мы верим</b>«Главное — самая дешёвая доставка»</div>
+ </div>
+ <p>Если только ругать логиста (уровень события), проблема вернётся. Если менять структуру и образ мыслей — уйдёт.</p>
+
+ <h3>5. Точка рычага</h3>
+ <p>Это место, где маленькое изменение даёт большой результат. Обычно это не «добавить денег», а <b>изменить правила, информацию или цель</b>. Например: дать клиенту честный срок доставки с запасом и показывать, где груз, — жалоб станет меньше без новых трат.</p>
+
+ <div class="key"><b>Правило стратега:</b> сначала понять систему — потом решать. Самая частая ошибка новичков и политиков — сразу предлагать решение.</div>
 </section>
 
-<section id="diag">
- <p class="tag">Этап 0 · Диагностика</p>
- <h2>Откуда вы начинаете</h2>
- <h3>Самооценка, 0–10</h3>
- <p class="saved">0 — никогда не изучал, 5 — могу объяснить основы, 10 — могу преподавать.</p>
- <div class="rates" id="rates"></div>
- <h3>Контекст</h3>
- <div id="ctx"></div>
- <h3>Открытые вопросы</h3>
- <p class="saved">3–6 предложений своими словами.</p>
- <div id="open"></div>
-</section>
-
-<section id="brief">
- <p class="tag">Этап 1 · Брифинг</p>
- <h2>Ключевая концепция</h2>
- <p><b>Система</b> — набор элементов, связанных так, что вместе они дают поведение, которого нет ни у одного элемента отдельно. Донелла Медоуз (<i>Thinking in Systems</i>, 2008) описывает систему через три части: <b>элементы, связи и цель (функцию)</b>.</p>
- <p><b>Системное мышление</b> объясняет результат <b>структурой связей</b>, а не отдельными событиями или «виноватыми» людьми.</p>
- <div class="key"><b>Главная мысль:</b> поведение системы определяется её структурой. Если плохой результат повторяется при разных людях у власти, проблема почти всегда в структуре.</div>
- <p>Государства всё чаще сталкиваются со <b>«злостными проблемами»</b> (wicked problems, Rittel &amp; Webber, 1973):</p>
+<section id="city">
+ <p class="tag">Кейс</p>
+ <h2>Азимабад — коротко</h2>
+ <p class="saved">Город и цифры вымышлены, это учебный пример.</p>
  <ul>
-  <li>нет единой формулировки — каждый участник видит проблему по-своему;</li>
-  <li>нет момента, когда она «окончательно решена»;</li>
-  <li>каждое решение необратимо меняет саму проблему;</li>
-  <li>нельзя поставить безопасный эксперимент — любая попытка затрагивает реальных людей.</li>
+  <li>Столица в горной котловине, 1,3 млн жителей. Зимой нет ветра — дым стоит над городом.</li>
+  <li>Около 40% частных домов на окраинах топят углём: он дешёвый, газ есть не везде.</li>
+  <li>Машин за 10 лет стало в 2,5 раза больше, средний возраст машины — 17 лет.</li>
+  <li>Каждый год приезжают около 30 000 человек из сёл и строят дома на окраинах.</li>
+  <li>Денег у мэрии мало. Выборы через 14 месяцев.</li>
  </ul>
- <p>Примеры: бедность, пробки, климат, водные конфликты, старение населения. Подход «нашли причину — устранили» здесь не работает.</p>
- <h3>Технические и адаптивные проблемы (Harvard)</h3>
- <p>Рональд Хейфец (Harvard Kennedy School) различает <b>технические</b> проблемы — решение известно, нужен эксперт — и <b>адаптивные</b>, где людям придётся менять ценности и привычки. Главная ошибка лидеров — решать адаптивную проблему техническими средствами.</p>
+ <p>Ваша первая идея («убрать уголь, перейти на электричество и отопительную станцию») нашла главный источник дыма — это хорошо. Но зимой в котловине мало солнца, панели и батареи дорогие, уголь жгут самые бедные семьи, а станцию строят годы. Поэтому сейчас — <b>только анализ, без решения</b>.</p>
 </section>
 
-<section id="arsenal">
- <p class="tag">Этап 2 · Арсенал</p>
- <h2>Термины</h2>
- <div class="scroll-t"><table class="stack">
-  <thead><tr><th>English</th><th>中文</th><th>Pinyin</th><th>Русский</th></tr></thead>
-  <tbody id="terms"></tbody>
- </table></div>
-</section>
-
-<section id="mech">
- <p class="tag">Этап 3 · Механика</p>
- <h2>Как это работает</h2>
- <h3>1. Запасы и потоки</h3>
- <p><b>Запас</b> накапливается: население, долг, доверие к власти, число машин в городе, вода в море. <b>Потоки</b> его увеличивают или уменьшают: рождаемость и смертность, займы и выплаты. Запас меняется <b>медленно</b>, даже если потоки изменились резко, поэтому реформы дают результат через годы.</p>
- <h3>2. Петли обратной связи</h3>
- <p><b>Усиливающая петля (R):</b> изменение порождает ещё большее изменение в ту же сторону. Банк теряет доверие → вкладчики забирают деньги → ликвидности меньше → доверие падает сильнее. Так начинается банковская паника.</p>
- <p><b>Балансирующая петля (B):</b> система стремится к равновесию. Цена растёт → спрос падает → цена стабилизируется.</p>
- <h3>3. Задержки</h3>
- <p>Между действием и результатом проходит время. Эффекта не видно — и руководители «давят сильнее» и <b>перестараются</b>. Пример: центральный банк слишком агрессивно повышает ставку.</p>
- <h3>4. Модель айсберга</h3>
-<pre>СОБЫТИЯ           «Сегодня пробка»                ← реагируем
-ЗАКОНОМЕРНОСТИ    «Пробки растут 5 лет подряд»    ← предвидим
-СТРУКТУРЫ         «Город вдоль одной трассы,
-                   нет общественного транспорта»  ← перепроектируем
-МЕНТАЛЬНЫЕ МОДЕЛИ «Машина = статус,
-                   дороги = прогресс»             ← трансформируем</pre>
- <p>Чем глубже уровень, тем сильнее и долговечнее эффект — но тем дольше и политически дороже изменения.</p>
- <h3>5. Точки рычага</h3>
- <p>Медоуз (1999): самые очевидные рычаги — цифры, налоги, субсидии — обычно <b>самые слабые</b>. Сильнее: информационные потоки (кто какие данные видит), правила системы, цели системы и парадигмы — общие представления о том, как устроен мир.</p>
- <h3>6. Сопротивление политике</h3>
- <p>У каждого участника свои цели. Государство давит в одну сторону — участники приспосабливаются и гасят эффект. Джей Форрестер (MIT) называл это «контринтуитивным поведением социальных систем» (1971).</p>
-</section>
-
-<section id="intel">
- <p class="tag">Этап 4 · Разведка</p>
- <h2>Реальные примеры</h2>
- <h3>История</h3>
- <p><b>Центральная Азия: Аральское море.</b> С 1960-х воды Амударьи и Сырдарьи массово отводили на хлопок — оптимизировали <b>один элемент</b> системы. Итог: море потеряло большую часть площади и объёма, солончаковые бури, крах рыболовства, ухудшение здоровья в Приаралье. Частичное исправление — Кокаральская плотина (Казахстан, 2005, при поддержке Всемирного банка): уровень Северного Арала частично восстановился. Исправить удалось лишь часть системы, и на это ушли десятилетия.</p>
- <p><b>Ханой, 1902 (французская администрация): «крысиная награда».</b> Платили за крысиные хвосты — люди стали отрезать хвосты и отпускать крыс размножаться (описано историком Майклом Ванном). Классический <b>извращённый стимул</b>. Похожая история про «эффект кобры» в Дели документирована гораздо слабее — учитесь замечать такую разницу.</p>
- <p><b>США: «сухой закон» (1920–1933).</b> Потребление хотели сократить — вырос нелегальный рынок и организованная преступность. Спрос не исчез, он ушёл в тень.</p>
- <p><b>Китай: политика одного ребёнка (1980–2015).</b> Рождаемость — поток, возрастная структура — запас, который меняется десятилетиями. Отсюда старение и половой дисбаланс. Разрешение двух детей (2016) и трёх (2021) не вернуло рождаемость быстро: изменились ментальные модели, цены на жильё и образование.</p>
- <h3>Сегодня</h3>
- <p><b>Сингапур</b> управляет спросом, а не только строит дороги: платный въезд с 1975 года, квоты на владение машиной (COE) с 1990 года, электронная плата за проезд (ERP) с 1998 года. Контекст важен: это небольшое государство-город с сильной администрацией, механически копировать нельзя.</p>
- <p><b>Китай: 试点 + 顶层设计.</b> Реформы начинаются с пилотов — например, особая экономическая зона Шэньчжэнь (1980) — при общем замысле «сверху». Метафору «переходить реку, нащупывая камни» (摸着石头过河) связывают с эпохой Дэн Сяопина, а сама фраза восходит к Чэнь Юню.</p>
- <p><b>Великобритания и ОЭСР.</b> Руководство <i>Systems thinking for civil servants</i> (Government Office for Science, 2022) и доклад ОЭСР <i>Systems Approaches to Public Sector Challenges</i> (2017) сделали подход официальным инструментом госслужбы.</p>
- <p><b>Япония.</b> Население достигло пика около 2008 года и сокращается. Рождаемость меняется с огромной задержкой, поэтому страна параллельно адаптирует систему: автоматизация, занятость пожилых, постепенное расширение трудовой миграции.</p>
-</section>
-
-<section id="forces">
- <p class="tag">Этап 5 · Карта сил</p>
- <h2>Пробки глазами пяти уровней</h2>
- <div class="scroll-t"><table class="stack">
-  <thead><tr><th>Уровень</th><th>Что видит</th><th>Логика</th></tr></thead>
-  <tbody>
-   <tr><td>Человек</td><td>«Доехать быстро и удобно»</td><td>Рационально выбрать машину, пока автобус хуже</td></tr>
-   <tr><td>Организация</td><td>Прибыль, рынок</td><td>Застройщик строит на дешёвых окраинах — это рождает новые поездки</td></tr>
-   <tr><td>Общество</td><td>Смог, потеря времени, неравенство</td><td>Издержки общие, выгода частная — проблема коллективного действия</td></tr>
-   <tr><td>Государство</td><td>Жалобы, выборы, бюджет</td><td>Соблазн быстрых видимых решений вместо медленных структурных</td></tr>
-   <tr><td>Мир</td><td>Кредиты банков развития, импорт машин и топлива, климат</td><td>Внешнее финансирование решает, какие проекты станут реальностью</td></tr>
-  </tbody>
- </table></div>
- <div class="key"><b>Индуцированный спрос:</b> новая дорога временно снижает пробки → ездить удобнее → больше людей выбирает машину → через несколько лет пробки возвращаются. Балансирующая петля гасит политику.</div>
-</section>
-
-<section id="op">
- <p class="tag">Этап 6 · Операция</p>
- <h2>«Азимабад»: вы — советник мэра</h2>
- <p class="saved">Город и цифры вымышлены: они нужны для упражнения, а не являются статистикой реального города.</p>
- <p>Азимабад — столица центральноазиатской страны, 1,3 млн жителей. Город в котловине между горами: зимой частый штиль и температурная инверсия.</p>
- <ul>
-  <li>Зимой PM2.5 во много раз выше рекомендаций ВОЗ, в худшие недели город в мировых рейтингах загрязнения.</li>
-  <li>≈ 40% частных домов на окраинах топят углём: он дешёвый, газ подведён не везде.</li>
-  <li>Автопарк за 10 лет вырос в 2,5 раза, средний возраст машины — 17 лет.</li>
-  <li>≈ 30 000 внутренних мигрантов в год, большинство селится на окраинах в самостроенных домах.</li>
-  <li>Бюджет мэрии ограничен; банк развития предлагает кредит на объездную магистраль.</li>
-  <li>Выборы в городской совет через 14 месяцев.</li>
- </ul>
- <p><b>Стороны:</b> мэрия, министерство энергетики, жители окраин, средний класс центра, поставщики угля, водители маршруток, экоактивисты, врачи, банк развития, соседняя страна — поставщик газа.</p>
- <p><b>Варианты:</b> 1) объездная магистраль в кредит; 2) запрет угля в черте города с 1 октября; 3) субсидии на газ/электричество и утепление домов; 4) ограничение въезда старых машин и реформа общественного транспорта; 5) комбинация или свой вариант.</p>
- <div class="task"><b>Задание:</b> записка мэру на 1–1,5 страницы. Ответьте по пунктам.</div>
- <div id="case"></div>
-</section>
-
-<section id="traps">
- <p class="tag">Этап 7 · Ловушки</p>
- <h2>Критическое мышление</h2>
- <ul>
-  <li><b>«Всё связано со всем» — это паралич.</b> Где граница системы и кто её проводит? Сама граница — политический выбор.</li>
-  <li><b>Системные модели могут прятать ответственность.</b> «Виновата структура» удобно звучит для чиновника, не выполнившего работу. Иногда дело в коррупции или некомпетентности.</li>
-  <li><b>Модель ≠ реальность.</b> Доклад <i>The Limits to Growth</i> (1972) до сих пор спорят: одни считают, что тенденции он угадал, другие критикуют предпосылки. Модель — это гипотеза.</li>
-  <li><b>Инкрементализм</b> (Линдблом, <i>The Science of "Muddling Through"</i>, 1959): охватить систему целиком нельзя, поэтому двигайтесь малыми корректируемыми шагами. Противоречит ли это системному мышлению — или дополняет его? Вспомните 试点.</li>
- </ul>
- <div id="crit"></div>
-</section>
-
-<section id="boss">
- <p class="tag">Этап 8 · Босс</p>
- <h2>Тест: 8 вопросов</h2>
- <p class="saved">Без подсказок. Отвечайте своими словами.</p>
- <div id="test"></div>
-</section>
-
-<section id="quest">
- <p class="tag">Этап 9 · Квест в реальности</p>
- <h2>Домашнее задание на неделю</h2>
- <p>Выберите <b>одну повторяющуюся проблему</b> из своей жизни — университет, бизнес, город (клиенты возвращают товар, команда срывает сроки, на кухне в общежитии всегда грязно).</p>
- <ol>
-  <li>Опишите её на четырёх уровнях айсберга.</li>
-  <li>Нарисуйте от руки карту минимум с двумя петлями.</li>
-  <li>Найдите одну точку рычага и <b>вмешайтесь в течение недели</b>.</li>
-  <li>Через неделю запишите, что произошло, включая непредвиденные последствия.</li>
- </ol>
- <h3>Бонус: эссе в оксфордском формате (+200 XP)</h3>
- <p>«Системное мышление — инструмент лучшего управления или удобное оправдание бездействия?» 800–1200 слов. Одна чёткая позиция, минимум два реальных примера, ответ на самое сильное возражение.</p>
- <div id="extra"></div>
+<section id="try">
+ <p class="tag">Попытка 2 · ≈ 30 минут</p>
+ <h2>6 вопросов</h2>
+ <p>Отвечайте коротко, своими словами, без ИИ. Можно с ошибками — это тренировка.</p>
+ <div id="qs"></div>
 </section>
 
 <section id="send">
  <p class="tag">Финал</p>
  <h2>Отправить ответы</h2>
- <p>Нажмите кнопку — все ответы скопируются одним текстом. Откройте чат с Claude и вставьте. Пустые поля можно оставить, если ответ пришлёте позже.</p>
+ <p>Нажмите кнопку и вставьте текст в чат с Claude. После проверки получите код награды для трекера.</p>
  <button class="go" type="button" id="copy">Скопировать ответы</button>
  <textarea id="out" hidden readonly></textarea>
  <div class="msg" id="msg" role="status"></div>
  <button class="alt" type="button" id="clear">Очистить ответы</button>
 </section>
+
+<section id="more">
+ <p class="tag">Для тех, кто хочет глубже</p>
+ <h2>Подробнее</h2>
+ <details>
+  <summary>Слова урока: English · 中文 · Русский</summary>
+  <div class="scroll-t"><table><thead><tr><th>English</th><th>中文</th><th>Pinyin</th><th>Русский</th></tr></thead><tbody id="terms"></tbody></table></div>
+ </details>
+ <details>
+  <summary>Примеры из истории и сегодня</summary>
+  <p><b>Аральское море.</b> С 1960-х реки Амударью и Сырдарью отводили на поля хлопка — улучшали одну часть системы. Море потеряло большую часть воды, начались соляные бури, рыболовство рухнуло. Кокаральская плотина (Казахстан, 2005, при поддержке Всемирного банка) частично вернула воду в Северный Арал — через десятилетия.</p>
+  <p><b>Ханой, 1902.</b> Платили за крысиные хвосты — люди отрезали хвосты и отпускали крыс размножаться. Награда создала обратный результат.</p>
+  <p><b>США, «сухой закон» (1920–1933).</b> Алкоголь запретили — вырос подпольный рынок и мафия. Спрос не исчез, он ушёл в тень.</p>
+  <p><b>Китай, один ребёнок (1980–2015).</b> Население — медленный запас. Когда разрешили двух (2016), а потом трёх детей (2021), рождаемость быстро не выросла: жильё и учёба стали дорогими, взгляды людей изменились.</p>
+  <p><b>Сингапур.</b> Вместо бесконечных новых дорог — платный въезд (с 1975), квоты на машины (с 1990), электронная плата за проезд (с 1998). Меняли правила, а не только асфальт.</p>
+  <p><b>Китай: 试点 (пилоты).</b> Реформу сначала пробуют в одном месте — например, особая экономическая зона Шэньчжэнь (1980) — и только потом расширяют.</p>
+ </details>
+ <details>
+  <summary>Ловушки системного мышления</summary>
+  <p>«Всё связано со всем» может парализовать: нужно решить, где граница системы. «Виновата структура» иногда прикрывает обычную лень или коррупцию. Модель — это догадка, а не реальность. А иногда лучше двигаться маленькими шагами и проверять — как китайские пилоты 试点.</p>
+ </details>
+</section>
 </main>
-<footer class="wrap">Ответы хранятся только в этом браузере. Источники и полный текст урока — у вашего преподавателя в чате.</footer>
+<footer class="wrap">Ответы хранятся только в этом браузере.</footer>
 
 <script>
 {
-const KEY="ula-academy-m1";
-const SUBJ=["Политология","Социология","Психология","Международные отношения","Экономика","Госуправление","Право","Лидерство и менеджмент","Дипломатия и переговоры","Стратегическое и системное мышление","Коммуникация и культурный интеллект","Технологии, ИИ и данные"];
-const CTX=[["c1","Что вы изучаете, на каком курсе и в какой стране?"],["c2","Ваш бизнес: чем занимаетесь, с какими странами работаете?"],["c3","Сколько часов вы реально можете учиться: в будни и в выходные?"],["c4","Есть ли у вас команда? Сколько человек, чем заняты, какая главная проблема с людьми?"],["c5","Кем вы видите себя через 5 лет?"]];
-const OPEN=[["o1","Чем государство (state) отличается от правительства (government)?"],["o2","Почему при росте денежной массы может расти инфляция? Когда этого может не произойти?"],["o3","Назовите два когнитивных искажения и покажите на примерах из бизнеса, как они мешают решениям."],["o4","Почему страны торгуют, даже если одна производит всё эффективнее другой?"],["o5","Что делает власть легитимной? Достаточно ли выборов?"],["o6","Опишите переговоры, которые вы вели. Что сработало, а что нет?"],["o7","Пример решения, которое решило проблему, но создало новую."],["o8","Чем корреляция отличается от причинно-следственной связи? Пример."]];
-const CASE=[["k1","1. Айсберг: разложите проблему смога по четырём уровням."],["k2","2. Петли: минимум одна усиливающая и одна балансирующая. Запишите цепочкой: A ↑ → B ↑ → C ↓ → A ↑ (R)."],["k3","3. Задержки: где они и чем опасны с учётом выборов через 14 месяцев?"],["k4","4. Второй порядок: что случится после запрета угля (вариант 2) — после очевидного результата? Кто пострадает первым?"],["k5","5. Точка рычага: что вы рекомендуете и почему это сильнее остального по шкале Медоуз?"],["k6","6. Пилот: как проверить решение на малом масштабе до всего города?"],["k7","7. Какие части проблемы технические, а какие адаптивные?"]];
-const CRIT=[["q0","В каком случае простое «несистемное» решение лучше системного?"]];
-const TEST=[["t1","1. Главный тезис урока о связи структуры и поведения — своими словами."],["t2","2. Чем запас отличается от потока? По примеру из экономики и из политики."],["t3","3. Разница между усиливающей и балансирующей петлёй на примере, которого не было в уроке."],["t4","4. Почему задержки заставляют правительства перестараться?"],["t5","5. Что такое индуцированный спрос? Какой тип петли за ним стоит?"],["t6","6. Четыре уровня айсберга. Где вмешательство сильнее всего и почему политики редко его выбирают?"],["t7","7. Почему налоги и субсидии — обычно слабые точки рычага? Когда они бывают сильными?"],["t8","8. Что общего у Аральского моря и «крысиной награды» в Ханое с точки зрения системного мышления?"]];
-const EXTRA=[["h1","Квест в реальности: отчёт (можно прислать через неделю)"],["e1","Эссе (по желанию, +200 XP)"]];
-const TERMS=[["systems thinking","系统思维","xìtǒng sīwéi","системное мышление"],["feedback loop","反馈回路","fǎnkuì huílù","петля обратной связи"],["reinforcing loop","增强回路","zēngqiáng huílù","усиливающая петля"],["balancing loop","调节回路","tiáojié huílù","балансирующая петля"],["stock / flow","存量 / 流量","cúnliàng / liúliàng","запас / поток"],["delay","延迟","yánchí","задержка"],["leverage point","杠杆点","gànggǎn diǎn","точка рычага"],["emergence","涌现","yǒngxiàn","эмерджентность"],["unintended consequences","意外后果","yìwài hòuguǒ","непредвиденные последствия"],["wicked problem","棘手问题","jíshǒu wèntí","«злостная» проблема"],["root cause","根本原因","gēnběn yuányīn","первопричина"],["stakeholder","利益相关者","lìyì xiāngguānzhě","заинтересованная сторона"],["policy resistance","政策阻力","zhèngcè zǔlì","сопротивление политике"],["pilot program","试点","shìdiǎn","пилотный проект"],["top-level design","顶层设计","dǐngcéng shèjì","общий замысел «сверху»"],["adaptive challenge","适应性挑战","shìyìngxìng tiǎozhàn","адаптивная проблема"],["technical problem","技术性问题","jìshùxìng wèntí","техническая проблема"]];
+const KEY="ula-academy-m1b";
+const QS=[["a1","1. Назовите один запас и два потока в вашем бизнесе."],["a2","2. Найдите одну усиливающую петлю (R) в вашем бизнесе. Запишите цепочкой со стрелками: A ↑ → B ↑ → …"],["a3","3. Найдите одну балансирующую петлю (B) — в бизнесе или в жизни."],["a4","4. Где в вашей работе есть задержки? Что может пойти не так из-за них?"],["a5","5. Возьмите одну повторяющуюся проблему вашего бизнеса и разложите её по четырём уровням айсберга."],["a6","6. Азимабад: мэр запретил уголь с 1 октября. Что случится через месяц? Кто пострадает первым? Только анализ, без решения."]];
+const TERMS=[["system","系统","xìtǒng","система"],["systems thinking","系统思维","xìtǒng sīwéi","системное мышление"],["stock / flow","存量 / 流量","cúnliàng / liúliàng","запас / поток"],["feedback loop","反馈回路","fǎnkuì huílù","петля обратной связи"],["reinforcing loop","增强回路","zēngqiáng huílù","усиливающая петля"],["balancing loop","调节回路","tiáojié huílù","балансирующая петля"],["delay","延迟","yánchí","задержка"],["bullwhip effect","牛鞭效应","niúbiān xiàoyìng","эффект хлыста"],["leverage point","杠杆点","gànggǎn diǎn","точка рычага"],["unintended consequences","意外后果","yìwài hòuguǒ","непредвиденные последствия"],["root cause","根本原因","gēnběn yuányīn","первопричина"],["stakeholder","利益相关者","lìyì xiāngguānzhě","заинтересованная сторона"],["pilot program","试点","shìdiǎn","пилотный проект"]];
 const $=i=>document.getElementById(i);
-const area=([id,q])=>`<div class="f"><label for="${id}">${q}</label><textarea id="${id}"></textarea></div>`;
-$("rates").innerHTML=SUBJ.map((s,i)=>`<div class="f" style="margin:0"><label for="r${i}">${i+1}. ${s}</label><select id="r${i}"><option value="">—</option>${Array.from({length:11},(_,n)=>`<option>${n}</option>`).join("")}</select></div>`).join("");
-$("ctx").innerHTML=CTX.map(area).join("");$("open").innerHTML=OPEN.map(area).join("");
-$("case").innerHTML=CASE.map(area).join("");$("crit").innerHTML=CRIT.map(area).join("");
-$("test").innerHTML=TEST.map(area).join("");$("extra").innerHTML=EXTRA.map(area).join("");
+$("qs").innerHTML=QS.map(([id,q])=>`<div class="f"><label for="${id}">${q}</label><textarea id="${id}"></textarea></div>`).join("");
 $("terms").innerHTML=TERMS.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("");
-const fields=[...document.querySelectorAll("main textarea:not(#out),main select")];
+const fields=QS.map(([id])=>$(id));
 let data={};try{data=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){}
 for(const el of fields)if(typeof data[el.id]==="string")el.value=data[el.id];
-const counted=fields.filter(el=>el.tagName==="TEXTAREA");
-function prog(){const n=counted.filter(el=>el.value.trim()).length;$("prog").textContent=`Ответов заполнено: ${n} из ${counted.length}`;$("pbar").style.width=(n/counted.length*100)+"%"}
-let t;function save(){clearTimeout(t);t=setTimeout(()=>{const o={};for(const el of fields)if(el.value)o[el.id]=el.value;try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}},300)}
-document.querySelector("main").addEventListener("input",()=>{save();prog()});prog();
-function text(){
- const q=(arr)=>arr.map(([id,qq])=>`${qq}\n${$(id).value.trim()||"—"}`).join("\n\n");
- return ["МИССИЯ 1 — ОТВЕТЫ",
- "== A1. Самооценка ==\n"+SUBJ.map((s,i)=>`${i+1}. ${s}: ${$("r"+i).value||"—"}`).join("\n"),
- "== A2. Контекст ==\n"+q(CTX),"== A3. Открытые вопросы ==\n"+q(OPEN),
- "== Операция «Азимабад» ==\n"+q(CASE),"== Ловушки ==\n"+q(CRIT),"== Босс: тест ==\n"+q(TEST),"== Квест и эссе ==\n"+q(EXTRA)].join("\n\n");
-}
+function prog(){const n=fields.filter(el=>el.value.trim()).length;$("prog").textContent=`Ответов: ${n} из ${fields.length}`;$("pbar").style.width=(n/fields.length*100)+"%"}
+let t;$("qs").addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>{const o={};for(const el of fields)if(el.value)o[el.id]=el.value;try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}},300);prog()});prog();
 $("copy").addEventListener("click",async()=>{
- const s=text();
+ const s="МИССИЯ 1 — ПОПЫТКА 2\n\n"+QS.map(([id,q])=>`${q}\n${$(id).value.trim()||"—"}`).join("\n\n");
  try{await navigator.clipboard.writeText(s);$("msg").textContent="Скопировано. Откройте чат с Claude и вставьте."}
  catch(e){$("out").hidden=false;$("out").value=s;$("out").focus();$("out").select();$("msg").textContent="Выделите текст в поле и скопируйте вручную."}
 });
