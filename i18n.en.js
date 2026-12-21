@@ -742,6 +742,7 @@ I18N.en = {
   menu_goods: "Goods & delivery",
   menu_admin: "Management",
   nav_fmap: "Factory map",
+  nav_academy: "Academy",
   nav_all: "All sections",
   r_back: "← Back to analytics",
   an_detail: "Details: by month, client and product",

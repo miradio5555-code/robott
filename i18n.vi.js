@@ -721,6 +721,7 @@ I18N.vi = {
   menu_goods: "Hàng hóa & vận chuyển",
   menu_admin: "Quản lý",
   nav_fmap: "Bản đồ nhà máy",
+  nav_academy: "Học viện",
   nav_all: "Tất cả mục",
   r_back: "← Về phân tích",
   an_detail: "Chi tiết: theo tháng, khách hàng và sản phẩm",

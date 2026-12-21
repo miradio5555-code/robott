@@ -742,6 +742,7 @@ I18N.zh = {
   menu_goods: "商品与物流",
   menu_admin: "管理",
   nav_fmap: "工厂地图",
+  nav_academy: "学院",
   nav_all: "全部栏目",
   r_back: "← 返回分析",
   an_detail: "详情：按月份、客户和商品",
