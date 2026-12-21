@@ -127,7 +127,7 @@ function build(scn) {
   }
   if (scn === "planpro") db.wa_settings = [{ workspace_id: ws.id, enabled: true, language: "ru" }];
   db.suppliers = db.suppliers || [];   // контакты WeChat (файл 91); contactsold — база без файла 91
-  if (scn === "contacts" || scn === "contactsold") {
+  if (scn === "contacts" || scn === "contactsold" || scn === "contacts91") {
     const c = (name, wechat, kind, extra = {}) => db.suppliers.push({ id: uid("sp"), workspace_id: "ws1", name, wechat, kind, role: null, met_at: null, is_friend: false, source: "manual",
       contact_person: null, phone: null, supplier_link: null, city: null, category: null, address: null, notes: null, created_at: days(-30), updated_at: null, ...extra });
     c("Фабрика Лю", "liu_factory", "supplier", { category: "Куртки", city: "Гуанчжоу", is_friend: true, phone: "+86 138 0013 8000", updated_at: days(-1) });
@@ -140,6 +140,7 @@ function build(scn) {
     c("Лао Ли", "laoli_qc", "person", { role: "Проверка качества" });
     db.orders.slice(0, 3).forEach((o) => { o.supplier = "Фабрика Лю"; o.supplier_wechat = "liu_factory"; });
     if (scn === "contactsold") db.noCt91 = true;
+    if (scn === "contacts91") db.noCt92 = true;   // база с файлом 91, но без 92 (фото контактов)
   }
   db.shop_products = db.shop_products || [];   // витрина: товары сохраняются (быстрое добавление — js/shop.js)
   if (scn === "cab") buildCab(db, ws, mkClient, mkOrder);
@@ -684,6 +685,7 @@ function query(db, q) {
     }
     return ok(pick(t).map((r) => ({ data: r.data, version: r.version })));
   }
+  if (q.table === "suppliers" && (db.noCt91 || db.noCt92) && (/\bphotos\b/.test(q.select || "") || (q.payload && "photos" in [].concat(q.payload)[0]))) return err("column suppliers.photos does not exist", "42703");
   if (q.table === "suppliers" && db.noCt91 && (/\bkind\b/.test(q.select || "") || (q.payload && "kind" in [].concat(q.payload)[0]))) return err("column suppliers.kind does not exist", "42703");
   if (!Array.isArray(t)) return ok(q.single || q.maybe ? null : []);
   let rows = t.filter((r) => (q.filters || []).every((f) => match(r, f)));

@@ -3560,3 +3560,11 @@ I18N.zh.ct_copy = "复制微信号";
 I18N.zh.ct_copied = "微信号已复制——粘贴到微信搜索即可";
 I18N.zh.ct_orders = "订单：{n}";
 I18N.zh.ct_from_order = "来自订单";
+// Фото контактов (файл 92)
+I18N.zh.ct_photos = "照片：本人、名片、二维码";
+I18N.zh.ct_photos_hint = "最多 3 张。第一张显示在列表中，一眼就能认出。可直接粘贴截图。";
+I18N.zh.ct_photo_add = "照片";
+I18N.zh.ct_photo_del = "删除照片";
+I18N.zh.ct_photo_bad = "无法读取该照片，请换一张（JPG 或 PNG）";
+I18N.zh.ct_photo_max = "每个联系人最多 3 张照片";
+I18N.zh.ct_photo_open = "查看照片";
