@@ -21,6 +21,8 @@ cp "$SRC"/index.html "$SRC"/app.js "$SRC"/supabase.js "$SRC"/config.js "$SRC"/sw
    "$SRC"/i18n*.js "$SRC"/style.css "$SRC"/manifest.webmanifest \
    "$SRC"/privacy.html "$SRC"/terms.html "$SRC"/_headers "$DST"/
 cp -R "$SRC"/js "$SRC"/img "$SRC"/fonts "$SRC"/factory-map "$DST"/
+# «Путь стратега» — личный трекер учёбы (ulafactory.com/academy/), отдельная страница без базы.
+cp -R "$SRC"/academy "$DST"/
 rm -f "$DST"/factory-map/setup.sql
 find "$DST" -name .DS_Store -delete
 
@@ -36,6 +38,7 @@ check() {   # check <страница> <папка страницы внутри
 }
 check index.html "$DST"
 check factory-map/index.html "$DST/factory-map"
+check academy/index.html "$DST/academy"
 [ "$missing" = 0 ] || exit 1
 
 size=$(find "$DST" -type f -print0 | xargs -0 stat -f %z 2>/dev/null | awk '{s+=$1} END {printf "%.1f", s/1048576}')

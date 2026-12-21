@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Путь стратега</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2342a0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Путь стратега">
+<style>
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(/fonts/inter-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin-ext.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1230);--ink:light-dark(#0f1733,#eef2ff);--mute:light-dark(#4a5578,#a9b4d6);--card:light-dark(#eef2fb,#142050);--line:light-dark(#d5ddf0,#26336b);--lapis:#2342a0;--deep:#14286b;--tq:#35d0c0;--tqd:light-dark(#0f8f82,#35d0c0);--warn:#f2b33d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Inter,system-ui,sans-serif;font-weight:800;letter-spacing:-.01em;line-height:1.1;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+header{background:var(--lapis);color:#fff;padding:22px 0 26px}
+header .top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(26px,4.4vw,44px);font-weight:800}
+.rank{font-size:17px;color:#d8e2ff}.rank b{color:var(--tq);font-weight:700}
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;margin-top:18px;align-items:start}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+#map{width:100%;display:block}
+.now{color:#d8e2ff;font-size:15px;margin:6px 0 0}
+.big{background:var(--deep);border-radius:14px;padding:18px}
+.hours{font-family:Inter,system-ui,sans-serif;font-size:clamp(40px,7vw,64px);font-weight:800;line-height:1;color:#fff}
+.hours small{font-size:18px;color:#b9c6f2;font-weight:600}
+.bar{height:14px;border-radius:7px;background:rgba(255,255,255,.14);overflow:hidden;margin:12px 0 6px}
+.bar i{display:block;height:100%;background:var(--tq);border-radius:7px;transition:width .6s}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.kv div{font-size:14px;color:#b9c6f2}.kv b{display:block;font-size:22px;color:#fff;font-family:Inter,system-ui,sans-serif;font-weight:600}
+main{padding:26px 0 40px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--card);border-radius:14px;padding:18px;margin-bottom:22px}
+section h2{font-size:20px;margin-bottom:12px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,select,textarea,button{font:inherit;font-size:16px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+textarea{min-height:64px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:22px;padding:8px 14px;min-height:44px;cursor:pointer}
+.chip.on{background:var(--lapis);color:#fff;border-color:var(--lapis)}
+.go{background:var(--tq);color:#06231f;border:0;border-radius:10px;padding:12px 18px;font-weight:700;min-height:48px;cursor:pointer;margin-top:14px;width:100%}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--tq);outline-offset:2px}
+.msg{font-size:14px;margin-top:8px;color:var(--tqd);min-height:1.2em}
+.energy{height:18px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0}
+.energy i{display:block;height:100%;background:var(--tqd)}
+.energy.hot i{background:var(--warn)}
+.week{display:flex;gap:6px;align-items:flex-end;height:110px;margin-top:10px}
+.week div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:13px;color:var(--mute)}
+.week span{display:block;width:100%;background:var(--lapis);border-radius:6px 6px 2px 2px;min-height:2px}
+.week span.over{background:var(--warn)}
+.kinds p{margin:8px 0 2px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.kinds .bar{background:var(--line);height:10px;margin:0}
+.kinds .bar i{background:var(--lapis)}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.badge{border-radius:12px;padding:12px;background:var(--bg);border:1px solid var(--line);opacity:.45}
+.badge.on{opacity:1;border-color:var(--tqd)}
+.badge b{display:block;font-size:15px}.badge span{font-size:13px;color:var(--mute)}
+.badge svg{width:30px;height:30px;display:block;margin-bottom:6px}
+ul{list-style:none;margin:0;padding:0}
+li.e{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+li.e small{display:block;color:var(--mute);font-size:13px}
+.del{background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;min-height:40px;min-width:44px;padding:4px 10px;cursor:pointer;flex:none}
+.del.sure{background:#c0392b;color:#fff;border-color:#c0392b}
+.mis li{padding:10px 0;border-bottom:1px solid var(--line)}
+.mis .st{font-size:13px;color:var(--tqd);font-weight:500}
+.ranks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ranks span{font-size:13px;padding:6px 10px;border-radius:16px;background:var(--bg);border:1px solid var(--line);color:var(--mute)}
+.ranks span.on{background:var(--lapis);color:#fff;border-color:var(--lapis)}
+.note{font-size:13px;color:var(--mute)}
+.alt{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:500}
+.alt.sure{background:#c0392b;color:#fff;border-color:#c0392b}
+.add{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:22px;background:var(--tq);color:#06231f;font-weight:700;text-decoration:none}
+@media(max-width:820px){.big{order:-1}}
+@media(max-width:480px){.kv b{font-size:18px}.kv{gap:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <h1>Путь стратега</h1>
+   <a class="add" href="#f">+ Записать занятие</a>
+   <div class="rank">Звание: <b id="rankName">Стажёр</b> <span id="rankCn"></span> · Уровень <b id="lvl">1</b> · <b id="xp">0</b> XP</div>
+  </div>
+  <div class="hero">
+   <div>
+    <svg id="map" role="img" aria-label="Карта маршрута из 24 этапов"></svg>
+    <p class="now" id="now">Загрузка…</p>
+   </div>
+   <div class="big">
+    <div class="hours" id="done">0 <small>ч из 2500</small></div>
+    <div class="bar"><i id="pbar" style="width:0%"></i></div>
+    <div style="color:#b9c6f2;font-size:14px" id="pct">0% пути</div>
+    <div class="kv">
+     <div>Осталось<b id="left">2500 ч</b></div>
+     <div>До следующего звания<b id="nextRank">—</b></div>
+     <div>Нужно в неделю<b id="need">—</b></div>
+     <div>Финиш при текущем темпе<b id="eta">—</b></div>
+    </div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<main class="wrap">
+ <div class="grid">
+  <section>
+   <h2>Записать занятие</h2>
+   <form id="f">
+    <label for="fDate">Дата</label>
+    <input type="date" id="fDate">
+    <label>Сколько времени</label>
+    <div class="row" id="quick"></div>
+    <label for="fMin">или точно, в минутах</label>
+    <input type="number" id="fMin" min="5" max="720" step="5" value="60">
+    <label for="fKind">Что делали</label>
+    <select id="fKind"></select>
+    <label for="fNote">Заметка (тема, что поняли)</label>
+    <textarea id="fNote" maxlength="300"></textarea>
+    <button class="go" type="submit">Сохранить и получить XP</button>
+    <div class="msg" id="fMsg" role="status"></div>
+   </form>
+  </section>
+
+  <section>
+   <h2>Энергия сегодня</h2>
+   <div id="todayTxt">0 ч из 5 ч дневного лимита</div>
+   <div class="energy" id="energy"><i style="width:0%"></i></div>
+   <p class="note" id="energyTip">Работайте блоками по 50 минут с перерывом 10 минут. После 5 часов в день польза падает: такие часы дают половину XP.</p>
+   <h2 style="margin-top:18px">Эта неделя</h2>
+   <div id="weekTxt">0 из 25 ч</div>
+   <div class="week" id="week"></div>
+   <p class="note">Серия: <b id="streak">0</b> дн. Один пропуск в 7 дней — «день отдыха», серию не ломает.</p>
+  </section>
+ </div>
+
+ <section>
+  <h2>Звания</h2>
+  <div class="ranks" id="ranks"></div>
+ </section>
+
+ <div class="grid">
+  <section>
+   <h2>Миссии (уроки)</h2>
+   <ul class="mis" id="missions"><li class="note">Миссии появятся после проверки ваших ответов.</li></ul>
+  </section>
+  <section>
+   <h2>На что ушло время</h2>
+   <div class="kinds" id="kinds"></div>
+  </section>
+ </div>
+
+ <section>
+  <h2>Значки</h2>
+  <div class="badges" id="badges"></div>
+ </section>
+
+ <div class="grid">
+  <section>
+   <h2>Код награды</h2>
+   <p class="note">После проверки миссии я даю код, например M1-T8-C7-X450. Вставьте его сюда: миссия закроется и XP начислится.</p>
+   <form id="rf"><label for="rCode">Код</label><input id="rCode" autocomplete="off" autocapitalize="characters" placeholder="M1-T8-C7-X450"><button class="go" type="submit">Получить награду</button><div class="msg" id="rMsg" role="status"></div></form>
+  </section>
+  <section>
+   <h2>Резервная копия</h2>
+   <p class="note" id="bkNote">Записи хранятся только в этом браузере. Раз в неделю копируйте их и сохраняйте, например, в «Избранном» Telegram.</p>
+   <div class="row"><button class="alt" type="button" id="bkCopy">Скопировать копию</button><button class="alt" type="button" id="bkShow">Восстановить из копии</button></div>
+   <div id="bkBox" hidden><label for="bkText">Копия</label><textarea id="bkText" spellcheck="false"></textarea><div class="row" style="margin-top:8px"><button class="alt" type="button" id="bkLoad">Загрузить эту копию</button></div></div>
+   <div class="msg" id="bkMsg" role="status"></div>
+  </section>
+ </div>
+
+ <section>
+  <h2>Последние занятия</h2>
+  <ul id="log"><li class="note">Пока нет записей.</li></ul>
+ </section>
+</main>
+
+<script>
+{
+const GOAL=2500, WEEK=25, CAP=5;
+const START=new Date(2026,11,20), END=new Date(2028,11,20);
+const KINDS=[["lesson","Урок / миссия"],["reading","Чтение книги"],["practice","Практика в реальности"],["essay","Эссе / записка"],["vocab","Словарь EN / 中文"],["sim","Симуляция"],["team","Работа с командой"],["other","Другое"]];
+const RANKS=[[0,"Стажёр","实习生 shíxíshēng"],[50,"Аналитик","分析师 fēnxīshī"],[200,"Советник","顾问 gùwèn"],[500,"Атташе","随员 suíyuán"],[900,"Дипломат","外交官 wàijiāoguān"],[1400,"Директор департамента","司长 sīzhǎng"],[2000,"Министр","部长 bùzhǎng"],[2500,"Стратег","战略家 zhànlüèjiā"]];
+const STAGES=["Системы и логика","Люди и мотивация","Государство и власть","Микроэкономика","Макроэкономика","Данные и статистика","Этика","Политика и право","Межд. отношения","Переговоры","Лидерство и команды","Итоговая симуляция","Китай в трансформации","Центральная Азия","Документы на 中文","Мировая экономика","Торговое право","Межд. бизнес","Полевой проект I","Полевой проект II","Выпускной проект I","Выпускной проект II","Выпускной проект III","Защита"];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const fmtH=h=>(Math.round(h*10)/10).toLocaleString("ru-RU");
+let sessions=[], missions=[], pendingDel=null;
+
+$("fDate").value=ymd(new Date());
+$("fKind").innerHTML=KINDS.map(([k,t])=>`<option value="${k}">${t}</option>`).join("");
+const QUICK=[30,60,90,120,180];
+$("quick").innerHTML=QUICK.map(m=>`<button type="button" class="chip" data-m="${m}">${m<60?m+" мин":fmtH(m/60)+" ч"}</button>`).join("");
+const markQuick=()=>document.querySelectorAll("#quick .chip").forEach(b=>b.classList.toggle("on",b.dataset.m==$("fMin").value));
+$("quick").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;$("fMin").value=b.dataset.m;markQuick()});
+$("fMin").addEventListener("input",markQuick);markQuick();
+
+function byDay(){const m={};for(const s of sessions)m[s.date]=(m[s.date]||0)+s.min/60;return m}
+function rankFor(h){let r=RANKS[0];for(const x of RANKS)if(h>=x[0])r=x;return r}
+function streak(days){
+ let d=new Date(),n=0,lastShield=-99,i=0;
+ if(!days[ymd(d)])d.setDate(d.getDate()-1);
+ for(;i<800;i++){
+  const k=ymd(d);
+  if(days[k])n++;
+  else if(i-lastShield>=7&&n>0)lastShield=i;
+  else break;
+  d.setDate(d.getDate()-1);
+ }
+ return n;
+}
+
+function drawMap(f){
+ const svg=$("map"),W=svg.clientWidth||600,cols=6,rows=4,rh=Math.max(64,Math.min(110,W/6.2)),H=rows*rh,px=W>=560?60:22,colW=(W-2*px)/(cols-1),mc=Math.floor(Math.min(colW-10,2*px-6)/7.3),lab=W>=560&&mc>=9;
+ svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.setAttribute("height",H);
+ const pts=[];
+ for(let i=0;i<24;i++){const r=Math.floor(i/cols),c=i%cols,cc=r%2?cols-1-c:c;pts.push([px+cc*(W-2*px)/(cols-1),r*rh+rh/2-(lab?8:0)])}
+ const d="M"+pts.map(p=>p.join(",")).join(" L");
+ const reached=Math.floor(f*23+1e-9);
+ const R=W<500?13:16;
+ let s=`<path d="${d}" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+ s+=`<path id="prog" d="${d}" fill="none" stroke="#35d0c0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+ s+=pts.map((p,i)=>{const on=i<=reached&&f>0,cur=i===Math.min(23,reached);
+  return `<g><circle cx="${p[0]}" cy="${p[1]}" r="${R}" fill="${on?"#35d0c0":"#14286b"}" stroke="${cur?"#fff":"rgba(255,255,255,.5)"}" stroke-width="${cur?3:1.5}"/><text x="${p[0]}" y="${p[1]+5}" text-anchor="middle" font-size="13" font-weight="700" fill="${on?"#06231f":"#d8e2ff"}" font-family="Inter,system-ui,sans-serif">${i+1}</text>${lab?`<text x="${p[0]}" y="${p[1]+R+17}" text-anchor="middle" font-size="13" fill="#d8e2ff" font-family="Inter,system-ui,sans-serif">${esc(STAGES[i].length>mc?STAGES[i].slice(0,mc-1)+"…":STAGES[i])}</text>`:""}</g>`}).join("");
+ s+=`<circle id="me" r="7" fill="#fff" stroke="#35d0c0" stroke-width="3"/>`;
+ svg.innerHTML=s;
+ const pr=$("prog"),L=pr.getTotalLength(),at=Math.max(0,Math.min(1,f))*L;
+ pr.setAttribute("stroke-dasharray",`${at} ${L}`);
+ const p=pr.getPointAtLength(at),me=$("me");me.setAttribute("cx",p.x);me.setAttribute("cy",p.y);
+ const st=Math.min(23,reached);
+ $("now").textContent=`Этап ${st+1} из 24: ${STAGES[st]}. Каждый этап ≈ ${Math.round(GOAL/23)} ч пути.`;
+}
+
+function render(){
+ const days=byDay(),today=ymd(new Date());
+ let hours=0,xp=0;
+ for(const k in days){const h=days[k];hours+=h;xp+=Math.min(h,CAP)*10+Math.max(h-CAP,0)*5}
+ for(const m of missions)xp+=Number(m.xp)||0;
+ $("bkNote").textContent=bk?`Записи хранятся только в этом браузере. Последняя копия: ${parse(bk).toLocaleDateString("ru-RU")}. Делайте копию раз в неделю.`:"Записи хранятся только в этом браузере. Раз в неделю копируйте их и сохраняйте, например, в «Избранном» Telegram.";
+ xp=Math.round(xp);
+ const f=Math.min(1,hours/GOAL),r=rankFor(hours),ri=RANKS.indexOf(r),nx=RANKS[ri+1];
+ $("rankName").textContent=r[1];$("rankCn").textContent=r[2];
+ $("xp").textContent=xp.toLocaleString("ru-RU");$("lvl").textContent=Math.floor(xp/500)+1;
+ $("done").innerHTML=`${esc(fmtH(hours))} <small>ч из ${GOAL}</small>`;
+ $("pbar").style.width=(f*100).toFixed(1)+"%";
+ $("pct").textContent=(f*100).toFixed(1).replace(".",",")+"% пути";
+ const left=Math.max(0,GOAL-hours);$("left").textContent=fmtH(left)+" ч";
+ $("nextRank").textContent=nx?`${fmtH(nx[0]-hours)} ч → ${nx[1]}`:"Высшее звание";
+ const now=new Date(),wLeft=Math.max(1,(END-now)/6048e5);
+ $("need").textContent=fmtH(left/wLeft)+" ч";
+ const since=Math.max(1,Math.min(4,(now-START)/6048e5));
+ let recent=0;const from=new Date(now-since*6048e5);
+ for(const k in days)if(parse(k)>=new Date(from.getFullYear(),from.getMonth(),from.getDate()))recent+=days[k];
+ const perWeek=recent/since;
+ const first=sessions.reduce((m,x)=>x.date<m?x.date:m,"9999");
+ if(first==="9999"||(now-parse(first))<6048e5)$("eta").textContent="нужна неделя записей";
+ else if(perWeek>0.1){const eta=new Date(now.getTime()+left/perWeek*6048e5);$("eta").textContent=eta.toLocaleDateString("ru-RU",{month:"short",year:"numeric"})}
+ else $("eta").textContent="нужны записи";
+ drawMap(f);
+ const th=days[today]||0;
+ $("todayTxt").textContent=`${fmtH(th)} ч из ${CAP} ч дневного лимита`;
+ $("energy").classList.toggle("hot",th>CAP);
+ $("energy").firstElementChild.style.width=Math.min(100,th/CAP*100)+"%";
+ $("energyTip").textContent=th>CAP?"Лимит превышен: часы засчитываются, но XP за них вдвое меньше. Лучше прогулка и сон — мозг закрепляет материал во время отдыха.":th>=4?"Почти лимит. Ещё один блок — и на сегодня хватит.":"Работайте блоками по 50 минут с перерывом 10 минут. После 5 часов в день польза падает: такие часы дают половину XP.";
+ const mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7));
+ const wd=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];let wsum=0;
+ $("week").innerHTML=wd.map((n,i)=>{const d=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i),h=days[ymd(d)]||0;wsum+=h;return `<div><span class="${h>CAP?"over":""}" style="height:${Math.min(100,h/6*100)}%"></span>${n}</div>`}).join("");
+ $("weekTxt").textContent=`${fmtH(wsum)} из ${WEEK} ч`+(wsum>=WEEK?" — цель недели выполнена":"");
+ const sk=streak(days);$("streak").textContent=sk;
+ $("ranks").innerHTML=RANKS.map(x=>`<span class="${x===r?"on":""}">${x[0]} ч · ${x[1]} ${x[2].split(" ")[0]}</span>`).join("");
+ const byK={};for(const s of sessions)byK[s.kind]=(byK[s.kind]||0)+s.min/60;
+ const mx=Math.max(1,...Object.values(byK));
+ $("kinds").innerHTML=KINDS.filter(([k])=>byK[k]).map(([k,t])=>`<p><span>${t}</span><b>${fmtH(byK[k])} ч</b></p><div class="bar"><i style="width:${byK[k]/mx*100}%"></i></div>`).join("")||'<p class="note">Появится после первых записей.</p>';
+ const cnt=k=>sessions.filter(s=>s.kind===k).length,maxDay=Math.max(0,...Object.values(days)),nDays=Object.keys(days).length;
+ const B=[["Первый шаг","Первое занятие",sessions.length>0],["10 часов","Разгон",hours>=10],["100 часов","Серьёзный ученик",hours>=100],["500 часов","Полпути года",hours>=500],["1000 часов","Профессионал",hours>=1000],["7 дней в ритме","Серия 7 дней",sk>=7],["30 дней в ритме","Серия 30 дней",sk>=30],["Полевой агент","5 практик в реальности",cnt("practice")>=5],["Полиглот","20 сессий словаря",cnt("vocab")>=20],["Капитан","5 сессий с командой",cnt("team")>=5],["Без выгорания","20 дней учёбы, ни разу больше 6 ч",nDays>=20&&maxDay<=6],["Миссия 1","Урок 1 сдан",missions.some(m=>m.n==1&&m.status==="done")]];
+ $("badges").innerHTML=B.map(([t,s,on])=>`<div class="badge ${on?"on":""}"><svg viewBox="0 0 30 30" aria-hidden="true"><polygon points="15,2 27,9 27,21 15,28 3,21 3,9" fill="${on?"#35d0c0":"none"}" stroke="${on?"#2342a0":"currentColor"}" stroke-width="2"/><circle cx="15" cy="15" r="4" fill="${on?"#2342a0":"currentColor"}"/></svg><b>${t}</b><span>${s}${on?"":" · закрыт"}</span></div>`).join("");
+ const ms=[...shown()].sort((a,b)=>(a.n||0)-(b.n||0));
+ if(ms.length)$("missions").innerHTML=ms.map(m=>`<li><b>Миссия ${esc(m.n)}: ${esc(m.title)}</b><div class="st">${m.status==="done"?"Пройдена":"В работе"}${m.test!=null?` · тест ${esc(m.test)}/10`:""}${m.case!=null?` · кейс ${esc(m.case)}/10`:""}${m.xp?` · +${esc(m.xp)} XP`:""}</div>${m.note?`<div class="note">${esc(m.note)}</div>`:""}</li>`).join("");
+ const lg=[...sessions].sort((a,b)=>(b.date+b.ts).localeCompare(a.date+a.ts)).slice(0,20);
+ $("log").innerHTML=lg.length?lg.map(s=>`<li class="e"><div><b>${esc(parse(s.date).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}))} · ${fmtH(s.min/60)} ч · ${esc((KINDS.find(k=>k[0]===s.kind)||KINDS[7])[1])}</b>${s.note?`<small>${esc(s.note)}</small>`:""}</div><button class="del${pendingDel===s.id?" sure":""}" data-id="${esc(s.id)}">${pendingDel===s.id?"Точно?":"Удалить"}</button></li>`).join(""):'<li class="note">Пока нет записей.</li>';
+}
+
+const KEY="ula-academy-v1";
+const MT={1:"Системное мышление: как государства понимают сложные проблемы"};
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&Array.isArray(x.sessions)){sessions=x.sessions.filter(v=>v&&v.date&&v.id).map(v=>({...v,min:Number(v.min)||0}));missions=Array.isArray(x.missions)?x.missions:[];bk=x.backup||null}}catch(e){}}
+let bk=null;
+function save(){try{localStorage.setItem(KEY,JSON.stringify({v:1,sessions,missions,backup:bk}));return true}catch(e){return false}}
+function shown(){return missions.some(m=>m.n==1)?missions:[{n:1,title:MT[1],status:"active",note:"Сдать диагностику, тест и записку по кейсу «Азимабад»."},...missions]}
+load();
+try{navigator.storage?.persist?.()}catch(e){}
+
+$("log").addEventListener("click",e=>{
+ const b=e.target.closest(".del");if(!b)return;
+ const id=b.dataset.id;
+ if(pendingDel!==id){pendingDel=id;render();return}
+ pendingDel=null;sessions=sessions.filter(s=>s.id!==id);save();render();
+});
+
+$("f").addEventListener("submit",e=>{
+ e.preventDefault();
+ const min=Math.round(Number($("fMin").value)),date=$("fDate").value;
+ if(!date||!(min>=5&&min<=720)){$("fMsg").textContent="Укажите дату и время от 5 до 720 минут.";return}
+ const before=(byDay()[date]||0),h=min/60,room=Math.max(0,CAP-before),gain=Math.round(Math.min(h,room)*10+Math.max(0,h-room)*5);
+ const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ sessions.push({id,date,min,kind:$("fKind").value,note:$("fNote").value.trim().slice(0,300),ts:new Date().toISOString()});
+ if(!save()){sessions.pop();$("fMsg").textContent="Браузер не дал сохранить (возможно, режим инкогнито).";return}
+ $("fMsg").textContent=`Сохранено: +${gain} XP.`;$("fNote").value="";render();
+});
+
+$("rf").addEventListener("submit",e=>{
+ e.preventDefault();
+ const m=$("rCode").value.trim().toUpperCase().replace(/\s+/g,"").match(/^M(\d{1,3})(?:-T(\d{1,2}))?(?:-C(\d{1,2}))?(?:-X(\d{1,4}))?$/);
+ if(!m){$("rMsg").textContent="Код не распознан. Пример: M1-T8-C7-X450";return}
+ const n=+m[1],rec={n,title:MT[n]||("Миссия "+n),status:"done",test:m[2]!=null?+m[2]:null,case:m[3]!=null?+m[3]:null,xp:m[4]!=null?+m[4]:0,date:ymd(new Date())};
+ if(rec.test>10||rec.case>10){$("rMsg").textContent="Баллы бывают от 0 до 10.";return}
+ missions=missions.filter(x=>x.n!==n).concat(rec);save();render();
+ $("rMsg").textContent=`Миссия ${n} пройдена: +${rec.xp} XP.`;$("rCode").value="";
+});
+
+let restoreArmed=false;
+$("bkCopy").addEventListener("click",async()=>{
+ const txt=JSON.stringify({v:1,sessions,missions});
+ bk=ymd(new Date());save();
+ try{await navigator.clipboard.writeText(txt);$("bkMsg").textContent="Копия скопирована. Вставьте её в заметки или в «Избранное» Telegram."}
+ catch(e){$("bkBox").hidden=false;$("bkText").value=txt;$("bkText").select();$("bkMsg").textContent="Скопируйте текст из поля вручную."}
+ render();
+});
+$("bkShow").addEventListener("click",()=>{$("bkBox").hidden=!$("bkBox").hidden;$("bkText").value="";restoreArmed=false;$("bkLoad").classList.remove("sure");$("bkLoad").textContent="Загрузить эту копию"});
+$("bkLoad").addEventListener("click",()=>{
+ let x;try{x=JSON.parse($("bkText").value)}catch(e){$("bkMsg").textContent="Это не похоже на копию трекера.";return}
+ if(!x||!Array.isArray(x.sessions)){$("bkMsg").textContent="В копии нет записей.";return}
+ if(!restoreArmed){restoreArmed=true;$("bkLoad").classList.add("sure");$("bkLoad").textContent=`Заменить текущие записи (${sessions.length}) на копию (${x.sessions.length})?`;return}
+ sessions=x.sessions.filter(v=>v&&v.date&&v.id).map(v=>({id:String(v.id),date:String(v.date),min:Number(v.min)||0,kind:String(v.kind||"other"),note:String(v.note||"").slice(0,300),ts:String(v.ts||"")}));
+ missions=Array.isArray(x.missions)?x.missions.filter(m=>m&&Number.isFinite(+m.n)).map(m=>({n:+m.n,title:String(m.title||""),status:m.status==="done"?"done":"active",test:m.test!=null?+m.test:null,case:m.case!=null?+m.case:null,xp:+m.xp||0,note:m.note?String(m.note):""})):[];
+ save();restoreArmed=false;$("bkBox").hidden=true;$("bkMsg").textContent="Копия загружена.";render();
+});
+
+render();
+new ResizeObserver(()=>render()).observe($("map"));
+
+}
+</script>
+</body>
+</html>
