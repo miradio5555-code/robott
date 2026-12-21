@@ -3532,3 +3532,11 @@ I18N.vi.ct_copy = "Sao chép WeChat";
 I18N.vi.ct_copied = "Đã sao chép WeChat — dán vào ô tìm kiếm WeChat";
 I18N.vi.ct_orders = "Đơn hàng: {n}";
 I18N.vi.ct_from_order = "Lấy từ đơn hàng";
+// Фото контактов (файл 92)
+I18N.vi.ct_photos = "Ảnh: khuôn mặt, danh thiếp, mã QR";
+I18N.vi.ct_photos_hint = "Tối đa 3 ảnh. Ảnh đầu tiên hiện trong danh sách để nhận ra ngay. Có thể dán ảnh chụp màn hình.";
+I18N.vi.ct_photo_add = "Ảnh";
+I18N.vi.ct_photo_del = "Xóa ảnh";
+I18N.vi.ct_photo_bad = "Không đọc được ảnh này — hãy thử ảnh khác (JPG hoặc PNG)";
+I18N.vi.ct_photo_max = "Mỗi liên hệ tối đa 3 ảnh";
+I18N.vi.ct_photo_open = "Xem ảnh";

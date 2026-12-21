@@ -3560,3 +3560,11 @@ I18N.en.ct_copy = "Copy WeChat";
 I18N.en.ct_copied = "WeChat copied — paste it into WeChat search";
 I18N.en.ct_orders = "Orders: {n}";
 I18N.en.ct_from_order = "Taken from an order";
+// Фото контактов (файл 92)
+I18N.en.ct_photos = "Photo: face, business card, QR code";
+I18N.en.ct_photos_hint = "Up to 3 photos. The first one shows in the list so you recognise the person at once. You can paste a screenshot.";
+I18N.en.ct_photo_add = "Photo";
+I18N.en.ct_photo_del = "Remove photo";
+I18N.en.ct_photo_bad = "Couldn't read this photo — try another one (JPG or PNG)";
+I18N.en.ct_photo_max = "No more than 3 photos per contact";
+I18N.en.ct_photo_open = "View photos";

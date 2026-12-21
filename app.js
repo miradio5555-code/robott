@@ -52,6 +52,9 @@
     suppliersRole: "",
     contactsV2: true,
     ctFormKind: "supplier",
+    ctPhotos: false,
+    ctUrls: {},
+    ctForm: { keep: [], add: [], removed: [] },
     supplierEditing: null
   };
 
@@ -398,7 +401,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231n"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231o"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1452,6 +1455,14 @@
     $("#tab-suppliers").addEventListener("click", onContactsClick);
     $("#supplier-save-more").addEventListener("click", function () { saveSupplier(null, true); });
     $("#sp-paste").addEventListener("input", onContactPaste);
+    $("#sp-photo-input").addEventListener("change", function (e) { ctAddPhotoFiles(e.target.files); e.target.value = ""; });
+    $("#sp-photos").addEventListener("click", function (e) { var b = e.target.closest("[data-ph-del]"); if (b) ctDelFormPhoto(b.getAttribute("data-ph-del")); });
+    // картинку можно вставить из буфера (скриншот визитки, QR-код) прямо в форму
+    $("#supplier-form").addEventListener("paste", function (e) {
+      if (!state.ctPhotos) return;
+      var files = e.clipboardData && e.clipboardData.files;
+      if (files && files.length && Array.prototype.some.call(files, isImageFile)) { e.preventDefault(); ctAddPhotoFiles(files); }
+    });
     $("#sp-wechat").addEventListener("input", ctCheckDup);
     $("#sp-kind").addEventListener("click", function (e) { var b = e.target.closest("[data-k]"); if (b) ctSetKind(b.getAttribute("data-k")); });
     $("#sp-dup").addEventListener("click", function (e) { var b = e.target.closest("[data-ct-open]"); if (b) openSupplierForm(b.getAttribute("data-ct-open"), true); });
@@ -2633,16 +2644,16 @@
     state.suppliersLoading = true;
     $("#suppliers-loading").classList.remove("hidden");
     try {
-      var res = await db.from("suppliers")
-        .select(CT_OLD_COLS + ", kind, role, met_at, is_friend, source, updated_at")
-        .eq("workspace_id", state.ws.id)
-        .order("name", { ascending: true });
-      if (res.error && (res.error.code === "42703" || /column/i.test(res.error.message || ""))) {
-        state.contactsV2 = false;   // файл 91 ещё не запущен
-        res = await db.from("suppliers").select(CT_OLD_COLS).eq("workspace_id", state.ws.id).order("name", { ascending: true });
-      } else if (!res.error) state.contactsV2 = true;
+      var sel = function (cols) { return db.from("suppliers").select(cols).eq("workspace_id", state.ws.id).order("name", { ascending: true }); };
+      var isCol = function (er) { return !!er && (er.code === "42703" || /column/i.test(er.message || "")); };
+      var v2cols = CT_OLD_COLS + ", kind, role, met_at, is_friend, source, updated_at";
+      var res = await sel(v2cols + ", photos");
+      state.ctPhotos = state.contactsV2 = !res.error;
+      if (isCol(res.error)) { res = await sel(v2cols); state.contactsV2 = !res.error; }   // файл 92 ещё не запущен
+      if (isCol(res.error)) res = await sel(CT_OLD_COLS);                                   // файл 91 ещё не запущен
       if (res.error) throw res.error;
       state.suppliers = res.data || [];
+      if (state.ctPhotos) await ctSignThumbs();
     } catch (err) {
       handleError(err);
     }
@@ -2651,8 +2662,70 @@
     $("#supplier-options").innerHTML = state.suppliers.map(function (s) {
       return '<option value="' + esc(s.name) + '"></option>';
     }).join("");
-    $$(".ct-v2").forEach(function (el) { el.classList.toggle("hidden", !state.contactsV2); });
+    ctToggleV2();
     renderSuppliers();
+  }
+  function ctToggleV2() {
+    $$(".ct-v2").forEach(function (el) { el.classList.toggle("hidden", !state.contactsV2); });
+    $$(".ct-ph").forEach(function (el) { el.classList.toggle("hidden", !state.ctPhotos); });
+  }
+
+  // ---------- фото контактов (файл 92): закрытое хранилище, временные ссылки на час ----------
+  var CT_BUCKET = "contact-photos", CT_MAX_PHOTOS = 3;
+  function ctPhotosOf(s) { return state.ctPhotos && s && Array.isArray(s.photos) ? s.photos : []; }
+  function ctUrl(p) { var x = state.ctUrls[p]; return x && Date.now() - x.at < 50 * 60 * 1000 ? x.u : ""; }
+  async function ctSign(paths) {
+    var need = paths.filter(function (p, i) { return p && !ctUrl(p) && paths.indexOf(p) === i; });
+    if (!need.length) return;
+    try {
+      var r = await db.storage.from(CT_BUCKET).createSignedUrls(need, 3600);
+      (r.data || []).forEach(function (x) { if (x && x.signedUrl && !x.error) state.ctUrls[x.path] = { u: x.signedUrl, at: Date.now() }; });
+    } catch (e) { console.warn("contact photos", e); }
+  }
+  // для списка — маленькие копии; если маленькой нет, берём само фото
+  async function ctSignThumbs() {
+    var firsts = state.suppliers.map(function (s) { return ctPhotosOf(s)[0]; }).filter(Boolean);
+    await ctSign(firsts.map(function (p) { return thumbPath(p) || p; }));
+    var missed = firsts.filter(function (p) { return !ctUrl(thumbPath(p) || p); });
+    if (missed.length) await ctSign(missed);
+  }
+  function ctThumbUrl(p) { return ctUrl(thumbPath(p) || p) || ctUrl(p); }
+  async function ctUploadPhoto(file) {
+    var main = await shrinkImage(file, 1200, 200 * 1024);
+    var small = await shrinkImage(file, 240, 20 * 1024, true);
+    var type = main && main.type;
+    if (type !== "image/webp" && type !== "image/jpeg") throw { ctPhoto: true };
+    var base = state.ws.id + "/" + String(uid()).replace(/-/g, "").toLowerCase().slice(0, 32);
+    var path = base + "_m." + (type === "image/webp" ? "webp" : "jpg");
+    var up = await db.storage.from(CT_BUCKET).upload(path, main, { contentType: type, upsert: false });
+    if (up.error) throw up.error;
+    if (small && small.type === "image/jpeg") {
+      var upT = await db.storage.from(CT_BUCKET).upload(base + "_t.jpg", small, { contentType: "image/jpeg", upsert: false });
+      if (upT.error) console.warn("contact thumb", upT.error);   // без маленькой копии фото всё равно работает
+    }
+    return path;
+  }
+  function ctRemovePhotos(paths) {
+    if (!paths.length) return;
+    Promise.resolve(db.storage.from(CT_BUCKET).remove(withThumbs(paths))).catch(function () { /* не мешает работе */ });
+  }
+  async function ctOpenPhotos(s) {
+    var ps = ctPhotosOf(s);
+    if (!ps.length) return;
+    await ctSign(ps);
+    var urls = ps.map(function (p) { return ctUrl(p) || ctThumbUrl(p); }).filter(Boolean);
+    if (urls.length) openLightbox(urls, 0); else toast(t("error_generic"), "error");
+  }
+  function ctInitials(name) {
+    var first = function (x) { var m = /[\p{L}\p{N}]/u.exec(x); return m ? m[0] : ""; };
+    var w = String(name || "").split(/\s+/).map(first).filter(Boolean);
+    return ((w[0] || "?") + (w[1] || "")).toUpperCase();
+  }
+  function ctAvaHtml(s) {
+    var ps = ctPhotosOf(s), u = ps.length ? ctThumbUrl(ps[0]) : "";
+    if (u) return '<button type="button" class="ct-ava" data-ct-photos="' + esc(s.id) + '" title="' + esc(t("ct_photo_open")) + '"><img src="' + esc(u) + '" alt="" loading="lazy">' +
+      (ps.length > 1 ? '<span class="ct-ava-n">' + ps.length + "</span>" : "") + "</button>";
+    return '<span class="ct-ava ct-ava-txt' + (state.contactsV2 ? " ct-k-" + ctKindOf(s) : "") + '" aria-hidden="true">' + esc(ctInitials(s.name)) + "</span>";
   }
 
   // «Чем занимается»: свои варианты (по частоте) + подсказки по умолчанию
@@ -2735,10 +2808,10 @@
   function ctRowHtml(s) {
     var link = safeUrl(s.supplier_link), v2 = state.contactsV2, n = ctOrdersOf(s).length;
     var sub = [v2 ? s.role : "", s.category, s.city].filter(Boolean).join(" · ");
-    return '<article class="client-row supplier-row ct-row" data-ct-id="' + esc(s.id) + '"><div><div class="client-row-name">' + esc(s.name) +
+    return '<article class="client-row supplier-row ct-row" data-ct-id="' + esc(s.id) + '"><div class="ct-head">' + ctAvaHtml(s) + '<div class="ct-head-t"><div class="client-row-name">' + esc(s.name) +
       (v2 ? ' <span class="ct-kind ct-k-' + ctKindOf(s) + '">' + esc(t("ct_kind_" + ctKindOf(s))) + "</span>" : "") +
       '</div><div class="client-row-date">' + esc(sub || "—") + "</div>" +
-      (v2 && s.source === "order" ? '<div class="fine-print">' + esc(t("ct_from_order")) + "</div>" : "") + "</div>" +
+      (v2 && s.source === "order" ? '<div class="fine-print">' + esc(t("ct_from_order")) + "</div>" : "") + "</div></div>" +
       '<div class="client-row-contacts">' +
         (s.wechat ? '<button type="button" class="btn btn-sm ct-copy" data-ct-copy="' + esc(s.id) + '" title="' + esc(t("ct_copy")) + '">' +
           '<span class="ct-copy-l">WeChat</span><b data-raw>' + esc(s.wechat) + '</b><span class="ct-copy-i" aria-hidden="true">⧉</span></button>' : "") +
@@ -2760,11 +2833,12 @@
     var b;
     if ((b = e.target.closest("[data-ct-kind]"))) { state.suppliersKind = b.getAttribute("data-ct-kind"); state.suppliersRole = ""; return renderSuppliers(); }
     if ((b = e.target.closest("[data-ct-role]"))) { var r = b.getAttribute("data-ct-role"); state.suppliersRole = state.suppliersRole === r ? "" : r; return renderSuppliers(); }
-    var id = (b = e.target.closest("[data-ct-copy], [data-ct-friend], [data-ct-orders], [data-supplier-edit], [data-supplier-delete]")) &&
-      (b.getAttribute("data-ct-copy") || b.getAttribute("data-ct-friend") || b.getAttribute("data-ct-orders") || b.getAttribute("data-supplier-edit") || b.getAttribute("data-supplier-delete"));
+    var id = (b = e.target.closest("[data-ct-photos], [data-ct-copy], [data-ct-friend], [data-ct-orders], [data-supplier-edit], [data-supplier-delete]")) &&
+      (b.getAttribute("data-ct-photos") || b.getAttribute("data-ct-copy") || b.getAttribute("data-ct-friend") || b.getAttribute("data-ct-orders") || b.getAttribute("data-supplier-edit") || b.getAttribute("data-supplier-delete"));
     if (!id) return;
     var s = state.suppliers.filter(function (x) { return x.id === id; })[0];
     if (!s) return;
+    if (b.hasAttribute("data-ct-photos")) return ctOpenPhotos(s);
     if (b.hasAttribute("data-ct-copy")) return copyText(s.wechat).then(function (okc) { toast(t(okc ? "ct_copied" : "error_generic"), okc ? "ok" : "error"); });
     if (b.hasAttribute("data-ct-friend")) return toggleFriend(s);
     if (b.hasAttribute("data-ct-orders")) {
@@ -2824,10 +2898,42 @@
     ctSetKind(s ? ctKindOf(s) : keep ? state.ctFormKind : state.suppliersKind && state.suppliersKind !== "all" ? state.suppliersKind : "supplier");
     $("#sp-more").open = !!s && CT_MORE.some(function (sel) { return $(sel).value.trim(); });
     $("#supplier-save-more").classList.toggle("hidden", !!s);
-    $$(".ct-v2").forEach(function (el) { el.classList.toggle("hidden", !state.contactsV2); });
+    ctFormPhotosReset(s);
+    ctToggleV2();
     ctCheckDup();
     if (!keep) openModal("modal-supplier");
     setTimeout(function () { var f = $(s ? "#sp-name" : "#sp-wechat"); if (f && window.matchMedia("(pointer: fine)").matches) f.focus(); }, 60);
+  }
+
+  // фото в форме: keep — уже сохранённые пути, add — новые файлы (загрузятся при «Сохранить»), removed — убрать из хранилища
+  function ctFormPhotosReset(s) {
+    (state.ctForm.add || []).forEach(function (a) { try { URL.revokeObjectURL(a.url); } catch (e) { /* ignore */ } });
+    state.ctForm = { keep: ctPhotosOf(s).slice(), add: [], removed: [] };
+    ctRenderFormPhotos();
+  }
+  function ctRenderFormPhotos() {
+    var f = state.ctForm, n = f.keep.length + f.add.length;
+    var tile = function (src, key) {
+      return '<div class="ct-ph-tile">' + (src ? '<img src="' + esc(src) + '" alt="">' : '<span class="ct-ph-empty" aria-hidden="true">…</span>') +
+        '<button type="button" class="ct-ph-del" data-ph-del="' + key + '" title="' + esc(t("ct_photo_del")) + '" aria-label="' + esc(t("ct_photo_del")) + '">×</button></div>';
+    };
+    $("#sp-photos").innerHTML = f.keep.map(function (p, i) { return tile(ctThumbUrl(p), "k" + i); }).join("") +
+      f.add.map(function (a, i) { return tile(a.url, "a" + i); }).join("") +
+      (n < CT_MAX_PHOTOS ? '<label class="ct-ph-add" for="sp-photo-input"><span aria-hidden="true">+</span>' + esc(t("ct_photo_add")) + "</label>" : "");
+  }
+  function isImageFile(x) { return /^image[/]/.test((x && x.type) || ""); }
+  function ctAddPhotoFiles(files) {
+    var f = state.ctForm, room = CT_MAX_PHOTOS - f.keep.length - f.add.length, imgs = Array.prototype.filter.call(files || [], isImageFile);
+    if (!imgs.length) return;
+    if (imgs.length > room) toast(t("ct_photo_max"), "error");
+    imgs.slice(0, Math.max(0, room)).forEach(function (file) { f.add.push({ file: file, url: URL.createObjectURL(file) }); });
+    ctRenderFormPhotos();
+  }
+  function ctDelFormPhoto(key) {
+    var f = state.ctForm, i = Number(key.slice(1));
+    if (key[0] === "k") { f.removed = f.removed.concat(f.keep.splice(i, 1)); }
+    else { var a = f.add.splice(i, 1)[0]; if (a) try { URL.revokeObjectURL(a.url); } catch (e) { /* ignore */ } }
+    ctRenderFormPhotos();
   }
 
   function ctDupOf(wx) {
@@ -2897,17 +3003,25 @@
     }
     var buttons = [$("#supplier-save"), $("#supplier-save-more")];
     buttons.forEach(function (b) { b.disabled = true; });
+    var uploaded = [], form = state.ctForm;
     try {
+      if (state.ctPhotos) {
+        for (var pi = 0; pi < form.add.length; pi++) uploaded.push(await ctUploadPhoto(form.add[pi].file));
+        record.photos = form.keep.concat(uploaded).slice(0, CT_MAX_PHOTOS);
+      }
       var res = state.supplierEditing
         ? await db.from("suppliers").update(record).eq("id", state.supplierEditing.id)
         : await db.from("suppliers").insert(record);
       if (res.error) throw res.error;
+      uploaded = [];
+      ctRemovePhotos(form.removed || []);
       toast(t("supplier_saved"), "ok");
       await loadSuppliers();
       if (more) openSupplierForm(null, true);   // «Сохранить и ещё»: тип и «где познакомились» остаются
       else closeModal("modal-supplier");
     } catch (err) {
-      handleError(err);
+      ctRemovePhotos(uploaded);   // контакт не сохранился — загруженные фото не нужны
+      if (err && err.ctPhoto) toast(t("ct_photo_bad"), "error"); else handleError(err);
     } finally {
       buttons.forEach(function (b) { b.disabled = false; });
     }
@@ -2920,6 +3034,7 @@
     try {
       var res = await db.from("suppliers").delete().eq("id", id);
       if (res.error) throw res.error;
+      ctRemovePhotos(ctPhotosOf(s));
       toast(t("supplier_deleted"), "ok");
       await loadSuppliers();
     } catch (err) {
