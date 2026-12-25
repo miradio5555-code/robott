@@ -401,7 +401,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231q"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231r"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -708,6 +708,7 @@
     if (!m.classList.contains("open") && ae && ae !== document.body && !m.contains(ae)) modalOpeners[id] = ae;
     m.classList.add("open");
     m.setAttribute("aria-hidden", "false");
+    armBack();
     var sheet = m.querySelector(".modal-sheet") || m;
     sheet.setAttribute("role", "dialog");
     sheet.setAttribute("aria-modal", "true");
@@ -744,6 +745,7 @@
     lbShow();
     $("#lightbox").classList.add("open");
     $("#lightbox").setAttribute("aria-hidden", "false");
+    armBack();
     updateScrollLock();
   }
 
@@ -1393,6 +1395,7 @@
       sectionMenu.classList.toggle("hidden", !open);
       if (open) openMenuGroupOf(state.tab);
       sectionMenuBtn.setAttribute("aria-expanded", String(open));
+      if (open) armBack();
     });
     // Закрыть: нажатие мимо меню (в т. ч. по затемнению под шторкой — оно часть .section-menu-wrap,
     // поэтому проверяем само меню и кнопку), кнопка «×» в шапке шторки, смахивание шторки вниз.
@@ -2306,6 +2309,55 @@
   // =====================================================
   //  ВКЛАДКА «КЛИЕНТЫ»
   // =====================================================
+  // ---------- «Назад» ----------
+  // В кабинете нет своих адресов у разделов, поэтому кнопка «назад» телефона (Android), жест «назад» (iPhone в браузере)
+  // и стрелка браузера раньше просто уводили с сайта. Теперь одно «назад» делает один шаг, как в приложении:
+  // закрывает фото → окно → меню «Ещё» → открытый чат на телефоне → возвращает в прошлый раздел → на главный раздел.
+  // Как: пока есть куда вернуться, в истории браузера лежит одна наша запись (pushState без смены адреса).
+  // Нажали «назад» — браузер её снимает, мы делаем шаг и, если ещё есть куда, кладём запись снова.
+  // Закрыли окно крестиком — запись остаётся; тогда следующее «назад» само уходит дальше (history.back()).
+  var backNav = { armed: false, busy: false, tabs: [] };
+  function backRoot() {
+    if (state.limited) return "team";
+    if (state.me && state.me.role === "admin" && !state.ws) return "buyers";
+    return "home";
+  }
+  function backOpenModals() { return $$(".modal.open").filter(function (m) { return m.id !== "modal-onboard"; }); }
+  function backMenuOpen() { var m = $("#section-menu"); return !!m && !m.classList.contains("hidden"); }
+  function canGoBack() {
+    if (!state.me || shownView !== "admin") return false;
+    return $("#lightbox").classList.contains("open") || backOpenModals().length > 0 || backMenuOpen() ||
+      !!(ULA.chat && ULA.chat.canBack && ULA.chat.canBack()) || backNav.tabs.length > 0 || (!!state.tab && state.tab !== backRoot());
+  }
+  function armBack() {
+    if (backNav.armed || !canGoBack()) return;
+    try { history.pushState({ ulaBack: 1 }, ""); backNav.armed = true; } catch (e) { /* без истории — как раньше */ }
+  }
+  function goBack() {
+    if ($("#lightbox").classList.contains("open")) { closeLightbox(); return true; }
+    var open = backOpenModals();
+    if (open.length) { requestClose(open[open.length - 1].id); return true; }
+    if (backMenuOpen()) { closeSectionMenu(); return true; }
+    if (ULA.chat && ULA.chat.canBack && ULA.chat.canBack()) { ULA.chat.back(); return true; }
+    var to = null;
+    while (backNav.tabs.length && !to) { var t0 = backNav.tabs.pop(); if (t0 !== state.tab) to = t0; }
+    if (!to && state.tab && state.tab !== backRoot()) to = backRoot();
+    if (!to) return false;
+    backNav.busy = true;
+    try { switchTab(to); } finally { backNav.busy = false; }
+    window.scrollTo(0, 0);
+    return true;
+  }
+  window.addEventListener("popstate", function () {
+    if (!backNav.armed) return;
+    backNav.armed = false;
+    if (!state.me || shownView !== "admin") return;
+    if (goBack()) armBack();
+    else history.back();   // наша запись была лишней (окно закрыли крестиком) — уйти туда, куда человек и хотел
+  });
+  // кнопка «назад» на экране (например, в чате) — тот же шаг, что и кнопка телефона
+  function stepBack() { if (backNav.armed) history.back(); else goBack(); }
+
   function switchTab(name) {
     if (ULA.plans && ULA.plans.locked(name)) { ULA.plans.offer("pro_" + name); return; }   // раздел только на Pro (файл 87)
     var isAdmin = state.me && state.me.role === "admin";
@@ -2334,7 +2386,12 @@
     $("#tab-team").classList.toggle("hidden", state.tab !== "team");
     $("#tab-goals").classList.toggle("hidden", state.tab !== "goals");
     $("#tab-chats").classList.toggle("hidden", state.tab !== "chats");
-    if (state.tab !== shownTab) { shownTab = state.tab; playIn($("#tab-" + state.tab), "tab-in"); }
+    if (state.tab !== shownTab) {
+      // «Назад» (кнопка телефона, жест, браузер) вернёт в прошлый раздел — см. «Назад» ниже
+      if (shownTab && !backNav.busy) { backNav.tabs.push(shownTab); if (backNav.tabs.length > 20) backNav.tabs.shift(); }
+      shownTab = state.tab; playIn($("#tab-" + state.tab), "tab-in");
+      armBack();
+    }
     $("#fab").classList.toggle("hidden", state.tab !== "orders" && state.tab !== "suppliers");
     // нижнее меню: у байера — Сегодня, Заказы, «+», Сообщения (Клиенты, Долги, Витрина — в «Ещё»); у админа — Главная, Байеры, «+», Поддержка (Обмен — в «Ещё»)
     // «plus» — круглая «+» посередине (новый заказ): есть, когда открыт свой кабинет. Порядок кнопок — как в списке.
@@ -4643,6 +4700,7 @@
     openNotifyText: function (cfg) { ULA.notify.openText(cfg); },
     csvCell: csvCell, todayISO: todayISO, missingFields: missingFields, isApp: isApp, reloadOrders: loadOrders, refresh: refreshData, renderAll: renderAll,
     statusHistoryHtml: statusHistoryHtml, STATUSES: STATUSES, CLOSED: CLOSED, runAction: function (a, o) { runAction(a, o); },
+    armBack: armBack, stepBack: stepBack,
     db: function () { return db; } // база появляется позже, при запуске
   };
 

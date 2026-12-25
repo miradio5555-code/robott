@@ -107,8 +107,13 @@
     load(true).then(function () { renderLog(true); seen(); });
     schedule();
     setTimeout(function () { if (window.matchMedia("(pointer: fine)").matches) $("#cc-input").focus(); }, 80);
+    // «назад» телефона закрывает чат, а не уходит со страницы клиента
+    if (!K.hist) { try { history.pushState({ ulaCc: 1 }, ""); K.hist = true; } catch (e) { /* ignore */ } }
   }
-  function closeChat() {
+  function closeChat(fromHistory) {
+    // закрыли крестиком — убрать и нашу запись из истории (её «назад» ничего не должен делать)
+    if (K.hist && fromHistory !== true) { K.skipPop = true; try { history.back(); } catch (e) { K.skipPop = false; } }
+    K.hist = false;
     K.open = false;
     document.body.classList.remove("cc-in");
     $("#cc-panel").classList.add("hidden");
@@ -116,6 +121,11 @@
     $("#cc-find").classList.add("hidden");
     renderButton(); schedule();
   }
+
+  window.addEventListener("popstate", function () {
+    if (K.skipPop) { K.skipPop = false; return; }
+    if (K.hist) closeChat(true);
+  });
 
   function msgHtml(m, prev) {
     var mine = !!m.mine, body = "", meta = m.meta || {};

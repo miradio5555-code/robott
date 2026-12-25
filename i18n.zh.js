@@ -3684,3 +3684,4 @@ I18N.zh.mh_wa = "WhatsApp";
 I18N.zh.cc_chat_open = "与客户聊天";
 I18N.zh.notify_chat = "发到客户聊天";
 I18N.zh.notify_chat_sent = "已发送到客户聊天";
+I18N.zh.ch_back_list = "返回聊天列表";

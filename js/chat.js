@@ -446,6 +446,7 @@
     S.open = id; S.reply = null; S.edit = null; S.msgs = []; S.reacts = {}; S.jump = jumpTo || null;
     document.body.classList.toggle("ch-in", isPhone());
     render();
+    if (c.armBack) c.armBack();   // на телефоне «назад» (кнопка, жест) закрывает чат, а не уходит с сайта
     try {
       if (jumpTo) await loadAround(id, jumpTo); else await loadMsgs(id);
     } catch (err) { c.handleError(err); }
@@ -510,7 +511,9 @@
     else if (ch.kind === "client") sub = esc(tr("ch_client_sub", { n: memberCount(ch) }) + (ch.client_phone ? " · " + ch.client_phone : ""));
     else sub = esc(tr("ch_members_n", { n: memberCount(ch) }));
     head.innerHTML =
-      '<button type="button" class="ch-icon ch-back" data-ch="back" aria-label="' + esc(tr("a11y_back")) + '">‹</button>' +
+      // «Назад» к списку чатов — крупная стрелка и цифра непрочитанных в других чатах, как в Телеграме
+      '<button type="button" class="ch-back" data-ch="back" aria-label="' + esc(tr("ch_back_list")) + '">' + icon("back", 26) +
+        (function () { var n = unread() - (Number(ch.unread) || 0); return n > 0 ? '<b class="ch-back-n">' + (n > 99 ? "99+" : n) + "</b>" : ""; })() + "</button>" +
       '<button type="button" class="ch-head-who" data-ch="info">' + chatAva(ch, "sm") +
         '<span class="ch-head-t"><b>' + esc(title(ch)) + "</b><small>" + sub + "</small></span></button>" +
       '<button type="button" class="ch-icon" data-ch="info" aria-label="' + esc(tr("ch_info")) + '" title="' + esc(tr("ch_info")) + '">⋯</button>';
@@ -1088,6 +1091,20 @@
     if (S.bound || !$("#ch-root")) return;
     S.bound = true;
     var root = $("#ch-root");
+    // Смахнуть открытый чат вправо от левого края — назад к списку. Только в установленном приложении
+    // (иконка на экране, приложение iPhone): в браузере этот жест уже делает сам телефон, через «Назад» в app.js.
+    var sw = null;
+    var standalone = !!(navigator.standalone || window.Capacitor || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches));
+    root.addEventListener("touchstart", function (e) {
+      var p = e.touches[0];
+      sw = standalone && canBack() && e.touches.length === 1 && p.clientX < 28 ? { x: p.clientX, y: p.clientY } : null;
+    }, { passive: true });
+    root.addEventListener("touchend", function (e) {
+      if (!sw) return;
+      var p = e.changedTouches[0], dx = p.clientX - sw.x, dy = Math.abs(p.clientY - sw.y);
+      sw = null;
+      if (dx > 70 && dy < 60 && canBack()) { if (c.stepBack) c.stepBack(); else closeChat(); }
+    }, { passive: true });
     root.addEventListener("input", function (e) {
       if (e.target.id === "ch-search") onSearch(e.target.value);
       if (e.target.id === "ch-input") { syncSendBtn(); sendTyping(); }
@@ -1200,7 +1217,7 @@
   }
   function chAct(a) {
     if (a === "new") return openNew("direct");
-    if (a === "back") return closeChat();
+    if (a === "back") { if (c.stepBack) c.stepBack(); else closeChat(); return; }
     if (a === "info") return openInfo();
     if (a === "send") return sendText();
     if (a === "attach") return $("#ch-file").click();
@@ -1232,6 +1249,10 @@
     return r.chat;
   }
 
+  // «Назад» (app.js): на телефоне открытый чат занимает весь экран — шаг назад закрывает его
+  function canBack() { return !!S.open && isPhone() && state.tab === "chats"; }
+  function back() { closeMenu(); closeChat(); }
+
   // открыть чат по id (нажали на push, когда сайт уже открыт)
   async function go(id) {
     if (!S.on) return;
@@ -1242,7 +1263,7 @@
   }
 
   U.chat = {
-    start: start, prime: prime, open: open, unread: unread, openClient: openClient, onLeave: onLeave, go: go, sendToClient: sendToClient,
+    start: start, prime: prime, open: open, unread: unread, openClient: openClient, onLeave: onLeave, go: go, canBack: canBack, back: back, sendToClient: sendToClient,
     isOn: function () { return S.on; }, clientOn: function () { return S.clientOn; },
     _state: S
   };

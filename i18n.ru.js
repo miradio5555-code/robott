@@ -3694,3 +3694,4 @@ I18N.ru.mh_wa = "WhatsApp";
 I18N.ru.cc_chat_open = "Чат с клиентом";
 I18N.ru.notify_chat = "В чат клиента";
 I18N.ru.notify_chat_sent = "Отправлено в чат клиента";
+I18N.ru.ch_back_list = "Назад к чатам";

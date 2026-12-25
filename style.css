@@ -6620,7 +6620,9 @@ body.ch-on .section-menu .tab[data-tab="inbox"] { display: none !important; }
 .ch-head-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-sm); }
 .ch-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-soft); font-size: 22px; line-height: 1; cursor: pointer; }
 .ch-icon:hover { background: var(--fill); color: var(--ink); }
-.ch-back { display: none; font-size: 32px; }
+.ch-back { display: none; flex: none; align-items: center; gap: 2px; min-width: 48px; height: 48px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: 24px; background: none; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; }
+.ch-back:active { background: var(--fill); }
+.ch-back-n { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--fill); color: var(--ink); font-size: 12px; line-height: 22px; text-align: center; }
 .ch-pinbar { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .ch-pin-go { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 0 2px 8px; border: 0; border-left: 3px solid var(--primary); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ch-pin-go span { display: grid; min-width: 0; }
@@ -6744,7 +6746,7 @@ body.ch-on .section-menu .tab[data-tab="inbox"] { display: none !important; }
   .ch-main { display: none; }
   body.ch-in .ch-main { display: flex; position: fixed; inset: 0; z-index: 30; height: 100dvh; }
   body.ch-in .ch-head { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
-  .ch-back { display: grid; }
+  .ch-back { display: flex; }
   .ch-msg { max-width: 88%; }
   .ch-log { padding: 8px 10px; }
   .ch-new span { display: none; }

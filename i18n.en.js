@@ -3684,3 +3684,4 @@ I18N.en.mh_wa = "WhatsApp";
 I18N.en.cc_chat_open = "Chat with customer";
 I18N.en.notify_chat = "To customer chat";
 I18N.en.notify_chat_sent = "Sent to the customer chat";
+I18N.en.ch_back_list = "Back to chats";

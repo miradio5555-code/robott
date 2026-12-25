@@ -3656,3 +3656,4 @@ I18N.vi.mh_wa = "WhatsApp";
 I18N.vi.cc_chat_open = "Trò chuyện với khách";
 I18N.vi.notify_chat = "Gửi vào chat khách";
 I18N.vi.notify_chat_sent = "Đã gửi vào chat của khách";
+I18N.vi.ch_back_list = "Quay lại danh sách chat";
