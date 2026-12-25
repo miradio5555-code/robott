@@ -199,6 +199,7 @@
     cd.order = o;
     cd.custom = null;
     setBot(null);
+    $("#notify-chat").classList.add("hidden");
     cd.afterStatus = !!opts.afterStatus;
     cd.lang = getLang();
     cd.hasLink = !!c.clientUrl(o);
@@ -229,6 +230,7 @@
     $("#notify-auto-row").classList.add("hidden");   // «предлагать после смены статуса» тут не нужно
     $("#notify-later").textContent = t("close");
     setBot(cfg);
+    $("#notify-chat").classList.toggle("hidden", !cfg.chat);   // «В чат клиента» (файл 93): на его странице и в Telegram
     fillText();
     openModal("modal-notify");
   }
@@ -316,6 +318,14 @@
       if (!text) return;
       b.disabled = true;
       try { await cfg.bot(text); sent(); c.closeModal("modal-notify"); }
+      catch (e) { /* причину уже показали */ }
+      finally { b.disabled = false; }
+    });
+    $("#notify-chat").addEventListener("click", async function () {
+      var cfg = cd.custom, b = this, text = $("#notify-text").value.trim();
+      if (!cfg || !cfg.chat || !text) return;
+      b.disabled = true;
+      try { await cfg.chat(text); sent(); c.closeModal("modal-notify"); toast(t("notify_chat_sent"), "ok"); }
       catch (e) { /* причину уже показали */ }
       finally { b.disabled = false; }
     });

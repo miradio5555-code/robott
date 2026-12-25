@@ -3690,3 +3690,7 @@ I18N.ru.cc_find_link = "Ссылка (1688, Taobao, Instagram…)";
 I18N.ru.cc_find_note = "Что нужно: цвет, размер, материал…";
 I18N.ru.cc_find_need = "Добавьте фото, ссылку или описание";
 I18N.ru.cc_find_sent = "Запрос: найти товар";
+I18N.ru.mh_wa = "WhatsApp";
+I18N.ru.cc_chat_open = "Чат с клиентом";
+I18N.ru.notify_chat = "В чат клиента";
+I18N.ru.notify_chat_sent = "Отправлено в чат клиента";

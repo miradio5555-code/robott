@@ -401,7 +401,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231p"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231q"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -2359,8 +2359,9 @@
     });
     refreshMenuGroups();
     $$(".tab").forEach(function (b) {
-      // «Отчёт» открывается из «Аналитики», в меню подсвечиваем «Аналитику»
-      var on = b.getAttribute("data-tab") === (state.tab === "report" ? "analytics" : state.tab);
+      // «Отчёт» открывается из «Аналитики», в меню подсвечиваем «Аналитику».
+      // «Сообщения» (WhatsApp) при включённых «Чатах» — часть «Чатов»: подсвечиваем «Чаты»
+      var on = b.getAttribute("data-tab") === (state.tab === "report" ? "analytics" : state.tab === "inbox" && chatOn ? "chats" : state.tab);
       b.classList.toggle("active", on);
       if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
@@ -4641,7 +4642,7 @@
     tgNotify: tgNotify,
     openNotifyText: function (cfg) { ULA.notify.openText(cfg); },
     csvCell: csvCell, todayISO: todayISO, missingFields: missingFields, isApp: isApp, reloadOrders: loadOrders, refresh: refreshData, renderAll: renderAll,
-    statusHistoryHtml: statusHistoryHtml, STATUSES: STATUSES, CLOSED: CLOSED, runAction: function (a, o) { runAction(a, o); }, $$: $$,
+    statusHistoryHtml: statusHistoryHtml, STATUSES: STATUSES, CLOSED: CLOSED, runAction: function (a, o) { runAction(a, o); },
     db: function () { return db; } // база появляется позже, при запуске
   };
 

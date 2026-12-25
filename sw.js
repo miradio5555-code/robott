@@ -108,16 +108,24 @@ self.addEventListener("push", function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { /* ignore */ }
   e.waitUntil(self.registration.showNotification(d.title || "ULA Factory", {
-    body: d.body || "", tag: d.tag || "ula", renotify: true, icon: "img/icon-192.png", badge: "img/icon-192.png"
+    body: d.body || "", tag: d.tag || "ula", renotify: true, icon: "img/icon-192.png", badge: "img/icon-192.png",
+    data: { url: typeof d.url === "string" && /^\.\/(\?chat=[0-9a-f-]{36})?$/i.test(d.url) ? d.url : "./" }
   }));
 });
 
-// Нажали на уведомление — открыть сайт (или вернуться в уже открытый)
+// Нажали на уведомление — открыть сайт (или вернуться в уже открытый). Уведомление о сообщении в «Чатах»
+// несёт адрес ./?chat=… — открытая вкладка получает его сообщением ula-open (js/pwa.js) и сразу открывает этот чат.
 self.addEventListener("notificationclick", function (e) {
   e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || "./";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
-    for (var i = 0; i < list.length; i++) { if ("focus" in list[i]) return list[i].focus(); }
-    return self.clients.openWindow("./");
+    for (var i = 0; i < list.length; i++) {
+      if ("focus" in list[i]) {
+        if (url !== "./") list[i].postMessage({ type: "ula-open", url: url });
+        return list[i].focus();
+      }
+    }
+    return self.clients.openWindow(url);
   }));
 });
 

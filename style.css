@@ -6573,6 +6573,9 @@ button.tw-pstat:disabled { opacity: .6; }
 
 /* ===== Чаты (js/chat.js, файл 93): как в Телеграме ===== */
 body:not(.ch-on) .ch-only { display: none !important; }
+/* «Сообщения» живут внутри «Чатов»: пункт меню прячем, WhatsApp открывается из полосы каналов (#ch-mh) */
+body.ch-on .section-menu .tab[data-tab="inbox"] { display: none !important; }
+.ch-mh { margin: 0; padding: 0 14px 10px; flex: none; }
 #tab-chats { max-width: 1280px; }
 .ch-wrap { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; height: calc(100dvh - 150px); min-height: 460px; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--surface); }
 .ch-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }

@@ -3680,3 +3680,7 @@ I18N.zh.cc_find_link = "链接（1688、淘宝、Instagram…）";
 I18N.zh.cc_find_note = "需求：颜色、尺寸、材质…";
 I18N.zh.cc_find_need = "请添加照片、链接或描述";
 I18N.zh.cc_find_sent = "请求：寻找商品";
+I18N.zh.mh_wa = "WhatsApp";
+I18N.zh.cc_chat_open = "与客户聊天";
+I18N.zh.notify_chat = "发到客户聊天";
+I18N.zh.notify_chat_sent = "已发送到客户聊天";

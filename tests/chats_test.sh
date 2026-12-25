@@ -217,6 +217,27 @@ begin
   assert not has_function_privilege('authenticated', 'public.chat_push_claim(bigint, uuid, text)', 'execute'), 'звать может только сервер';
   raise notice '   ✓ push: участникам чата, без автора и «без звука», один раз, только сервер';
 
+  -- ответ команды — клиенту в Telegram, если он подписан у бота на свой заказ; не чаще, пока не прочитал
+  assert jsonb_array_length(j->'client_tg') = 0, 'сообщение клиента в Telegram клиенту не уходит';
+  insert into public.orders (id, workspace_id, client_id, client_name, product_ru)
+    values ('00000000-0000-0000-0000-0000000e1001', ws, cl, 'Айбек', 'Кроссовки');
+  insert into public.order_tg_subs (order_id, chat_id, lang) values ('00000000-0000-0000-0000-0000000e1001', '777001', 'ru');
+  perform pg_temp.as_user(L::text);
+  m3 := public.chat_send(cc, 'text', 'Фото груза отправлю вечером');
+  j := public.chat_push_claim(m3, L, null);
+  assert j->'client_tg' = '[{"lang": "ru", "chat_id": "777001"}]'::jsonb and j->>'link' = tok and j->>'brand' = 'W1', 'ответ — клиенту в Telegram: ' || j::text;
+  m3 := public.chat_send(cc, 'text', 'И ещё видео');
+  j := public.chat_push_claim(m3, L, null);
+  assert jsonb_array_length(j->'client_tg') = 0 and j->'link' = 'null'::jsonb, 'пока клиент не прочитал — второй раз не пишем: ' || j::text;
+  perform pg_temp.as_user('');
+  perform public.client_chat_seen(tok, m3);
+  perform pg_temp.as_user(L::text);
+  m3 := public.chat_send(cc, 'text', 'Готово');
+  assert jsonb_array_length(public.chat_push_claim(m3, L, null)->'client_tg') = 1, 'прочитал — следующий ответ снова в Telegram';
+  m3 := public.chat_send(dm, 'text', 'личное');
+  assert jsonb_array_length(public.chat_push_claim(m3, L, null)->'client_tg') = 0, 'личный чат команды — клиенту ничего';
+  raise notice '   ✓ ответ в чате клиента — клиенту в Telegram (если подписан), не чаще, пока не прочитал';
+
   -- файлы
   perform pg_temp.as_user(L::text);
   assert pg_temp.fails(format('select public.chat_send(%L, %L, null, %L::jsonb)', dm, 'photo', jsonb_build_object('path', dm::text || '/nofile123.jpg')), 'P0002'), 'нельзя сослаться на несуществующий файл';

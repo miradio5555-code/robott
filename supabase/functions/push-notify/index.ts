@@ -9,7 +9,8 @@
 //      Об обмене получают владелец кабинета и активные сотрудники с полным доступом (право orders.all).
 //   "request" — клиент оставил заявку на товар по ссылке (без входа, по ссылке слежения) → владельцу кабинета.
 //   "chat" — сотрудник написал в «Чаты» (файл 93) → участникам чата, кроме «без звука»; "chat_client" — то же от клиента
-//      по его общей ссылке (без входа). Кому слать и «один раз» решает база: chat_push_claim.
+//      по его общей ссылке (без входа). Кому слать и «один раз» решает база: chat_push_claim. Ответ команды в чате
+//      клиента уходит и самому клиенту в Telegram (если он подписан у бота на свои заказы; секрет TELEGRAM_BOT_TOKEN).
 // Ключи отправителя создаются сами при первом запуске и лежат в таблице push_keys (читает только эта функция).
 // =====================================================
 
@@ -45,7 +46,7 @@ Deno.serve(async (req) => {
     webpush.setVapidDetails("mailto:miradio.5555@gmail.com", keys.pub, keys.priv);
 
     // отправить всем подпискам этих людей; умершие подписки (телефон отписался) удаляем
-    const send = async (userIds: string[], msg: { title: string; body: string; tag: string }) => {
+    const send = async (userIds: string[], msg: { title: string; body: string; tag: string; url?: string }) => {
       if (!userIds.length) return 0;
       const { data: subs } = await db.from("push_subs").select("endpoint, p256dh, auth").in("user_id", userIds);
       let n = 0;
@@ -53,7 +54,7 @@ Deno.serve(async (req) => {
         try {
           await webpush.sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-            JSON.stringify({ ...msg, url: "./" }),
+            JSON.stringify({ ...msg, url: msg.url || "./" }),
             { TTL: 3600, urgency: "high" },
           );
           n++;
@@ -132,13 +133,45 @@ Deno.serve(async (req) => {
     }
 
     // ---------- чаты (файл 93): база сама проверяет автора, «забирает» сообщение один раз и говорит, кому слать ----------
+    // Нажатие на уведомление открывает этот чат (?chat=…, js/chat.js). Ответ команды в чате клиента — ещё и клиенту
+    // в Telegram, если он подписан у бота на свои заказы: база решает, кому и не слишком ли часто (client_tg, link).
+    const TG_TEXT: Record<string, (b: string) => string> = {
+      ru: (b) => `💬 ${b}: вам ответили в чате.`,
+      en: (b) => `💬 ${b}: you have a new reply in the chat.`,
+      zh: (b) => `💬 ${b}：聊天中有新回复。`,
+    };
+    const TG_OPEN: Record<string, string> = { ru: "Открыть чат", en: "Open chat", zh: "打开聊天" };
+    const clientTg = async (info: any) => {
+      const tok = Deno.env.get("TELEGRAM_BOT_TOKEN");
+      const list = Array.isArray(info?.client_tg) ? info.client_tg.slice(0, 5) : [];
+      if (!tok || !list.length || !/^[a-f0-9]{32}$/.test(String(info.link || ""))) return 0;
+      const site = (Deno.env.get("SITE_URL") || "https://ulafactory.com").replace(/\/+$/, "");
+      const brand = String(info.brand || "ULA Factory").slice(0, 60);
+      let n = 0;
+      await Promise.all(list.map(async (x: any) => {
+        const lang = TG_TEXT[x?.lang] ? x.lang : "ru";
+        const text = TG_TEXT[lang](brand) + "\n«" + String(info.text || "").slice(0, 200) + "»\n\n" + TG_OPEN[lang] + ": " + site + "/?c=" + info.link;
+        try {
+          const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chat_id: String(x.chat_id), text, disable_web_page_preview: true }),
+            signal: AbortSignal.timeout(8000),
+          });
+          if (r.ok) n++;
+        } catch (_) { /* Telegram недоступен — клиент увидит ответ на своей странице */ }
+      }));
+      return n;
+    };
     const chatPush = async (info: any) => {
-      if (!info || !Array.isArray(info.targets) || !info.targets.length) return 0;
+      if (!info) return 0;
+      const tg = await clientTg(info);
+      if (!Array.isArray(info.targets) || !info.targets.length) return tg;
       const head = info.kind === "direct" ? String(info.author || "") : String(info.title || "") + " · " + String(info.author || "");
-      return await send(info.targets as string[], {
+      return tg + await send(info.targets as string[], {
         title: "💬 " + head.slice(0, 80),
         body: String(info.text || "").slice(0, 140),
         tag: "chat-" + String(info.chat || ""),
+        url: /^[0-9a-f-]{36}$/i.test(String(info.chat || "")) ? "./?chat=" + info.chat : "./",
       });
     };
     // без входа: клиент написал со своей страницы (по своему токену)

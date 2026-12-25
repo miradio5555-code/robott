@@ -3652,3 +3652,7 @@ I18N.vi.cc_find_link = "Liên kết (1688, Taobao, Instagram…)";
 I18N.vi.cc_find_note = "Cần gì: màu, kích cỡ, chất liệu…";
 I18N.vi.cc_find_need = "Thêm ảnh, liên kết hoặc mô tả";
 I18N.vi.cc_find_sent = "Yêu cầu: tìm sản phẩm";
+I18N.vi.mh_wa = "WhatsApp";
+I18N.vi.cc_chat_open = "Trò chuyện với khách";
+I18N.vi.notify_chat = "Gửi vào chat khách";
+I18N.vi.notify_chat_sent = "Đã gửi vào chat của khách";

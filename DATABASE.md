@@ -453,6 +453,8 @@ Supabase → Authentication → Users → ваш пользователь → в
 - Клиент по общей ссылке (`client_cabinets.token`, нужен `client_id`): `client_chat`, `client_chat_open`, `client_chat_send` (15 в минуту, 500 в сутки), `client_chat_seen`, `client_chat_react`. Служебные сообщения клиенту не показываются. Тариф закончился — переписка с клиентом закрыта, история видна команде.
 - Хранилища: `chat-files` (закрытое, чаты команды, «<чат>/<имя>»), `chat-client` (файлы чатов клиентов по ссылке со случайным именем; «<чат>/c-…» кладёт клиент — до 60 в сутки, «<чат>/t-…» — команда). До 25 МБ.
 - Push: функция `push-notify`, действия `chat` и `chat_client`; кому и «один раз» решает `chat_push_claim` (только service_role).
+- Ответ команды в чате клиента уходит и самому клиенту в Telegram, если он подписан у бота на какой-нибудь свой заказ (`order_tg_subs`): «вам ответили в чате» и ссылка на его страницу `?c=`. Не чаще одного раза, пока клиент не прочитал прошлое такое сообщение (или 15 минут): `chats.client_tg_at`, `client_tg_msg`. Отправляет `push-notify` (секрет `TELEGRAM_BOT_TOKEN`).
+- Нажатие на push о сообщении открывает этот чат (`./?chat=…`, `sw.js` → `js/pwa.js` → `ULA.chat.go`).
 - Realtime: `chat_messages`, `chat_reactions`, `chats`, `chat_members` в `supabase_realtime`.
 - Сайт без файла 93 работает: раздела «Чаты» нет, у клиента нет кнопки «Написать».
 - Проверка: `tests/chats_test.sh`.

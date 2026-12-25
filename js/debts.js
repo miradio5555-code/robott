@@ -369,6 +369,8 @@
       phone: g.phoneOk ? g.phone : "",
       tg: /^[A-Za-z0-9_]{3,32}$/.test(g.telegram) ? g.telegram : "",
       onSent: function () { markReminded(key); },
+      // чат клиента включён (Pro/VIP, файл 93) — напоминание прямо в его чат
+      chat: g.clientId && U.chat && U.chat.isOn() && U.chat.clientOn() ? function (text) { return U.chat.sendToClient(g.clientId, text); } : null,
       // Pro: отправить с подключённого номера через бота; на бесплатном — та же кнопка с пометкой Pro
       bot: bot.state === "ready" && g.phoneOk ? function (text) {
         return sendBot(g, text).then(function () { c.toast(t("d_bot_sent"), "ok"); }, function (err) {

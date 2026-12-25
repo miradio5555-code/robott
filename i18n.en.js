@@ -3680,3 +3680,7 @@ I18N.en.cc_find_link = "Link (1688, Taobao, Instagram…)";
 I18N.en.cc_find_note = "What you need: colour, size, material…";
 I18N.en.cc_find_need = "Add a photo, a link or a description";
 I18N.en.cc_find_sent = "Request: find a product";
+I18N.en.mh_wa = "WhatsApp";
+I18N.en.cc_chat_open = "Chat with customer";
+I18N.en.notify_chat = "To customer chat";
+I18N.en.notify_chat_sent = "Sent to the customer chat";

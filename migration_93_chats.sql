@@ -19,6 +19,8 @@
 --   • хранилища: chat-files (закрытое, чаты команды) и chat-client (файлы чатов клиентов: читаются по ссылке
 --     со случайным именем, класть — только участникам чата и клиенту этого чата);
 --   • новые сообщения приходят сразу (Realtime).
+--   • ответ команды в чате клиента — клиенту в Telegram, если он подписан у бота на свои заказы
+--     (не чаще раза в 15 минут, пока он не прочитал прошлое напоминание; отправляет функция push-notify).
 --
 -- ПРЕДВАРИТЕЛЬНОЕ УСЛОВИЕ: запущен файл 92. Одной транзакцией, повторный запуск безопасен.
 -- Как запустить: SQL Editor → вставить весь файл → Run.
@@ -1016,6 +1018,10 @@ grant execute on function public.client_chat(text, bigint, bigint), public.clien
 -- Сообщение «забирается» один раз (push_at): повторный вызов ничего не находит, засыпать людей уведомлениями нельзя.
 -- Звать может только сервер (service_role): автор-сотрудник (p_user) или клиент своего чата (p_token).
 alter table public.chat_messages add column if not exists push_at timestamptz;
+-- Клиенту — в Telegram (если он подписан на свои заказы у бота, order_tg_subs): «вам ответили, откройте чат».
+-- Не чаще раза в 15 минут, пока клиент не прочитал прошлое такое сообщение: одно напоминание на пачку ответов.
+alter table public.chats add column if not exists client_tg_at  timestamptz;
+alter table public.chats add column if not exists client_tg_msg bigint not null default 0;
 
 create or replace function public.chat_push_claim(p_msg bigint, p_user uuid, p_token text)
 returns jsonb
@@ -1030,6 +1036,8 @@ declare
   v_cl uuid;
   v_to uuid[];
   v_author text;
+  v_tg jsonb := '[]'::jsonb;
+  v_link text;
 begin
   select * into m from public.chat_messages where id = p_msg;
   if m.id is null or m.push_at is not null or m.kind = 'system' or m.deleted_at is not null
@@ -1059,12 +1067,31 @@ begin
    where x.user_id is distinct from m.author_user
      and public._chat_access(c.id, x.user_id)
      and not exists (select 1 from public.chat_members mu where mu.chat_id = c.id and mu.user_id = x.user_id and mu.muted);
+  -- ответ команды в чате клиента: кому из клиента написать в Telegram и куда вести (общая ссылка ?c=)
+  if c.kind = 'client' and not m.from_client and public._chat_client_on(c.workspace_id)
+     and (c.client_tg_msg = 0 or c.client_seen >= c.client_tg_msg or c.client_tg_at < now() - interval '15 minutes') then
+    select cc.token into v_link from public.client_cabinets cc
+     where cc.workspace_id = c.workspace_id and cc.client_id = c.client_id order by cc.created_at desc limit 1;
+    if v_link is not null then
+      select coalesce(jsonb_agg(jsonb_build_object('chat_id', s.chat_id, 'lang', s.lang)), '[]'::jsonb) into v_tg from (
+        select distinct on (t.chat_id) t.chat_id, t.lang
+          from public.order_tg_subs t join public.orders o on o.id = t.order_id
+         where o.client_id = c.client_id and o.workspace_id = c.workspace_id
+         order by t.chat_id, t.created_at desc
+         limit 5) s;
+      if jsonb_array_length(v_tg) > 0 then
+        update public.chats set client_tg_at = now(), client_tg_msg = m.id where id = c.id;
+      end if;
+    end if;
+  end if;
   v_author := case when m.from_client then (select name from public.clients where id = c.client_id)
                    else (select coalesce(nullif(btrim(full_name), ''), '—') from public.profiles where user_id = m.author_user) end;
   return jsonb_build_object(
     'chat', c.id, 'kind', c.kind,
     'title', case c.kind when 'group' then c.title when 'client' then (select name from public.clients where id = c.client_id) end,
-    'author', v_author, 'text', public._chat_preview(m.kind, m.body, m.file_name), 'targets', to_jsonb(v_to));
+    'author', v_author, 'text', public._chat_preview(m.kind, m.body, m.file_name), 'targets', to_jsonb(v_to),
+    'client_tg', v_tg, 'link', case when jsonb_array_length(v_tg) > 0 then v_link end,
+    'brand', case when jsonb_array_length(v_tg) > 0 then (select name from public.workspaces where id = c.workspace_id) end);
 end;
 $$;
 revoke all on function public.chat_push_claim(bigint, uuid, text) from public, anon, authenticated;

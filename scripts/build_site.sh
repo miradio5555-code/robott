@@ -41,6 +41,22 @@ check factory-map/index.html "$DST/factory-map"
 check academy/index.html "$DST/academy"
 [ "$missing" = 0 ] || exit 1
 
+# Сжатие скриптов и стилей кабинета (esbuild --minify): без комментариев и пробелов файлы на треть меньше —
+# быстрее грузятся и разбираются на телефоне. Каждый файл сжимается отдельно, имена на уровне файла
+# не меняются (скрипты обычные, не модули), поэтому файлы по-прежнему видят друг друга. Исходники не трогаются.
+# target=es2017 — понятно и старым iPhone (iOS 11+). sw.js и config.js не сжимаем: они маленькие, их удобно читать.
+# Без сети или при ошибке сжатия сайт собирается как раньше, только несжатым.
+ESBUILD="esbuild@0.24.0"
+min_list=$(cd "$DST" && ls app.js supabase.js i18n*.js style.css js/*.js)
+if (cd "$DST" && echo "$min_list" | xargs npx -y "$ESBUILD" --minify --target=es2017 --charset=utf8 --log-level=error --outdir=. --outbase=. --allow-overwrite) >/dev/null 2>&1; then
+  echo "Сжато: $(echo "$min_list" | wc -l | tr -d ' ') файлов (esbuild)"
+else
+  echo "⚠️  Сжать не получилось (нет сети или esbuild) — собираю без сжатия, сайт работает так же"
+  rm -rf "$DST/js" "$DST"/*.js "$DST/style.css"
+  cp "$SRC"/app.js "$SRC"/supabase.js "$SRC"/config.js "$SRC"/sw.js "$SRC"/i18n*.js "$SRC"/style.css "$DST"/
+  cp -R "$SRC"/js "$DST"/
+fi
+
 size=$(find "$DST" -type f -print0 | xargs -0 stat -f %z 2>/dev/null | awk '{s+=$1} END {printf "%.1f", s/1048576}')
 count=$(find "$DST" -type f | wc -l | tr -d ' ')
 echo "Готово: $count файлов, $size МБ → $DST"

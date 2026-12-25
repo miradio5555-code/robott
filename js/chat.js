@@ -134,8 +134,12 @@
       S.on = true;
       await loadList();
       startLive();
+      // ссылка из push-уведомления (sw.js): ?chat=… — открыть этот чат и убрать метку из адреса
       var deep = new URLSearchParams(location.search).get("chat");
-      if (deep && chatById(deep)) { c.switchTab("chats"); openChat(deep); }
+      if (deep) {
+        try { var u = new URL(location.href); u.searchParams.delete("chat"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) { /* ignore */ }
+        if (chatById(deep)) { c.switchTab("chats"); openChat(deep); }
+      }
     } catch (err) {
       S.missing = missingFn(err);
       if (!S.missing) console.warn("chats", err);
@@ -371,12 +375,15 @@
           '<aside class="ch-side">' +
             '<div class="ch-side-head"><h1 class="page-title">' + esc(tr("ch_title")) + '</h1>' +
               '<button type="button" class="btn btn-primary ch-new" data-ch="new">' + icon("plus", 18) + "<span>" + esc(tr("ch_new")) + "</span></button></div>" +
+            // WhatsApp, поддержка, обмен, команда — та же полоса каналов, что была в «Сообщениях» (js/msghub.js)
+            '<nav id="ch-mh" class="mh-bar ch-mh" aria-label="Channels"></nav>' +
             '<input id="ch-search" class="search" type="search" autocomplete="off" placeholder="' + esc(tr("ch_search")) + '">' +
             '<div id="ch-list" class="ch-list" role="list"></div>' +
           "</aside>" +
           '<section id="ch-main" class="ch-main"></section>' +
         "</div>";
       $("#ch-search").value = S.q;
+      if (U.msghub && U.msghub.paint) U.msghub.paint();
     }
     renderList();
     renderMain();
@@ -1213,8 +1220,29 @@
   // вызывается при уходе из раздела
   function onLeave() { closeMenu(); document.body.classList.remove("ch-in"); }
 
+  // готовый текст (например, напоминание о долге) — в чат клиента: чат создаётся сам, клиенту уходит push/Telegram.
+  // Ошибку тарифа показывает сам (окно тарифов) и пробрасывает дальше, чтобы окно с текстом не закрылось.
+  async function sendToClient(clientId, text) {
+    if (!S.on || !clientId) throw new Error("chat_off");
+    var r = await db().rpc("chat_open_client", { p_ws: S.ws.id, p_client: clientId, p_users: null, p_depts: null });
+    if (!r.error) r = await db().rpc("chat_send", { p_chat: r.data, p_kind: "text", p_body: String(text).slice(0, 4000), p_file: null, p_reply: null, p_meta: null }).then(function (x) { x.chat = r.data; return x; });
+    if (r.error) { if (!planErr(r.error)) c.handleError(r.error); throw r.error; }
+    notifyPush(r.chat, r.data);
+    reloadListSoon();
+    return r.chat;
+  }
+
+  // открыть чат по id (нажали на push, когда сайт уже открыт)
+  async function go(id) {
+    if (!S.on) return;
+    if (!chatById(id)) await loadList().catch(function () { /* ignore */ });
+    if (!chatById(id)) return;
+    if (state.tab !== "chats") c.switchTab("chats");
+    openChat(id);
+  }
+
   U.chat = {
-    start: start, prime: prime, open: open, unread: unread, openClient: openClient, onLeave: onLeave,
+    start: start, prime: prime, open: open, unread: unread, openClient: openClient, onLeave: onLeave, go: go, sendToClient: sendToClient,
     isOn: function () { return S.on; }, clientOn: function () { return S.clientOn; },
     _state: S
   };
