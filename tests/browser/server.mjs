@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { teamRpc } from "./team_model.mjs";
+import { chatSeed, chatRpc, clientChatRpc } from "./fake_chat.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PORT = Number(process.argv[2] || 8765);
@@ -144,6 +145,7 @@ function build(scn) {
   }
   db.shop_products = db.shop_products || [];   // витрина: товары сохраняются (быстрое добавление — js/shop.js)
   if (scn === "cab") buildCab(db, ws, mkClient, mkOrder);
+  db.scn = db.scn || scn; chatSeed(db, scn);   // «Чаты» (файл 93): scn=chats, chatsfree, cab
   if (scn === "demo" || scn === "demovip") buildDemo(db, ws, mkClient, mkOrder);   // demovip — VIP: только бренд байера (файл 90)
   // байер с файлом 64: у заказов есть поля пути заказа → в карточке виден блок «Путь заказа для клиента»
   if (scn === "track") db.orders.forEach((o) => Object.assign(o, { track_stage: null, shipped_at: null, transit_days_min: null, transit_days_max: null, ship_to: null }));
@@ -371,6 +373,7 @@ function fxReq(db, id) {
   return db.fxReqs[id];
 }
 function clientRpc(db, name, a) {
+  { const r = clientChatRpc(db, name, a); if (r) return r; }
   const cab = (tok) => (typeof tok === "string" && /^[a-f0-9]{32}$/.test(tok) ? (db.cabinets || []).find((x) => x.token === tok) : null);
   switch (name) {
     // ссылка обмена ULA для гостей с главной (scn=guestfx, config.js → EXCHANGE_LINK)
@@ -465,6 +468,7 @@ function publicFx(db) {
 }
 function rpc(db, name, a) {
   if (name === "public_fx") return ok(publicFx(db));
+  if (/^chat_/.test(name)) { const r = chatRpc(db, name, a); if (r) return r; }
   // файл 87: тарифы. planwarn — 27 из 30, planfull — 30 из 30, planpro — Pro, осталось 3 дня; admin — блок в карточке байера
   if ((name === "my_plan" || name === "admin_set_plan") && (/^plan/.test(db.scn || "") || db.adminWs)) {
     const plans = [{ code: "free", price: 0, orders_month: 30, members: 0, whatsapp: false },

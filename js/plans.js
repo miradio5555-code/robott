@@ -117,8 +117,8 @@
 
   // ---------- окно «Тарифы» ----------
   var FEATURES = {
-    free: ["pl_f_orders30", "pl_f_clients", "pl_f_links", "pl_f_quote", "pl_f_solo"],
-    pro:  ["pl_f_unlimited", "pl_f_whatsapp", "pl_f_reports", "pl_f_shop", "pl_f_helper1"],
+    free: ["pl_f_orders30", "pl_f_clients", "pl_f_links", "pl_f_quote", "pl_f_teamchat", "pl_f_solo"],
+    pro:  ["pl_f_unlimited", "pl_f_clientchat", "pl_f_whatsapp", "pl_f_reports", "pl_f_shop", "pl_f_helper1"],
     vip:  ["pl_f_allpro", "pl_f_brand", "pl_f_team", "pl_f_priority", "pl_f_personal"]
   };
   // скидка за год в процентах (наибольшая среди тарифов); 0 — оплаты за год нет

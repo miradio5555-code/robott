@@ -28,6 +28,7 @@
   function channels() {
     var admin = isAdmin();
     var list = [{ k: "clients", ico: "message", label: "mh_clients", n: U.inbox && U.inbox.unread ? U.inbox.unread() : 0, on: true }];
+    if (U.chat && U.chat.isOn()) list.push({ k: "chats", ico: "message", label: "ch_title", n: U.chat.unread() });
     list.push({ k: "support", ico: "lifebuoy", label: "mh_support", n: badgeNum(admin ? "#support-tab-badge" : "#support-badge") });
     if (tabShown("exchange")) list.push({ k: "fx", ico: "swap", label: "mh_fx", n: badgeNum("#fx-badge") });
     if (document.body.classList.contains("tw-on") && tabShown("team")) list.push({ k: "team", ico: "select", label: "mh_team", n: badgeNum("#team-badge") });
@@ -64,6 +65,7 @@
     var c = U.core;
     if (k === "support") { if (isAdmin()) c.switchTab("support"); else if (U.support) U.support.open(); return; }
     if (k === "fx") { c.switchTab("exchange"); return; }
+    if (k === "chats") { c.switchTab("chats"); return; }
     if (k === "team") { c.switchTab("team"); }
   }
 

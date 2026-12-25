@@ -230,6 +230,7 @@
       contactBlockHtml(d.contact, "contact" in d) +
       '<div id="fx-pub-slot"></div>';
     mountFx(d.brand);
+    if (U.clientChat) U.clientChat.mount(cab.token, d.brand);   // чат с байером (файл 93; кнопка видна только на Pro/VIP)
     if (cab.lastOpened) {
       var back = box.querySelector('[data-cab-open="' + String(cab.lastOpened).replace(/"/g, "") + '"]');
       cab.lastOpened = null;

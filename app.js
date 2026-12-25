@@ -401,7 +401,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231o"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231p"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1044,6 +1044,7 @@
     $("#search").value = ""; $("#date-from").value = ""; $("#date-to").value = "";
     renderWsBanner();
     renderWarehouse();
+    if (ULA.chat) ULA.chat.prime(ws);   // «Чаты» в меню сразу (как было в прошлый раз), база уточнит
     switchTab("home");
     if (ULA.fx && ULA.fx.load) ULA.fx.load(false).catch(function () { /* курс на сегодня — для новых заказов */ });
     await Promise.all([loadOrders(), loadSuppliers(), loadCountry(ws)]);
@@ -1059,6 +1060,7 @@
     ULA.shipments.load(true).then(applyOptionalTabs);   // названия партий для меток на карточках заказов; показать «Партии», если они есть
     ULA.live.watch(ws.id);      // новое в кабинете появляется само (файл 49)
     if (ULA.teamwork) ULA.teamwork.start(ws);   // раздел «Команда»: задачи и уведомления (файлы 67–68)
+    if (ULA.chat) ULA.chat.start(ws).then(function (changed) { if (changed) switchTab(state.tab); });   // «Чаты» (файл 93): меню и нижняя панель
   }
 
   // Сотрудник только со своими заказами (файл 69): заказы, клиенты и деньги кабинета ему закрыты базой,
@@ -1070,6 +1072,7 @@
     document.body.classList.remove("readonly");
     renderWsBanner();
     if (ULA.teamwork) await ULA.teamwork.start(ws);
+    if (ULA.chat) await ULA.chat.start(ws);   // «Чаты» есть и у сотрудника только со своими заказами
     switchTab("team");
   }
 
@@ -2306,8 +2309,10 @@
   function switchTab(name) {
     if (ULA.plans && ULA.plans.locked(name)) { ULA.plans.offer("pro_" + name); return; }   // раздел только на Pro (файл 87)
     var isAdmin = state.me && state.me.role === "admin";
-    if (state.limited && name !== "profile") name = "team";   // файл 69: сотрудник только со своими заказами
-    state.tab = name === "home" || name === "inbox" || name === "clients" || name === "shop" || name === "expenses" || name === "shipments" || name === "debts" || name === "report" || name === "analytics" || name === "suppliers" || name === "quote" || name === "exchange" || name === "profile" || (name === "goals" && !!ULA.goals) || (name === "team" && ULA.teamwork && ULA.teamwork.isOn()) || ((name === "buyers" || name === "support" || name === "business") && isAdmin) ? name : "orders";
+    var chatOn = !!(ULA.chat && ULA.chat.isOn());
+    if (state.limited && name !== "profile" && !(name === "chats" && chatOn)) name = "team";   // файл 69: сотрудник только со своими заказами (и «Чаты», файл 93)
+    if (shownTab === "chats" && name !== "chats" && ULA.chat) ULA.chat.onLeave();
+    state.tab = name === "home" || name === "inbox" || name === "clients" || name === "shop" || name === "expenses" || name === "shipments" || name === "debts" || name === "report" || name === "analytics" || name === "suppliers" || name === "quote" || name === "exchange" || name === "profile" || (name === "goals" && !!ULA.goals) || (name === "chats" && chatOn) || (name === "team" && ULA.teamwork && ULA.teamwork.isOn()) || ((name === "buyers" || name === "support" || name === "business") && isAdmin) ? name : "orders";
     if (!state.ws && state.tab !== "buyers" && state.tab !== "quote" && state.tab !== "exchange" && state.tab !== "support" && state.tab !== "business" && state.tab !== "goals") state.tab = isAdmin ? "buyers" : "orders";
     $("#tab-home").classList.toggle("hidden", state.tab !== "home");
     $("#tab-orders").classList.toggle("hidden", state.tab !== "orders");
@@ -2328,6 +2333,7 @@
     $("#tab-profile").classList.toggle("hidden", state.tab !== "profile");
     $("#tab-team").classList.toggle("hidden", state.tab !== "team");
     $("#tab-goals").classList.toggle("hidden", state.tab !== "goals");
+    $("#tab-chats").classList.toggle("hidden", state.tab !== "chats");
     if (state.tab !== shownTab) { shownTab = state.tab; playIn($("#tab-" + state.tab), "tab-in"); }
     $("#fab").classList.toggle("hidden", state.tab !== "orders" && state.tab !== "suppliers");
     // нижнее меню: у байера — Сегодня, Заказы, «+», Сообщения (Клиенты, Долги, Витрина — в «Ещё»); у админа — Главная, Байеры, «+», Поддержка (Обмен — в «Ещё»)
@@ -2335,7 +2341,7 @@
     // админ в кабинете байера видит его разделы (Заказы, Клиенты), «Байеры» — чтобы вернуться к списку
     var plus = !!state.ws && !state.readOnly && !state.limited;
     var foreign = !!state.ws && !(state.myWs && state.myWs.id === state.ws.id);
-    var bnTabs = state.limited ? ["team", "profile"] : !isAdmin ? ["home", "orders", "plus", "inbox"]
+    var bnTabs = state.limited ? (chatOn ? ["team", "chats", "profile"] : ["team", "profile"]) : !isAdmin ? ["home", "orders", "plus", chatOn ? "chats" : "inbox"]
       : foreign ? (plus ? ["orders", "clients", "plus", "buyers"] : ["home", "orders", "clients", "buyers"])
       : plus ? ["home", "buyers", "plus", "support"] : state.ws ? ["home", "buyers", "support", "exchange"] : ["buyers", "support", "exchange", "quote"];
     $$("#bottom-nav [data-tab]").forEach(function (b) {
@@ -2368,6 +2374,7 @@
     if (state.tab === "profile") ULA.profile.open();
     if (state.tab === "team" && ULA.teamwork) ULA.teamwork.open();
     if (state.tab === "goals" && ULA.goals && db) ULA.goals.open();
+    if (state.tab === "chats" && ULA.chat) ULA.chat.open();
     if (state.tab === "home" && ULA.goals && db) ULA.goals.home();   // «Фокус дня» на Главной
     if (ULA.profile) ULA.profile.refreshCard();
     if (state.tab === "exchange" && db) ULA.exchange.open();
@@ -2395,7 +2402,7 @@
     if (ico && ULA.icon) {
       var tab = state.tab === "report" ? "analytics" : state.tab;
       var ICONS = { home: "home", exchange: "swap", orders: "package", clients: "users", shop: "store", debts: "wallet", analytics: "chart", expenses: "receipt", quote: "calc",
-        suppliers: "factory", shipments: "truck", buyers: "id", business: "pie", inbox: "message", support: "lifebuoy", profile: "id", goals: "target" };
+        suppliers: "factory", shipments: "truck", buyers: "id", business: "pie", inbox: "message", support: "lifebuoy", profile: "id", goals: "target", chats: "message" };
       ico.innerHTML = ULA.icon(ICONS[tab] || "package", 17);
       ico.className = "section-menu-ico g-" + ((active && active.getAttribute("data-group")) || "main");
     }
@@ -2453,7 +2460,7 @@
   // Кто уже работает (15+ заказов), у того меню не меняется. У админа простого режима нет.
   // Выбор хранится в профиле (файл 55) и действует на всех устройствах; в браузере остаётся копия на случай, если базы нет.
   // Решение «по числу заказов» принимается ОДИН раз, только пока ничего не выбрано, и явный выбор не заменяет.
-  var SIMPLE_TABS = ["home", "inbox", "orders", "clients", "team", "goals", "shop", "debts", "profile"];   // team — задачи команды (файлы 67–68), без них пункт скрыт
+  var SIMPLE_TABS = ["home", "chats", "inbox", "orders", "clients", "team", "goals", "shop", "debts", "profile"];   // team — задачи команды (файлы 67–68), без них пункт скрыт
   function simpleKey() { return "ula_simple_" + ((state.me && state.me.id) || ""); }
   function isSimple() {
     if (!state.me || state.me.role === "admin") return false;

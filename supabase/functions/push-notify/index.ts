@@ -8,6 +8,8 @@
 //   "exchange_msg" — клиент написал в чат заявки на обмен (без входа, по номеру заявки; файл 77).
 //      Об обмене получают владелец кабинета и активные сотрудники с полным доступом (право orders.all).
 //   "request" — клиент оставил заявку на товар по ссылке (без входа, по ссылке слежения) → владельцу кабинета.
+//   "chat" — сотрудник написал в «Чаты» (файл 93) → участникам чата, кроме «без звука»; "chat_client" — то же от клиента
+//      по его общей ссылке (без входа). Кому слать и «один раз» решает база: chat_push_claim.
 // Ключи отправителя создаются сами при первом запуске и лежат в таблице push_keys (читает только эта функция).
 // =====================================================
 
@@ -129,6 +131,24 @@ Deno.serve(async (req) => {
       return json({ ok: true, sent });
     }
 
+    // ---------- чаты (файл 93): база сама проверяет автора, «забирает» сообщение один раз и говорит, кому слать ----------
+    const chatPush = async (info: any) => {
+      if (!info || !Array.isArray(info.targets) || !info.targets.length) return 0;
+      const head = info.kind === "direct" ? String(info.author || "") : String(info.title || "") + " · " + String(info.author || "");
+      return await send(info.targets as string[], {
+        title: "💬 " + head.slice(0, 80),
+        body: String(info.text || "").slice(0, 140),
+        tag: "chat-" + String(info.chat || ""),
+      });
+    };
+    // без входа: клиент написал со своей страницы (по своему токену)
+    if (action === "chat_client") {
+      const tok = String(body.token ?? ""), msg = Number(body.msg);
+      if (!/^[a-f0-9]{32}$/.test(tok) || !(msg > 0)) return json({ ok: false });
+      const { data: info } = await db.rpc("chat_push_claim", { p_msg: msg, p_user: null, p_token: tok });
+      return json({ ok: true, sent: await chatPush(info) });
+    }
+
     // ---------- без входа: заявка на товар (новый заказ) ----------
     if (action === "request") {
       const tok = String(body.token ?? "");
@@ -158,6 +178,14 @@ Deno.serve(async (req) => {
     const { data: who } = await userSb.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
     const user = who?.user;
     if (!user) return json({ error: "not_authenticated" }, 401);
+
+    // сотрудник написал в чат: только автор этого сообщения и только один раз
+    if (action === "chat") {
+      const msg = Number(body.msg);
+      if (!(msg > 0)) return json({ ok: false });
+      const { data: info } = await db.rpc("chat_push_claim", { p_msg: msg, p_user: user.id, p_token: null });
+      return json({ ok: true, sent: await chatPush(info) });
+    }
     const { data: isAdmin } = await userSb.rpc("is_admin");
 
     if (action === "support" || action === "kyc") {
