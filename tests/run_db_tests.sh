@@ -131,6 +131,8 @@ echo "▶ Контакты WeChat (файл 91)…"
 bash tests/wechat_contacts_test.sh
 echo "▶ Фото у контактов (файл 92)…"
 bash tests/contact_photos_test.sh
+echo "▶ Чаты команды и клиентов (файл 93)…"
+bash tests/chats_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

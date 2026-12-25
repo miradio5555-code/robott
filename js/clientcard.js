@@ -127,6 +127,8 @@
       (paidText ? '<p class="fine-print">' + esc(t("cc_paid_total", { s: paidText })) + "</p>" : "") +
       '<div class="card-actions cc-actions">' +
         (ro ? "" : '<button type="button" class="btn btn-primary" data-cc="new">' + esc(t("cc_new_order")) + "</button>") +
+        // чат клиента (файл 93): клиент пишет со своей страницы, команда отвечает здесь
+        (ro || !(U.chat && U.chat.isOn && U.chat.isOn()) ? "" : '<button type="button" class="btn" data-cc="chat">' + esc(t("cc_chat_open")) + "</button>") +
         (ro || !s.last ? "" : '<button type="button" class="btn" data-cc="repeat">' + esc(t("cc_repeat_last", { n: s.last.order_number })) + "</button>") +
         (debtText ? '<button type="button" class="btn" data-cc="debt">' + esc(t("cc_open_debt")) + "</button>" : "") +
         (U.wallet && !ro ? '<button type="button" class="btn" data-cc="wallet">' + esc(t("cc_wallet")) + "</button>" : "") +
@@ -169,6 +171,8 @@
       c.setPickedClient(ui.id);   // имя и телефон — из карточки клиента
     } else if (act === "repeat" && s.last) {
       c.openOrderRepeat(s.last);
+    } else if (act === "chat" && U.chat) {
+      U.chat.openClient(ui.id).catch(c.handleError);
     } else if (act === "debt") {
       c.switchTab("debts");
     } else if (act === "wallet" && U.wallet) {

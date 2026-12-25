@@ -29,6 +29,11 @@
 
   navigator.serviceWorker.addEventListener("message", function (e) {
     if (e.data && e.data.type === "ula-update") banner();
+    // нажали на уведомление о сообщении в «Чатах», а сайт уже открыт — открыть этот чат (sw.js)
+    if (e.data && e.data.type === "ula-open" && typeof e.data.url === "string") {
+      var m = /[?&]chat=([0-9a-f-]{36})/i.exec(e.data.url);
+      if (m && window.ULA && window.ULA.chat && window.ULA.chat.go) window.ULA.chat.go(m[1]);
+    }
   });
 
   window.addEventListener("load", function () {

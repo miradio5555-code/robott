@@ -10,8 +10,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob: data:; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://open.er-api.com; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <!-- в ссылках есть секретные номера (?order=, ?xr=) — не передавать адрес страницы другим сайтам -->
   <meta name="referrer" content="no-referrer">
-  <script src="js/move.js?v=20261231o"></script>
-  <script src="js/head.js?v=20261231o"></script>
+  <script src="js/move.js?v=20261231q"></script>
+  <script src="js/head.js?v=20261231q"></script>
   <title>ULA Factory</title>
   <!-- Карточка ссылки в WhatsApp, Telegram и соцсетях (картинка — scripts/landing_shots.mjs → img/og.jpg).
        Общая для всех страниц, в том числе ссылок клиентов: ничего секретного в ней нет. -->
@@ -47,7 +47,7 @@
     #style-fallback div { max-width: 420px; }
     #style-fallback a { display: inline-block; padding: 10px 18px; border-radius: 10px; background: #1d1d1f; color: #fff; text-decoration: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261231o">
+  <link rel="stylesheet" href="style.css?v=20261231q">
 </head>
 <body>
   <div id="style-fallback" role="alert"><div><p>Не удалось загрузить оформление. Проверьте интернет и обновите страницу.</p><p>Could not load the page style. Check your connection and reload.</p><a href="">Обновить / Reload</a></div></div>
@@ -71,7 +71,7 @@
       </b>
     </div>
   </div>
-  <script src="js/boot.js?v=20261231o"></script>
+  <script src="js/boot.js?v=20261231q"></script>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -522,6 +522,7 @@
             <button type="button" class="tab menu-profile" data-group="main" data-tab="profile"><span id="mp-ava" class="mp-ava"></span><span class="mp-t"><b id="mp-name"></b><small data-i18n="pf_title"></small></span><span class="mp-chev">›</span></button>
             <div class="menu-group mg-main" data-group-toggle="main" role="presentation"><span data-i18n="menu_work"></span></div>
             <button type="button" class="tab active" data-group="main" data-tab="home" aria-current="page"><i class="tab-ico" data-ico="home"></i><span class="nav-for-admin" data-i18n="nav_home"></span><span class="nav-for-buyer" data-i18n="nav_today"></span></button>
+            <button type="button" class="tab ch-only" data-group="main" data-tab="chats"><i class="tab-ico" data-ico="message"></i><span data-i18n="ch_title"></span><span id="chats-badge" class="badge-inline hidden"></span></button>
             <button type="button" class="tab" data-group="main" data-tab="inbox"><i class="tab-ico" data-ico="message"></i><span data-i18n="wa_title"></span><span id="msg-badge" class="badge-inline hidden"></span></button>
             <button type="button" class="tab" data-group="main" data-tab="orders"><i class="tab-ico" data-ico="package"></i><span data-i18n="nav_orders"></span></button>
             <button type="button" class="tab" data-group="main" data-tab="clients"><i class="tab-ico" data-ico="users"></i><span data-i18n="nav_clients"></span></button>
@@ -1038,6 +1039,9 @@
     </main>
 
     <!-- ============ РАЗДЕЛ: ПОСТАВЩИКИ ============ -->
+    <!-- ============ РАЗДЕЛ: ЧАТЫ (js/chat.js; файл 93) — команда и клиенты, как в Телеграме ============ -->
+    <main id="tab-chats" class="container hidden"><div id="ch-root"></div></main>
+
     <main id="tab-suppliers" class="container hidden">
       <div class="page-head"><div><h1 class="page-title" data-i18n="nav_suppliers"></h1><p class="page-sub" data-i18n="sup_page_hint"></p></div></div>
       <section class="toolbar toolbar-clients">
@@ -1218,6 +1222,7 @@
       <button type="button" class="tab bn-item" data-tab="orders"><i class="bn-ico" data-ico="package"></i><span data-i18n="nav_orders"></span></button>
       <!-- посередине — круглая «+»: новый заказ (только у байера) -->
       <button type="button" id="bn-plus" class="bn-item bn-plus" data-write><i class="bn-plus-c" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></i><span data-i18n="bn_new"></span></button>
+      <button type="button" class="tab bn-item" data-tab="chats"><i class="bn-ico" data-ico="message"></i><span data-i18n="ch_title"></span><b id="bn-chats-badge" class="bn-badge hidden"></b></button>
       <button type="button" class="tab bn-item" data-tab="inbox"><i class="bn-ico" data-ico="message"></i><span data-i18n="bn_msgs"></span><b id="bn-msg-badge" class="bn-badge hidden"></b></button>
       <button type="button" class="tab bn-item" data-tab="clients"><i class="bn-ico" data-ico="users"></i><span data-i18n="nav_clients"></span></button>
       <button type="button" class="tab bn-item hidden" data-tab="team"><i class="bn-ico" data-ico="select"></i><span data-i18n="nav_team"></span></button>
@@ -1854,6 +1859,18 @@
     </form>
   </div>
 
+  <!-- Чаты: новый чат, о чате, переслать (js/chat.js) -->
+  <div id="modal-chat" class="modal" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="ch-dlg-title"></h2>
+        <button class="icon-btn" type="button" data-close data-i18n-title="close">×</button>
+      </div>
+      <div id="ch-dlg-body" class="modal-body"></div>
+    </div>
+  </div>
+
   <!-- ============ ТЕХПОДДЕРЖКА: переписка ============ -->
   <!-- Чат поддержки (js/support.js): шапка с фото, переписка, поле ввода внизу -->
   <div id="modal-support" class="modal sp-modal" aria-hidden="true">
@@ -2488,6 +2505,7 @@
         <p id="notify-warn" class="fine-print flag-missing hidden"></p>
         <div class="stack">
           <button id="notify-bot" class="btn btn-primary hidden" type="button"></button>
+          <button id="notify-chat" class="btn hidden" type="button" data-i18n="notify_chat"></button>
           <a id="notify-wa" class="btn btn-primary" target="_blank" rel="noopener" data-i18n="notify_wa"></a>
           <a id="notify-tg" class="btn" target="_blank" rel="noopener"></a>
           <button id="notify-copy" class="btn" type="button" data-i18n="copy"></button>
@@ -2509,69 +2527,71 @@
 
   <!-- ?v=… — номер версии. При каждом обновлении сайта меняйте его (например на дату),
        чтобы браузеры сразу брали новые файлы, а не старые из кэша. -->
-  <script src="config.js?v=20261231o"></script>
-  <script src="js/errors.js?v=20261231o"></script>
-  <script src="i18n.js?v=20261231o"></script>
+  <script src="config.js?v=20261231q"></script>
+  <script src="js/errors.js?v=20261231q"></script>
+  <script src="i18n.js?v=20261231q"></script>
   <script src="supabase.js"></script>
-  <script src="app.js?v=20261231o"></script>
+  <script src="app.js?v=20261231q"></script>
   <!-- части сайта в отдельных файлах (после app.js) -->
-  <script src="js/fx.js?v=20261231o"></script>
-  <script src="js/alerts.js?v=20261231o"></script>
-  <script src="js/device.js?v=20261231o"></script>
-  <script src="js/adminedit.js?v=20261231o"></script>
-  <script src="js/live.js?v=20261231o"></script>
-  <script src="js/support.js?v=20261231o"></script>
-  <script src="js/notify.js?v=20261231o"></script>
-  <script src="js/icons.js?v=20261231o"></script>
-  <script src="js/xlsx.js?v=20261231o"></script>
-  <script src="js/analytics.js?v=20261231o"></script>
-  <script src="js/inbox.js?v=20261231o"></script>
-  <script src="js/msghub.js?v=20261231o"></script>
-  <script src="js/business.js?v=20261231o"></script>
-  <script src="js/bulk.js?v=20261231o"></script>
-  <script src="js/onboarding.js?v=20261231o"></script>
-  <script src="js/tgws.js?v=20261231o"></script>
-  <script src="js/notifyq.js?v=20261231o"></script>
-  <script src="js/deadlines.js?v=20261231o"></script>
-  <script src="js/tracking.js?v=20261231o"></script>
-  <script src="js/daily.js?v=20261231o"></script>
-  <script src="js/mfa.js?v=20261231o"></script>
-  <script src="js/passkey.js?v=20261231o"></script>
-  <script src="js/captcha.js?v=20261231o"></script>
-  <script src="js/tour.js?v=20261231o"></script>
-  <script src="js/recovery.js?v=20261231o"></script>
-  <script src="js/shop.js?v=20261231o"></script>
-  <script src="js/broadcast.js?v=20261231o"></script>
-  <script src="js/tools.js?v=20261231o"></script>
-  <script src="js/expenses.js?v=20261231o"></script>
-  <script src="js/exchange.js?v=20261231o"></script>
-  <script src="js/board.js?v=20261231o"></script>
-  <script src="js/plans.js?v=20261231o"></script>
-  <script src="js/buyercard.js?v=20261231o"></script>
-  <script src="js/import.js?v=20261231o"></script>
-  <script src="js/requests.js?v=20261231o"></script>
-  <script src="js/team.js?v=20261231o"></script>
-  <script src="js/teamwork.js?v=20261231o"></script>
-  <script src="js/teamtasks.js?v=20261231o"></script>
-  <script src="js/teamorders.js?v=20261231o"></script>
-  <script src="js/teamops.js?v=20261231o"></script>
-  <script src="js/teamreports.js?v=20261231o"></script>
-  <script src="js/goals.js?v=20261231o"></script>
-  <script src="js/shipments.js?v=20261231o"></script>
-  <script src="js/report.js?v=20261231o"></script>
-  <script src="js/debts.js?v=20261231o"></script>
-  <script src="js/wallet.js?v=20261231o"></script>
-  <script src="js/clientlinks.js?v=20261231o"></script>
-  <script src="js/crop.js?v=20261231o"></script>
-  <script src="js/profile.js?v=20261231o"></script>
-  <script src="js/game.js?v=20261231o"></script>
-  <script src="js/templates.js?v=20261231o"></script>
-  <script src="js/clientcard.js?v=20261231o"></script>
-  <script src="js/formsteps.js?v=20261231o"></script>
-  <script src="js/memory.js?v=20261231o"></script>
-  <script src="js/quote.js?v=20261231o"></script>
-  <script src="js/client.js?v=20261231o"></script>
-  <script src="js/pwa.js?v=20261231o"></script>
-  <script src="js/home.js?v=20261231o"></script>
+  <script src="js/fx.js?v=20261231q"></script>
+  <script src="js/alerts.js?v=20261231q"></script>
+  <script src="js/device.js?v=20261231q"></script>
+  <script src="js/adminedit.js?v=20261231q"></script>
+  <script src="js/live.js?v=20261231q"></script>
+  <script src="js/support.js?v=20261231q"></script>
+  <script src="js/notify.js?v=20261231q"></script>
+  <script src="js/icons.js?v=20261231q"></script>
+  <script src="js/xlsx.js?v=20261231q"></script>
+  <script src="js/analytics.js?v=20261231q"></script>
+  <script src="js/inbox.js?v=20261231q"></script>
+  <script src="js/msghub.js?v=20261231q"></script>
+  <script src="js/chat.js?v=20261231q"></script>
+  <script src="js/business.js?v=20261231q"></script>
+  <script src="js/bulk.js?v=20261231q"></script>
+  <script src="js/onboarding.js?v=20261231q"></script>
+  <script src="js/tgws.js?v=20261231q"></script>
+  <script src="js/notifyq.js?v=20261231q"></script>
+  <script src="js/deadlines.js?v=20261231q"></script>
+  <script src="js/tracking.js?v=20261231q"></script>
+  <script src="js/daily.js?v=20261231q"></script>
+  <script src="js/mfa.js?v=20261231q"></script>
+  <script src="js/passkey.js?v=20261231q"></script>
+  <script src="js/captcha.js?v=20261231q"></script>
+  <script src="js/tour.js?v=20261231q"></script>
+  <script src="js/recovery.js?v=20261231q"></script>
+  <script src="js/shop.js?v=20261231q"></script>
+  <script src="js/broadcast.js?v=20261231q"></script>
+  <script src="js/tools.js?v=20261231q"></script>
+  <script src="js/expenses.js?v=20261231q"></script>
+  <script src="js/exchange.js?v=20261231q"></script>
+  <script src="js/board.js?v=20261231q"></script>
+  <script src="js/plans.js?v=20261231q"></script>
+  <script src="js/buyercard.js?v=20261231q"></script>
+  <script src="js/import.js?v=20261231q"></script>
+  <script src="js/requests.js?v=20261231q"></script>
+  <script src="js/team.js?v=20261231q"></script>
+  <script src="js/teamwork.js?v=20261231q"></script>
+  <script src="js/teamtasks.js?v=20261231q"></script>
+  <script src="js/teamorders.js?v=20261231q"></script>
+  <script src="js/teamops.js?v=20261231q"></script>
+  <script src="js/teamreports.js?v=20261231q"></script>
+  <script src="js/goals.js?v=20261231q"></script>
+  <script src="js/shipments.js?v=20261231q"></script>
+  <script src="js/report.js?v=20261231q"></script>
+  <script src="js/debts.js?v=20261231q"></script>
+  <script src="js/wallet.js?v=20261231q"></script>
+  <script src="js/clientlinks.js?v=20261231q"></script>
+  <script src="js/crop.js?v=20261231q"></script>
+  <script src="js/profile.js?v=20261231q"></script>
+  <script src="js/game.js?v=20261231q"></script>
+  <script src="js/templates.js?v=20261231q"></script>
+  <script src="js/clientcard.js?v=20261231q"></script>
+  <script src="js/formsteps.js?v=20261231q"></script>
+  <script src="js/memory.js?v=20261231q"></script>
+  <script src="js/quote.js?v=20261231q"></script>
+  <script src="js/client.js?v=20261231q"></script>
+  <script src="js/clientchat.js?v=20261231q"></script>
+  <script src="js/pwa.js?v=20261231q"></script>
+  <script src="js/home.js?v=20261231q"></script>
 </body>
 </html>
