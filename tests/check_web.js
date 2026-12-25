@@ -100,6 +100,14 @@ else if (Number(free[1]) !== last + 1) fail("DATABASE.md: «Следующий �
 if (rel.indexOf(lastFile) === -1) fail("RELEASE_CHECKLIST.md: не упомянут последний файл базы " + lastFile);
 if (app && rel.indexOf("`" + app[1] + "`") === -1) fail("RELEASE_CHECKLIST.md: не указана текущая версия сайта " + app[1] + " (node scripts/set_version.js " + app[1] + ")");
 
+// 7. браузер не запрещает то, чем пользуется сайт: голосовые в «Чатах» (микрофон), фото с камеры
+var hdr = read("_headers"), pp = /Permissions-Policy:([^\n]*)/.exec(hdr);
+[["microphone", "getUserMedia", "js/chat.js"]].forEach(function (x) {
+  if (read(x[2]).indexOf(x[1]) === -1) return;
+  if (!pp || !new RegExp("\\b" + x[0] + "=\\(self\\)").test(pp[1]))
+    fail("_headers: " + x[2] + " пользуется «" + x[0] + "», а Permissions-Policy его запрещает — нужно " + x[0] + "=(self)");
+});
+
 if (fails.length) {
   console.error("❌ Найдены ошибки:\n  • " + fails.join("\n  • "));
   process.exit(1);
