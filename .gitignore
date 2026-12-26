@@ -7,3 +7,4 @@ dist/
 .wrangler/
 .env*
 supabase/.temp/
+tests/browser/ui-audit-*.json

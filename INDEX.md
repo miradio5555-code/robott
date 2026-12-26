@@ -95,6 +95,7 @@
 |---|---|
 | `npm run check` | Быстрые проверки, 10 штук: синтаксис, словари, версия, номера миграций в документах, статический анализ, sw, функции (Deno). |
 | `npm run smoke` | Около 142 экранов на 4 ширинах в Chrome. Стенд — `tests/browser/server.mjs` с поддельной базой (`fake_supabase.js`). Сценарий выбирается `?scn=…`. |
+| `npm run ui:audit` | Разбор интерфейса на телефоне 390 px, светлая и тёмная тема: размеры шрифта, контраст ниже WCAG AA, эмодзи в кнопках, поля мельче 16 px, обрезанный текст. Замер — `--audit` в `smoke.mjs`, сводка — `tests/browser/ui_report.mjs`. Итоги разбора — `docs/ui-audit.md`. |
 | `bash tests/run_db_tests.sh` | Все SQL на временном Postgres в Docker плюс `db_checks.sql` и тесты по файлам (например, `exchange_chat_test.sh`). |
 
 **Стенд** (`npm run stand`, порт 8765). Чат обмена смотрится так:
