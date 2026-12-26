@@ -3690,3 +3690,4 @@ I18N.zh.bn_p_contact = "联系人";
 I18N.zh.bn_p_chat = "聊天";
 I18N.zh.bn_p_expense = "支出";
 I18N.zh.bn_p_ship = "发货";
+I18N.zh.d_bot_hide = "隐藏提示";

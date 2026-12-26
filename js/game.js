@@ -92,6 +92,7 @@
     var act = (state.orders || []).filter(function (o) { return c.CLOSED.indexOf(o.status) === -1; });
     if (act.length < 2) return "";
     var ok = act.filter(full).length, pct = Math.round(ok / act.length * 100);
+    if (!ok) return "";   // «0 из 321» с пустой полосой ничего не даёт — полоса появляется с первым полным заказом
     return '<div class="gm-sum' + (ok === act.length ? " done" : "") + '">' +
       '<span class="gm-sum-t">' + esc(t("gm_sum", { a: ok, b: act.length })) + "</span>" +
       '<div class="gm-bar"><i style="width:' + pct + '%"></i></div></div>';

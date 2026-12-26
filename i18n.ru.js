@@ -3700,3 +3700,4 @@ I18N.ru.bn_p_contact = "Контакт";
 I18N.ru.bn_p_chat = "Чат";
 I18N.ru.bn_p_expense = "Расход";
 I18N.ru.bn_p_ship = "Отправка";
+I18N.ru.d_bot_hide = "Скрыть подсказку";

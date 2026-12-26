@@ -6845,3 +6845,25 @@ html[data-theme="dark"] .ch-author { color: hsl(var(--h, 210) 75% 72%); }
 .gl-lbl.gl-c-teal:not(.bar) { background: #177A7F; }
 .fx-eta-usual .ico, .fx-off-warn .ico, .fx-locked .ico, .fx-next .ico, .ch-product b .ico, .cc-find-chip .ico { vertical-align: -0.2em; }
 .push-ico .ico, .perm-ico .ico { display: block; }
+
+/* =====================================================
+   РАЗДЕЛЫ (шаг 4 разбора интерфейса, docs/ui-audit.md)
+   ===================================================== */
+/* окно, открытое без поля ввода, получает фокус само — без рамки */
+.modal-sheet:focus { outline: none; }
+/* Долги: подсказку можно скрыть крестиком */
+.debts-bot { position: relative; }
+.debts-bot-x { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text-2); cursor: pointer; }
+.debts-bot-x:hover { background: var(--hover); color: var(--text); }
+.debts-bot:has(.debts-bot-x) { padding-right: 48px; }
+/* Клиенты: «Рассылка», «Совпадения», «Excel» — одной строкой, список начинается выше */
+@media (max-width: 640px) {
+  .clients-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px; }
+  .clients-actions::-webkit-scrollbar { display: none; }
+  .clients-actions .btn { flex: none; width: auto; }
+}
+/* Контакты: «Удалить» — тихая кнопка справа, а не красная рядом с «Изменить» */
+#tab-suppliers .client-row-orders .btn-danger { margin-left: auto; background: transparent; border-color: transparent; color: var(--error-text); }
+#tab-suppliers .client-row-orders .btn-danger:hover { background: var(--error-tint); }
+/* Страница клиента: плавающая «Написать» не закрывает последнюю карточку */
+#view-client:has(.cc-btn:not(.hidden)) { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }

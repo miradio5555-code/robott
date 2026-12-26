@@ -419,7 +419,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231u"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231v"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -737,7 +737,9 @@
       if (!m.classList.contains("open") || m.contains(document.activeElement)) return;
       // первым получает фокус поле ввода, а не кнопка закрытия или быстрые шаблоны (data-skip-autofocus)
       var f = focusables(m).filter(function (e) { return !e.hasAttribute("data-close") && !e.readOnly && !e.closest("[data-skip-autofocus]"); })[0] || focusables(m)[0];
-      if (!f) { sheet.setAttribute("tabindex", "-1"); f = sheet; }
+      // кнопка, а не поле: фокус на само окно — иначе первая кнопка (например, «Внешний вид» в настройках)
+      // открывается обведённой рамкой, как будто выбрана
+      if (!f || !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) { sheet.setAttribute("tabindex", "-1"); f = sheet; }
       try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     }, 30);
   }
@@ -1523,7 +1525,7 @@
       if (b) b.run(); else openOrderForm(null);
     });
     // ряды кнопок с прокруткой вбок: класс sx-r — справа есть ещё, sx-l — слева (край тает, см. style.css)
-    var SX = ".chips, .mh-bar, #tab-orders .head-actions, .gl-nav, .ct-chips, .buyers-countries, .gl-colswitch, .sp-draft, .lp-tabs";
+    var SX = ".chips, .clients-actions, .mh-bar, #tab-orders .head-actions, .gl-nav, .ct-chips, .buyers-countries, .gl-colswitch, .sp-draft, .lp-tabs";
     function scrollHint(el) {
       var more = el.scrollWidth > el.clientWidth + 2;
       el.classList.toggle("sx-r", more && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);

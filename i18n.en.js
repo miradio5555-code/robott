@@ -3690,3 +3690,4 @@ I18N.en.bn_p_contact = "Contact";
 I18N.en.bn_p_chat = "Chat";
 I18N.en.bn_p_expense = "Expense";
 I18N.en.bn_p_ship = "Shipment";
+I18N.en.d_bot_hide = "Hide tip";

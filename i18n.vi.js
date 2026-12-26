@@ -3662,3 +3662,4 @@ I18N.vi.bn_p_contact = "Liên hệ";
 I18N.vi.bn_p_chat = "Chat";
 I18N.vi.bn_p_expense = "Chi phí";
 I18N.vi.bn_p_ship = "Lô hàng";
+I18N.vi.d_bot_hide = "Ẩn gợi ý";
