@@ -678,7 +678,7 @@
     var all = S.dlg.check.length, dn = S.dlg.check.filter(function (i) { return i.d; }).length, pct = all ? Math.round(dn * 100 / all) : 0, pg = document.getElementById("glf-cprog");
     pg.classList.toggle("hidden", !all); pg.classList.toggle("ok", all > 0 && dn === all);
     pg.innerHTML = '<span class="gl-meta">' + pct + '%</span><span class="gl-bar"><span style="width:' + pct + '%"></span></span>';
-    ul.innerHTML = S.dlg.check.map(function (i, k) { return '<li class="' + (i.d ? "d" : "") + '"><input type="checkbox" data-ci="' + k + '"' + (i.d ? " checked" : "") + '><span>' + esc(i.t) + '</span><button type="button" class="gl-x" data-gd="check-del" data-ci="' + k + '" aria-label="' + esc(t("gl_delete")) + '">✕</button></li>'; }).join("");
+    ul.innerHTML = S.dlg.check.map(function (i, k) { return '<li class="' + (i.d ? "d" : "") + '"><label class="gl-cl-l"><input type="checkbox" data-ci="' + k + '"' + (i.d ? " checked" : "") + '><span>' + esc(i.t) + '</span></label><button type="button" class="gl-x" data-gd="check-del" data-ci="' + k + '" aria-label="' + esc(t("gl_delete")) + '">✕</button></li>'; }).join("");
   }
   function err(msg) { var m = $("#glf-msg"); m.textContent = msg; m.className = "gl-msg err"; }
   async function submitTask(d) {

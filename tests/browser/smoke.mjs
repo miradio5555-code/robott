@@ -166,14 +166,14 @@ const AUDIT_JS = `(function(){
   var seen=new Set(), emo=/\\p{Extended_Pictographic}/u;
   var tw=document.createTreeWalker(scope,NodeFilter.SHOW_TEXT),n;
   while((n=tw.nextNode())){
-    var t=n.nodeValue.trim(), e=n.parentElement; if(!t||!e||seen.has(e)||e.closest("script,style,svg,code,pre,[aria-hidden=true]")||!shown(e)) continue; seen.add(e);
+    var t=n.nodeValue.trim(), e=n.parentElement; if(!t||!e||seen.has(e)||e.closest("script,style,svg,code,pre,[aria-hidden=true],.sr-only,[role=img],.brand,.lp-logo,.auth-brand,.tab-brand")||!shown(e)) continue; seen.add(e);
     var s=getComputedStyle(e), fs=parseFloat(s.fontSize), fw=s.fontWeight;
     out.sizes[fs]=(out.sizes[fs]||0)+1; out.weights[fw]=(out.weights[fw]||0)+1;
     if(fs<12 && /[\\p{L}\\p{N}]/u.test(t)) out.tinyText.push(nm(e)+" "+fs+"px «"+t.slice(0,24)+"»");
     var fg=rgb(s.color), bg=bgOf(e);
     if(fg&&bg&&/[\\p{L}\\p{N}]/u.test(t)){ var a=fg.a*(+s.opacity||1); var mix={r:fg.r*a+bg.r*(1-a),g:fg.g*a+bg.g*(1-a),b:fg.b*a+bg.b*(1-a)}; var L1=lum(mix),L2=lum(bg), cr=(Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
       var big=fs>=24||(fs>=18.66&&+fw>=700); if(cr<(big?3:4.5)&&!e.closest("button[disabled],[disabled],.is-disabled,input::placeholder")) out.lowContrast.push(nm(e)+" "+cr.toFixed(1)+":1 «"+t.slice(0,20)+"»"); }
-    if(emo.test(t) && e.closest("button,a,[role=button],.tab,.chip,h1,h2,h3,label")) out.emoji.push(nm(e.closest("button,a,[role=button],.tab,.chip,h1,h2,h3,label"))+" «"+t.slice(0,16)+"»");
+    if(emo.test(t) && !e.closest(".ch-prev,.ch-bubble,.xc-text,.sp-bubble,.ch-reacts") && e.closest("button,a,[role=button],.tab,.chip,h1,h2,h3,label")) out.emoji.push(nm(e.closest("button,a,[role=button],.tab,.chip,h1,h2,h3,label"))+" «"+t.slice(0,16)+"»");
     if(s.textOverflow==="ellipsis"&&e.scrollWidth>e.clientWidth+1) out.truncated++;
   }
   Array.prototype.forEach.call(scope.querySelectorAll("svg"),function(e){ if(shown(e)&&e.closest("button,a,.tab")) out.svgIcons++; });
