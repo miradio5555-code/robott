@@ -419,7 +419,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231v"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231w"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1556,7 +1556,8 @@
     $("#f-unsaved-drop").addEventListener("click", function () { $("#f-unsaved").classList.add("hidden"); form.snapshot = null; closeModal("modal-order"); });
     $("#f-status").addEventListener("change", applyFormStage);
     $("#order-form").addEventListener("input", function (e) { clearFieldError(e.target); });
-    $("#f-client_search").addEventListener("input", renderClientPick);
+    $("#f-client_name").addEventListener("input", function () { if (!form.clientId) renderClientPick(); });
+    $("#f-client_name").addEventListener("blur", function () { setTimeout(function () { $("#f-client-results").classList.add("hidden"); }, 200); });
     $("#f-client-clear").addEventListener("click", function () { setPickedClient(null); });
     $("#f-client-results").addEventListener("click", function (e) {
       var b = e.target.closest("[data-pick]");
@@ -1762,6 +1763,7 @@
     var body = $("#settings-form .modal-body");
     if (!body) return;
     body.classList.add("s-acc");
+    settingsGroups(body);
     $$(".s-section", body).forEach(function (s) {
       var h = s.querySelector(":scope > h3");
       if (!h) { s.classList.add("open"); return; }
@@ -1782,6 +1784,36 @@
       }
       setSettingsSec(s, s === openSec);
     });
+  }
+  // 13 блоков одним списком тяжело читать — раскладываем по трём группам (один раз; блоки только переносятся,
+  // их поля и обработчики остаются те же). Группа без видимых блоков прячется сама (style.css → .s-grp).
+  var SETTINGS_GROUPS = [
+    ["s_grp_me", ["s_sec_profile", "s_sec_look", "#s-passkey", "#s-mfa"]],
+    ["s_grp_ws", ["s_sec_workspace", "#tz-section", "#s-logo", "#s-warehouse", "s_sec_money", "#tk-def-section"]],
+    ["s_grp_clients", ["#cc-section", "tgw_title", "#nq-section", "#rm-section"]]
+  ];
+  function settingsGroups(body) {
+    if (body.querySelector(".s-grp")) return;
+    var find = function (k) {
+      if (k.charAt(0) === "#") { var el = body.querySelector(k); return el && el.classList.contains("s-section") ? el : null; }
+      var h = body.querySelector('.s-section > h3[data-i18n="' + k + '"]');
+      return h && h.parentElement;
+    };
+    var first = body.querySelector(".s-section");
+    if (!first) return;
+    var parent = first.parentNode;
+    SETTINGS_GROUPS.forEach(function (g) {
+      var box = document.createElement("div");
+      box.className = "s-grp";
+      var h = document.createElement("p");
+      h.className = "s-grp-h"; h.setAttribute("data-i18n", g[0]); h.textContent = t(g[0]);
+      box.appendChild(h);
+      g[1].map(find).filter(Boolean).forEach(function (sec) { box.appendChild(sec); });
+      parent.insertBefore(box, parent.querySelector(":scope > .s-section"));
+    });
+    // порядок групп: «Вы», «Кабинет», «Клиенты» — сверху, остальные блоки (если появятся новые) — ниже
+    var grps = body.querySelectorAll(".s-grp"), anchor = grps[0];
+    for (var i = 1; i < grps.length; i++) { anchor.after(grps[i]); anchor = grps[i]; }
   }
   function setSettingsSec(s, open) {
     s.classList.toggle("open", open);
@@ -4155,7 +4187,7 @@
     form.clientId = id || null;
     var c = pickedClient();
     $("#f-client-chosen").classList.toggle("hidden", !c);
-    $("#f-client_search").parentNode.classList.toggle("hidden", !!c);
+    $("#f-client_search").parentNode.classList.add("hidden");   // поиск — в самом поле «Клиент»
     $("#f-client-results").classList.add("hidden");
     $("#f-client_search").value = "";
     if (c) {
@@ -4174,7 +4206,8 @@
     return [c.phone ? fmtPhone(c.phone) : t("cp_nophone"), c.city || (c.address ? "" : t("cp_noaddr")), c.orders ? t("cp_orders", { n: c.orders.length }) : "", lastOrderNo(c)].filter(Boolean).join(" · ");
   }
   async function renderClientPick() {
-    var q = $("#f-client_search").value.trim().toLowerCase(), box = $("#f-client-results");
+    var q = $("#f-client_name").value.trim().toLowerCase(), box = $("#f-client-results");
+    if (q.length < 2) { box.classList.add("hidden"); box.innerHTML = ""; return; }
     if (!q) { box.classList.add("hidden"); box.innerHTML = ""; return; }
     if (!state.clients.length && !state.clientsLoading && db && state.ws) await loadClients();   // список клиентов ещё не открывали
     var digits = q.replace(/\D/g, "");
@@ -4185,7 +4218,8 @@
     box.classList.remove("hidden");
     box.innerHTML = found.length
       ? found.map(function (c) { return '<button type="button" class="cp-item" role="option" data-pick="' + esc(c.id) + '"><b>' + esc(c.name || t("cp_noname")) + "</b><small>" + esc(clientInfo(c)) + "</small></button>"; }).join("")
-      : '<p class="cp-none">' + esc(t("cp_none")) + "</p>";
+      : "";
+    if (!found.length) box.classList.add("hidden");   // не нашли — значит новый клиент, лишняя надпись не нужна
   }
 
   function openOrderForm(o) {

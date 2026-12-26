@@ -6867,3 +6867,27 @@ html[data-theme="dark"] .ch-author { color: hsl(var(--h, 210) 75% 72%); }
 #tab-suppliers .client-row-orders .btn-danger:hover { background: var(--error-tint); }
 /* Страница клиента: плавающая «Написать» не закрывает последнюю карточку */
 #view-client:has(.cc-btn:not(.hidden)) { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+/* Настройки: три группы с подписью */
+.s-grp { margin: 0 0 8px; }
+.s-grp-h { margin: 16px 0 4px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.s-grp:first-child .s-grp-h { margin-top: 0; }
+.s-grp:not(:has(> .s-section:not(.hidden))) { display: none; }
+/* Общий поиск (js/gsearch.js) */
+.gs-modal .modal-sheet { max-width: 640px; }
+@media (min-width: 641px) { .gs-modal .modal-sheet { align-self: flex-start; margin-top: 8vh; } }
+.gs-field { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 1px solid var(--border-field); border-radius: var(--r-md); background: var(--field); color: var(--text-2); }
+.gs-field:focus-within { border-color: var(--text); box-shadow: 0 0 0 3px var(--focus-ring); }
+.gs-field input { flex: 1; min-width: 0; height: 50px; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-lg); outline: none; box-shadow: none !important; padding: 0; }
+.gs-res { margin-top: 12px; min-height: 120px; }
+.gs-hint { margin: 16px 4px; color: var(--text-2); }
+.gs-grp { margin: 0 0 12px; }
+.gs-grp h3 { margin: 12px 4px 6px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.gs-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 10px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gs-row:hover, .gs-row:focus-visible { background: var(--hover); }
+.gs-ico { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--r-sm); background: var(--surface-sunken); color: var(--text-2); }
+.gs-t { min-width: 0; display: grid; }
+.gs-t b, .gs-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-t small { color: var(--text-2); font-size: var(--fs-sm); }
+/* Новый заказ: подсказки клиентов под полем «Клиент» — строка по высоте текста, не налезают друг на друга */
+.cp-results { grid-auto-rows: max-content; margin-top: 6px; }
+.cp-item { height: auto; }

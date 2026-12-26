@@ -1264,7 +1264,7 @@
 
   U.chat = {
     start: start, prime: prime, open: open, unread: unread, openClient: openClient, onLeave: onLeave, go: go, canBack: canBack, back: back, sendToClient: sendToClient,
-    isOn: function () { return S.on; }, clientOn: function () { return S.clientOn; },
+    isOn: function () { return S.on; }, clientOn: function () { return S.clientOn; }, title: title,
     _state: S
   };
 })(window.ULA = window.ULA || {});
