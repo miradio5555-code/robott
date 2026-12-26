@@ -229,6 +229,24 @@
   function isStaff() { return !!state.myRole && state.myRole === "staff"; }
 
   // Живое появление: класс снимаем и ставим заново — анимация в style.css проигрывается ещё раз
+  // кнопка «создать» открытого раздела (data-plus) — её нажимает «+» нижнего меню
+  function plusTarget() {
+    var tab = document.getElementById("tab-" + state.tab);
+    var b = tab && tab.querySelector("[data-plus]");
+    if (b && !b.disabled && !b.closest(".hidden")) return { key: b.getAttribute("data-plus"), run: function () { b.click(); } };
+    // в «Команде» задача создаётся с любой вкладки, даже когда открыт «Обзор»
+    if (state.tab === "team" && ULA.teamtasks && !state.readOnly) return { key: "bn_p_task", run: function () { ULA.teamtasks.openForm(null); } };
+    return null;
+  }
+  function plusSync() {
+    var bn = document.getElementById("bn-plus"); if (!bn) return;
+    var b = plusTarget(), key = b ? b.key : "bn_new";
+    var span = bn.querySelector("[data-i18n]");
+    if (span && span.getAttribute("data-i18n") !== key) { span.setAttribute("data-i18n", key); span.textContent = t(key); }
+    bn.setAttribute("aria-label", t(key));
+    document.body.classList.toggle("bn-plus-on", !bn.classList.contains("hidden"));
+  }
+
   function playIn(el, cls) {
     if (!el) return;
     el.classList.remove(cls);
@@ -401,7 +419,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231s"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231t"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1498,7 +1516,25 @@
     $("#f-supplier_link").addEventListener("input", onSupplierLinkInput);
     // «+» в разделе «Контакты» добавляет контакт, в остальных — заказ
     $("#fab").addEventListener("click", function () { if (state.tab === "suppliers") openSupplierForm(null); else openOrderForm(null); });
-    $("#bn-plus").addEventListener("click", function () { if (state.tab === "suppliers") openSupplierForm(null); else openOrderForm(null); });
+    // «+» внизу создаёт то, что нужно в открытом разделе: кнопка раздела помечена data-plus (задача, контакт, чат…),
+    // иначе — новый заказ. На телефоне сами кнопки разделов спрятаны, чтобы не было двух «+» (style.css → «УМНАЯ +»).
+    $("#bn-plus").addEventListener("click", function () {
+      var b = plusTarget();
+      if (b) b.run(); else openOrderForm(null);
+    });
+    // ряды кнопок с прокруткой вбок: класс sx-r — справа есть ещё, sx-l — слева (край тает, см. style.css)
+    var SX = ".chips, .mh-bar, #tab-orders .head-actions, .gl-nav, .ct-chips, .buyers-countries, .gl-colswitch, .sp-draft, .lp-tabs";
+    function scrollHint(el) {
+      var more = el.scrollWidth > el.clientWidth + 2;
+      el.classList.toggle("sx-r", more && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+      el.classList.toggle("sx-l", more && el.scrollLeft > 2);
+    }
+    function scrollHints() { $$(SX).forEach(scrollHint); }
+    document.addEventListener("scroll", function (e) { var el = e.target; if (el && el.matches && el.matches(SX)) scrollHint(el); }, true);
+    window.addEventListener("resize", scrollHints);
+    var plusRaf = 0;
+    new MutationObserver(function () { if (!plusRaf) plusRaf = requestAnimationFrame(function () { plusRaf = 0; plusSync(); scrollHints(); }); })
+      .observe(document.getElementById("view-admin") || document.body, { childList: true, subtree: true });
 
     // форма
     $("#order-form").addEventListener("submit", saveOrder);
@@ -2390,6 +2426,7 @@
       // «Назад» (кнопка телефона, жест, браузер) вернёт в прошлый раздел — см. «Назад» ниже
       if (shownTab && !backNav.busy) { backNav.tabs.push(shownTab); if (backNav.tabs.length > 20) backNav.tabs.shift(); }
       shownTab = state.tab; playIn($("#tab-" + state.tab), "tab-in");
+      plusSync();
       armBack();
     }
     $("#fab").classList.toggle("hidden", state.tab !== "orders" && state.tab !== "suppliers");
@@ -2409,6 +2446,7 @@
     $("#bn-plus").style.order = bnTabs.indexOf("plus");
     $("#bn-more").style.order = 9;
     $("#bn-plus").classList.toggle("hidden", !plus);
+    plusSync();
     $("#bottom-nav").classList.toggle("has-plus", plus);
     // в «Ещё» на телефоне не повторяем то, что уже есть на нижней панели
     $$(".section-menu .tab[data-tab]").forEach(function (b) {

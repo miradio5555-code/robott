@@ -374,7 +374,7 @@
         '<div class="ch-wrap">' +
           '<aside class="ch-side">' +
             '<div class="ch-side-head"><h1 class="page-title">' + esc(tr("ch_title")) + '</h1>' +
-              '<button type="button" class="btn btn-primary ch-new" data-ch="new">' + icon("plus", 18) + "<span>" + esc(tr("ch_new")) + "</span></button></div>" +
+              '<button type="button" class="btn btn-primary ch-new" data-ch="new" data-plus="bn_p_chat">' + icon("plus", 18) + "<span>" + esc(tr("ch_new")) + "</span></button></div>" +
             // WhatsApp, поддержка, обмен, команда — та же полоса каналов, что была в «Сообщениях» (js/msghub.js)
             '<nav id="ch-mh" class="mh-bar ch-mh" aria-label="Channels"></nav>' +
             '<input id="ch-search" class="search" type="search" autocomplete="off" placeholder="' + esc(tr("ch_search")) + '">' +

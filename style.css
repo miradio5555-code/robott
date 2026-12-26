@@ -6785,3 +6785,31 @@ body.ch-on .section-menu .tab[data-tab="inbox"] { display: none !important; }
 @media (max-width: 640px) {
   .link-input { font-size: var(--fs-lg); }
 }
+
+/* =====================================================
+   НАВИГАЦИЯ (шаг 2 разбора интерфейса, docs/ui-audit.md)
+   ===================================================== */
+/* УМНАЯ «+»: на телефоне кнопку «создать» раздела делает «+» нижнего меню — вторая такая же не нужна */
+@media (max-width: 640px) {
+  body.bn-plus-on #view-admin [data-plus] { display: none !important; }
+  body.bn-plus-on #view-admin .tw-tools:has(> [data-plus]:only-child) { display: none; }
+}
+.bn-plus span { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* «Ещё»: точка вместо числа — само число видно в «Долгах» */
+.bn-badge.bn-dot { min-width: 10px; width: 10px; height: 10px; padding: 0; font-size: 0; border-radius: 50%; }
+
+/* Поддержка ULA уже есть в «Чатах» — кнопка в шапке не повторяет её */
+body.ch-on #support-btn { display: none !important; }
+
+/* Ряды кнопок с прокруткой вбок: край тает, если дальше есть ещё (классы ставит app.js → scrollHints) */
+.sx-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.sx-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
+.sx-l.sx-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+
+/* Второй ряд вкладок («Сводка · Уведомления · Отчёты») — тише первого, чтобы было видно, что он внутри */
+.chips.tw-sub { gap: 4px; margin-top: -4px; }
+.chips.tw-sub .chip { background: transparent; border-color: transparent; color: var(--text-2); min-height: 44px; }
+.chips.tw-sub .chip:hover { border-color: transparent; background: var(--hover); }
+.chips.tw-sub .chip.active { background: var(--surface-sunken); border-color: var(--border-strong); color: var(--text); }
+.chips.tw-sub .chip.active b { background: var(--fill-2); color: var(--text); }

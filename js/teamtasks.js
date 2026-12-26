@@ -46,7 +46,7 @@
   function draw(el) {
     var open = S.list.filter(function (x) { return !closed(x); });
     var done = S.list.filter(closed);
-    var newBtn = '<div class="tw-tools"><button type="button" class="btn btn-sm btn-primary" id="tw-new-task">' + esc("+ " + t("tw_task_new")) + "</button></div>";
+    var newBtn = '<div class="tw-tools"><button type="button" class="btn btn-sm btn-primary" id="tw-new-task" data-plus="bn_p_task">' + esc("+ " + t("tw_task_new")) + "</button></div>";
     el.innerHTML = newBtn +
       (open.length ? '<div class="tw-list">' + open.map(card).join("") + "</div>" : W().emptyBox(EMPTY[S.scope])) +
       (done.length ? '<details class="tw-closed"><summary>' + esc(t("tw_closed_n", { n: done.length })) + '</summary><div class="tw-list">' +

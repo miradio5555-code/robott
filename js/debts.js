@@ -215,7 +215,13 @@
     var label = fresh > 99 ? "99+" : String(fresh);
     ["#debts-badge", "#bn-debts-badge", "#bn-more-badge"].forEach(function (sel) {   // у байера «Долги» лежат в «Ещё»
       var b = $(sel);
-      if (b) { b.textContent = label; b.classList.toggle("hidden", fresh === 0); }
+      if (!b) return;
+      // на «Ещё» — только точка: число без названия раздела ничего не говорит (было «99+»)
+      var dot = sel === "#bn-more-badge";
+      b.textContent = dot ? "" : label;
+      b.classList.toggle("bn-dot", dot);
+      if (dot) b.setAttribute("aria-label", t("nav_debts") + ": " + label);
+      b.classList.toggle("hidden", fresh === 0);
     });
 
     if (!open) return;
