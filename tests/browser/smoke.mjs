@@ -295,6 +295,8 @@ for (const vp of VIEWPORTS) {
       if (m.keys.length) problems.push(where + " — вместо текста виден ключ фразы: " + [...new Set(m.keys)].slice(0, 5).join(", "));
       if (vp.phone && m.tiny.length) problems.push(where + " — кнопки меньше 24 px: " + [...new Set(m.tiny)].slice(0, 5).join(", "));
       if (vp.phone) { smallTotal += m.small; if (VERBOSE && m.small) notes.push(where + " — кнопок меньше 44 px: " + m.small + " (" + [...new Set(m.smallList)].slice(0, 12).join(", ") + ")"); }
+      // замер — после того как окна и переходы доиграли, иначе полупрозрачный текст посчитается бледным
+      if (AUDIT) await waitFor("document.getAnimations().filter(function(x){return x.playState==='running'&&isFinite(x.effect&&x.effect.getComputedTiming().endTime)}).length===0", "анимации закончились", 1500).catch(() => {});
       if (AUDIT) { const a = await ev(AUDIT_JS); a.screen = sc.id; a.name = sc.name; a.vp = vp.id; audit.push(a); }
       if (SHOTS) {
         const shot = await cdp("Page.captureScreenshot", { format: "png" });

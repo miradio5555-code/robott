@@ -188,7 +188,7 @@
     box.setAttribute("data-s", s);
     var btn = s === "off" || s === "fail"
       ? '<button type="button" class="btn btn-primary btn-sm" data-push-on>' + esc(t(s === "fail" ? "push_retry" : "push_on")) + "</button>" : "";
-    box.innerHTML = '<div class="push-card push-' + s + '"><span class="push-ico">🔔</span><div><b>' + esc(t("push_t_" + s)) + "</b><p>" + esc(t("push_d_" + s)) + "</p>" + btn + "</div></div>";
+    box.innerHTML = '<div class="push-card push-' + s + '"><span class="push-ico">' + (ULA.icon ? ULA.icon("bell", 22) : "") + '</span><div><b>' + esc(t("push_t_" + s)) + "</b><p>" + esc(t("push_d_" + s)) + "</p>" + btn + "</div></div>";
     box.classList.remove("hidden");
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }

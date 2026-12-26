@@ -566,7 +566,7 @@
       } else if (m.kind === "voice") {
         body += '<div class="ch-voice">' + (url ? '<audio controls preload="none" src="' + esc(url) + '"></audio>' : "") + '<small>' + esc(durStr(m.duration)) + "</small></div>";
       } else if (m.kind === "product") {
-        body += '<div class="ch-product"><b>🔎 ' + esc(tr("ch_product_req")) + "</b>" +
+        body += '<div class="ch-product"><b>' + icon("search", 16) + ' ' + esc(tr("ch_product_req")) + "</b>" +
           (url ? '<button type="button" class="ch-photo" data-photo="' + m.id + '"><img src="' + esc(url) + '" alt="" loading="lazy"></button>' : "") +
           (meta.link ? '<a href="' + esc(/^https?:\/\//i.test(meta.link) ? meta.link : "") + '" target="_blank" rel="noopener noreferrer">' + esc(meta.link) + "</a>" : "") +
           (meta.qty ? "<span>" + esc(tr("ch_qty")) + ": " + esc(meta.qty) + "</span>" : "") +

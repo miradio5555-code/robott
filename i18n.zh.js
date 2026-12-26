@@ -1707,7 +1707,7 @@ I18N.zh = {
   q_s3: "您的加价",
   q_s3_sub: "您想赚多少",
   q_more_item: "+ 名称和链接（可选）",
-  q_more_rates: "⚙ 货币和汇率",
+  q_more_rates: "货币和汇率",
   bn_more: "更多",
   bn_new: "新建",
   pf_title: "个人资料",
@@ -1864,7 +1864,7 @@ I18N.zh = {
   dev_ua: "浏览器",
 
   // режим правки администратора (js/adminedit.js)
-  adm_edit_on: "✏️ 开启编辑",
+  adm_edit_on: "开启编辑",
   adm_edit_off: "结束编辑",
   adm_log: "日志",
   adm_edit_banner: "编辑模式：工作区「{n}」。您正在修改买手的数据——所有操作都会记录。截止 {t}。",
@@ -3320,7 +3320,7 @@ I18N.zh.tgw_digest = "每天 9:00 早间汇总";
 I18N.zh.tgw_digest_hint = "每天早上机器人告诉您今天要做的事：新询价、逾期付款、交货期限、停滞订单和客户欠款。没有待办事项时不发送。";
 I18N.zh.tgw_digest_on = "早间汇总已开启";
 I18N.zh.tgw_digest_off = "早间汇总已关闭";
-I18N.zh.f_quick = "⚡ 快速：3 个字段";
+I18N.zh.f_quick = "快速：3 个字段";
 I18N.zh.f_quick_hint = "快速订单：客户、商品和客户价格。人民币价格、汇率、运费和照片可以稍后补充。";
 I18N.zh.f_quick_more = "填写详细信息 ▾";
 I18N.zh.f_quick_saved = "知道后再补充人民币价格和运费";

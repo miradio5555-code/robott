@@ -142,7 +142,7 @@
       if (m.kind === "file") body += '<a class="ch-filecard" href="' + esc(url) + '" target="_blank" rel="noopener" download><span class="ch-file-ico">' + icon("file", 22) + '</span><span class="ch-file-t"><b>' +
         esc(m.file_name || tr("ch_file")) + "</b><small>" + esc(String(Math.round((m.file_size || 0) / 1024)) + " KB") + "</small></span></a>";
       if (m.kind === "voice") body += '<div class="ch-voice"><audio controls preload="none" src="' + esc(url) + '"></audio></div>';
-      if (m.kind === "product") body += '<div class="ch-product"><b>🔎 ' + esc(tr("cc_find_sent")) + "</b>" +
+      if (m.kind === "product") body += '<div class="ch-product"><b>' + icon("search", 16) + ' ' + esc(tr("cc_find_sent")) + "</b>" +
         (meta.link ? '<a href="' + esc(/^https?:\/\//i.test(meta.link) ? meta.link : "") + '" target="_blank" rel="noopener noreferrer">' + esc(meta.link) + "</a>" : "") +
         (meta.qty ? "<span>" + esc(tr("ch_qty")) + ": " + esc(meta.qty) + "</span>" : "") + "</div>";
       if (m.body) body += '<div class="ch-text">' + richText(m.body) + "</div>";
@@ -300,7 +300,7 @@
           '<button type="button" class="ch-icon" data-cc="close" aria-label="' + esc(tr("close")) + '">' + icon("x", 20) + "</button></header>" +
         '<div id="cc-log" class="ch-log"></div>' +
         '<div id="cc-find" class="cc-find hidden">' +
-          '<b>🔎 ' + esc(tr("cc_find_t")) + '</b><small class="fine-print">' + esc(tr("cc_find_hint")) + "</small>" +
+          '<b>' + icon("search", 18) + ' ' + esc(tr("cc_find_t")) + '</b><small class="fine-print">' + esc(tr("cc_find_hint")) + "</small>" +
           '<label class="cc-f-photo"><input id="cc-f-photo" type="file" accept="image/*" hidden>' + icon("camera", 20) + '<span>' + esc(tr("cc_find_photo")) + '</span><small id="cc-f-photo-name"></small></label>' +
           '<input id="cc-f-link" type="url" inputmode="url" maxlength="500" placeholder="' + esc(tr("cc_find_link")) + '">' +
           '<input id="cc-f-qty" maxlength="40" inputmode="numeric" placeholder="' + esc(tr("ch_qty")) + '">' +
@@ -309,7 +309,7 @@
         "</div>" +
         '<div class="ch-compose">' +
           '<div id="cc-bar" class="ch-bar hidden"></div>' +
-          '<button type="button" class="chip cc-find-chip" data-cc="find">🔎 ' + esc(tr("ch_product")) + "</button>" +
+          '<button type="button" class="chip cc-find-chip" data-cc="find">' + icon("search", 16) + ' ' + esc(tr("ch_product")) + "</button>" +
           '<div class="ch-row"><button type="button" class="ch-icon" data-cc="attach" aria-label="' + esc(tr("ch_attach")) + '">' + icon("clip", 22) + "</button>" +
             '<textarea id="cc-input" rows="1" maxlength="4000" placeholder="' + esc(tr("ch_placeholder")) + '"></textarea>' +
             '<button type="button" class="ch-send" data-cc="send" aria-label="' + esc(tr("ch_send")) + '">' + icon("send", 20) + "</button></div>" +

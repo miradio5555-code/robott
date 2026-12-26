@@ -46,7 +46,7 @@
   --surface-sunken: #F1F3F6;     /* мягкий фон блоков внутри карточки */
   --text: #17191D;               /* основной текст: 16.6:1 на фоне */
   --text-2: #626873;             /* второстепенный: 5.3:1 на фоне, 5.6:1 на белом */
-  --text-3: #8A9099;             /* подсказки в полях, неактивное */
+  --text-3: #6E747D;             /* подсказки, время, неактивное: 4.8:1 на белом */
   --border: #E8EBEF;             /* разделители (декоративные) */
   --border-strong: #D5D9E0;      /* рамки карточек и кнопок */
   --border-field: #8A9099;       /* рамка поля ввода: 3.2:1 — видна по WCAG */
@@ -1129,7 +1129,7 @@ body:not(.is-admin) .admin-only { display: none !important; }
 body.readonly [data-write] { display: none !important; }
 
 /* Красная плашка «Вы смотрите кабинет …» */
-.ws-banner { background: var(--red); color: #fff; }
+.ws-banner { background: var(--accent); color: var(--on-accent); }
 .ws-banner-inner {
   display: flex;
   flex-wrap: wrap;
@@ -1206,7 +1206,7 @@ html[data-theme="dark"] {
   --surface-sunken: #1B1D21;
   --text: #FFFFFF;               /* 18.7:1 на фоне */
   --text-2: #A4A7AE;             /* 6.3:1 на карточке, 5.3:1 на поднятой поверхности */
-  --text-3: #80868F;
+  --text-3: #989DA5;             /* 5.6:1 на карточке */
   --border: #34373D;
   --border-strong: #464A52;
   --border-field: #7D838D;       /* 3.4:1 к полю */
@@ -1444,11 +1444,11 @@ body.is-admin .buyer-only { display: none !important; }
 .badge {
   position: absolute; top: 3px; right: 1px;
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-sm);
-  background: var(--red); color: #fff; font: 700 11px/18px var(--font); text-align: center;
+  background: var(--accent); color: var(--on-accent); font: 700 11px/18px var(--font); text-align: center;
 }
 .badge-inline {
   display: inline-block; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; border-radius: var(--r-md);
-  background: var(--red); color: #fff; font-size: var(--fs-xs); font-weight: 600; line-height: 20px; text-align: center; vertical-align: middle;
+  background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); font-weight: 600; line-height: 20px; text-align: center; vertical-align: middle;
 }
 .badge.hidden, .badge-inline.hidden { display: none; }
 .support-log { display: grid; gap: 8px; max-height: 52vh; min-height: 120px; overflow-y: auto; padding: 4px 2px 12px; }
@@ -2973,7 +2973,7 @@ html[data-theme="dark"] #tab-orders .chips-ico .chip.active:not(.chip-all) .ci {
   .bn-item.active .bn-ico { transform: translateY(-1px) scale(1.08); }
   .bn-item.active .bn-ico svg { stroke-width: 2.4; }
   .bn-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px;
-    border-radius: var(--r-pill); background: var(--red); color: #fff; font-size: var(--fs-2xs); line-height: 18px; font-style: normal; }
+    border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-size: var(--fs-2xs); line-height: 18px; font-style: normal; }
   .bn-badge.hidden { display: none; }
   body.no-scroll .bottom-nav { display: none; }
   /* место под меню: «+» и плашку с ценой поднимаем выше */
@@ -3151,8 +3151,6 @@ button.pf-ava-wrap.busy { opacity: .6; animation: ula-pulse 1s ease-in-out infin
 .fstep-sum:empty { display: none; }
 .fstep .field:last-child, .fstep .grid-2:last-child .field, .fstep .grid-3:last-child .field { margin-bottom: 0; }
 .fstep .calc { margin-top: 12px; }
-.fstep[data-fs="photos"] .fstep-sum::before { content: "📷 "; }
-.fstep[data-fs="sh-orders"] .fstep-sum::before { content: "📦 "; }
 @media (prefers-reduced-motion: reduce) { .fstep, .fstep-num { transition: none; } }
 
 /* ---------- Ошибки у пользователей (раздел «Байеры», js/errors.js) ---------- */
@@ -3161,7 +3159,7 @@ button.pf-ava-wrap.busy { opacity: .6; animation: ula-pulse 1s ease-in-out infin
 .er-box > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
 .er-box > summary::-webkit-details-marker { display: none; }
 .er-title { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
-.er-count { min-width: 22px; padding: 1px 7px; border-radius: var(--r-pill); background: var(--red); color: #fff; font-size: var(--fs-xs); text-align: center; }
+.er-count { min-width: 22px; padding: 1px 7px; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); text-align: center; }
 .er-ok { color: var(--green); font-size: var(--fs-sm); }
 .er-hint { margin: 10px 0 4px; color: var(--muted); font-size: var(--fs-sm); }
 .er-item { padding: 12px 0; border-top: 1px solid var(--line); }
@@ -3637,7 +3635,7 @@ body.readonly .ha-grid { display: none; }
 .fx-subtabs button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 8px; border: 0; border-radius: var(--r-md); background: none;
   color: var(--muted); font: inherit; font-size: var(--fs-md); font-weight: 600; line-height: 1.2; cursor: pointer; }
 .fx-subtabs button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
-.fx-tab-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--red); color: #fff; font-size: var(--fs-xs); line-height: 20px; }
+.fx-tab-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); line-height: 20px; }
 .fx-hero-top { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
 .fx-hero-main { display: grid; min-width: 0; }
 .fx-hero .rc-big b { font-size: var(--fs-5xl); }
@@ -4029,7 +4027,7 @@ body.is-admin .nav-for-buyer { display: none; }
 .today { margin: 0 0 14px; }
 .today-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .today-head .home-h { margin: 0; }
-.today-count { min-width: 24px; padding: 0 8px; border-radius: var(--r-pill); background: var(--red); color: #fff; font-size: var(--fs-sm); font-weight: 700; line-height: 24px; text-align: center; }
+.today-count { min-width: 24px; padding: 0 8px; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-size: var(--fs-sm); font-weight: 700; line-height: 24px; text-align: center; }
 .today-list { display: grid; gap: 8px; }
 .td-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: var(--r-md); }
 .td-item.warn { border-left-color: var(--warning); }
@@ -4866,8 +4864,8 @@ html[data-accent="gold"][data-accent]:not(.x-) { --accent: #8A6A12; --accent-hov
 .cc-stat { padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-sunken); min-width: 0; }
 .cc-stat span { display: block; font-size: var(--fs-xs, 12px); color: var(--muted); }
 .cc-stat b { display: block; font-size: var(--fs-md, 16px); overflow-wrap: anywhere; }
-.cc-stat.warn b { color: var(--warning, #b7791f); }
-.cc-stat.bad b { color: var(--danger, #d92d20); }
+.cc-stat.warn b { color: var(--warning-text); }
+.cc-stat.bad b { color: var(--error-text); }
 .cc-actions { margin: 6px 0 16px; }
 .cc-orders { display: grid; gap: 6px; }
 .cc-order { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; width: 100%; min-height: 44px; padding: 10px 12px;
@@ -4879,7 +4877,7 @@ html[data-accent="gold"][data-accent]:not(.x-) { --accent: #8A6A12; --accent-hov
 .cc-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
 .cc-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .cc-list li small { margin-left: auto; color: var(--muted); }
-.cc-list b.neg { color: var(--danger, #d92d20); }
+.cc-list b.neg { color: var(--error-text); }
 
 /* ===== Импорт: шаги и проверка строк (js/import.js) ===== */
 .im-steps { display: flex; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; counter-reset: ims; flex-wrap: wrap; }
@@ -4895,12 +4893,12 @@ html[data-accent="gold"][data-accent]:not(.x-) { --accent: #8A6A12; --accent-hov
 .im-stat b { display: block; font-size: var(--fs-2xl); }
 .im-stat span { font-size: var(--fs-sm); color: var(--muted); }
 .im-stat.ok b { color: var(--success, #12b76a); }
-.im-stat.warn b { color: var(--warning, #b7791f); }
-.im-stat.bad b { color: var(--danger, #d92d20); }
+.im-stat.warn b { color: var(--warning-text); }
+.im-stat.bad b { color: var(--error-text); }
 .im-issues { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
 .im-issues li { display: grid; gap: 2px; padding: 8px 10px; border-radius: var(--r-md); border-left: 3px solid var(--line); background: var(--surface); }
 .im-issues li.warn { border-left-color: var(--warning, #b7791f); }
-.im-issues li.bad { border-left-color: var(--danger, #d92d20); }
+.im-issues li.bad { border-left-color: var(--error); }
 .im-issues li span { overflow-wrap: anywhere; }
 .im-issues li small { color: var(--text-2); }
 .im-allok { padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-sunken); }
@@ -5775,7 +5773,7 @@ html[data-theme="dark"] .lp-rate-calc { background: #26232B; border: 1px solid r
 .xc-who { font-size: var(--fs-xs); color: var(--accent-text); }
 .xc-text { white-space: pre-wrap; }
 .xc-meta { justify-self: end; display: inline-flex; align-items: center; gap: 3px; margin-top: -2px; font-size: var(--fs-2xs, 11px);
-  opacity: .7; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  opacity: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .xc-tick { display: inline-flex; font-style: normal; }
 .xc-tick .ico { width: 13px; height: 13px; stroke-width: 2.6; }
 .xc-tick .ico + .ico { margin-left: -8px; }
@@ -5829,7 +5827,7 @@ button.xc-file { cursor: pointer; }
 .xc-link { font-size: var(--fs-xs); color: var(--accent-text); white-space: nowrap; }
 .xc-btn { position: relative; }
 .xc-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; border-radius: var(--r-pill);
-  background: #fff; color: var(--accent-text); font-size: var(--fs-xs); font-weight: 800; line-height: 1; }
+  background: #fff; color: var(--accent); font-size: var(--fs-xs); font-weight: 800; line-height: 1; }
 .fx-row.has-unread { box-shadow: inset 3px 0 0 var(--info); }
 .xc-preview { display: flex; align-items: center; gap: 6px; width: 100%; margin: 6px 0 0; padding: 8px 10px; border: 0; border-radius: var(--r-sm);
   background: var(--info-tint); color: var(--info-text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
@@ -6190,7 +6188,7 @@ html[data-theme="dark"] .section-menu-ico.g-extra { background: rgba(240, 120, 1
 .mh-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-sunken, var(--soft)); color: var(--text-2, var(--muted)); font-style: normal; }
 .mh-ch.on { background: var(--accent-tint, #FDECEC); border-color: transparent; color: var(--accent-text, #B42318); cursor: default; }
 .mh-ch.on .mh-ico { background: var(--surface); color: var(--accent-text, #B42318); }
-.mh-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-md); background: var(--red, #d64545); color: #fff; font-size: var(--fs-2xs); line-height: 20px; text-align: center; }
+.mh-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); font-size: var(--fs-2xs); line-height: 20px; text-align: center; }
 .mh-go { color: var(--muted); font-size: var(--fs-xl); line-height: 1; margin-left: -2px; }
 
 .wa-sidebar > select#wa-filter { display: none; }
@@ -6813,3 +6811,37 @@ body.ch-on #support-btn { display: none !important; }
 .chips.tw-sub .chip:hover { border-color: transparent; background: var(--hover); }
 .chips.tw-sub .chip.active { background: var(--surface-sunken); border-color: var(--border-strong); color: var(--text); }
 .chips.tw-sub .chip.active b { background: var(--fill-2); color: var(--text); }
+
+/* =====================================================
+   КОНТРАСТ (шаг 3 разбора интерфейса, docs/ui-audit.md): всё ниже 4.5:1 поднято до WCAG AA
+   ===================================================== */
+html[data-theme="dark"] .xc-row.mine .xc-bubble { background: #2F6DB3; }
+/* кнопка Telegram: белый на голубом Telegram был 3:1 — берём тёмный оттенок того же голубого */
+.tgc-btn { background: #1877B5 !important; border-color: #1877B5 !important; }
+.lp-btn-tg { background: #1877B5; border-color: #1877B5; }
+.tg-tag { color: #156A9F; }
+html[data-theme="dark"] .tg-tag { color: #6CC4F0; }
+/* предупреждения и статусы обмена — цвета ролей, свои для светлой и тёмной темы */
+.fx-rv-warn, .fx-rv-changed { color: var(--warning-text); }
+.fx-row.st-paid .fx-st, .fx-row.st-confirmed .fx-st { color: var(--success-text); }
+.fx-eta-big { color: var(--success-text); }
+.fx-eta-big.late { color: var(--warning-text); }
+.fx-flag, .st-dispute .fx-st, .fx-row.st-dispute .fx-st { color: var(--error-text); }
+/* «Сегодня»: «Срочно» */
+.td-sec-bad { color: var(--error-text); }
+/* Команда: «Полный доступ», «Просрочено», «Напомнить в WhatsApp» */
+.tw-access { background: var(--success-tint); color: var(--success-text); }
+.tw-pstat.bad { background: var(--error-tint); color: var(--error-text); }
+.tw-pstat.wa { background: var(--success-tint); color: var(--success-text); }
+/* Чаты: аватарки темнее (белая буква читается на любом цвете), имя автора светлее в тёмной теме */
+.ch-ava { background: hsl(var(--h, 210) 50% 31%); }
+html[data-theme="dark"] .ch-author { color: hsl(var(--h, 210) 75% 72%); }
+/* Мои цели: белый текст на метке — фон метки на тон темнее (полоска-цвет без текста остаётся прежней) */
+.gl-lbl.gl-c-green:not(.bar) { background: #23784A; }
+.gl-lbl.gl-c-red:not(.bar) { background: #B83232; }
+.gl-lbl.gl-c-orange:not(.bar) { background: #A85A12; }
+.gl-lbl.gl-c-blue:not(.bar) { background: #2A63C6; }
+.gl-lbl.gl-c-pink:not(.bar) { background: #B23A7E; }
+.gl-lbl.gl-c-teal:not(.bar) { background: #177A7F; }
+.fx-eta-usual .ico, .fx-off-warn .ico, .fx-locked .ico, .fx-next .ico, .ch-product b .ico, .cc-find-chip .ico { vertical-align: -0.2em; }
+.push-ico .ico, .perm-ico .ico { display: block; }

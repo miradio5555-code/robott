@@ -198,6 +198,7 @@
     });
     return m;
   }
+  function ico(n) { return window.ULA && ULA.icon ? ULA.icon(n, 22) : ""; }
   function row(ico, title, text, st, kind) {
     var right = st === "on" ? '<span class="perm-ok">' + esc(t("perm_on")) + "</span>"
       : st === "denied" ? '<span class="perm-no">' + esc(t("perm_denied")) + "</span>"
@@ -214,10 +215,10 @@
     var ps = U.alerts && U.alerts.status ? U.alerts.status() : "none", h = "";
     if (ps !== "none") {
       h += ps === "ios"
-        ? row("🔔", t("perm_push"), t("push_d_ios"), "", "push")
-        : row("🔔", t("perm_push"), t("perm_push_d"), ps === "on" ? "on" : ps === "denied" ? "denied" : "ask", "push");
+        ? row(ico("bell"), t("perm_push"), t("push_d_ios"), "", "push")
+        : row(ico("bell"), t("perm_push"), t("perm_push_d"), ps === "on" ? "on" : ps === "denied" ? "denied" : "ask", "push");
     }
-    if (geoSupported()) h += row("📍", t("perm_geo"), t("perm_geo_d"), geoRow(), "geo");
+    if (geoSupported()) h += row(ico("pin"), t("perm_geo"), t("perm_geo_d"), geoRow(), "geo");
     $("#perm-rows").innerHTML = h;
     var all = !pushNeed() && !geoNeed();
     $("#perm-later").classList.toggle("hidden", all);
