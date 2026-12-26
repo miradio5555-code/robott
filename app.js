@@ -219,6 +219,7 @@
   function handleError(err) {
     console.error(err);
     var msg = String((err && err.message) || "");
+    if (ULA.guest && ULA.guest.fromError(err)) return;   // гостевой кабинет (файл 94): окно «Сохраните кабинет»
     if (ULA.plans && ULA.plans.fromError(err)) return;   // лимит тарифа (файл 87): окно «Тарифы», не «ошибка»
     if (ULA.support) ULA.support.rememberError(msg || (err && err.code) || "error");
     if (err && err.code === "23505") toast(t("dup_number"), "error");
@@ -419,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231x"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231y"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -933,6 +934,7 @@
       // вход через Google без пароля: текущего пароля нет, проверять нечего
       hasPassword: ((user.app_metadata && user.app_metadata.providers) || ["email"]).indexOf("email") !== -1 };
     state.myWs = myWs;
+    if (ULA.guest) ULA.guest.afterEnter(user).catch(function (e) { console.warn("guest", e); });   // файл 94
     document.body.classList.toggle("is-admin", p.role === "admin");
     setLoginError("");
     showView("admin");
@@ -1175,6 +1177,7 @@
     });
 
     $("#logout-btn").addEventListener("click", async function () {
+      if (ULA.guest && !ULA.guest.beforeLogout()) return;   // гость: после выхода кабинет не открыть
       closeSectionMenu();
       if (ULA.memory) ULA.memory.clear();   // подсказки полей этого человека не остаются следующему
       await db.auth.signOut();
@@ -1184,7 +1187,7 @@
       ULA.live.watch(null);
       if (ULA.teamwork) ULA.teamwork.stop();
       state.me = null; state.myWs = null; state.ws = null;
-      document.body.classList.remove("is-admin", "readonly", "is-limited");
+      document.body.classList.remove("is-admin", "readonly", "is-limited", "is-guest");
       state.limited = false;
       switchTab("orders");
       $("#login-password").value = "";
@@ -2429,6 +2432,7 @@
   function stepBack() { if (backNav.armed) history.back(); else goBack(); }
 
   function switchTab(name) {
+    if (name === "exchange" && ULA.guest && ULA.guest.on()) { ULA.guest.offer("fx"); return; }   // обмен — после сохранения кабинета (файл 94)
     if (ULA.plans && ULA.plans.locked(name)) { ULA.plans.offer("pro_" + name); return; }   // раздел только на Pro (файл 87)
     var isAdmin = state.me && state.me.role === "admin";
     var chatOn = !!(ULA.chat && ULA.chat.isOn());
@@ -4223,6 +4227,7 @@
   }
 
   function openOrderForm(o) {
+    if (!o && ULA.guest && !ULA.guest.canCreateOrder()) return;   // гость: не больше 5 заказов (файл 94)
     if (!o && ULA.plans && !ULA.plans.canCreate()) { ULA.plans.offer("limit"); return; }   // файл 87
     releasePending();
     form.editing = o || null;
@@ -4721,6 +4726,7 @@
       closeModal("modal-order");
       if (failed) toast(t("photo_failed", { n: failed }), "error");
       else toast(form.editing ? t("saved") : t("saved") + ": № " + ins.data.order_number + (quick ? ". " + t("f_quick_saved") : ""), "ok");
+      if (!form.editing && ULA.guest && ULA.guest.on()) ULA.guest.refresh();
       // заявка клиента: напомнить, что ещё пусто (не мешает сохранению)
       if (form.editing && form.editing.source === "request") {
         var left = missingFields(Object.assign({}, form.editing, v));

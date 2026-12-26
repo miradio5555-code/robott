@@ -6631,7 +6631,7 @@ body.ch-on .section-menu .tab[data-tab="inbox"] { display: none !important; }
 .ch-msg:not(.cont):not(.me) .ch-bubble { border-bottom-left-radius: 6px; }
 .ch-msg.me:not(.cont) .ch-bubble { border-bottom-right-radius: 6px; }
 .ch-msg.me .ch-bubble { background: color-mix(in srgb, var(--primary) 15%, var(--surface)); }
-.ch-author { display: block; margin-bottom: 2px; color: hsl(var(--h, 210) 55% 42%); font-size: var(--fs-sm); }
+.ch-author { display: block; margin-bottom: 2px; color: hsl(var(--h, 210) 60% 32%); font-size: var(--fs-sm); }
 .ch-text { line-height: 1.42; }
 .ch-text a { color: var(--info-text, var(--primary)); text-decoration: underline; word-break: break-all; }
 .ch-meta { float: right; margin: 6px 0 -3px 12px; color: var(--muted); font-size: var(--fs-2xs); white-space: nowrap; }
@@ -6901,3 +6901,17 @@ html[data-theme="dark"] .ch-author { color: hsl(var(--h, 210) 75% 72%); }
   .gl-check.sm::after { inset: 0; }
   .gl-check.sm svg { position: relative; }
 }
+/* Гостевой кабинет (js/guest.js, файл 94) */
+.lp-try { margin: 10px 0 0; }
+.lp-try-btn { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.guest-try-link { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.guest-strip { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--warning); border-radius: var(--r-lg); background: var(--warning-tint); }
+.guest-strip-t { display: grid; gap: 2px; min-width: 0; }
+.guest-strip-t span { color: var(--text-2); font-size: var(--fs-sm); }
+.guest-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--warning) 25%, transparent); overflow: hidden; }
+.guest-bar i { display: block; height: 100%; background: var(--warning-text); }
+@media (max-width: 640px) { .guest-strip { padding: 10px 12px; } .guest-strip .btn { padding-inline: 12px; } .guest-strip-t span { font-size: var(--fs-xs); } }
+.guest-why { margin: 0 0 14px; }
+.guest-sent { margin: 6px 0 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--success-tint); color: var(--success-text); }
+.guest-strip { max-width: 1120px; margin: 12px auto 0; width: calc(100% - 32px); }
+#view-admin.hidden .guest-strip, body:not(.is-guest) .guest-strip { display: none; }

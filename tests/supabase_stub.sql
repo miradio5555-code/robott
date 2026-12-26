@@ -23,7 +23,8 @@ create table auth.users (
   id                 uuid primary key default gen_random_uuid(),
   email              text,
   raw_user_meta_data jsonb not null default '{}'::jsonb,
-  created_at         timestamptz not null default now()
+  created_at         timestamptz not null default now(),
+  is_anonymous       boolean not null default false   -- гость «без регистрации» (файл 94)
 );
 -- в тестах «вошедший пользователь» задаётся так: set request.uid = '<uuid>';
 create function auth.uid() returns uuid language sql stable as $$
