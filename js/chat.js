@@ -374,7 +374,7 @@
         '<div class="ch-wrap">' +
           '<aside class="ch-side">' +
             '<div class="ch-side-head"><h1 class="page-title">' + esc(tr("ch_title")) + '</h1>' +
-              '<button type="button" class="btn btn-primary ch-new" data-ch="new">' + icon("plus", 18) + "<span>" + esc(tr("ch_new")) + "</span></button></div>" +
+              '<button type="button" class="btn btn-primary ch-new" data-ch="new" data-plus="bn_p_chat">' + icon("plus", 18) + "<span>" + esc(tr("ch_new")) + "</span></button></div>" +
             // WhatsApp, поддержка, обмен, команда — та же полоса каналов, что была в «Сообщениях» (js/msghub.js)
             '<nav id="ch-mh" class="mh-bar ch-mh" aria-label="Channels"></nav>' +
             '<input id="ch-search" class="search" type="search" autocomplete="off" placeholder="' + esc(tr("ch_search")) + '">' +
@@ -566,7 +566,7 @@
       } else if (m.kind === "voice") {
         body += '<div class="ch-voice">' + (url ? '<audio controls preload="none" src="' + esc(url) + '"></audio>' : "") + '<small>' + esc(durStr(m.duration)) + "</small></div>";
       } else if (m.kind === "product") {
-        body += '<div class="ch-product"><b>🔎 ' + esc(tr("ch_product_req")) + "</b>" +
+        body += '<div class="ch-product"><b>' + icon("search", 16) + ' ' + esc(tr("ch_product_req")) + "</b>" +
           (url ? '<button type="button" class="ch-photo" data-photo="' + m.id + '"><img src="' + esc(url) + '" alt="" loading="lazy"></button>' : "") +
           (meta.link ? '<a href="' + esc(/^https?:\/\//i.test(meta.link) ? meta.link : "") + '" target="_blank" rel="noopener noreferrer">' + esc(meta.link) + "</a>" : "") +
           (meta.qty ? "<span>" + esc(tr("ch_qty")) + ": " + esc(meta.qty) + "</span>" : "") +
@@ -1264,7 +1264,7 @@
 
   U.chat = {
     start: start, prime: prime, open: open, unread: unread, openClient: openClient, onLeave: onLeave, go: go, canBack: canBack, back: back, sendToClient: sendToClient,
-    isOn: function () { return S.on; }, clientOn: function () { return S.clientOn; },
+    isOn: function () { return S.on; }, clientOn: function () { return S.clientOn; }, title: title,
     _state: S
   };
 })(window.ULA = window.ULA || {});

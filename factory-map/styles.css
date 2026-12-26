@@ -1,7 +1,7 @@
 /* Оформление ULA Factory: значения взяты из Desktop/китай/robott/style.css и логотипа */
-@font-face{font-family:"Onest";font-style:normal;font-weight:400 800;font-display:swap;src:url(vendor/ula/fonts/onest-cyrillic.woff2?v=20261231r) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:"Onest";font-style:normal;font-weight:400 800;font-display:swap;src:url(vendor/ula/fonts/onest-latin.woff2?v=20261231r) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Unbounded";font-style:normal;font-weight:600;font-display:swap;src:url(vendor/ula/fonts/unbounded-latin.woff2?v=20261231r) format("woff2");unicode-range:U+0000-00FF}
+@font-face{font-family:"Onest";font-style:normal;font-weight:400 800;font-display:swap;src:url(vendor/ula/fonts/onest-cyrillic.woff2?v=20261231w) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Onest";font-style:normal;font-weight:400 800;font-display:swap;src:url(vendor/ula/fonts/onest-latin.woff2?v=20261231w) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Unbounded";font-style:normal;font-weight:600;font-display:swap;src:url(vendor/ula/fonts/unbounded-latin.woff2?v=20261231w) format("woff2");unicode-range:U+0000-00FF}
 
 :root{
   color-scheme:light;
@@ -315,7 +315,7 @@ dialog .form{background:transparent}
   .sheet-body{padding:2px 12px calc(var(--tab-h) + 6px)}
   .tabbar{left:50%;transform:translateX(-50%);right:auto;bottom:calc(10px + var(--safe-b));width:calc(100vw - 20px);max-width:460px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
   .tab-brand{display:none}
-  .tabbar button{flex-direction:column;gap:3px;font-size:11.5px;padding:6px 2px;min-height:56px}
+  .tabbar button{flex-direction:column;gap:3px;font-size:12px;padding:6px 2px;min-height:56px}
   .tabbar button .icon{width:24px;height:24px}
   .tabbar button:active{transform:scale(.94)}
   .tabbar .tab-icon-map{display:none}
@@ -418,7 +418,7 @@ body:not(.buyer) .buyer-only{display:none!important}
 .place-pin.selected{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,106,61,.25),0 2px 8px rgba(0,0,0,.25)}
 @media (max-width:800px){
   .place-grid{grid-template-columns:1fr}
-  .kind-pick span{font-size:11.5px;min-height:56px}
+  .kind-pick span{font-size:12px;min-height:56px}
   .kind-pick i{font-size:20px}
 }
 .button.primary{background:var(--primary);color:#fff}
@@ -443,3 +443,11 @@ body:not(.buyer) .buyer-only{display:none!important}
 
 /* Телефон: кнопки под палец, 44 px (03.12.2026) */
 @media (pointer:coarse),(max-width:640px){.kind-chip{min-height:44px}.dialog-head .close{min-width:44px;min-height:44px}}
+
+/* значки мест вместо эмодзи (шаг 4 разбора интерфейса) */
+.kico{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
+.kind-chip{display:inline-flex;align-items:center;gap:2px}
+.place-cover.no-photo .kico{width:40px;height:40px;margin:0;color:var(--muted)}
+.place-pin span .kico{margin:0}
+img.brand-mark{border-radius:50%;object-fit:contain}
+img.tab-mark{border-radius:50%;object-fit:contain}

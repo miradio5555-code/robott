@@ -5,6 +5,9 @@
 //   node tests/browser/smoke.mjs --shots=папка      ещё и сохранить снимки экранов
 //   node tests/browser/smoke.mjs --only=375         только одна ширина (375, 390, 768, 1280)
 //   node tests/browser/smoke.mjs --verbose          показать мелкие кнопки по экранам
+//   node tests/browser/smoke.mjs --theme=light       светлая или тёмная тема (dark); по умолчанию — как у системы
+//   node tests/browser/smoke.mjs --audit=файл.json  ещё и разбор интерфейса: размеры шрифта, контраст, значки-эмодзи,
+//                                                   поля мельче 16 px на телефоне, обрезанный текст (сводка: node tests/browser/ui_report.mjs файл.json)
 //
 // Сам запускает стенд (tests/browser/server.mjs: настоящие index.html, app.js и стили, вместо Supabase — поддельная база в памяти),
 // открывает Chrome без окна и проходит основные экраны на телефоне (375 и 390), планшете (768) и компьютере (1280):
@@ -30,7 +33,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const arg = (n) => (process.argv.find((a) => a.startsWith("--" + n + "=")) || "").split("=").slice(1).join("=");
-const SHOTS = arg("shots"), ONLY = arg("only"), VERBOSE = process.argv.includes("--verbose");
+const SHOTS = arg("shots"), ONLY = arg("only"), VERBOSE = process.argv.includes("--verbose"), AUDIT = arg("audit"), THEME = arg("theme");
 
 function cannot(msg) { console.log("⚠️  Экраны НЕ проверены: " + msg); process.exit(3); }
 if (typeof WebSocket === "undefined") cannot("нужен Node 22 или новее (сейчас " + process.version + ")");
@@ -95,7 +98,9 @@ const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: t
 const cdp = (m, p) => send(m, p, sessionId);
 await cdp("Page.enable"); await cdp("Runtime.enable"); await cdp("Log.enable");
 // заставку и обучение показываем один раз в жизни — в проверке они только мешают
-await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "try{sessionStorage.setItem('ula_intro','1')}catch(e){}" });
+// окно «Новый уровень» тоже: сценарии стенда с одним и тем же байером и разным числом заказов вызывали бы его на каждом экране
+await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "try{sessionStorage.setItem('ula_intro','1');localStorage.setItem('ula_game_seen_u-owner_ws1',JSON.stringify({lv:99,b:[\"first\",\"deliv1\",\"deliv10\",\"deliv50\",\"repeat\",\"clients10\",\"full10\",\"tracked\",\"paid\"]}))}catch(e){}" });
+if (THEME) await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: THEME }] });
 
 async function ev(expression) {
   const r = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
@@ -148,6 +153,36 @@ const MEASURE = `(function(){
   return out;
 })()`;
 
+
+// Разбор интерфейса (только с --audit): что видит человек на экране
+const AUDIT_JS = `(function(){
+  var vw=innerWidth, vh=innerHeight, scope=document.body, open=document.querySelectorAll(".modal.open"); if(open.length) scope=open[open.length-1];
+  function shown(e){ var r=e.getBoundingClientRect(), s=getComputedStyle(e); return r.width>0&&r.height>0&&r.bottom>0&&r.top<vh*3&&s.visibility!=="hidden"&&s.display!=="none"&&+s.opacity>0.05; }
+  function rgb(c){ var m=/rgba?\\(([^)]+)\\)/.exec(c); if(!m) return null; var p=m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1}; }
+  function lum(c){ return [c.r,c.g,c.b].map(function(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)}).reduce(function(a,v,i){return a+v*[0.2126,0.7152,0.0722][i]},0); }
+  function bgOf(e){ for(var x=e;x;x=x.parentElement){ var s=getComputedStyle(x); if(s.backgroundImage&&s.backgroundImage!=="none") return null; var c=rgb(s.backgroundColor); if(c&&c.a>0.9) return c; } return rgb(getComputedStyle(document.body).backgroundColor)||{r:255,g:255,b:255,a:1}; }
+  function nm(e){ return e.id?"#"+e.id:e.tagName.toLowerCase()+(typeof e.className==="string"&&e.className.trim()?"."+e.className.trim().split(/\\s+/).slice(0,2).join("."):""); }
+  var out={sizes:{},weights:{},tinyText:[],lowContrast:[],emoji:[],svgIcons:0,inputsSmall:[],truncated:0,buttons:0,dom:document.getElementsByTagName("*").length,headings:0};
+  var seen=new Set(), emo=/\\p{Extended_Pictographic}/u;
+  var tw=document.createTreeWalker(scope,NodeFilter.SHOW_TEXT),n;
+  while((n=tw.nextNode())){
+    var t=n.nodeValue.trim(), e=n.parentElement; if(!t||!e||seen.has(e)||e.closest("script,style,svg,code,pre,[aria-hidden=true]")||!shown(e)) continue; seen.add(e);
+    var s=getComputedStyle(e), fs=parseFloat(s.fontSize), fw=s.fontWeight;
+    out.sizes[fs]=(out.sizes[fs]||0)+1; out.weights[fw]=(out.weights[fw]||0)+1;
+    if(fs<12 && /[\\p{L}\\p{N}]/u.test(t)) out.tinyText.push(nm(e)+" "+fs+"px «"+t.slice(0,24)+"»");
+    var fg=rgb(s.color), bg=bgOf(e);
+    if(fg&&bg&&/[\\p{L}\\p{N}]/u.test(t)){ var a=fg.a*(+s.opacity||1); var mix={r:fg.r*a+bg.r*(1-a),g:fg.g*a+bg.g*(1-a),b:fg.b*a+bg.b*(1-a)}; var L1=lum(mix),L2=lum(bg), cr=(Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
+      var big=fs>=24||(fs>=18.66&&+fw>=700); if(cr<(big?3:4.5)&&!e.closest("button[disabled],[disabled],.is-disabled,input::placeholder")) out.lowContrast.push(nm(e)+" "+cr.toFixed(1)+":1 «"+t.slice(0,20)+"»"); }
+    if(emo.test(t) && e.closest("button,a,[role=button],.tab,.chip,h1,h2,h3,label")) out.emoji.push(nm(e.closest("button,a,[role=button],.tab,.chip,h1,h2,h3,label"))+" «"+t.slice(0,16)+"»");
+    if(s.textOverflow==="ellipsis"&&e.scrollWidth>e.clientWidth+1) out.truncated++;
+  }
+  Array.prototype.forEach.call(scope.querySelectorAll("svg"),function(e){ if(shown(e)&&e.closest("button,a,.tab")) out.svgIcons++; });
+  Array.prototype.forEach.call(scope.querySelectorAll("button,[role=button]"),function(e){ if(shown(e)) out.buttons++; });
+  Array.prototype.forEach.call(scope.querySelectorAll("h1,h2"),function(e){ if(shown(e)) out.headings++; });
+  if(vw<700) Array.prototype.forEach.call(scope.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),textarea,select"),function(e){ if(shown(e)&&parseFloat(getComputedStyle(e).fontSize)<16) out.inputsSmall.push(nm(e)+" "+getComputedStyle(e).fontSize); });
+  return out;
+})()`;
+const audit = [];
 const VIEWPORTS = [
   { id: "375", w: 375, h: 812, phone: true, name: "телефон 375" },
   { id: "390", w: 390, h: 844, phone: true, name: "телефон 390" },
@@ -260,6 +295,9 @@ for (const vp of VIEWPORTS) {
       if (m.keys.length) problems.push(where + " — вместо текста виден ключ фразы: " + [...new Set(m.keys)].slice(0, 5).join(", "));
       if (vp.phone && m.tiny.length) problems.push(where + " — кнопки меньше 24 px: " + [...new Set(m.tiny)].slice(0, 5).join(", "));
       if (vp.phone) { smallTotal += m.small; if (VERBOSE && m.small) notes.push(where + " — кнопок меньше 44 px: " + m.small + " (" + [...new Set(m.smallList)].slice(0, 12).join(", ") + ")"); }
+      // замер — после того как окна и переходы доиграли, иначе полупрозрачный текст посчитается бледным
+      if (AUDIT) await waitFor("document.getAnimations().filter(function(x){return x.playState==='running'&&isFinite(x.effect&&x.effect.getComputedTiming().endTime)}).length===0", "анимации закончились", 1500).catch(() => {});
+      if (AUDIT) { const a = await ev(AUDIT_JS); a.screen = sc.id; a.name = sc.name; a.vp = vp.id; audit.push(a); }
       if (SHOTS) {
         const shot = await cdp("Page.captureScreenshot", { format: "png" });
         fs.writeFileSync(path.join(SHOTS, vp.id + "-" + sc.id + ".png"), Buffer.from(shot.data, "base64"));
@@ -274,6 +312,7 @@ for (const vp of VIEWPORTS) {
 }
 
 try { ws.close(); } catch (e) { /* ignore */ }
+if (AUDIT) { fs.writeFileSync(AUDIT, JSON.stringify(audit, null, 1)); console.log("   разбор интерфейса: " + AUDIT + " (" + audit.length + " экранов)"); }
 if (notes.length) console.log(notes.map((n) => "   · " + n).join("\n"));
 if (problems.length) {
   console.error("❌ Экраны: найдено проблем — " + problems.length + "\n  • " + problems.join("\n  • "));

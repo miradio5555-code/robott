@@ -130,7 +130,7 @@
       var el = e.target;
       if (!el || el.tagName !== "INPUT" || el.type === "file" || el.type === "checkbox") return;
       // поиск клиента: Enter выбирает первого найденного
-      if (el.id === "f-client_search") {
+      if (el.id === "f-client_search" || (el.id === "f-client_name" && visible($("#f-client-results")) && $("#f-client-results .cp-item"))) {
         var first = $("#f-client-results .cp-item");
         e.preventDefault();
         if (first) first.click();

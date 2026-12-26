@@ -1707,7 +1707,7 @@ I18N.en = {
   q_s3: "Your markup",
   q_s3_sub: "How much you want to earn",
   q_more_item: "+ Name and link (optional)",
-  q_more_rates: "⚙ Currencies and rates",
+  q_more_rates: "Currencies and rates",
   bn_more: "More",
   bn_new: "Create",
   pf_title: "Profile",
@@ -1864,7 +1864,7 @@ I18N.en = {
   dev_ua: "Browser",
 
   // режим правки администратора (js/adminedit.js)
-  adm_edit_on: "✏️ Enable editing",
+  adm_edit_on: "Enable editing",
   adm_edit_off: "Stop editing",
   adm_log: "Log",
   adm_edit_banner: "Editing mode: workspace “{n}”. You are changing the buyer's data — everything is logged. Until {t}.",
@@ -3320,7 +3320,7 @@ I18N.en.tgw_digest = "Morning summary at 9:00";
 I18N.en.tgw_digest_hint = "Every morning the bot tells you what to do today: new requests, overdue payments, delivery dates, stuck orders and client debts. If there is nothing to do, it stays silent.";
 I18N.en.tgw_digest_on = "Morning summary is on";
 I18N.en.tgw_digest_off = "Morning summary is off";
-I18N.en.f_quick = "⚡ Quick: 3 fields";
+I18N.en.f_quick = "Quick: 3 fields";
 I18N.en.f_quick_hint = "Quick order: client, product and client price. Yuan price, rate, delivery and photos can be added later.";
 I18N.en.f_quick_more = "Fill in details ▾";
 I18N.en.f_quick_saved = "Add the yuan price and delivery when you know them";
@@ -3685,3 +3685,20 @@ I18N.en.cc_chat_open = "Chat with customer";
 I18N.en.notify_chat = "To customer chat";
 I18N.en.notify_chat_sent = "Sent to the customer chat";
 I18N.en.ch_back_list = "Back to chats";
+I18N.en.bn_p_task = "Task";
+I18N.en.bn_p_contact = "Contact";
+I18N.en.bn_p_chat = "Chat";
+I18N.en.bn_p_expense = "Expense";
+I18N.en.bn_p_ship = "Shipment";
+I18N.en.d_bot_hide = "Hide tip";
+I18N.en.s_grp_me = "You";
+I18N.en.s_grp_ws = "Workspace";
+I18N.en.s_grp_clients = "Clients";
+I18N.en.gs_title = "Search";
+I18N.en.gs_ph = "Order number, client, phone, product, WeChat…";
+I18N.en.gs_hint = "Start typing: we search orders, clients, contacts and chats at once.";
+I18N.en.gs_none = "Nothing found";
+I18N.en.gs_orders = "Orders";
+I18N.en.gs_clients = "Clients";
+I18N.en.gs_contacts = "Contacts";
+I18N.en.gs_chats = "Chats";

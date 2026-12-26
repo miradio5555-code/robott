@@ -869,7 +869,7 @@ function chinaPanel(){
   // Города, где сосредоточены фабрики: одно нажатие — и вы в нужном городе с районами.
   const hubs=cities.filter(c=>c.industries?.length).sort((x,y)=>factoriesOfCity(y.id).length-factoriesOfCity(x.id).length||(y.id==='dongguan')-(x.id==='dongguan')).map(c=>row({action:'city',id:c.id,title:`${shortCn(c.cn)} ${c.ru}`,sub:c.industries.join(', '),count:factoriesOfCity(c.id).length||null})).join('');
   const add=`<div class="actions"><button type="button" class="primary" data-action="add-factory" data-id="">+ Добавить фабрику</button></div>`;
-  const placesRow=group(row({action:'page',id:'places',title:'⭐ Полезные места',sub:db.places.length?'Отели, кафе, рынки — с фото':'Сохраните отель, кафе или рынок',count:db.places.length||null}));
+  const placesRow=group(row({action:'page',id:'places',title:'Полезные места',sub:db.places.length?'Отели, кафе, рынки — с фото':'Сохраните отель, кафе или рынок',count:db.places.length||null}));
   if(!isAdmin())return{
     title:'Китай',
     sub:'Выберите провинцию на карте',
@@ -1758,13 +1758,15 @@ $('#clientForm').onsubmit=e=>{
 };
 
 /* ---------- Полезные места: отели, кафе, рынки, интересное — с фото и точкой на карте ---------- */
+// значки — тонкие линии из того же набора, что и весь сайт (символы i-… в index.html), а не эмодзи
 const PLACE_KINDS={
-  hotel:{ico:'🏨',ru:'Отель'},
-  food:{ico:'🍜',ru:'Кафе'},
-  market:{ico:'🛍️',ru:'Рынок'},
-  cool:{ico:'⭐',ru:'Интересное'},
-  other:{ico:'📍',ru:'Другое'}
+  hotel:{icon:'bed',ru:'Отель'},
+  food:{icon:'cup',ru:'Кафе'},
+  market:{icon:'bag',ru:'Рынок'},
+  cool:{icon:'star',ru:'Интересное'},
+  other:{icon:'pin',ru:'Другое'}
 };
+const kico=(k,size=16)=>`<svg class="icon kico" width="${size}" height="${size}" aria-hidden="true"><use href="#i-${k.icon}"/></svg>`;
 const PHOTO_MAX=6;
 const placeById=id=>(db.places||[]).find(x=>x.id===id);
 const kindOf=p=>PLACE_KINDS[p.kind]||PLACE_KINDS.other;
@@ -1792,7 +1794,7 @@ function placeAmap(p){
 function renderPlaceKinds(){
   const all=db.places||[];
   const chip=(k,label,n)=>`<button type="button" class="kind-chip ${placeKind===k?'on':''}" data-action="place-kind" data-id="${k}" aria-pressed="${placeKind===k}">${label}${n?` <em>${n}</em>`:''}</button>`;
-  $('#placeKinds').innerHTML=chip('','Все',all.length)+Object.entries(PLACE_KINDS).map(([k,v])=>chip(k,`${v.ico} ${v.ru}`,all.filter(p=>(PLACE_KINDS[p.kind]?p.kind:'other')===k).length)).join('');
+  $('#placeKinds').innerHTML=chip('','Все',all.length)+Object.entries(PLACE_KINDS).map(([k,v])=>chip(k,`${kico(v)}${v.ru}`,all.filter(p=>(PLACE_KINDS[p.kind]?p.kind:'other')===k).length)).join('');
 }
 
 function renderPlaces(){
@@ -1808,8 +1810,8 @@ function renderPlaces(){
     const k=kindOf(p),c=placeCityName(p),photo=(p.photos||[])[0];
     return `<article class="card place-card">
       <button type="button" class="place-open" data-action="place" data-id="${esc(p.id)}" aria-label="${esc(p.name)}">
-        ${photo?photoImg(photo,'place-cover'):`<span class="ph place-cover no-photo" aria-hidden="true">${k.ico}</span>`}
-        <span class="place-main"><small>${k.ico} ${esc(k.ru)}${c?` · ${esc(c)}`:''}${(p.photos||[]).length>1?` · фото ${(p.photos||[]).length}`:''}</small><b>${esc(p.name)}</b>${p.note?`<span class="place-note">${esc(p.note)}</span>`:''}</span>
+        ${photo?photoImg(photo,'place-cover'):`<span class="ph place-cover no-photo" aria-hidden="true">${kico(k,40)}</span>`}
+        <span class="place-main"><small>${kico(k,14)} ${esc(k.ru)}${c?` · ${esc(c)}`:''}${(p.photos||[]).length>1?` · фото ${(p.photos||[]).length}`:''}</small><b>${esc(p.name)}</b>${p.note?`<span class="place-note">${esc(p.note)}</span>`:''}</span>
       </button>
       <div class="actions">
         ${p.address?`<button type="button" class="mini" data-action="copy" data-text="${esc(p.address)}">Копировать адрес</button>`:''}
@@ -1825,7 +1827,7 @@ function placePanel(p){
   const k=kindOf(p),point=coordsOf(p),c=placeCityName(p),photos=p.photos||[];
   return{
     title:p.name,
-    sub:[`${k.ico} ${k.ru}`,c].filter(Boolean).join(' · '),
+    sub:[k.ru,c].filter(Boolean).join(' · '),
     place:p.id,
     html:`${photos.length?`<div class="photo-strip">${photos.map(x=>`<button type="button" class="ph-btn" data-action="photo" data-id="${esc(x)}">${photoImg(x)}</button>`).join('')}</div>`:''}
       ${p.note?`<p class="lead place-note-full">${esc(p.note)}</p>`:''}
@@ -1878,14 +1880,14 @@ function renderPlacePins(){
     const c=coordsOf(p);
     if(!c||(!near&&p.id!==sel))return;
     const k=kindOf(p);
-    const m=L.marker(c,{icon:L.divIcon({className:'place-pin-root',html:`<div class="place-pin ${p.id===sel?'selected':''}"><span>${k.ico}</span>${map.getZoom()>=13||p.id===sel?`<b>${esc(p.name.length>18?p.name.slice(0,17)+'…':p.name)}</b>`:''}</div>`,iconSize:[0,0]}),title:`${k.ru}: ${p.name}`,zIndexOffset:p.id===sel?3000:1500,keyboard:true}).addTo(placeLayer);
+    const m=L.marker(c,{icon:L.divIcon({className:'place-pin-root',html:`<div class="place-pin ${p.id===sel?'selected':''}"><span>${kico(k,16)}</span>${map.getZoom()>=13||p.id===sel?`<b>${esc(p.name.length>18?p.name.slice(0,17)+'…':p.name)}</b>`:''}</div>`,iconSize:[0,0]}),title:`${k.ru}: ${p.name}`,zIndexOffset:p.id===sel?3000:1500,keyboard:true}).addTo(placeLayer);
     m.on('click',()=>{if(!pickingPoint)openPlace(p.id)});
   });
 }
 
 /* окно места */
 function placeKindSeg(current){
-  $('#placeKindSeg').innerHTML=Object.entries(PLACE_KINDS).map(([k,v])=>`<label><input type="radio" name="kind" value="${k}" ${k===current?'checked':''}><span><i aria-hidden="true">${v.ico}</i>${esc(v.ru)}</span></label>`).join('');
+  $('#placeKindSeg').innerHTML=Object.entries(PLACE_KINDS).map(([k,v])=>`<label><input type="radio" name="kind" value="${k}" ${k===current?'checked':''}><span><i aria-hidden="true">${kico(v,20)}</i>${esc(v.ru)}</span></label>`).join('');
 }
 
 function renderDraftPhotos(){

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://ulafactory.com/news.json; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-<script src="../js/move.js?v=20261231r"></script>
+<script src="../js/move.js?v=20261231w"></script>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,18 +12,22 @@
 <title>ULA Factory · Карта фабрик Китая</title>
 <link rel="icon" href="vendor/ula/favicon.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="vendor/ula/apple-touch-icon.png">
-<link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=20261231r">
-<link rel="stylesheet" href="styles.css?v=20261231r">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=20261231w">
+<link rel="stylesheet" href="styles.css?v=20261231w">
 <!-- справочники и границы провинций начинают грузиться сразу, вместе со скриптами -->
-<link rel="preload" as="fetch" crossorigin href="data/geo/china-adm1.geojson?v=20261231r">
-<link rel="preload" as="fetch" crossorigin href="data/china-cities.json?v=20261231r">
-<link rel="preload" as="fetch" crossorigin href="data/china-districts.json?v=20261231r">
-<link rel="preload" as="font" type="font/woff2" crossorigin href="vendor/ula/fonts/onest-cyrillic.woff2?v=20261231r">
+<link rel="preload" as="fetch" crossorigin href="data/geo/china-adm1.geojson?v=20261231w">
+<link rel="preload" as="fetch" crossorigin href="data/china-cities.json?v=20261231w">
+<link rel="preload" as="fetch" crossorigin href="data/china-districts.json?v=20261231w">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="vendor/ula/fonts/onest-cyrillic.woff2?v=20261231w">
 </head>
 <body class="buyer"><!-- админские разделы открываются после загрузки, если это администратор -->
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="ula-mark" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#151417"/><path d="M19.5 18 V32 a12.5 12.5 0 0 0 12.5 12.5" fill="none" stroke="#FF6A3D" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 44.5 a12.5 12.5 0 0 0 12.5 -12.5 V18" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 18V6m0 8h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11.5a1.5 1.5 0 1 0 0-.01"/></symbol>
+  <symbol id="i-cup" viewBox="0 0 24 24"><path d="M4 9h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6V9Zm13 1h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3m4-3v3"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></symbol>
   <symbol id="i-factory" viewBox="0 0 24 24"><path d="M3 21V10l6 4v-4l6 4V4h6v17H3Z"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><path d="M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm12-12a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></symbol>
@@ -71,7 +75,7 @@
   </aside>
 </main>
 
-<header class="topbar"><div class="brand"><svg class="brand-mark" aria-hidden="true"><use href="#ula-mark"/></svg><span class="brand-name"><b>ULA</b> Factory</span></div></header>
+<header class="topbar"><div class="brand"><img class="brand-mark" src="../img/ula-mark.png?r=10" alt="" width="36" height="36"><span class="brand-name"><b>ULA</b> Factory</span></div></header>
 
 <section id="factories" class="page">
   <div class="page-head">
@@ -207,8 +211,8 @@
 </section>
 
 <nav id="tabbar" class="tabbar" aria-label="Разделы">
-  <div class="brand tab-brand"><svg class="brand-mark" aria-hidden="true"><use href="#ula-mark"/></svg><span class="brand-name"><b>ULA</b> Factory</span></div>
-  <button type="button" data-page="map" class="active"><svg class="icon tab-icon-map"><use href="#i-map"/></svg><svg class="tab-mark" aria-hidden="true"><use href="#ula-mark"/></svg>Карта</button>
+  <div class="brand tab-brand"><img class="brand-mark" src="../img/ula-mark.png?r=10" alt="" width="36" height="36"><span class="brand-name"><b>ULA</b> Factory</span></div>
+  <button type="button" data-page="map" class="active"><svg class="icon tab-icon-map"><use href="#i-map"/></svg><img class="tab-mark" src="../img/ula-mark.png?r=10" alt="" width="26" height="26">Карта</button>
   <button type="button" data-page="factories"><svg class="icon"><use href="#i-factory"/></svg>Фабрики</button>
   <button type="button" data-page="places"><svg class="icon"><use href="#i-pin"/></svg>Места</button>
   <button type="button" data-page="trips"><svg class="icon"><use href="#i-route"/></svg>Поездка</button>
@@ -323,10 +327,10 @@
 </form></dialog>
 
 <div id="toast" role="status"></div>
-<script src="vendor/leaflet/leaflet.js?v=20261231r"></script>
-<script src="../config.js?v=20261231r"></script>
+<script src="vendor/leaflet/leaflet.js?v=20261231w"></script>
+<script src="../config.js?v=20261231w"></script>
 <script src="../supabase.js"></script>
-<script src="remote.js?v=20261231r"></script>
-<script src="app.js?v=20261231r"></script>
+<script src="remote.js?v=20261231w"></script>
+<script src="app.js?v=20261231w"></script>
 </body>
 </html>

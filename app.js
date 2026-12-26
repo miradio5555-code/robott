@@ -229,6 +229,24 @@
   function isStaff() { return !!state.myRole && state.myRole === "staff"; }
 
   // Живое появление: класс снимаем и ставим заново — анимация в style.css проигрывается ещё раз
+  // кнопка «создать» открытого раздела (data-plus) — её нажимает «+» нижнего меню
+  function plusTarget() {
+    var tab = document.getElementById("tab-" + state.tab);
+    var b = tab && tab.querySelector("[data-plus]");
+    if (b && !b.disabled && !b.closest(".hidden")) return { key: b.getAttribute("data-plus"), run: function () { b.click(); } };
+    // в «Команде» задача создаётся с любой вкладки, даже когда открыт «Обзор»
+    if (state.tab === "team" && ULA.teamtasks && !state.readOnly) return { key: "bn_p_task", run: function () { ULA.teamtasks.openForm(null); } };
+    return null;
+  }
+  function plusSync() {
+    var bn = document.getElementById("bn-plus"); if (!bn) return;
+    var b = plusTarget(), key = b ? b.key : "bn_new";
+    var span = bn.querySelector("[data-i18n]");
+    if (span && span.getAttribute("data-i18n") !== key) { span.setAttribute("data-i18n", key); span.textContent = t(key); }
+    bn.setAttribute("aria-label", t(key));
+    document.body.classList.toggle("bn-plus-on", !bn.classList.contains("hidden"));
+  }
+
   function playIn(el, cls) {
     if (!el) return;
     el.classList.remove(cls);
@@ -401,7 +419,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231r"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231w"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -719,7 +737,9 @@
       if (!m.classList.contains("open") || m.contains(document.activeElement)) return;
       // первым получает фокус поле ввода, а не кнопка закрытия или быстрые шаблоны (data-skip-autofocus)
       var f = focusables(m).filter(function (e) { return !e.hasAttribute("data-close") && !e.readOnly && !e.closest("[data-skip-autofocus]"); })[0] || focusables(m)[0];
-      if (!f) { sheet.setAttribute("tabindex", "-1"); f = sheet; }
+      // кнопка, а не поле: фокус на само окно — иначе первая кнопка (например, «Внешний вид» в настройках)
+      // открывается обведённой рамкой, как будто выбрана
+      if (!f || !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) { sheet.setAttribute("tabindex", "-1"); f = sheet; }
       try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     }, 30);
   }
@@ -1498,7 +1518,25 @@
     $("#f-supplier_link").addEventListener("input", onSupplierLinkInput);
     // «+» в разделе «Контакты» добавляет контакт, в остальных — заказ
     $("#fab").addEventListener("click", function () { if (state.tab === "suppliers") openSupplierForm(null); else openOrderForm(null); });
-    $("#bn-plus").addEventListener("click", function () { if (state.tab === "suppliers") openSupplierForm(null); else openOrderForm(null); });
+    // «+» внизу создаёт то, что нужно в открытом разделе: кнопка раздела помечена data-plus (задача, контакт, чат…),
+    // иначе — новый заказ. На телефоне сами кнопки разделов спрятаны, чтобы не было двух «+» (style.css → «УМНАЯ +»).
+    $("#bn-plus").addEventListener("click", function () {
+      var b = plusTarget();
+      if (b) b.run(); else openOrderForm(null);
+    });
+    // ряды кнопок с прокруткой вбок: класс sx-r — справа есть ещё, sx-l — слева (край тает, см. style.css)
+    var SX = ".chips, .clients-actions, .mh-bar, #tab-orders .head-actions, .gl-nav, .ct-chips, .buyers-countries, .gl-colswitch, .sp-draft, .lp-tabs";
+    function scrollHint(el) {
+      var more = el.scrollWidth > el.clientWidth + 2;
+      el.classList.toggle("sx-r", more && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+      el.classList.toggle("sx-l", more && el.scrollLeft > 2);
+    }
+    function scrollHints() { $$(SX).forEach(scrollHint); }
+    document.addEventListener("scroll", function (e) { var el = e.target; if (el && el.matches && el.matches(SX)) scrollHint(el); }, true);
+    window.addEventListener("resize", scrollHints);
+    var plusRaf = 0;
+    new MutationObserver(function () { if (!plusRaf) plusRaf = requestAnimationFrame(function () { plusRaf = 0; plusSync(); scrollHints(); }); })
+      .observe(document.getElementById("view-admin") || document.body, { childList: true, subtree: true });
 
     // форма
     $("#order-form").addEventListener("submit", saveOrder);
@@ -1518,7 +1556,8 @@
     $("#f-unsaved-drop").addEventListener("click", function () { $("#f-unsaved").classList.add("hidden"); form.snapshot = null; closeModal("modal-order"); });
     $("#f-status").addEventListener("change", applyFormStage);
     $("#order-form").addEventListener("input", function (e) { clearFieldError(e.target); });
-    $("#f-client_search").addEventListener("input", renderClientPick);
+    $("#f-client_name").addEventListener("input", function () { if (!form.clientId) renderClientPick(); });
+    $("#f-client_name").addEventListener("blur", function () { setTimeout(function () { $("#f-client-results").classList.add("hidden"); }, 200); });
     $("#f-client-clear").addEventListener("click", function () { setPickedClient(null); });
     $("#f-client-results").addEventListener("click", function (e) {
       var b = e.target.closest("[data-pick]");
@@ -1724,6 +1763,7 @@
     var body = $("#settings-form .modal-body");
     if (!body) return;
     body.classList.add("s-acc");
+    settingsGroups(body);
     $$(".s-section", body).forEach(function (s) {
       var h = s.querySelector(":scope > h3");
       if (!h) { s.classList.add("open"); return; }
@@ -1744,6 +1784,36 @@
       }
       setSettingsSec(s, s === openSec);
     });
+  }
+  // 13 блоков одним списком тяжело читать — раскладываем по трём группам (один раз; блоки только переносятся,
+  // их поля и обработчики остаются те же). Группа без видимых блоков прячется сама (style.css → .s-grp).
+  var SETTINGS_GROUPS = [
+    ["s_grp_me", ["s_sec_profile", "s_sec_look", "#s-passkey", "#s-mfa"]],
+    ["s_grp_ws", ["s_sec_workspace", "#tz-section", "#s-logo", "#s-warehouse", "s_sec_money", "#tk-def-section"]],
+    ["s_grp_clients", ["#cc-section", "tgw_title", "#nq-section", "#rm-section"]]
+  ];
+  function settingsGroups(body) {
+    if (body.querySelector(".s-grp")) return;
+    var find = function (k) {
+      if (k.charAt(0) === "#") { var el = body.querySelector(k); return el && el.classList.contains("s-section") ? el : null; }
+      var h = body.querySelector('.s-section > h3[data-i18n="' + k + '"]');
+      return h && h.parentElement;
+    };
+    var first = body.querySelector(".s-section");
+    if (!first) return;
+    var parent = first.parentNode;
+    SETTINGS_GROUPS.forEach(function (g) {
+      var box = document.createElement("div");
+      box.className = "s-grp";
+      var h = document.createElement("p");
+      h.className = "s-grp-h"; h.setAttribute("data-i18n", g[0]); h.textContent = t(g[0]);
+      box.appendChild(h);
+      g[1].map(find).filter(Boolean).forEach(function (sec) { box.appendChild(sec); });
+      parent.insertBefore(box, parent.querySelector(":scope > .s-section"));
+    });
+    // порядок групп: «Вы», «Кабинет», «Клиенты» — сверху, остальные блоки (если появятся новые) — ниже
+    var grps = body.querySelectorAll(".s-grp"), anchor = grps[0];
+    for (var i = 1; i < grps.length; i++) { anchor.after(grps[i]); anchor = grps[i]; }
   }
   function setSettingsSec(s, open) {
     s.classList.toggle("open", open);
@@ -2390,6 +2460,7 @@
       // «Назад» (кнопка телефона, жест, браузер) вернёт в прошлый раздел — см. «Назад» ниже
       if (shownTab && !backNav.busy) { backNav.tabs.push(shownTab); if (backNav.tabs.length > 20) backNav.tabs.shift(); }
       shownTab = state.tab; playIn($("#tab-" + state.tab), "tab-in");
+      plusSync();
       armBack();
     }
     $("#fab").classList.toggle("hidden", state.tab !== "orders" && state.tab !== "suppliers");
@@ -2409,6 +2480,7 @@
     $("#bn-plus").style.order = bnTabs.indexOf("plus");
     $("#bn-more").style.order = 9;
     $("#bn-plus").classList.toggle("hidden", !plus);
+    plusSync();
     $("#bottom-nav").classList.toggle("has-plus", plus);
     // в «Ещё» на телефоне не повторяем то, что уже есть на нижней панели
     $$(".section-menu .tab[data-tab]").forEach(function (b) {
@@ -4115,7 +4187,7 @@
     form.clientId = id || null;
     var c = pickedClient();
     $("#f-client-chosen").classList.toggle("hidden", !c);
-    $("#f-client_search").parentNode.classList.toggle("hidden", !!c);
+    $("#f-client_search").parentNode.classList.add("hidden");   // поиск — в самом поле «Клиент»
     $("#f-client-results").classList.add("hidden");
     $("#f-client_search").value = "";
     if (c) {
@@ -4134,7 +4206,8 @@
     return [c.phone ? fmtPhone(c.phone) : t("cp_nophone"), c.city || (c.address ? "" : t("cp_noaddr")), c.orders ? t("cp_orders", { n: c.orders.length }) : "", lastOrderNo(c)].filter(Boolean).join(" · ");
   }
   async function renderClientPick() {
-    var q = $("#f-client_search").value.trim().toLowerCase(), box = $("#f-client-results");
+    var q = $("#f-client_name").value.trim().toLowerCase(), box = $("#f-client-results");
+    if (q.length < 2) { box.classList.add("hidden"); box.innerHTML = ""; return; }
     if (!q) { box.classList.add("hidden"); box.innerHTML = ""; return; }
     if (!state.clients.length && !state.clientsLoading && db && state.ws) await loadClients();   // список клиентов ещё не открывали
     var digits = q.replace(/\D/g, "");
@@ -4145,7 +4218,8 @@
     box.classList.remove("hidden");
     box.innerHTML = found.length
       ? found.map(function (c) { return '<button type="button" class="cp-item" role="option" data-pick="' + esc(c.id) + '"><b>' + esc(c.name || t("cp_noname")) + "</b><small>" + esc(clientInfo(c)) + "</small></button>"; }).join("")
-      : '<p class="cp-none">' + esc(t("cp_none")) + "</p>";
+      : "";
+    if (!found.length) box.classList.add("hidden");   // не нашли — значит новый клиент, лишняя надпись не нужна
   }
 
   function openOrderForm(o) {

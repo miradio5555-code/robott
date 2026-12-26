@@ -441,7 +441,7 @@
       (b.main ? "" : '<button type="button" class="gl-bstar inline' + (b.starred ? " on" : "") + '" data-gl="star" data-id="' + b.id + '" aria-pressed="' + !!b.starred + '" title="' + esc(t(b.starred ? "gl_unstar" : "gl_star")) + '" aria-label="' + esc(t(b.starred ? "gl_unstar" : "gl_star")) + '">★</button>') +
       (g ? '<span class="gl-chip goal">' + esc(g.title) + " · " + progress(g).pct + "%</span>" : "") + '<span class="gl-sp"></span>' +
       (b.main ? '<select id="gl-filter" class="input" data-gl-change="filter" aria-label="' + esc(t("gl_all_goals")) + '"><option value="">' + esc(t("gl_all_goals")) + "</option>" + goalOptions(S.goalFilter) + "</select>" : '<button type="button" class="btn btn-sm" data-gl="edit-board" data-id="' + b.id + '">' + esc(t("gl_board_settings")) + "</button>") +
-      '<button type="button" class="btn btn-primary btn-sm" data-gl="new-task" data-col="plan"' + (b.main ? "" : ' data-board="' + b.id + '"') + ">" + esc(t("gl_new_task")) + "</button></div>";
+      '<button type="button" class="btn btn-primary btn-sm" data-gl="new-task" data-plus="bn_p_task" data-col="plan"' + (b.main ? "" : ' data-board="' + b.id + '"') + ">" + esc(t("gl_new_task")) + "</button></div>";
   }
   // «+ Добавить карточку» как в Trello: кнопка внизу списка, по нажатию — поле, которое растёт вниз по мере набора
   function composer(key) {

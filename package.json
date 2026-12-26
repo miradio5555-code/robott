@@ -16,6 +16,7 @@
     "test:db": "bash tests/run_db_tests.sh",
     "stand": "node tests/browser/server.mjs",
     "smoke": "node tests/browser/smoke.mjs",
+    "ui:audit": "node tests/browser/smoke.mjs --only=390 --theme=light --audit=tests/browser/ui-audit-light.json && node tests/browser/smoke.mjs --only=390 --theme=dark --audit=tests/browser/ui-audit-dark.json && node tests/browser/ui_report.mjs tests/browser/ui-audit-light.json tests/browser/ui-audit-dark.json",
     "mobile:sync": "bash mobile/copy-web.sh",
     "mobile:check": "bash mobile/copy-web.sh --check",
     "ios:prepare": "bash mobile/copy-web.sh && (cd mobile && npx cap copy ios) && bash mobile/copy-web.sh --check",

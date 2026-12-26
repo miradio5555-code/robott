@@ -599,7 +599,7 @@
         '<span class="rc-label">' + esc(t("fx_ula_title")) + ' · <span class="rc-date' + (fresh ? "" : " old") + '">' + esc(c.fmtDate(p.updated_at)) + "</span></span>" +
         '<span class="rc-big"><b id="fxp-rate">' + esc(rateStr(tiers[0].rate)) + "</b> " + esc(t("rc_per")) + "</span></div></div>" +
       '<div id="fxp-tiers" class="fx-tiers-c">' + tiersHtml(p.tiers, 0) + "</div>" +
-      (p.eta ? '<p class="fx-eta-usual">⏱ ' + esc(t("fx_eta_usual", { n: etaName(p.eta) })) + "</p>" : "") +
+      (p.eta ? '<p class="fx-eta-usual">' + U.icon("clock", 14) + ' ' + esc(t("fx_eta_usual", { n: etaName(p.eta) })) + "</p>" : "") +
       (fresh ? "" : '<p class="fx-date old">' + esc(dateLine(p.updated_at)) + "</p>") +
       calcHtml("fxp", minOf(tiers)) +
       stepHead(1, t("fx_s1_admin")) +
@@ -626,7 +626,7 @@
     return '<div class="fx-link">' +
       "<h4>" + esc(t("fx_link_title")) + "</h4>" +
       // обмен выключен — по ссылке клиент увидит «Обмен недоступен»: предупреждаем и даём включить одной кнопкой
-      (url && off ? '<div class="fx-off-warn"><p>⚠️ ' + esc(t(canOn ? "fx_off_warn" : "fx_off_warn_kyc")) + "</p>" +
+      (url && off ? '<div class="fx-off-warn"><p>' + U.icon("alert", 16) + ' ' + esc(t(canOn ? "fx_off_warn" : "fx_off_warn_kyc")) + "</p>" +
         (canOn ? '<button id="fx-turn-on" class="btn btn-sm btn-primary" type="button">' + esc(t("fx_turn_on")) + "</button>" : "") + "</div>" : "") +
       '<p class="muted">' + esc(t("fx_link_hint")) + "</p>" +
       (url
@@ -646,7 +646,7 @@
       (own && !isAdmin() ? kycHtml() : "") +
       // до проверки инструменты закрыты: иначе байер отправит ссылку, а клиент увидит «недоступен»
       (own && !isAdmin() && !kycOk() && !w.fx_on
-        ? '<div class="fx-locked">🔒 ' + esc(t("fx_locked")) + "<ul><li>" + esc(t("fx_locked_1")) + "</li><li>" + esc(t("fx_locked_2")) + "</li><li>" + esc(t("fx_locked_3")) + "</li></ul></div></details>"
+        ? '<div class="fx-locked">' + U.icon("lock", 16) + ' ' + esc(t("fx_locked")) + "<ul><li>" + esc(t("fx_locked_1")) + "</li><li>" + esc(t("fx_locked_2")) + "</li><li>" + esc(t("fx_locked_3")) + "</li></ul></div></details>"
         : myTools(w, own, canOn));
   }
 
@@ -672,7 +672,7 @@
     if (k === undefined) return "";
     if (k && k.status === "approved") {
       // проверку прошли, а обмен ещё не включён — показать, что делать дальше
-      if (!(state.ws && state.ws.fx_on)) return '<div class="fx-next"><b>✅ ' + esc(t("fx_next_title")) + "</b><ol><li>" + esc(t("fx_next_1")) + "</li><li>" + esc(t("fx_next_2")) + "</li><li>" + esc(t("fx_next_3")) + "</li></ol></div>";
+      if (!(state.ws && state.ws.fx_on)) return '<div class="fx-next"><b>' + U.icon("check", 16) + ' ' + esc(t("fx_next_title")) + "</b><ol><li>" + esc(t("fx_next_1")) + "</li><li>" + esc(t("fx_next_2")) + "</li><li>" + esc(t("fx_next_3")) + "</li></ol></div>";
       return '<p class="kyc-ok">' + U.icon("check", 16) + esc(t("kyc_ok")) + "</p>";
     }
     var html = '<div class="kyc-box"><h4>' + U.icon("id", 18) + esc(t("kyc_title")) + "</h4>";
@@ -1695,7 +1695,7 @@
       // 1. Сколько юаней (или сколько сомов есть)
       var bySom = pub.mode === "som";
       html += (f.updated_at ? '<p class="fx-date ' + (isToday(f.updated_at) ? "" : "old") + '">' + esc(dateLine(f.updated_at)) + "</p>" : "") +
-        (f.eta ? '<p class="fx-eta-usual">⏱ ' + esc(t("fx_eta_usual", { n: etaName(f.eta) })) + "</p>" : "") +
+        (f.eta ? '<p class="fx-eta-usual">' + U.icon("clock", 14) + ' ' + esc(t("fx_eta_usual", { n: etaName(f.eta) })) + "</p>" : "") +
         '<p class="kyc-pub">' + U.icon("shield", 16) + esc(t("kyc_pub_badge")) + "</p>" +
         wizHead(1, t("fx_s_amount")) +
         '<div class="fx-tiers-wrap fx-tiers-c">' + tiersHtml(f.tiers, bySom ? ((cnyForSom(f.tiers, parseNum(pub.som) || 0) || {}).cny || 0) : (parseNum(pub.cny) || 0)) + "</div>" +

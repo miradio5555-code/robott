@@ -158,18 +158,23 @@
     bot.last[digits(g.phone)] = new Date().toISOString();
     return res.data;
   }
+  // подсказку «Подключите WhatsApp» / «бот на Pro» можно скрыть на 30 дней (крестик)
+  var HIDE_KEY = "ula_debts_bot_hide";
+  function botHidden() { try { var v = JSON.parse(localStorage.getItem(HIDE_KEY) || "null"); return !!v && v.s === bot.state && Date.now() - v.at < 30 * 864e5; } catch (e) { return false; } }
+  function botX() { return '<button type="button" class="debts-bot-x" data-bot-hide aria-label="' + esc(t("d_bot_hide")) + '" title="' + esc(t("d_bot_hide")) + '">' + (U.icon ? U.icon("x", 18) : "×") + "</button>"; }
   function botBarHtml(list) {
     if (!list.length) return "";
+    if ((bot.state === "free" || bot.state === "nowa") && botHidden()) return "";
     var ico = '<span class="debts-bot-ico" aria-hidden="true">' + (U.icon ? U.icon("message", 20) : "") + "</span>";
     if (bot.state === "free") {
       var n = list.filter(function (g) { return g.phoneOk; }).length;
       if (!n) return "";
       return '<div class="debts-bot debts-bot-promo">' + ico + '<div class="debts-bot-copy"><b>' + esc(t("d_bot_free_t", { n: n })) + "</b><span>" + esc(t("d_bot_free_s")) + "</span></div>" +
-        '<button type="button" class="btn btn-primary" data-bot-offer><span class="pl-pro-tag">Pro</span> ' + esc(t("d_bot_pro_btn")) + "</button></div>";
+        '<button type="button" class="btn btn-primary" data-bot-offer><span class="pl-pro-tag">Pro</span> ' + esc(t("d_bot_pro_btn")) + "</button>" + botX() + "</div>";
     }
     if (bot.state === "nowa") {
       return '<div class="debts-bot">' + ico + '<div class="debts-bot-copy"><b>' + esc(t("d_bot_nowa_t")) + "</b><span>" + esc(t("d_bot_ready_s")) + "</span></div>" +
-        '<button type="button" class="btn" data-bot-connect>' + esc(t("d_bot_nowa_btn")) + "</button></div>";
+        '<button type="button" class="btn" data-bot-connect>' + esc(t("d_bot_nowa_btn")) + "</button>" + botX() + "</div>";
     }
     if (bot.state === "ready") {
       var k = botTargets(list).length;
@@ -215,7 +220,13 @@
     var label = fresh > 99 ? "99+" : String(fresh);
     ["#debts-badge", "#bn-debts-badge", "#bn-more-badge"].forEach(function (sel) {   // у байера «Долги» лежат в «Ещё»
       var b = $(sel);
-      if (b) { b.textContent = label; b.classList.toggle("hidden", fresh === 0); }
+      if (!b) return;
+      // на «Ещё» — только точка: число без названия раздела ничего не говорит (было «99+»)
+      var dot = sel === "#bn-more-badge";
+      b.textContent = dot ? "" : label;
+      b.classList.toggle("bn-dot", dot);
+      if (dot) b.setAttribute("aria-label", t("nav_debts") + ": " + label);
+      b.classList.toggle("hidden", fresh === 0);
     });
 
     if (!open) return;
@@ -405,6 +416,7 @@
       if (e.target.closest("[data-bot-all]")) { remindAll(); return; }
       if (e.target.closest("[data-bot-offer]")) { offerBot(); return; }
       if (e.target.closest("[data-bot-connect]")) { c.switchTab("inbox"); return; }
+      if (e.target.closest("[data-bot-hide]")) { try { localStorage.setItem(HIDE_KEY, JSON.stringify({ s: bot.state, at: Date.now() })); } catch (x) { /* без хранилища — просто скрыть */ } var bar = $("#debts-bot"); if (bar) bar.innerHTML = ""; return; }
       var r = e.target.closest("[data-remind]");
       if (r) { remind(r.getAttribute("data-remind")); return; }
       var op = e.target.closest("[data-open]");
