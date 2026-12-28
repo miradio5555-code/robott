@@ -7396,3 +7396,38 @@ body.is-admin .section-menu-list .mg-main { margin-top: 10px; padding-top: 14px;
 .fx-d-sides a { display: inline-flex; align-items: center; min-height: 32px; }
 .bi-card strong { font-family: var(--font-display); letter-spacing: -.01em; }
 @media (max-width: 520px) { .fx-admtabs { grid-template-columns: 1fr 1fr; } }
+
+/* =====================================================
+   ДОВОДКА ПОСЛЕ ПОЛНОГО РАЗБОРА (20261231zk)
+   ===================================================== */
+/* форма заказа: «Осталось заполнить» — подпись и кнопки-поля в одну строку, без висящих точек */
+.f-ready:not(.ok) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; }
+.f-ready:empty { display: none; }
+.f-ready-go { min-height: 36px; margin: 0; padding: 0 12px; border-radius: var(--r-pill); background: var(--accent-tint); color: var(--accent-text); font-weight: 650; text-decoration: none; }
+@media (min-width: 700px) { .f-ready:not(.ok) { justify-content: flex-end; } }
+/* карточка заказа: у завершённых и отменённых — спокойная кнопка «Открыть» */
+.card-actions .card-open-btn { background: var(--surface-sunken); color: var(--text); border-color: transparent; }
+.card-actions .card-open-btn:hover { background: var(--border); }
+/* список клиентов: имя и долг — сверху, контакты одной строкой, заказы и кнопки — снизу; вся строка открывает карточку */
+.client-row.cl-row { display: grid; grid-template-columns: none; gap: 6px; padding: 14px 16px; transition: border-color .16s ease, box-shadow .16s ease; }
+.cl-row[data-client-card] { cursor: pointer; }
+.cl-row[data-client-card]:hover { border-color: var(--border-field); box-shadow: 0 6px 18px rgba(23,25,29,.07); }
+.cl-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cl-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cl-top .client-row-name { font-size: var(--fs-lg); }
+.cl-debt-amt { display: grid; justify-items: end; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cl-debt-amt small { font-family: var(--font); font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); }
+.cl-debt-amt.bad { color: var(--error-text); }
+.cl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: var(--fs-sm); color: var(--text-2); }
+.cl-meta a { color: var(--text); font-weight: 650; text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
+.cl-meta a:hover { color: var(--accent-text); text-decoration: underline; }
+.cl-sum { font-size: var(--fs-xs); color: var(--text-2); }
+.cl-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.cl-foot .client-row-orders { flex: 1 1 auto; }
+.cl-btns { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.cl-more { align-self: center; font-size: var(--fs-sm); }
+/* настройки: неподтверждённый часовой пояс — жёлтая точка у пункта, без сдвига всей строки */
+#tz-section.tz-warn:not(.open) { border-left: 0; padding-left: 0; }
+#tz-section.tz-warn > h3 { position: relative; }
+#tz-section.tz-warn > h3::before { content: ""; order: 1; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warning); }
+#tz-section.tz-warn > h3::after { order: 2; }

@@ -1,5 +1,5 @@
 // =====================================================
-// ULA FACTORY — подсказка для нового байера: «Начните с 4 шагов».
+// ULA FACTORY — подсказка для нового байера: «Первые шаги» (пять шагов; с 20 заказов прячется сама).
 //
 // Показывается владельцу вверху страницы заказов, пока не выполнены шаги:
 //   1) указать адрес склада в Китае;  2) поставить свои курсы;
@@ -33,7 +33,8 @@
     var mine = state.ws && state.myWs && state.myWs.id === state.ws.id && !state.readOnly && state.myRole !== "staff";
     var list = mine ? steps() : [];
     var left = list.filter(function (s) { return !s.done; }).length;
-    if (!mine || !left || hidden() || state.loading) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    // опытному байеру (20+ заказов) подсказка для новичка не нужна — прячем сама
+    if (!mine || !left || hidden() || state.loading || (state.orders || []).length >= 20) { box.classList.add("hidden"); box.innerHTML = ""; return; }
     box.classList.remove("hidden");
     box.innerHTML = '<div class="ob-head"><h2>' + esc(t("ob_title")) + '</h2><span>' + esc(t("ob_progress", { a: list.length - left, b: list.length })) + "</span></div>" +
       '<div class="ob-bar"><i style="width:' + Math.round((list.length - left) / list.length * 100) + '%"></i></div>' +

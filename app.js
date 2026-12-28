@@ -420,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zj"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zk"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1470,10 +1470,15 @@
     if (nbtn) nbtn.addEventListener("click", function () { state.clientsAll = !state.clientsAll; renderClients(); });
     $("#clients-export").addEventListener("click", exportClientsCsv);
     $("#clients").addEventListener("click", function (e) {
-      var cc = e.target.closest("[data-client-card]");
-      if (cc && ULA.clientcard) { ULA.clientcard.open(cc.getAttribute("data-client-card")); return; }
       var b = e.target.closest("[data-order-id]");
-      if (b) openDetail(b.getAttribute("data-order-id"));
+      if (b) { openDetail(b.getAttribute("data-order-id")); return; }
+      // кнопки и ссылки в строке («Исправить», «Баланс», телефон) работают сами — карточку не открываем
+      if (e.target.closest("a, input, label, button:not([data-client-card])")) return;
+      var cc = e.target.closest("[data-client-card]");
+      if (cc && ULA.clientcard) ULA.clientcard.open(cc.getAttribute("data-client-card"));
+    });
+    $("#clients").addEventListener("keydown", function (e) {
+      if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("article[data-client-card]") && ULA.clientcard) { e.preventDefault(); ULA.clientcard.open(e.target.getAttribute("data-client-card")); }
     });
 
     // Поставщики: поиск, добавление, изменение и удаление.
@@ -2155,7 +2160,8 @@
       "<div><dt>" + t("l_price") + "</dt><dd>" + cur(o.unit_price_cny, o.purchase_currency) + "</dd></div>" +
       "<div><dt>" + t("l_rate") + "</dt><dd>" + (o.purchase_currency === o.client_currency ? "—"
         : "1 " + esc(o.purchase_currency) + " = " + cur(o.exchange_rate, o.client_currency)) + "</dd></div>" +
-      "<div><dt>" + t("l_weight") + "</dt><dd>" + money(o.weight_kg) + " " + t("kg") + "</dd></div>" +
+      // неизвестное показываем прочерком, а не «0 кг»
+      "<div><dt>" + t("l_weight") + "</dt><dd>" + (num(o.weight_kg) > 0 ? money(o.weight_kg) + " " + t("kg") : '<span class="muted">—</span>') + "</dd></div>" +
       "</dl>";
   }
 
@@ -2170,7 +2176,7 @@
       (full ? "<div><dt>" + t("l_goods_som") + "</dt><dd>" + cur(o.goods_som, c) + "</dd></div>" +
               "<div><dt>" + t("l_delivery") + "</dt><dd>" + deliveryText(o) + "</dd></div>" : "") +
       '<div class="money-cost"><dt>' + t("l_cost") + "</dt><dd>" + cur(o.cost_som, c) + "</dd></div>" +
-      '<div class="money-total"><dt>' + t("l_client_price") + "</dt><dd>" + cur(o.total_som, c) + "</dd></div>" +
+      '<div class="money-total"><dt>' + t("l_client_price") + "</dt><dd>" + (o.client_price == null ? '<span class="flag-missing">' + esc(t("ca_price_unknown")) + "</span>" : cur(o.total_som, c)) + "</dd></div>" +
       '<div class="money-profit owner-only' + (pr < 0 ? " loss" : "") + '"><dt>' + t("l_profit") + "</dt><dd>" +
         (hasPrice ? cur(pr, c) : '<span class="flag-missing">' + esc(t("no_price")) + "</span>") +
         (hasPrice && full ? '<small class="fin-approx">' + esc(t("fin_approx_short")) + "</small>" : "") + "</dd></div>" +
@@ -2215,6 +2221,7 @@
   // остаток к оплате и срок — одной строкой каждый
   function factsHtml(o) {
     var c = o.client_currency, bal = num(o.balance_som), rows = [];
+    if (o.status === "cancelled") return "";   // отменённому заказу цена и срок уже не важны
     // база считает «к оплате» по себестоимости, пока цена для клиента не названа; суммой к оплате это не показываем
     if (o.client_price == null) rows.push('<span class="flag-missing">' + esc(t("ca_price_unknown")) + "</span>");
     else if (bal > 0) rows.push('<span class="pay-owe">' + esc(t("ca_left", { s: cur(bal, c) })) + "</span>");
@@ -2252,7 +2259,8 @@
         "</div>" +
         factsHtml(o) + progressHtml(o) + step +   // путь заказа виден сразу (вид «Печать и путь»)
         '<div class="card-actions">' +
-          '<button type="button" class="btn btn-primary" data-act="' + pa.act + '"' + (pa.act === "open" ? "" : " data-write") + ">" + esc(pa.label) + "</button>" +
+          // делать нечего (завершён, отменён, только просмотр) — спокойная кнопка, а не красная/чёрная
+          '<button type="button" class="btn ' + (pa.act === "open" ? "card-open-btn" : "btn-primary") + '" data-act="' + pa.act + '"' + (pa.act === "open" ? "" : " data-write") + ">" + esc(pa.label) + "</button>" +
           '<details class="card-more-info">' +
             '<summary class="btn card-more-btn">' + esc(t("ca_details")) + "</summary>" +
             '<div class="card-more-body">' +
@@ -3197,39 +3205,31 @@
 
   var clientDebts = {};
   // сводка клиента: заказов всего и в работе, долг (красным — если просрочен, как в «Долгах»)
-  function clientSummaryHtml(c, orders) {
-    if (!orders.length) return "";
-    var active = orders.filter(function (o) { return CLOSED.indexOf(o.status) === -1; }).length;
-    var g = clientDebts[c.id];
-    var debt = g ? Object.keys(g.totals).map(function (code) { return cur(g.totals[code], code); }).join(" + ") : "";
-    return '<div class="client-row-sum">' + esc(t("cl_sum", { n: orders.length, a: active })) +
-      (debt ? ' · <span class="' + (g.overdue ? "cl-debt-bad" : "cl-debt") + '">' + esc(t("wl_debt")) + ": " + debt + "</span>" : "") + "</div>";
-  }
-
+  // Строка клиента: имя и долг сверху, контакты и город одной строкой, ниже — заказы и две кнопки.
+  // Нажатие на строку открывает карточку клиента (если есть js/clientcard.js).
   function clientRowHtml(c) {
     var orders = (c.orders || []).slice().sort(function (a, b) {
       return String(b.order_date).localeCompare(String(a.order_date));
     });
-    var place = c.address
-      ? "<span>" + esc(t("l_address")) + ":</span> " + esc(c.address)
-      : "<span>" + esc(t("l_pickup")) + ":</span> " + esc(c.pickup_point);
-    if (!c.city) place = "";   // клиент без адреса (файл 52): адрес заполнит сам клиент на странице заказа
+    var active = orders.filter(function (o) { return CLOSED.indexOf(o.status) === -1; }).length;
+    var g = clientDebts[c.id];
+    var debt = g ? Object.keys(g.totals).map(function (code) { return cur(g.totals[code], code); }).join(" + ") : "";
+    var where = c.city ? esc(c.city) + (c.address ? ", " + esc(c.address) : c.pickup_point ? ", " + esc(c.pickup_point) : "") : esc(t("cl_nocard"));
+    var card = !!ULA.clientcard;
     return '' +
-      '<article class="client-row">' +
-        "<div>" +
-          '<div class="client-row-name">' + esc(c.name) + "</div>" +
-          '<div class="client-row-date">' + esc(t("l_added")) + ": " + fmtDate(c.created_at) + "</div>" +
-          clientSummaryHtml(c, orders) +
+      '<article class="client-row cl-row"' + (card ? ' data-client-card="' + esc(c.id) + '" tabindex="0" aria-label="' + esc(t("cc_open") + ": " + c.name) + '"' : "") + ">" +
+        '<div class="cl-top"><b class="client-row-name">' + esc(c.name) + "</b>" +
+          (debt ? '<span class="cl-debt-amt' + (g.overdue ? " bad" : "") + '"><small>' + esc(t("wl_debt")) + "</small>" + debt + "</span>" : "") + "</div>" +
+        '<div class="cl-meta">' + (c.phone ? phoneLink(c.phone) : "") + (c.telegram ? telegramLink(c.telegram) : "") +
+          '<span class="' + (c.city ? "" : "muted") + '">' + where + "</span></div>" +
+        '<div class="cl-sum">' + (orders.length ? esc(t("cl_sum", { n: orders.length, a: active })) + " · " : "") + esc(t("l_added")) + " " + fmtDate(c.created_at) + "</div>" +
+        '<div class="cl-foot"><div class="client-row-orders">' + orders.slice(0, 6).map(function (o) {
+            return '<button type="button" class="order-tag st-' + esc(o.status) + '" data-order-id="' + esc(o.id) + '" title="' +
+              esc(t("status_" + o.status)) + '"><span class="dot"></span>№ ' + esc(o.order_number) + "</button>";
+          }).join("") + (orders.length > 6 ? '<span class="muted cl-more">+' + (orders.length - 6) + "</span>" : "") + "</div>" +
+          '<div class="cl-btns">' + (ULA.wallet ? ULA.wallet.chip(ULA.wallet.keyOf(c.id), c.name) : "") +
+            '<button type="button" class="btn btn-light btn-sm" data-write data-client-edit="' + esc(c.id) + '">' + esc(t("cl_edit")) + "</button></div>" +
         "</div>" +
-        '<div class="client-row-contacts">' + (c.phone ? phoneLink(c.phone) : "") + (c.telegram ? telegramLink(c.telegram) : "") +
-          (ULA.wallet ? ULA.wallet.chip(ULA.wallet.keyOf(c.id), c.name) : "") + "</div>" +
-        '<div class="client-row-place">' + (c.city ? "<b>" + esc(c.city) + "</b>" + place : '<span class="muted">' + esc(t("cl_nocard")) + "</span>") +
-          ' <button type="button" class="btn btn-light" data-write data-client-edit="' + esc(c.id) + '">' + esc(t("cl_edit")) + "</button>" +
-          (ULA.clientcard ? ' <button type="button" class="btn btn-light" data-client-card="' + esc(c.id) + '">' + esc(t("cc_open")) + "</button>" : "") + "</div>" +
-        '<div class="client-row-orders">' + orders.map(function (o) {
-          return '<button type="button" class="order-tag st-' + esc(o.status) + '" data-order-id="' + esc(o.id) + '" title="' +
-            esc(t("status_" + o.status)) + '"><span class="dot"></span>№ ' + esc(o.order_number) + "</button>";
-        }).join("") + "</div>" +
       "</article>";
   }
 
@@ -3301,7 +3301,9 @@
     }
     // сроки оплаты и доставки, заявки и недостающие данные по каждому заказу — на экране «Сегодня» (js/daily.js), здесь их не повторяем
     // группы заказов
-    ["no_price", "no_address", "no_rate"].forEach(function (k) {
+    // «без цены» и «без движения» уже есть в «Что сделать сегодня» (js/daily.js) — не повторяем
+    var daily = !!ULA.daily;
+    (daily ? ["no_address", "no_rate"] : ["no_price", "no_address", "no_rate"]).forEach(function (k) {
       var n = list.filter(HINT_FILTERS[k]).length;
       if (n) add(k === "no_rate" ? "bad" : "warn", t("h_" + k, { n: n }), { type: "filter", key: k });
     });
@@ -3316,7 +3318,7 @@
           { type: "order", id: o.id });
       });
     // «застрявшие» заказы: больше 10 дней без изменений
-    list.filter(function (o) { return isActive(o) && o.updated_at && daysSince(o.updated_at) >= 10; })
+    if (!daily) list.filter(function (o) { return isActive(o) && o.updated_at && daysSince(o.updated_at) >= 10; })
       .sort(function (a, b) { return String(a.updated_at).localeCompare(String(b.updated_at)); }).slice(0, 3).forEach(function (o) {
         add("warn", t("h_stuck", { num: o.order_number, days: daysSince(o.updated_at) }), { type: "order", id: o.id });
       });
@@ -3822,8 +3824,8 @@
       '<div data-id="' + esc(o.id) + '" class="detail">' +
         '<div class="detail-top"><span class="pill st-' + o.status + '">' + esc(t("status_" + o.status)) + "</span>" +
           '<span class="muted">' + fmtDate(o.order_date) + "</span></div>" +
-        fillWarnHtml(o) +
-        (ULA.game ? ULA.game.detailHtml(o) : "") +   // заполненность: «Осталось: вес, трек-номер»
+        // что не заполнено — одним блоком: полоска с кнопками «+ поле» (js/game.js), а если её нет — прежнее напоминание по заявке
+        ((ULA.game && ULA.game.detailHtml(o)) || fillWarnHtml(o)) +
         '<div class="card-product"><h3>' + esc(o.product_ru) + "</h3>" +
           (o.product_zh ? '<p lang="zh-CN">' + esc(o.product_zh) + "</p>" : "") + "</div>" +
         (urls.length ? '<div class="thumbs thumbs-large">' + thumbsHtml(urls, 0, photoThumbs(o)) + "</div>" : "") +
