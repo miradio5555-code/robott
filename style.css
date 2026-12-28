@@ -7133,3 +7133,8 @@ html[data-theme="dark"] .lp-pill { border-color: #FF5C6A; outline-color: #FF5C6A
   #view-admin .brand .bm-on-dark { display: block !important; }
   #view-admin .section-menu .menu-profile .mp-t b { color: #fff; }
 }
+/* «Новый заказ» — красная плитка и в тёмной теме */
+html[data-theme="dark"] .ha-main { background: var(--brand-red); border-color: var(--brand-red); color: #fff; }
+html[data-theme="dark"] .ha-main:hover { background: var(--brand-red-hover); border-color: var(--brand-red-hover); }
+html[data-theme="dark"] .ha-main .ha-ico { background: none; border-color: #fff; color: #fff; }
+html[data-theme="dark"] .ha-main small { color: rgba(255, 255, 255, .85); }
