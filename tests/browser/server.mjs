@@ -531,6 +531,25 @@ function rpc(db, name, a) {
       { user_id: "su3", full_name: "Чолпон (Pro)", phone: "+996700000003", email: "c@x", ws_name: "Чолпон Китай", last_body: "Спасибо!", last_from_admin: true, last_at: at(5), unread: 0 },
     ]);
   }
+  // администратор: непрочитанное в поддержке, проверка обменников, споры, аналитика кабинета (файлы 30, 31, 51)
+  if (db.scn === "admin" && name === "support_unread") return ok(3);
+  if (db.scn === "admin" && name === "admin_kyc_list") return ok([
+    { user_id: "u-b2", workspace_id: "ws-b2", ws_name: "Бермет Опт", full_name: "Бермет Асанова", doc_number: "ID1234567", front_path: null, back_path: null, selfie_path: null,
+      email: "bermet@test", phone: "+996700222333", status: "pending", reason: null, submitted_at: days(0), reviewed_at: null },
+    { user_id: "u-b3", workspace_id: "ws-b3", ws_name: "Канат Логистик", full_name: "Канат Ермеков", doc_number: "N7654321", email: "kanat@test", phone: "+77011234567",
+      status: "approved", reason: null, submitted_at: days(-20), reviewed_at: days(-19) },
+  ]);
+  if (db.scn === "admin" && name === "admin_fx_disputes") return ok([
+    { id: "d-1", ws_name: "Азамат Карго", ws_id: "ws-b1", buyer_name: "Азамат", buyer_phone: "+996555123456", buyer_kyc: "approved",
+      client_name: "Эрмек", client_phone: "+996777000111", client_flag: null, cny: 5000, som: 63000, rate: 12.6, status: "paid",
+      created_at: days(-2), paid_at: days(-2), sent_at: null, eta_until: days(-1), proof_path: null, sent_proof: null, buyer_note: null,
+      dispute: "open", dispute_by: "client", dispute_at: days(-1), dispute_result: null, dispute_note: "Оплатил, юани не пришли", resolved_at: null,
+      strikes: 1, blacklisted: false, events: [] },
+  ]);
+  if (db.scn === "admin" && name === "admin_business_overview") return ok({ workspace_name: "Тест-карго", from: a.p_from, to: a.p_to, active: 9, completed: 3,
+    currencies: [{ code: "KGS", orders_count: 12, missing_price: 0, missing_cost: 2, expenses_count: 0, order_value: "11790.00", average_value: "982.50",
+      order_profit: null, average_profit: null, expenses: null }, { code: "USD", orders_count: 2, missing_price: 0, missing_cost: 0, expenses_count: 1,
+      order_value: "640.00", average_value: "320.00", order_profit: "96.00", average_profit: "48.00", expenses: "20.00" }] });
   if (db.scn === "admin" && name === "admin_support_plans") return ok([{ user_id: "su1", plan: "free" }, { user_id: "su2", plan: "vip" }, { user_id: "su3", plan: "pro" }]);
   if (db.adminWs) {   // сценарий admin (файл 86)
     const tagsOf = (u) => (db.adminNotes[u] || { tags: [] }).tags;
@@ -551,6 +570,11 @@ function rpc(db, name, a) {
         support: { last_at: days(-5), last_from_admin: false, unread: red ? 2 : 0 },
         errors: red ? [{ message: "TypeError: Cannot read properties of null (reading 'value')", hits: 3, last_seen: days(-4) }] : [],
         note: db.adminNotes[w.owner_id] || { note: "", tags: [], updated_at: null } });
+    }
+    if (name === "admin_set_user_active") {
+      const w = db.adminWs.find((x) => x.owner_id === a.p_user); if (!w) return err("not_found", "P0002");
+      w.owner_active = !!a.p_active; w._o.health = w.owner_active ? (w._o.was || "green") : (w._o.was = w._o.health, "blocked");
+      db.writes.push("user_active:" + a.p_user + ":" + w.owner_active); return ok(null);
     }
     if (name === "admin_buyer_note_save") {
       const n = { note: String(a.p_note || "").slice(0, 2000), tags: (a.p_tags || []).slice(0, 8), updated_at: iso(NOW()) };

@@ -396,7 +396,7 @@ I18N.ru = {
   sum_debt: "Долг клиентов",
   sum_note: "Без отменённых заказов. Разные валюты считаются отдельно.",
   as_title: "Умный помощник: проблемы в заказах",
-  as_admin_title: "Помощник администратора",
+  as_admin_title: "Состояние платформы",
   ai_title: "ИИ-помощник",
   ai_placeholder: "Спросите что угодно: о байерах, заказах, прибыли — или попросите написать письмо поставщику",
   ai_send: "Спросить",
@@ -3789,3 +3789,54 @@ I18N.ru.b_invite_open = "+ Пригласить байера";
 I18N.ru.b_tools_title = "Инструменты администратора";
 I18N.ru.sup_page_title = "Поддержка";
 I18N.ru.sup_page_sub = "Обращения байеров. Новые — сверху, с красной цифрой.";
+I18N.ru.ap_title = "Что требует внимания";
+I18N.ru.ap_todo = "Дел: {n}";
+I18N.ru.ap_calm = "Всё спокойно";
+I18N.ru.ap_attention = "Нужно внимание";
+I18N.ru.ap_attention_sub = "Падают заказы или давно не заходили";
+I18N.ru.ap_all_fine = "Все байеры в порядке";
+I18N.ru.ap_support = "Поддержка";
+I18N.ru.ap_support_sub = "Сообщения ждут ответа";
+I18N.ru.ap_support_none = "Всё отвечено";
+I18N.ru.ap_kyc = "Проверка обменников";
+I18N.ru.ap_kyc_sub = "Ждут проверки документов";
+I18N.ru.ap_kyc_none = "Никто не ждёт";
+I18N.ru.ap_disputes = "Споры по обмену";
+I18N.ru.ap_disputes_sub = "Открыты, нужно ваше решение";
+I18N.ru.ap_disputes_none = "Открытых споров нет";
+I18N.ru.ap_rate = "Курс ULA";
+I18N.ru.ap_rate_ok = "Сегодня";
+I18N.ru.ap_rate_ok_sub = "Указан на сегодня";
+I18N.ru.ap_rate_old = "Старый";
+I18N.ru.ap_rate_old_sub = "Обновите курс на сегодня";
+I18N.ru.ap_rate_none = "Нет";
+I18N.ru.ap_rate_none_sub = "Байеры не видят курс";
+I18N.ru.ap_buyers = "Байеры";
+I18N.ru.ap_buyers_new = "+{n} за неделю";
+I18N.ru.ap_buyers_none = "Новых за неделю нет";
+I18N.ru.b_shown = "{n} из {m}";
+I18N.ru.b_n_orders = "заказов";
+I18N.ru.b_n_clients = "клиентов";
+I18N.ru.b_since = "с {d}";
+I18N.ru.b_search_ph = "Найти: кабинет, имя, почта или телефон";
+I18N.ru.b_search_none = "Никого не нашли. Проверьте написание или сбросьте фильтр.";
+I18N.ru.b_none = "Байеров пока нет. Пригласите первого кнопкой «Пригласить байера».";
+I18N.ru.b_blocked_ok = "{n}: доступ закрыт";
+I18N.ru.b_unblocked_ok = "{n}: доступ открыт";
+I18N.ru.b_news_title = "Новости для байеров";
+I18N.ru.b_news_hint = "Новость появится у байеров на «Главной». Можно отправить всем или только байерам с меткой и сразу разослать в Telegram.";
+I18N.ru.b_news_list = "Опубликованные за 30 дней";
+I18N.ru.b_news_empty = "За 30 дней новостей не было.";
+I18N.ru.bc_analytics = "Аналитика";
+I18N.ru.bc_access = "Доступ к сайту";
+I18N.ru.bc_access_hint = "Заблокированный байер не сможет войти. Его данные сохранятся, доступ можно вернуть.";
+I18N.ru.bc_access_blocked = "Доступ закрыт: байер не может войти. Данные сохранены.";
+I18N.ru.fx_adm_rate = "Курс ULA";
+I18N.ru.fx_adm_kyc = "Проверка";
+I18N.ru.fx_adm_disputes = "Споры";
+I18N.ru.fx_adm_mine = "Мой обмен";
+I18N.ru.fx_adm_rate_old = "Курс не обновлён сегодня";
+I18N.ru.tg_chip_on = "Подключено";
+I18N.ru.tg_chip_off = "Не подключено";
+I18N.ru.bi_orders_n = "Заказов: {n}";
+I18N.ru.bi_not_yet = "Чистую прибыль, сроки и поставщиков пока не считаем: для них мало данных.";

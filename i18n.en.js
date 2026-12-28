@@ -399,7 +399,7 @@ I18N.en = {
   sum_debt: "Owed by clients",
   sum_note: "Cancelled orders excluded. Each currency is totalled separately.",
   as_title: "Smart assistant: order issues",
-  as_admin_title: "Admin assistant",
+  as_admin_title: "Platform status",
   ai_title: "AI assistant",
   ai_placeholder: "Ask anything about buyers, orders, profit — or ask for a message to a supplier",
   ai_send: "Ask",
@@ -3779,3 +3779,54 @@ I18N.en.b_invite_open = "+ Invite a buyer";
 I18N.en.b_tools_title = "Admin tools";
 I18N.en.sup_page_title = "Support";
 I18N.en.sup_page_sub = "Buyer requests. New ones on top, with a red number.";
+I18N.en.ap_title = "Needs your attention";
+I18N.en.ap_todo = "To do: {n}";
+I18N.en.ap_calm = "All quiet";
+I18N.en.ap_attention = "Need attention";
+I18N.en.ap_attention_sub = "Orders dropping or inactive for long";
+I18N.en.ap_all_fine = "All buyers are fine";
+I18N.en.ap_support = "Support";
+I18N.en.ap_support_sub = "Messages waiting for a reply";
+I18N.en.ap_support_none = "All answered";
+I18N.en.ap_kyc = "Exchanger checks";
+I18N.en.ap_kyc_sub = "Documents waiting for review";
+I18N.en.ap_kyc_none = "Nobody waiting";
+I18N.en.ap_disputes = "Exchange disputes";
+I18N.en.ap_disputes_sub = "Open, your decision needed";
+I18N.en.ap_disputes_none = "No open disputes";
+I18N.en.ap_rate = "ULA rate";
+I18N.en.ap_rate_ok = "Today";
+I18N.en.ap_rate_ok_sub = "Set for today";
+I18N.en.ap_rate_old = "Old";
+I18N.en.ap_rate_old_sub = "Update today's rate";
+I18N.en.ap_rate_none = "None";
+I18N.en.ap_rate_none_sub = "Buyers can't see a rate";
+I18N.en.ap_buyers = "Buyers";
+I18N.en.ap_buyers_new = "+{n} this week";
+I18N.en.ap_buyers_none = "No new this week";
+I18N.en.b_shown = "{n} of {m}";
+I18N.en.b_n_orders = "orders";
+I18N.en.b_n_clients = "clients";
+I18N.en.b_since = "since {d}";
+I18N.en.b_search_ph = "Search: workspace, name, email or phone";
+I18N.en.b_search_none = "Nobody found. Check the spelling or reset the filter.";
+I18N.en.b_none = "No buyers yet. Invite the first one with “Invite a buyer”.";
+I18N.en.b_blocked_ok = "{n}: access closed";
+I18N.en.b_unblocked_ok = "{n}: access restored";
+I18N.en.b_news_title = "News for buyers";
+I18N.en.b_news_hint = "The news appears on buyers' Home. Send it to everyone or only to buyers with a tag, and to Telegram right away.";
+I18N.en.b_news_list = "Published in the last 30 days";
+I18N.en.b_news_empty = "No news in the last 30 days.";
+I18N.en.bc_analytics = "Analytics";
+I18N.en.bc_access = "Site access";
+I18N.en.bc_access_hint = "A blocked buyer can't sign in. Their data is kept and access can be restored.";
+I18N.en.bc_access_blocked = "Access closed: the buyer can't sign in. Data is kept.";
+I18N.en.fx_adm_rate = "ULA rate";
+I18N.en.fx_adm_kyc = "Checks";
+I18N.en.fx_adm_disputes = "Disputes";
+I18N.en.fx_adm_mine = "My exchange";
+I18N.en.fx_adm_rate_old = "Rate not updated today";
+I18N.en.tg_chip_on = "Connected";
+I18N.en.tg_chip_off = "Not connected";
+I18N.en.bi_orders_n = "Orders: {n}";
+I18N.en.bi_not_yet = "Net profit, delays and suppliers aren't calculated yet: not enough data.";

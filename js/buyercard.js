@@ -100,6 +100,19 @@
       "</div>";
   }
 
+  // Для новой строки списка (app.js renderBuyers): оценка, когда был в сети, причины и метки — по отдельности
+  function rowBits(w) {
+    var x = info(w.id);
+    if (!x) return null;
+    var why = (x.reasons || []).filter(function (r) { return r.k !== "away"; }).map(reasonText).join(" · ");
+    return { health: x.health, pill: healthPill(x.health), seen: t("bc_seen", { when: ago(x.last_seen) }), why: why,
+      tags: (x.tags || []).map(function (tg) { return '<span class="bc-tag">#' + esc(tg) + "</span>"; }).join("") };
+  }
+  function needCount(list) {
+    if (!bc.ready) return null;
+    return list.filter(function (w) { var x = info(w.id); return x && (x.health === "red" || x.health === "yellow"); }).length;
+  }
+
   function buttonHtml(w) {
     return bc.ready ? '<button type="button" class="btn" data-bc-open="' + esc(w.id) + '">' + esc(t("bc_card")) + "</button>" : "";
   }
@@ -185,6 +198,7 @@
         '<button type="button" class="btn btn-primary" data-bc="ws">' + esc(t("bc_open_ws")) + "</button>" +
         (ow.id ? '<button type="button" class="btn" data-bc="msg">' + esc(t("bc_write")) + "</button>" : "") +
         (ow.phone ? '<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/' + esc(String(ow.phone).replace(/\D/g, "")) + '">WhatsApp</a>' : "") +
+        (U.business ? '<button type="button" class="btn btn-ghost" data-bc="bi">' + esc(t("bc_analytics")) + "</button>" : "") +
       "</div>" +
 
       '<div class="bc-tiles">' +
@@ -211,7 +225,12 @@
         }).join("") + "</div>" : "") +
         '<button type="button" class="btn btn-primary btn-sm" data-bc="save">' + esc(t("bc_save")) + "</button>" +
         (note.updated_at ? ' <span class="fine-print">' + esc(t("bc_note_saved_at", { d: c.fmtDate(note.updated_at) })) + "</span>" : "") +
-      "</section>";
+      "</section>" +
+      // доступ: блокировка — здесь, в карточке, а не рядом с «Открыть» в списке (не нажать случайно)
+      (ow.id && ow.role !== "admin" && !(state.myWs && state.myWs.id === w.id)
+        ? '<section class="bc-sec bc-access"><h3>' + esc(t("bc_access")) + '</h3><p class="fine-print">' + esc(t(ow.active === false ? "bc_access_blocked" : "bc_access_hint")) + "</p>" +
+          '<button type="button" class="btn ' + (ow.active === false ? "btn-primary" : "btn-danger") + '" data-bc="block">' + esc(t(ow.active === false ? "b_unblock" : "b_block")) + "</button></section>"
+        : "");
 
     $("#bc-body").innerHTML = html;
     // тариф кабинета (файл 87): включить Pro/VIP до даты
@@ -262,6 +281,12 @@
     await c.openWorkspace(res.data);
   }
 
+  async function block() {
+    var d = bc.card;
+    if (!d || !d.ws || !U.buyersToggle) return;
+    if (await U.buyersToggle(d.ws.id)) open(d.ws.id);
+  }
+
   function write() {
     var d = bc.card;
     if (!d || !d.owner || !U.support) return;
@@ -285,11 +310,14 @@
       if (a === "save") save();
       else if (a === "ws") openWs();
       else if (a === "msg") write();
+      else if (a === "block") block();
+      else if (a === "bi") { var d = bc.card; if (d && d.ws && U.business) { c.closeModal("modal-buyer"); U.business.select(d.ws.id); c.switchTab("business"); } }
     });
   }
 
   U.buyercard = {
-    bind: bind, loadOverview: loadOverview, open: open, rowHtml: rowHtml, buttonHtml: buttonHtml,
+    bind: bind, loadOverview: loadOverview, open: open, rowHtml: rowHtml, buttonHtml: buttonHtml, rowBits: rowBits, needCount: needCount,
+    ready: function () { return bc.ready; },
     filtersHtml: filtersHtml, filterList: filterList, sortList: sortList,
     setFilter: function (f) { bc.filter = f || ""; }
   };

@@ -30,30 +30,29 @@
     return '<article class="bi-card"><span>' + esc(title) + '</span><strong>' + value + '</strong>' +
       (detail ? '<p>' + esc(detail) + '</p>' : "") + '</article>';
   }
+  // Валюта: показываем только то, что база смогла посчитать; чего нет — одной строкой с причиной
   function financial(group) {
-    var noOrders = Number(group.orders_count) === 0;
-    var missingPrice = group.order_value == null ? t(noOrders ? "bi_no_orders" : "bi_missing_price") : t("bi_order_value_note");
-    var missingCost = group.order_profit == null ? t(noOrders ? "bi_no_orders" : "bi_missing_cost") : t("bi_profit_note");
-    return '<section class="bi-currency"><h2>' + esc(group.code) + '</h2><div class="bi-grid">' +
-      card(t("bi_order_value"), formatAmount(group.order_value, group.code), missingPrice) +
-      card(t("bi_expenses"), formatAmount(group.expenses, group.code), group.expenses == null ? t("bi_missing_expenses") : t("bi_recorded_expenses")) +
-      card(t("bi_order_profit"), formatAmount(group.order_profit, group.code), missingCost) +
-      card(t("bi_net"), esc(t("bi_insufficient")), t("bi_net_missing")) +
-      card(t("bi_average"), formatAmount(group.average_value, group.code), group.average_value == null ? t(noOrders ? "bi_no_orders" : "bi_missing_price") : "") +
-      card(t("bi_average_profit"), formatAmount(group.average_profit, group.code), group.average_profit == null ? t(noOrders ? "bi_no_orders" : "bi_missing_cost") : t("bi_profit_note")) +
-      '</div></section>';
+    var noOrders = Number(group.orders_count) === 0, code = group.code, cards = [], gaps = [];
+    var put = function (title, value, okNote, gapNote) {
+      if (value == null) { if (gapNote) gaps.push(title + " — " + gapNote); return; }
+      cards.push(card(title, formatAmount(value, code), okNote));
+    };
+    put(t("bi_order_value"), group.order_value, t("bi_orders_n", { n: group.orders_count }), t(noOrders ? "bi_no_orders" : "bi_missing_price"));
+    put(t("bi_order_profit"), group.order_profit, t("bi_profit_note"), t(noOrders ? "bi_no_orders" : "bi_missing_cost"));
+    put(t("bi_expenses"), group.expenses, t("bi_recorded_expenses"), t("bi_missing_expenses"));
+    put(t("bi_average"), group.average_value, "", "");
+    put(t("bi_average_profit"), group.average_profit, "", "");
+    return '<section class="bi-currency"><h2>' + esc(code) + "</h2>" +
+      (cards.length ? '<div class="bi-grid">' + cards.join("") + "</div>" : "") +
+      (gaps.length ? '<ul class="bi-gaps">' + gaps.map(function (g) { return "<li>" + esc(g) + "</li>"; }).join("") + "</ul>" : "") +
+      "</section>";
   }
   function render(data) {
-    var body = '<p class="bi-note">' + esc(t("bi_scope")) + '</p><div class="bi-grid">' +
+    var body = '<div class="bi-grid bi-kpi">' +
       card(t("bi_active"), esc(data.active), t("bi_status_note")) +
-      card(t("bi_completed"), esc(data.completed), t("bi_status_note")) +
-      card(t("bi_delayed"), esc(t("bi_insufficient")), t("bi_missing_deadline")) + '</div>';
-    body += '<p class="bi-note">' + esc(t("bi_currency_note")) + '</p>';
-    body += data.currencies && data.currencies.length ? data.currencies.map(financial).join("") : '<p class="state-box">' + esc(t("bi_empty")) + '</p>';
-    body += '<details class="bi-unavailable"><summary>' + esc(t("bi_more_metrics")) + '</summary><div class="bi-grid">' +
-      card(t("bi_suppliers"), esc(t("bi_insufficient")), t("bi_suppliers_missing")) +
-      card(t("bi_retention"), esc(t("bi_insufficient")), t("bi_retention_missing")) +
-      card(t("bi_logistics"), esc(t("bi_insufficient")), t("bi_logistics_missing")) + '</div></details>';
+      card(t("bi_completed"), esc(data.completed), t("bi_status_note")) + "</div>";
+    body += data.currencies && data.currencies.length ? data.currencies.map(financial).join("") : '<p class="state-box">' + esc(t("bi_empty")) + "</p>";
+    body += '<p class="bi-note">' + esc(t("bi_currency_note")) + " " + esc(t("bi_not_yet")) + "</p>";
     $("#bi-body").innerHTML = body;
   }
   // Показываем понятную причину и безопасный код ошибки без данных клиента.
@@ -144,5 +143,5 @@
     $("#bi-apply").addEventListener("click", load);
     $("#bi-retry").addEventListener("click", function () { if (retryWorkspaces) open(); else load(); });
   }
-  U.business = { bind: bind, open: open };
+  U.business = { bind: bind, open: open, select: function (id) { selectedWorkspace = id || ""; } };
 })(window.ULA);

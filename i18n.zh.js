@@ -399,7 +399,7 @@ I18N.zh = {
   sum_debt: "客户欠款",
   sum_note: "不含已取消订单，不同币种分别统计。",
   as_title: "智能助手：订单问题",
-  as_admin_title: "管理员助手",
+  as_admin_title: "平台状态",
   ai_title: "AI 助手",
   ai_placeholder: "可以询问采购商、订单、利润等任何问题，也可以让它给供应商写消息",
   ai_send: "提问",
@@ -3779,3 +3779,54 @@ I18N.zh.b_invite_open = "+ 邀请买手";
 I18N.zh.b_tools_title = "管理员工具";
 I18N.zh.sup_page_title = "客服";
 I18N.zh.sup_page_sub = "买手的咨询。新的在最上面，带红色数字。";
+I18N.zh.ap_title = "需要处理";
+I18N.zh.ap_todo = "待办：{n}";
+I18N.zh.ap_calm = "一切正常";
+I18N.zh.ap_attention = "需要关注";
+I18N.zh.ap_attention_sub = "订单下降或长时间未登录";
+I18N.zh.ap_all_fine = "所有买手正常";
+I18N.zh.ap_support = "客服";
+I18N.zh.ap_support_sub = "消息待回复";
+I18N.zh.ap_support_none = "全部已回复";
+I18N.zh.ap_kyc = "兑换商审核";
+I18N.zh.ap_kyc_sub = "证件待审核";
+I18N.zh.ap_kyc_none = "无人等待";
+I18N.zh.ap_disputes = "兑换争议";
+I18N.zh.ap_disputes_sub = "未解决，需要您裁定";
+I18N.zh.ap_disputes_none = "没有未解决的争议";
+I18N.zh.ap_rate = "ULA 汇率";
+I18N.zh.ap_rate_ok = "今日";
+I18N.zh.ap_rate_ok_sub = "今日已设置";
+I18N.zh.ap_rate_old = "过期";
+I18N.zh.ap_rate_old_sub = "请更新今日汇率";
+I18N.zh.ap_rate_none = "未设置";
+I18N.zh.ap_rate_none_sub = "买手看不到汇率";
+I18N.zh.ap_buyers = "买手";
+I18N.zh.ap_buyers_new = "本周 +{n}";
+I18N.zh.ap_buyers_none = "本周无新增";
+I18N.zh.b_shown = "{n} / {m}";
+I18N.zh.b_n_orders = "订单";
+I18N.zh.b_n_clients = "客户";
+I18N.zh.b_since = "自 {d}";
+I18N.zh.b_search_ph = "搜索：工作区、姓名、邮箱或电话";
+I18N.zh.b_search_none = "未找到。请检查拼写或重置筛选。";
+I18N.zh.b_none = "还没有买手。点击“邀请买手”邀请第一位。";
+I18N.zh.b_blocked_ok = "{n}：已禁止访问";
+I18N.zh.b_unblocked_ok = "{n}：已恢复访问";
+I18N.zh.b_news_title = "买手公告";
+I18N.zh.b_news_hint = "公告会显示在买手的首页。可以发给所有人或带标签的买手，并同时发送到 Telegram。";
+I18N.zh.b_news_list = "近 30 天已发布";
+I18N.zh.b_news_empty = "近 30 天没有公告。";
+I18N.zh.bc_analytics = "分析";
+I18N.zh.bc_access = "网站访问";
+I18N.zh.bc_access_hint = "被禁止的买手无法登录。数据会保留，可以恢复访问。";
+I18N.zh.bc_access_blocked = "已禁止访问：买手无法登录。数据已保留。";
+I18N.zh.fx_adm_rate = "ULA 汇率";
+I18N.zh.fx_adm_kyc = "审核";
+I18N.zh.fx_adm_disputes = "争议";
+I18N.zh.fx_adm_mine = "我的兑换";
+I18N.zh.fx_adm_rate_old = "今日汇率未更新";
+I18N.zh.tg_chip_on = "已连接";
+I18N.zh.tg_chip_off = "未连接";
+I18N.zh.bi_orders_n = "订单：{n}";
+I18N.zh.bi_not_yet = "净利润、延误和供应商暂不计算：数据不足。";
