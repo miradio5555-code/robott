@@ -170,9 +170,41 @@
   }
 
   var current = [];
+  // ---------- «Где сейчас товар»: маршрут Закупка → Склад в Китае → В пути → Прибыл (вид «Печать и путь») ----------
+  var ROUTE = ["purchasing", "china_warehouse", "in_transit", "arrived"];
+  function renderRoute() {
+    var el = $("#home-route");
+    if (!el) return;
+    var n = {}, total = 0, soon = null, today = new Date().toISOString().slice(0, 10);
+    (state.orders || []).forEach(function (o) {
+      if (ROUTE.indexOf(o.status) === -1) return;
+      n[o.status] = (n[o.status] || 0) + 1; total++;
+      var eta = o.delivery_eta_from || o.delivery_eta_to;
+      if (o.status !== "arrived" && eta && eta >= today && (!soon || eta < soon)) soon = eta;
+    });
+    if (!total || !state.me || state.me.role === "admin") { el.classList.add("hidden"); el.innerHTML = ""; return; }
+    var top = ROUTE.reduce(function (a, k) { return (n[k] || 0) > (n[a] || 0) ? k : a; }, ROUTE[0]);
+    el.classList.remove("hidden");
+    el.innerHTML = '<p class="hr-k">' + esc(t("hr_title")) + "</p>" +
+      '<div class="hr-big">' + total + "<small>" + esc(t("hr_orders", { n: total })) + "</small></div>" +
+      '<div class="hr-route">' + ROUTE.map(function (k) {
+        var cls = (n[k] ? " has" : "") + (k === top && n[k] ? " now" : "");
+        return '<button type="button" class="hr-stop' + cls + '" data-hr-status="' + k + '" aria-label="' + esc(t("hr_s_" + k) + ": " + (n[k] || 0)) + '"><b>' + (n[k] || 0) + "</b><i></i><span>" + esc(t("hr_s_" + k)) + "</span></button>";
+      }).join("") + "</div>" +
+      '<p class="hr-note">' + esc(t("hr_most", { s: t("hr_s_" + top), n: n[top] || 0 })) + (soon ? " " + esc(t("hr_soon", { d: c.fmtDate(soon) })) : "") + "</p>";
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-hr-status]");
+    if (!b) return;
+    c.switchTab("orders");
+    var chip = document.querySelector('#tab-orders [data-status="' + b.getAttribute("data-hr-status") + '"]');
+    if (chip) chip.click();
+  });
+
   function render() {
     var box = $("#today-list");
     if (!box || !state.ws) return;
+    renderRoute();
     current = build();
     var cnt = $("#today-count");
     // цифра — сколько строк в списке (группа считается одной строкой), а не все дела подряд: 9, а не 272

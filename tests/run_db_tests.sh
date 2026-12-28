@@ -133,6 +133,8 @@ echo "▶ Фото у контактов (файл 92)…"
 bash tests/contact_photos_test.sh
 echo "▶ Чаты команды и клиентов (файл 93)…"
 bash tests/chats_test.sh
+echo "▶ Гостевой кабинет без регистрации (файл 94)…"
+bash tests/guest_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

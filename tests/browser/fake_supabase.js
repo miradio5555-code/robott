@@ -55,6 +55,10 @@ var photoMem = {};
   } catch (e) { /* ignore */ }
   var listeners = [];
   var user = { id: scn === "staff" || scn === "teamstaff" ? "u-staff" : "u-owner", email: "test@example.test", user_metadata: { full_name: "Тест" }, app_metadata: { providers: ["email"] } };
+  // anon — гостевой кабинет без регистрации (файл 94): анонимный пользователь без почты
+  if (scn === "anon") user = { id: "u-owner", email: null, is_anonymous: true, user_metadata: {}, app_metadata: { providers: ["anonymous"] } };
+  // капча Cloudflare на localhost не работает (ошибка 110200) — на стенде её нет, как без TURNSTILE_SITE_KEY
+  if (window.CARGO_CONFIG) window.CARGO_CONFIG.TURNSTILE_SITE_KEY = "";
   // guestfx — гость, на главной ссылка обмена ULA (config.js → EXCHANGE_LINK): курс для клиентов и заявка без регистрации
   if (scn === "guestfx" && window.CARGO_CONFIG) window.CARGO_CONFIG.EXCHANGE_LINK = "https://ulafactory.com/?fx=" + "e".repeat(32);
   var session = scn === "loggedout" || scn === "nofx" || scn === "guestfx" ? null : { user: user, access_token: "fake" };   // nofx — гость, курса ULA нет
@@ -68,6 +72,18 @@ var photoMem = {};
       onAuthStateChange: function (cb) { listeners.push(cb); return { data: { subscription: { unsubscribe: function () {} } } }; },
       signOut: function () { session = null; return Promise.resolve({ error: null }); },
       signInWithPassword: function () { return Promise.resolve({ data: null, error: { message: "fake" } }); },
+      // «Попробовать без регистрации»: вход анонимным гостем — как настоящий Supabase, сообщаем SIGNED_IN
+      signInAnonymously: function () {
+        user = { id: "u-owner", email: null, is_anonymous: true, user_metadata: {}, app_metadata: { providers: ["anonymous"] } };
+        session = { user: user, access_token: "fake" };
+        setTimeout(function () { listeners.forEach(function (cb) { cb("SIGNED_IN", session); }); }, 0);
+        return Promise.resolve({ data: { session: session, user: user }, error: null });
+      },
+      // сохранить гостевой кабинет: на стенде подтверждение почты включено — письмо «отправлено», гость остаётся гостем
+      updateUser: function (attrs) {
+        if (attrs && attrs.password) { user.user_metadata.guest_pw = null; return Promise.resolve({ data: { user: user }, error: null }); }
+        return Promise.resolve({ data: { user: Object.assign({}, user, { new_email: attrs && attrs.email }) }, error: null });
+      },
       mfa: { listFactors: function () { return Promise.resolve({ data: { totp: [] }, error: null }); }, getAuthenticatorAssuranceLevel: function () { return Promise.resolve({ data: { currentLevel: "aal1", nextLevel: "aal1" }, error: null }); } }
     },
     storage: { from: function () { return {

@@ -88,6 +88,7 @@ function build(scn) {
     // 5 новых заявок
     for (let k = 0; k < 5; k++) mkOrder({ client_name: `Заявка ${k + 1}`, source: "request", status: "new", product_ru: `Заявка-товар ${k + 1}` });
   }
+  if (scn === "anon") db.orders = db.orders.slice(0, 3);   // гость: 3 из 5 заказов
   if (scn === "nqfail") db.orders[3].supplier_link = "https://detail.1688.com/offer/777123.html";   // поиск по ссылке на товар
   if (scn === "new1") {
     mkOrder({ client_name: "Айбек", product_ru: "Кроссовки", source: "request", status: "new" });
@@ -468,6 +469,11 @@ function publicFx(db) {
 }
 function rpc(db, name, a) {
   if (name === "public_fx") return ok(publicFx(db));
+  // файл 94: гостевой кабинет (сценарий anon; после «Попробовать без регистрации» на loggedout — тоже гость)
+  if (name === "guest_status") return ok(db.scn === "anon" || db.scn === "loggedout"
+    ? { guest: true, orders: db.orders.filter((o) => o.workspace_id === "ws1").length, limit: 5, delete_at: iso(new Date(NOW().getTime() + 29 * 86400000)) }
+    : { guest: false });
+  if (name === "guest_touch") return ok(null);
   if (/^chat_/.test(name)) { const r = chatRpc(db, name, a); if (r) return r; }
   // файл 87: тарифы. planwarn — 27 из 30, planfull — 30 из 30, planpro — Pro, осталось 3 дня; admin — блок в карточке байера
   if ((name === "my_plan" || name === "admin_set_plan") && (/^plan/.test(db.scn || "") || db.adminWs)) {
