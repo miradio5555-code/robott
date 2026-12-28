@@ -740,7 +740,7 @@ I18N.zh = {
   gm_b_streak7: "连续一周",
   gm_b_streak7_how: "连续 7 天完成所有任务",
   menu_goods: "商品与物流",
-  menu_admin: "管理",
+  menu_admin: "ULA 平台",
   nav_fmap: "工厂地图",
   nav_academy: "学院",
   nav_all: "全部栏目",
@@ -1986,7 +1986,7 @@ I18N.zh = {
   cab_wallet: "您的余额",
   cab_wallet_hint: "您提前支付的款项，会用于您的订单。",
   cab_wallet_ops: "余额明细",
-  bi_title: "商业分析", bi_hint: "管理员查看所选工作区的概览。",
+  bi_title: "工作区分析", bi_hint: "管理员查看所选工作区的概览。",
   bi_choose_workspace: "请在上方列表中选择工作区。", bi_workspace: "工作区：{name}", bi_workspace_label: "买手工作区", bi_select_workspace: "选择工作区", bi_no_workspaces: "没有可用的工作区。请检查管理员登录和双重验证。",
   bi_period: "时间范围", bi_7: "7天", bi_30: "30天", bi_90: "90天", bi_365: "1年", bi_custom: "自定义日期", bi_from: "开始", bi_to: "结束", bi_show: "查看",
   bi_insufficient: "数据不足", bi_empty: "此期间没有订单或费用记录。", bi_no_orders: "此期间没有使用该货币的订单。", bi_bad_dates: "请选择有效日期，开始日期不能晚于结束日期。",
@@ -3773,3 +3773,9 @@ I18N.zh.fx_w3 = "付款";
 I18N.zh.fx_w4 = "提交";
 I18N.zh.fx_who = "兑换方：{name}";
 I18N.zh.fx_how = "4 步：输入金额，附上支付宝或微信收款码，用索姆付款并提交申请。状态和与兑换方的聊天在单独页面。";
+I18N.zh.b_page_title = "买手";
+I18N.zh.b_page_sub = "平台所有工作区：谁在活跃、谁需要帮助、套餐和备注。";
+I18N.zh.b_invite_open = "+ 邀请买手";
+I18N.zh.b_tools_title = "管理员工具";
+I18N.zh.sup_page_title = "客服";
+I18N.zh.sup_page_sub = "买手的咨询。新的在最上面，带红色数字。";

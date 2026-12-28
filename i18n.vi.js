@@ -719,7 +719,7 @@ I18N.vi = {
   gm_b_streak7: "Tuần liên tiếp",
   gm_b_streak7_how: "Hoàn thành mọi việc 7 ngày liên tiếp",
   menu_goods: "Hàng hóa & vận chuyển",
-  menu_admin: "Quản lý",
+  menu_admin: "Nền tảng ULA",
   nav_fmap: "Bản đồ nhà máy",
   nav_academy: "Học viện",
   nav_all: "Tất cả mục",
@@ -1958,7 +1958,7 @@ I18N.vi = {
   cab_wallet: "Số dư của bạn",
   cab_wallet_hint: "Số tiền bạn đã trả trước. Dùng để thanh toán đơn hàng.",
   cab_wallet_ops: "Lịch sử số dư",
-  bi_title: "Phân tích kinh doanh", bi_hint: "Tổng quan không gian đã chọn dành cho quản trị viên.",
+  bi_title: "Phân tích không gian", bi_hint: "Tổng quan không gian đã chọn dành cho quản trị viên.",
   bi_choose_workspace: "Chọn không gian trong danh sách phía trên.", bi_workspace: "Không gian: {name}", bi_workspace_label: "Không gian người mua", bi_select_workspace: "Chọn không gian", bi_no_workspaces: "Không có không gian khả dụng. Hãy kiểm tra đăng nhập quản trị viên và xác minh 2FA.",
   bi_period: "Khoảng thời gian", bi_7: "7 ngày", bi_30: "30 ngày", bi_90: "90 ngày", bi_365: "1 năm", bi_custom: "Tùy chọn", bi_from: "Từ", bi_to: "Đến", bi_show: "Xem",
   bi_insufficient: "Không đủ dữ liệu", bi_empty: "Không có đơn hàng hoặc chi phí trong kỳ này.", bi_no_orders: "Không có đơn hàng bằng tiền tệ này trong kỳ.", bi_bad_dates: "Chọn ngày hợp lệ: ngày bắt đầu không được sau ngày kết thúc.",
@@ -3745,3 +3745,9 @@ I18N.vi.fx_w3 = "Thanh toán";
 I18N.vi.fx_w4 = "Gửi";
 I18N.vi.fx_who = "Người đổi: {name}";
 I18N.vi.fx_how = "4 bước: nhập số tiền, đính kèm QR Alipay hoặc WeChat, thanh toán bằng som và gửi yêu cầu. Trạng thái và chat với người đổi ở trang riêng.";
+I18N.vi.b_page_title = "Người mua hộ";
+I18N.vi.b_page_sub = "Tất cả không gian trên nền tảng: ai đang hoạt động, ai cần giúp, gói và ghi chú.";
+I18N.vi.b_invite_open = "+ Mời người mua hộ";
+I18N.vi.b_tools_title = "Công cụ quản trị";
+I18N.vi.sup_page_title = "Hỗ trợ";
+I18N.vi.sup_page_sub = "Yêu cầu của người mua hộ. Mới nhất ở trên, có số đỏ.";

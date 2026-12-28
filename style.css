@@ -7256,3 +7256,19 @@ html[data-theme="dark"] .ch-svc-support { background: #3A3F46; }
   .fx-row .fx-route li:first-child.now span { justify-self: start; }
   .fx-row .fx-route li:last-child.now span { justify-self: end; }
 }
+
+/* =====================================================
+   АДМИНИСТРАТОР — ПОНЯТНАЯ СТРУКТУРА: «Платформа ULA» первой группой меню, свой кабинет — ниже
+   ===================================================== */
+body.is-admin .section-menu-list .menu-profile { order: -3; }
+body.is-admin .section-menu-list .mg-admin { order: -2; }
+body.is-admin .section-menu-list [data-group="admin"], body.is-admin .section-menu-list [data-tab="business"] { order: -1; }
+body.is-admin .section-menu-list .mg-main { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+@media (min-width: 1024px) { body.is-admin #view-admin .section-menu .mg-main { border-top-color: #2A2E34; } }
+.b-tools-h { margin-top: 28px; }
+#tab-buyers .page-head, #tab-support .page-head { margin-bottom: 14px; }
+/* иероглиф печати — только у статусов заказов; у статусов байеров (Активен, Заблокирован) его нет */
+#tab-buyers .pill::after, #modal-buyer .pill::after { content: none !important; }
+/* карточка заявки на обмен — одна колонка сверху вниз (раньше брала 4 колонки калькулятора курса: тот же класс .fx-row) */
+.fx-row[data-fx-row] { grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 900px) { .fx-row[data-fx-row] { max-width: 760px; } }

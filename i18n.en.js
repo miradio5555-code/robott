@@ -740,7 +740,7 @@ I18N.en = {
   gm_b_streak7: "Week streak",
   gm_b_streak7_how: "Close all tasks 7 days in a row",
   menu_goods: "Goods & delivery",
-  menu_admin: "Management",
+  menu_admin: "ULA platform",
   nav_fmap: "Factory map",
   nav_academy: "Academy",
   nav_all: "All sections",
@@ -1986,7 +1986,7 @@ I18N.en = {
   cab_wallet: "Your balance",
   cab_wallet_hint: "Money you paid in advance. It is used for your orders.",
   cab_wallet_ops: "Balance history",
-  bi_title: "Business intelligence", bi_hint: "Administrator overview of the selected workspace.",
+  bi_title: "Workspace analytics", bi_hint: "Administrator overview of the selected workspace.",
   bi_choose_workspace: "Choose a workspace from the list above.", bi_workspace: "Workspace: {name}", bi_workspace_label: "Buyer workspace", bi_select_workspace: "Choose a workspace", bi_no_workspaces: "No workspaces available. Check your administrator sign-in and 2FA verification.",
   bi_period: "Period", bi_7: "7 days", bi_30: "30 days", bi_90: "90 days", bi_365: "1 year", bi_custom: "Custom dates", bi_from: "From", bi_to: "To", bi_show: "Show",
   bi_insufficient: "Insufficient data", bi_empty: "No orders or expenses in this period.", bi_no_orders: "There are no orders in this currency for this period.", bi_bad_dates: "Choose valid dates: the start must be no later than the end.",
@@ -3773,3 +3773,9 @@ I18N.en.fx_w3 = "Payment";
 I18N.en.fx_w4 = "Send";
 I18N.en.fx_who = "Exchanged by: {name}";
 I18N.en.fx_how = "4 steps: enter the amount, attach an Alipay or WeChat QR, pay in som and send the request. Status and chat with the exchanger are on a separate page.";
+I18N.en.b_page_title = "Buyers";
+I18N.en.b_page_sub = "All platform workspaces: who is active, who needs help, plans and notes.";
+I18N.en.b_invite_open = "+ Invite a buyer";
+I18N.en.b_tools_title = "Admin tools";
+I18N.en.sup_page_title = "Support";
+I18N.en.sup_page_sub = "Buyer requests. New ones on top, with a red number.";
