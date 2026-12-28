@@ -178,6 +178,24 @@
     return window.confirm(t("guest_logout_warn"));
   }
 
+  // Кнопки «Попробовать без регистрации» видны, только если в Supabase Auth включён анонимный вход
+  // (публичные настройки /auth/v1/settings → external.anonymous_users). Выключен — кнопок нет, ошибки человек не увидит.
+  function checkEnabled() {
+    var show = function (ok) { document.documentElement.classList.toggle("guest-ok", !!ok); };
+    if (window.__fakeScn) { show(true); return; }   // тестовый стенд
+    try { var c0 = sessionStorage.getItem("ula_guest_ok"); if (c0 != null) { show(c0 === "1"); return; } } catch (e) { /* без хранилища — спросим */ }
+    var cfg = window.CARGO_CONFIG || {};
+    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY || !window.fetch) { show(false); return; }
+    fetch(String(cfg.SUPABASE_URL).replace(/\/$/, "") + "/auth/v1/settings", { headers: { apikey: cfg.SUPABASE_ANON_KEY } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var ok = !!(d && d.external && d.external.anonymous_users);
+        try { sessionStorage.setItem("ula_guest_ok", ok ? "1" : "0"); } catch (e) { /* ignore */ }
+        show(ok);
+      }, function () { show(false); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", checkEnabled); else checkEnabled();
+
   document.addEventListener("click", function (e) {
     var s = e.target.closest && e.target.closest("[data-guest-start]");
     if (s) { e.preventDefault(); start(s); return; }

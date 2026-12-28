@@ -7025,3 +7025,6 @@ html[data-theme="dark"] .home-route { background: var(--surface); }
 .card-top { flex-wrap: wrap; row-gap: 8px; }
 .card-top .order-no { white-space: nowrap; }
 .card-top .pill { margin-left: auto; }
+/* «Попробовать без регистрации» — только когда анонимный вход включён в Supabase (js/guest.js → checkEnabled) */
+html:not(.guest-ok) .lp-try, html:not(.guest-ok) .guest-try-link { display: none; }
+html:not(.guest-ok) .switch-auth:has(> .guest-try-link) { display: none; }
