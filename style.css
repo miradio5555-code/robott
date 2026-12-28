@@ -7058,3 +7058,78 @@ html[data-theme="dark"] { --bg: #121519; --surface: #1C2025; --surface-sunken: #
 html[data-theme="dark"] .home-route { background: #0A0B0D; border: 1px solid var(--border); }
 /* «Срочно» / «Сегодня» над делами — обычными буквами, широким шрифтом */
 .td-sec { font-family: var(--font-display); font-size: var(--fs-sm); font-weight: 700; text-transform: none; letter-spacing: 0; }
+
+/* =====================================================
+   ВЕСЬ КАБИНЕТ В ВИДЕ «ПЕЧАТЬ И ПУТЬ» (второй проход):
+   меню слева — графитовая стена склада с красной меткой раздела; окна — с красной кромкой, как бланк;
+   пустые экраны — печать 空 («пусто»); кнопки и фильтры — плотнее и строже; главная сайта — печать и маршрут.
+   ===================================================== */
+
+/* ---------- Компьютер: меню слева — графит, в обеих темах ---------- */
+@media (min-width: 1024px) {
+  #view-admin .brand,
+  #view-admin .section-menu,
+  #view-admin .section-menu.hidden { background: var(--brand-ink); border-color: #2A2E34; }
+  #view-admin .brand .brand-name, #view-admin .brand .brand-name b { color: #fff; }
+  #view-admin .section-menu .tab { color: #C4C8CE; }
+  #view-admin .section-menu .tab .tab-ico { color: #8E949C; }
+  #view-admin .section-menu .tab:hover { background: #24272C; color: #fff; }
+  #view-admin .section-menu .tab.active { background: #2B1114; color: #fff; font-weight: 600; }
+  #view-admin .section-menu .tab.active .tab-ico { color: #FF5C6A; }
+  #view-admin .section-menu .tab.active::after { background: var(--brand-red); width: 4px; }
+  #view-admin .section-menu .menu-group { color: #8E949C; font-family: var(--font-display); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; text-transform: none; padding-top: 16px; }
+  #view-admin .section-menu .menu-profile { background: #24272C; color: #fff; }
+  #view-admin .section-menu .menu-profile small { color: #A4A9B1; }
+  #view-admin .section-menu .menu-action { color: #A4A9B1; }
+  #view-admin .section-menu .menu-action:hover { color: #fff; background: #24272C; }
+  #view-admin .section-menu .menu-logout { color: #FF7A7F; }
+  #view-admin .section-menu .badge-inline, #view-admin .section-menu .badge { box-shadow: 0 0 0 2px var(--brand-ink); }
+  #view-admin .topbar { border-bottom: 1px solid var(--border); }
+}
+
+/* ---------- Телефон: нижнее меню — выбранный раздел с красной меткой ---------- */
+@media (max-width: 640px) {
+  .bn-item.active::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: var(--brand-red); }
+  .bn-item { position: relative; }
+  .bn-item.active span { font-weight: 700; }
+}
+
+/* ---------- Окна: красная кромка сверху, как у бланка; заголовок — широким шрифтом ---------- */
+.modal-sheet { border-top: 3px solid var(--brand-red); }
+.modal-head h2 { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 700; letter-spacing: -.01em; }
+
+/* ---------- Пустые экраны: печать 空 («пусто») над подсказкой ---------- */
+.state-box { border-style: dashed; border-width: 2px; }
+.state-box::before { content: "空"; display: block; width: 52px; height: 52px; margin: 0 auto 12px; border: 3px solid var(--seal); border-radius: 6px;
+  outline: 1px solid var(--seal); outline-offset: 3px; color: var(--seal); opacity: .8;
+  font: 700 28px/46px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif; text-align: center; transform: rotate(-6deg); }
+.state-box strong { font-family: var(--font-display); font-weight: 700; }
+.td-empty { font-weight: 600; }
+
+/* ---------- Кнопки и фильтры: строже ---------- */
+.btn { font-weight: 600; }
+.btn-primary { font-weight: 700; letter-spacing: .01em; }
+.chip.active { background: var(--brand-ink); border-color: var(--brand-ink); color: #fff; }
+html[data-theme="dark"] .chip.active { background: #F1F3F6; border-color: #F1F3F6; color: var(--brand-ink); }
+.chip.active b { background: var(--brand-red); color: #fff; }
+
+/* ---------- Карточки: белые листы; заголовки карточек и сумм — широким шрифтом ---------- */
+.card h3, .client-row h3, .debt-name { letter-spacing: -.005em; }
+.debt-sum, .summary-value, .sh-sum, .r-profit { font-weight: 700; }
+
+/* ---------- Главная сайта: пример заказа — с печатью и маршрутом ---------- */
+.lp-pill { padding: 5px 9px 4px; border: 2px solid var(--brand-red); border-radius: 4px; outline: 1px solid var(--brand-red); outline-offset: 2px;
+  background: rgba(181, 9, 25, .05); color: var(--brand-red); font-family: var(--font-display); font-size: var(--fs-2xs); transform: rotate(-3deg); }
+.lp-pill::after { content: " 运"; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif; }
+html[data-theme="dark"] .lp-pill { border-color: #FF5C6A; outline-color: #FF5C6A; color: #FF5C6A; }
+.lp-route::before { height: 0; border-top: 2px dashed var(--border-strong); background: none !important; }
+.lp-route li.now i { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 18%, transparent); }
+.lp-demo-head b { font-family: var(--font-display); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) { .state-box::before, .lp-pill { transform: none; } }
+/* меню слева на графите: светлый знак логотипа и светлое имя — в любой теме */
+@media (min-width: 1024px) {
+  #view-admin .brand .bm-on-light { display: none !important; }
+  #view-admin .brand .bm-on-dark { display: block !important; }
+  #view-admin .section-menu .menu-profile .mp-t b { color: #fff; }
+}
