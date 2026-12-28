@@ -1412,8 +1412,8 @@ I18N.zh = {
   fx_req_chat: "暂无收款信息，请在聊天中询问管理员。",
   fx_req_none: "暂无收款信息，请向买手询问。",
   fx_req_copied: "收款信息已复制",
-  fx_tab_ula: "通过 ULA 兑换",
-  fx_tab_mine: "我的客户兑换",
+  fx_tab_ula: "向 ULA 购买人民币",
+  fx_tab_mine: "我的客户申请",
   fx_ula_title: "ULA 汇率",
   fx_all_tiers: "全部汇率档位",
   fx_step_t: "流程说明",
@@ -3755,3 +3755,21 @@ I18N.zh.ch_svc_fx = "货币兑换";
 I18N.zh.ch_svc_fx_d = "兑换申请的对话";
 I18N.zh.ch_svc_team = "团队任务";
 I18N.zh.ch_svc_team_d = "任务分配与检查";
+I18N.zh.fx_rt_new = "申请";
+I18N.zh.fx_rt_paid = "付款";
+I18N.zh.fx_rt_confirmed = "已核实";
+I18N.zh.fx_rt_sent = "人民币已发出";
+I18N.zh.fx_rt_done = "已收到";
+I18N.zh.fx_nx_new = "等待客户付款：客户能看到汇率和您的收款信息。";
+I18N.zh.fx_nx_paid = "客户发来了付款截图——请核实款项已到账。";
+I18N.zh.fx_nx_confirmed = "付款已核实——请发出人民币并附上转账照片。";
+I18N.zh.fx_nx_sent = "人民币已发出——等待客户确认收到。";
+I18N.zh.fx_nx_done = "兑换已完成。";
+I18N.zh.fx_nx_cancelled = "申请已取消。";
+I18N.zh.fx_nx_dispute = "客户发起了争议——请在下方回复。";
+I18N.zh.fx_w1 = "金额";
+I18N.zh.fx_w2 = "收款方式";
+I18N.zh.fx_w3 = "付款";
+I18N.zh.fx_w4 = "提交";
+I18N.zh.fx_who = "兑换方：{name}";
+I18N.zh.fx_how = "4 步：输入金额，附上支付宝或微信收款码，用索姆付款并提交申请。状态和与兑换方的聊天在单独页面。";

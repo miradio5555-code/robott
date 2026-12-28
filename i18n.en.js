@@ -1412,8 +1412,8 @@ I18N.en = {
   fx_req_chat: "No payment details yet. Ask the administrator in the chat.",
   fx_req_none: "No payment details yet. Ask the buyer.",
   fx_req_copied: "Payment details copied",
-  fx_tab_ula: "Exchange via ULA",
-  fx_tab_mine: "My exchange for clients",
+  fx_tab_ula: "Buy yuan from ULA",
+  fx_tab_mine: "My clients' requests",
   fx_ula_title: "ULA rate",
   fx_all_tiers: "All rate tiers",
   fx_step_t: "How it works",
@@ -3755,3 +3755,21 @@ I18N.en.ch_svc_fx = "Currency exchange";
 I18N.en.ch_svc_fx_d = "Messages about exchange requests";
 I18N.en.ch_svc_team = "Team tasks";
 I18N.en.ch_svc_team_d = "Assignments and reviews";
+I18N.en.fx_rt_new = "Request";
+I18N.en.fx_rt_paid = "Payment";
+I18N.en.fx_rt_confirmed = "Checked";
+I18N.en.fx_rt_sent = "Yuan sent";
+I18N.en.fx_rt_done = "Received";
+I18N.en.fx_nx_new = "Waiting for the client to pay: they see the rate and your details.";
+I18N.en.fx_nx_paid = "The client sent a payment screenshot — check the money arrived.";
+I18N.en.fx_nx_confirmed = "Payment checked — send the yuan and attach a photo of the transfer.";
+I18N.en.fx_nx_sent = "Yuan sent — waiting for the client to confirm receipt.";
+I18N.en.fx_nx_done = "Exchange completed.";
+I18N.en.fx_nx_cancelled = "Request cancelled.";
+I18N.en.fx_nx_dispute = "The client opened a dispute — reply below.";
+I18N.en.fx_w1 = "Amount";
+I18N.en.fx_w2 = "Where to receive";
+I18N.en.fx_w3 = "Payment";
+I18N.en.fx_w4 = "Send";
+I18N.en.fx_who = "Exchanged by: {name}";
+I18N.en.fx_how = "4 steps: enter the amount, attach an Alipay or WeChat QR, pay in som and send the request. Status and chat with the exchanger are on a separate page.";

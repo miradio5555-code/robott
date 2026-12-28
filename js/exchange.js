@@ -857,6 +857,10 @@
       (r.dispute ? disputeHtml(r) : "") +
       (fx.confirming === r.id ? confirmHtml(r) : "") +
       (fx.busyId === r.id ? '<div class="fx-row-eta">' + esc(t("fx_uploading")) + "</div>" : "") +
+      routeHtml(r, disp) +
+      '<p class="fx-nextstep' + (can && (r.status === "paid" || r.status === "confirmed") ? " todo" : "") + '">' + esc(t(disp ? "fx_nx_dispute" : "fx_nx_" + r.status)) + "</p>" +
+      (can && r.status === "paid" ? '<div class="fx-main-act"><button type="button" class="btn btn-primary" data-fx-confirm="' + esc(r.id) + '">' + esc(t("fx_confirm_btn")) + "</button></div>" : "") +
+      (can && r.status === "confirmed" ? '<div class="fx-main-act"><button type="button" class="btn btn-primary" data-fx-send="' + esc(r.id) + '">' + U.icon("camera", 16) + esc(t("fx_sent_btn")) + "</button></div>" : "") +
       '<div class="fx-row-act">' +
         (withChat ? '<button type="button" class="btn btn-sm xc-btn' + (un || open ? " btn-primary" : "") + '" data-xc-open="' + esc(r.id) + '" aria-expanded="' + open + '">' +
           U.icon("message", 16) + esc(t("xc_btn")) + (un ? '<span class="xc-badge" aria-label="' + esc(t("xc_unread", { n: un })) + '">' + un + "</span>" : "") + "</button>" : "") +
@@ -864,18 +868,26 @@
         (r.sent_proof ? '<button type="button" class="btn btn-sm" data-fx-img="' + esc(sentUrl(r.sent_proof)) + '">' + esc(t("fx_sent_proof_btn")) + "</button>" : "") +
         '<a class="btn btn-sm" href="tel:' + esc(phone) + '">' + esc(c.fmtPhone(phone)) + "</a>" +
         (wa ? '<a class="btn btn-sm" target="_blank" rel="noopener" href="https://wa.me/' + esc(wa) + "?text=" + encodeURIComponent(waText) + '">WhatsApp</a>' : "") +
-        (can && work
-          ? (r.status === "confirmed"
-              ? '<button type="button" class="btn btn-sm" data-fx-confirm="' + esc(r.id) + '">' + esc(t("fx_eta_change")) + "</button>"
-              : '<button type="button" class="btn btn-sm' + (r.status === "paid" ? " btn-primary" : "") + '" data-fx-confirm="' + esc(r.id) + '">' + esc(t("fx_confirm_btn")) + "</button>") +
-            '<button type="button" class="btn btn-sm' + (r.status === "confirmed" ? " btn-primary" : "") + '" data-fx-send="' + esc(r.id) + '">' + U.icon("camera", 16) + esc(t("fx_sent_btn")) + "</button>" +
-            (r.status === "new"
-              ? '<button type="button" class="btn btn-sm btn-ghost" data-fx-st="cancelled" data-fx-id="' + esc(r.id) + '">' + esc(t("fx_cancel_btn")) + "</button>"
-              : '<button type="button" class="btn btn-sm btn-ghost" data-fx-dopen="' + esc(r.id) + '">' + U.icon("alert", 16) + esc(t("fx_d_btn")) + "</button>")
-          : "") +
+        // запасные действия того же шага: оплата пришла без скриншота, юани отправлены сразу, другой срок
+        (can && r.status === "new" ? '<button type="button" class="btn btn-sm" data-fx-confirm="' + esc(r.id) + '">' + esc(t("fx_confirm_btn")) + "</button>" : "") +
+        (can && r.status === "paid" ? '<button type="button" class="btn btn-sm" data-fx-send="' + esc(r.id) + '">' + U.icon("camera", 16) + esc(t("fx_sent_btn")) + "</button>" : "") +
+        (can && r.status === "confirmed" ? '<button type="button" class="btn btn-sm" data-fx-confirm="' + esc(r.id) + '">' + esc(t("fx_eta_change")) + "</button>" : "") +
       "</div>" +
+      (can && work ? '<div class="fx-quiet-act">' + (r.status === "new"
+        ? '<button type="button" class="link-btn" data-fx-st="cancelled" data-fx-id="' + esc(r.id) + '">' + esc(t("fx_cancel_btn")) + "</button>"
+        : '<button type="button" class="link-btn" data-fx-dopen="' + esc(r.id) + '">' + U.icon("alert", 14) + esc(t("fx_d_btn")) + "</button>") + "</div>" : "") +
       (open && withChat ? chatPanelHtml(r) : "") +
       "</div>";
+  }
+
+  // путь заявки, как путь заказа: Заявка → Оплата → Проверено → Юани отправлены → Получено
+  var FX_FLOW = ["new", "paid", "confirmed", "sent", "done"];
+  function routeHtml(r, disp) {
+    var i = FX_FLOW.indexOf(r.status);
+    if (i === -1 || disp) return "";
+    return '<ol class="fx-route" aria-label="' + esc(t("fx_st_" + r.status)) + '">' + FX_FLOW.map(function (k, n) {
+      return '<li class="' + (n < i ? "done" : n === i ? "now" : "") + '"><i></i><span>' + esc(t("fx_rt_" + k)) + "</span></li>";
+    }).join("") + "</ol>";
   }
 
   // ---------- Чат заявки у обменника ----------
@@ -1603,9 +1615,10 @@
     if (n && !n.value) n.focus();
   }
   function wizHead(n, title) {
-    return '<div class="fx-wiz"><div class="fx-wiz-bar" aria-hidden="true">' +
-      [1, 2, 3, 4].map(function (k) { return '<i class="' + (k < n ? "ok" : k === n ? "cur" : "") + '"></i>'; }).join("") + "</div>" +
-      '<p class="fx-wiz-n">' + esc(t("fx_wiz", { n: n, m: WIZ })) + "</p></div>" + stepHead(n, title);
+    return '<ol class="fx-route fx-wiz-route" aria-label="' + esc(t("fx_wiz", { n: n, m: WIZ })) + '">' +
+      ["fx_w1", "fx_w2", "fx_w3", "fx_w4"].map(function (k, i) {
+        return '<li class="' + (i + 1 < n ? "done" : i + 1 === n ? "now" : "") + '"><i></i><span>' + esc(t(k)) + "</span></li>";
+      }).join("") + "</ol>" + stepHead(n, title);
   }
 
   function showSom(slot) {
@@ -2334,7 +2347,8 @@
           '<p class="muted">' + esc(t(page.state === "error" ? "rq_err_load" : "fx_st_none_hint")) + "</p></section>";
         return;
       }
-      var head = (b && b.name ? '<section class="sp-head"><h1 class="rq-title">' + esc(b.name) + "</h1></section>" : "") +
+      var head = '<section class="sp-head fx-page-head"><h1 class="rq-title">' + esc(t("fx_pub_title")) + "</h1>" +
+        (b && b.name ? '<p class="fx-who">' + esc(t("fx_who", { name: b.name })) + "</p>" : "") + "</section>" +
         (page.isNew ? newBannerHtml() : "");
       // текст спора, который клиент набирает, не стирается автообновлением
       page.keep = page.keep || {};
@@ -2367,8 +2381,10 @@
         '<p class="muted">' + esc(t(page.state === "error" ? "rq_err_load" : "fx_e_off_hint")) + "</p></section>";
       return;
     }
-    box.innerHTML = '<section class="sp-head"><h1 class="rq-title">' + esc(d.name || t("fx_pub_title")) + "</h1>" +
-      '<p class="muted">' + esc(t("fx_page_hint")) + '</p></section><div id="fx-pub-slot-page"></div>' + myReqsHtml();
+    var eta = d.fx && d.fx.eta ? " " + t("fx_eta_usual", { n: etaName(d.fx.eta) }) : "";
+    box.innerHTML = '<section class="sp-head fx-page-head"><h1 class="rq-title">' + esc(t("fx_pub_title")) + "</h1>" +
+      (d.name ? '<p class="fx-who">' + esc(t("fx_who", { name: d.name })) + "</p>" : "") +
+      '<p class="muted">' + esc(t("fx_how") + eta) + '</p></section><div id="fx-pub-slot-page"></div>' + myReqsHtml();
     mountPublic($("#fx-pub-slot-page"), d.fx, "shop", page.token);
   }
 

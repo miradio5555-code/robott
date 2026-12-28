@@ -1384,8 +1384,8 @@ I18N.vi = {
   fx_req_chat: "Chưa có thông tin thanh toán. Hãy hỏi quản trị viên trong chat.",
   fx_req_none: "Chưa có thông tin thanh toán. Hãy hỏi người mua hộ.",
   fx_req_copied: "Đã sao chép thông tin thanh toán",
-  fx_tab_ula: "Đổi qua ULA",
-  fx_tab_mine: "Đổi tiền cho khách của tôi",
+  fx_tab_ula: "Mua tệ từ ULA",
+  fx_tab_mine: "Yêu cầu của khách tôi",
   fx_ula_title: "Tỷ giá ULA",
   fx_all_tiers: "Tất cả mức tỷ giá",
   fx_step_t: "Cách hoạt động",
@@ -3727,3 +3727,21 @@ I18N.vi.ch_svc_fx = "Đổi tiền";
 I18N.vi.ch_svc_fx_d = "Trao đổi về yêu cầu đổi tiền";
 I18N.vi.ch_svc_team = "Việc của nhóm";
 I18N.vi.ch_svc_team_d = "Giao việc và kiểm tra";
+I18N.vi.fx_rt_new = "Yêu cầu";
+I18N.vi.fx_rt_paid = "Thanh toán";
+I18N.vi.fx_rt_confirmed = "Đã kiểm tra";
+I18N.vi.fx_rt_sent = "Đã gửi tệ";
+I18N.vi.fx_rt_done = "Đã nhận";
+I18N.vi.fx_nx_new = "Đang chờ khách thanh toán: khách thấy tỷ giá và thông tin của bạn.";
+I18N.vi.fx_nx_paid = "Khách đã gửi ảnh chuyển khoản — hãy kiểm tra tiền đã về.";
+I18N.vi.fx_nx_confirmed = "Đã kiểm tra thanh toán — hãy gửi tệ và đính kèm ảnh chuyển.";
+I18N.vi.fx_nx_sent = "Đã gửi tệ — chờ khách xác nhận đã nhận.";
+I18N.vi.fx_nx_done = "Đổi tiền hoàn tất.";
+I18N.vi.fx_nx_cancelled = "Yêu cầu đã huỷ.";
+I18N.vi.fx_nx_dispute = "Khách mở tranh chấp — trả lời bên dưới.";
+I18N.vi.fx_w1 = "Số tiền";
+I18N.vi.fx_w2 = "Nơi nhận";
+I18N.vi.fx_w3 = "Thanh toán";
+I18N.vi.fx_w4 = "Gửi";
+I18N.vi.fx_who = "Người đổi: {name}";
+I18N.vi.fx_how = "4 bước: nhập số tiền, đính kèm QR Alipay hoặc WeChat, thanh toán bằng som và gửi yêu cầu. Trạng thái và chat với người đổi ở trang riêng.";

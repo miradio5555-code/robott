@@ -7227,3 +7227,32 @@ html[data-theme="dark"] .ch-svc-support { background: #3A3F46; }
 .ch-folders::-webkit-scrollbar { display: none; }
 #ch-search { margin-left: 16px; margin-right: 16px; width: auto; }
 @media (min-width: 900px) { .ch-wrap { grid-template-columns: minmax(330px, 400px) 1fr; } }
+
+/* =====================================================
+   ОБМЕН — ПОНЯТНАЯ СТРУКТУРА: путь заявки, «что сделать сейчас» и одна главная кнопка; шаги клиента — словами
+   ===================================================== */
+.fx-route { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); position: relative; margin: 12px 0 8px; padding: 0; }
+.fx-wiz-route { grid-template-columns: repeat(4, 1fr); margin: 4px 0 14px; }
+.fx-route::before { content: ""; position: absolute; left: 10%; right: 10%; top: 8px; border-top: 2px dashed var(--border-strong); }
+.fx-wiz-route::before { left: 12.5%; right: 12.5%; }
+.fx-route li { position: relative; display: grid; justify-items: center; gap: 5px; text-align: center; font-size: var(--fs-xs); color: var(--text-2); line-height: 1.2; }
+.fx-route i { width: 18px; height: 18px; border-radius: 50%; background: var(--surface); border: 2px solid var(--border-strong); box-sizing: border-box; }
+.fx-route li.done i { background: var(--seal); border-color: var(--seal); }
+.fx-route li.now i { border: 5px solid var(--seal); box-shadow: 0 0 0 4px color-mix(in srgb, var(--seal) 18%, transparent); }
+.fx-route li.now span { color: var(--text); font-weight: 700; }
+.fx-nextstep { margin: 6px 0 10px; font-size: var(--fs-md); color: var(--text-2); }
+.fx-nextstep.todo { color: var(--text); font-weight: 600; }
+.fx-main-act { margin: 0 0 10px; }
+.fx-main-act .btn { width: 100%; }
+@media (min-width: 900px) { .fx-main-act .btn { width: auto; min-width: 240px; } }
+.fx-quiet-act { margin-top: 6px; }
+.fx-quiet-act .link-btn { min-height: 44px; color: var(--text-2); font-size: var(--fs-sm); display: inline-flex; align-items: center; gap: 4px; }
+.fx-page-head .fx-who { margin: 2px 0 6px; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-md); }
+.fx-wiz-n, .fx-wiz-bar { display: none; }
+/* узкая карточка заявки: подпись только у текущего шага — остальные шаги видны точками, полный текст ниже */
+@media (max-width: 640px) {
+  .fx-row .fx-route li span { visibility: hidden; white-space: nowrap; }
+  .fx-row .fx-route li.now span { visibility: visible; }
+  .fx-row .fx-route li:first-child.now span { justify-self: start; }
+  .fx-row .fx-route li:last-child.now span { justify-self: end; }
+}
