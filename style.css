@@ -7138,3 +7138,7 @@ html[data-theme="dark"] .ha-main { background: var(--brand-red); border-color: v
 html[data-theme="dark"] .ha-main:hover { background: var(--brand-red-hover); border-color: var(--brand-red-hover); }
 html[data-theme="dark"] .ha-main .ha-ico { background: none; border-color: #fff; color: #fff; }
 html[data-theme="dark"] .ha-main small { color: rgba(255, 255, 255, .85); }
+#tab-home .ha-main { background: var(--brand-red); border-color: var(--brand-red); color: #fff; }
+#tab-home .ha-main .ha-ico { background: none; border: 2px solid #fff; color: #fff; }
+#tab-home .ha-main small { color: rgba(255, 255, 255, .85); }
+@media (hover: hover) { #tab-home .ha-main:hover { background: var(--brand-red-hover); border-color: var(--brand-red-hover); } }
