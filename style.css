@@ -7028,3 +7028,33 @@ html[data-theme="dark"] .home-route { background: var(--surface); }
 /* «Попробовать без регистрации» — только когда анонимный вход включён в Supabase (js/guest.js → checkEnabled) */
 html:not(.guest-ok) .lp-try, html:not(.guest-ok) .guest-try-link { display: none; }
 html:not(.guest-ok) .switch-auth:has(> .guest-try-link) { display: none; }
+
+/* =====================================================
+   «СЕГОДНЯ» В ВИДЕ «ПЕЧАТЬ И ПУТЬ»: маршрут с первого заказа, дела и плитки — печатями
+   ===================================================== */
+.hr-route { grid-template-columns: repeat(5, 1fr); }
+.hr-route::before { left: 10%; right: 10%; }
+/* заголовки блоков «Сегодня» — широким шрифтом, обычными буквами (не капсом) */
+.home-h { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 700; text-transform: none; letter-spacing: -.01em; color: var(--text); }
+/* число дел — печать: квадратная рамка, красная для срочного, янтарная для остального */
+.today-count { border-radius: 4px; outline: 1px solid var(--accent); outline-offset: 2px; transform: rotate(-3deg); }
+.td-group b, .td-item .td-n { min-width: 34px; padding: 4px 8px 3px; border: 2px solid var(--warning-text); border-radius: 4px; background: none; color: var(--warning-text);
+  font-family: var(--font-display); font-weight: 700; transform: rotate(-2deg); }
+.td-group.bad b { border-color: var(--seal); background: none; color: var(--seal); transform: rotate(2deg); }
+.td-group, .td-item { border-left-width: 3px; }
+/* «Разместить заказ»: значки — печати; главная плитка — красная */
+.ha-ico { background: none; border: 2px solid currentColor; border-radius: 6px; color: var(--seal); transform: rotate(-4deg); }
+.ha-tile:nth-child(3n) .ha-ico { transform: rotate(3deg); }
+.ha-main { background: var(--brand-red); border-color: var(--brand-red); color: #fff; }
+.ha-main:hover { border-color: var(--brand-red-hover); background: var(--brand-red-hover); }
+.ha-main .ha-ico { background: none; border-color: #fff; color: #fff; }
+.ha-main small { color: rgba(255, 255, 255, .85); }
+/* деньги по заказам — суммы широким шрифтом */
+.summary-value { font-weight: 700; letter-spacing: -.01em; }
+@media (prefers-reduced-motion: reduce) { .today-count, .td-group b, .ha-ico, .ha-tile:nth-child(3n) .ha-ico { transform: none; } }
+
+/* Тёмная тема в том же виде: холодный ночной склад, листы чуть светлее фона, маршрут — на чёрном */
+html[data-theme="dark"] { --bg: #121519; --surface: #1C2025; --surface-sunken: #171A1E; --border: #2A2F36; --border-strong: #3A4048; }
+html[data-theme="dark"] .home-route { background: #0A0B0D; border: 1px solid var(--border); }
+/* «Срочно» / «Сегодня» над делами — обычными буквами, широким шрифтом */
+.td-sec { font-family: var(--font-display); font-size: var(--fs-sm); font-weight: 700; text-transform: none; letter-spacing: 0; }
