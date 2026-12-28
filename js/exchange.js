@@ -580,6 +580,35 @@
     return fx.sub || (badgeCount() > 0 ? "mine" : "ula");
   }
 
+  // ---------- Страница администратора: вкладки ----------
+  // «Курс ULA» — курс для байеров; «Проверка» — документы обменников; «Споры» — разбор жалоб; «Мой обмен» — свои заявки.
+  // Открывается вкладка, где есть дело: открытый спор, потом проверка, иначе курс.
+  function adminSub() {
+    var sub = fx.adminSub;
+    if (sub === "mine" && !state.ws) sub = "";
+    if (sub) return sub;
+    if (fx.disputes.some(function (d) { return d.dispute === "open"; })) return "disputes";
+    if (fx.kycList.some(function (k) { return k.status === "pending"; })) return "kyc";
+    return "rate";
+  }
+  function adminHtml() {
+    var sub = adminSub();
+    var nd = fx.disputes.filter(function (d) { return d.dispute === "open"; }).length;
+    var nk = fx.kycList.filter(function (k) { return k.status === "pending"; }).length;
+    var nm = state.ws ? badgeCount() : 0;
+    var fresh = sortTiers((fx.platform || {}).tiers).length && isToday((fx.platform || {}).updated_at);
+    var tab = function (key, label, n, warn) {
+      return '<button type="button" role="tab" aria-selected="' + (sub === key) + '" data-fx-asub="' + key + '" class="' + (sub === key ? "on" : "") + '">' + esc(label) +
+        (n ? '<b class="fx-tab-n">' + n + "</b>" : warn ? '<i class="fx-tab-dot" aria-label="' + esc(t("fx_adm_rate_old")) + '"></i>' : "") + "</button>";
+    };
+    return '<div class="fx-subtabs fx-admtabs" role="tablist">' +
+        tab("rate", t("fx_adm_rate"), 0, !fresh) + tab("kyc", t("fx_adm_kyc"), nk) + tab("disputes", t("fx_adm_disputes"), nd) +
+        (state.ws ? tab("mine", t("fx_adm_mine"), nm) : "") + "</div>" +
+      (sub === "kyc" ? kycAdminHtml() : sub === "disputes" ? disputesAdminHtml()
+        : sub === "mine" ? requestsHtml() + (canOwn() ? myHtml() : "") : platformHtml());
+  }
+  function openAdmin(sub) { fx.adminSub = sub || ""; c.switchTab("exchange"); }
+
   function subTabsHtml(sub) {
     if (!kgBuyer() || !state.ws) return "";
     var n = badgeCount();
@@ -1216,7 +1245,7 @@
     var keepCny = $("#fxp-cny") ? $("#fxp-cny").value : "";
     var sub = buyerSub();
     box.innerHTML = '<input id="fx-file" type="file" accept="image/*" hidden>' + (isAdmin()
-      ? disputesAdminHtml() + (fx.kycList.some(function (k) { return k.status === "pending"; }) ? kycAdminHtml() : "") + (state.ws ? requestsHtml() : "") + (canOwn() ? myHtml() : "") + (fx.kycList.some(function (k) { return k.status === "pending"; }) ? "" : kycAdminHtml()) + (kgBuyer() ? platformHtml() : "")
+      ? adminHtml()
       : subTabsHtml(sub) + (sub === "ula" ? ulaHtml() : (state.ws ? requestsHtml() + myHtml() : "")));
     Array.prototype.forEach.call(box.querySelectorAll("[data-fx-dmsg]"), function (ta) { var v = fx.keep[ta.getAttribute("data-fx-dmsg")]; if (v) ta.value = v; });
     Array.prototype.forEach.call(box.querySelectorAll("[data-xc-input]"), function (ta) {
@@ -1439,6 +1468,8 @@
       if (e.target.closest("#fxp-send")) { askAdmin(); return; }
       var sb = e.target.closest("[data-fx-sub]");
       if (sb) { fx.sub = sb.getAttribute("data-fx-sub"); fx.sent = false; render(); return; }
+      var ab = e.target.closest("[data-fx-asub]");
+      if (ab) { fx.adminSub = ab.getAttribute("data-fx-asub"); render(); var top = $("#fx-body"); if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
       if (e.target.closest("[data-fx-chat]")) { U.support.open(); return; }
       var qp = e.target.closest("[data-fx-qrpick]");
       if (qp) { var qf = $("#fx-qr-file-" + qp.getAttribute("data-fx-qrpick")); if (qf) qf.click(); return; }
@@ -2505,11 +2536,12 @@
     } else {
       fx.prefill = b.getAttribute("data-rc") === "go" ? (parseNum(($("#rc-cny") || {}).value) || 0) : 0;
       fx.focusAdmin = b.getAttribute("data-rc") === "edit";
+      if (fx.focusAdmin) fx.adminSub = "rate";
       c.switchTab("exchange");
     }
     return true;
   }
 
   U.exchange = { homeRate: homeRate, homeCalc: homeCalc, homeClick: homeClick, bind: bind, open: open, render: render, loadCount: loadCount, mountPublic: mountPublic,
-    initPage: initPage, initStatus: initStatus, renderPage: renderPage, bestRate: bestRate };
+    initPage: initPage, initStatus: initStatus, renderPage: renderPage, bestRate: bestRate, openAdmin: openAdmin };
 })(window.ULA);

@@ -110,25 +110,28 @@
                : '<button type="button" class="btn btn-sm" data-board="ok" data-id="' + n.id + '">' + esc(t("board_news_ok")) + "</button>") +
         "</div></div>";
     }).join("");
+    var adminBox = admin ? $("#b-news") : null;
     if (admin) {
-      html += '<details class="bd-post"><summary>' + esc(t("board_news_add")) + "</summary>" +
+      // у администратора новости — в разделе «Байеры»: сверху форма, ниже опубликованные и кто прочитал
+      html = '<div class="bd-post bd-post-on">' +
         '<textarea id="bd-text" rows="3" maxlength="1000" placeholder="' + esc(t("board_news_ph")) + '"></textarea>' +
         (bd.tags.length ? '<label class="field bd-aud"><span>' + esc(t("board_news_aud")) + '</span><select id="bd-aud"><option value="">' + esc(t("board_news_for_all")) + "</option>" +
           bd.tags.map(function (tg) { return '<option value="' + esc(tg) + '">#' + esc(tg) + "</option>"; }).join("") + "</select></label>" : "") +
         '<label class="check-line"><input id="bd-imp" type="checkbox"> <span>' + esc(t("board_news_imp")) + "</span></label>" +
         '<label class="check-line"><input id="bd-tg" type="checkbox" checked> <span>' + esc(t("board_news_tg")) + "</span></label>" +
-        '<button type="button" class="btn btn-primary btn-sm" data-board="post">' + esc(t("board_news_post")) + "</button></details>";
+        '<button type="button" class="btn btn-primary" data-board="post">' + esc(t("board_news_post")) + "</button></div>" +
+        (html ? '<h3 class="b-sub">' + esc(t("b_news_list")) + "</h3>" + html : '<p class="muted">' + esc(t("b_news_empty")) + "</p>");
     }
-    var keep = $("#bd-text") ? $("#bd-text").value : "", wasOpen = !!box.querySelector(".bd-post[open]");
+    var keep = $("#bd-text") ? $("#bd-text").value : "";
     var keepAud = $("#bd-aud") ? $("#bd-aud").value : "", keepImp = $("#bd-imp") ? $("#bd-imp").checked : false;
     var rcOpen = !!rateBox.querySelector(".rc-more[open]");
     var cny = $("#rc-cny") ? $("#rc-cny").value : "";
-    fill(box, html);
+    if (adminBox) { adminBox.innerHTML = html; fill(box, ""); } else fill(box, html);
     fill(rateBox, bd.rate);
     // «Пригласите друга» — только опытному байеру (10+ заказов): новичку главная нужна для работы, а не для рекламы
     var seasoned = (state.orders || []).length >= 10;
     fill(invBox, !admin && seasoned && state.myWs && state.myWs.id && state.myRole !== "staff" ? inviteHtml() : "");
-    if ($("#bd-text")) { $("#bd-text").value = keep; if (wasOpen) box.querySelector(".bd-post").open = true; }
+    if ($("#bd-text")) $("#bd-text").value = keep;
     if ($("#bd-aud")) $("#bd-aud").value = keepAud;
     if ($("#bd-imp")) $("#bd-imp").checked = keepImp;
     if (rcOpen && rateBox.querySelector(".rc-more")) rateBox.querySelector(".rc-more").open = true;
@@ -172,9 +175,16 @@
 
   function bind() {
     var box = $("#tab-home");
+    var nb = $("#b-news-box");
+    if (nb) nb.addEventListener("click", onClick);
     box.addEventListener("input", function (e) { if (e.target.id === "rc-cny") U.exchange.homeCalc(); });
     box.addEventListener("click", function (e) {
       if (U.exchange.homeClick(e)) return;   // карточка курса: график 7/30 дней, «Обменять»
+      onClick(e);
+    });
+  }
+  function onClick(e) {
+    {
       var b = e.target.closest("[data-board]");
       if (!b) return;
       var a = b.getAttribute("data-board"), id = Number(b.getAttribute("data-id"));
@@ -186,7 +196,7 @@
       else if (a === "post") post();
       else if (a === "del") del(id);
       else if (a === "refcopy") c.copyText(inviteUrl()).then(function (ok) { if (ok) toast(t("ref_inv_copied"), "ok"); });
-    });
+    }
   }
 
   U.board = { bind: bind, load: load, refresh: render, publish: publish };

@@ -420,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zi"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zj"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1383,11 +1383,17 @@
     $("#buyers").addEventListener("click", function (e) {
       var o = e.target.closest("[data-ws-open]");
       var bl = e.target.closest("[data-ws-block]");
+      if (o) { openWorkspaceById(o.getAttribute("data-ws-open")); return; }
+      if (bl) { toggleBuyer(bl.getAttribute("data-ws-block")); return; }
+      if (e.target.closest("a")) return;   // телефон в строке — звонок, а не карточка
       var card = e.target.closest("[data-bc-open]");
-      if (card) ULA.buyercard.open(card.getAttribute("data-bc-open"));
-      else if (o) openWorkspaceById(o.getAttribute("data-ws-open"));
-      else if (bl) toggleBuyer(bl.getAttribute("data-ws-block"));
+      if (card && ULA.buyercard) ULA.buyercard.open(card.getAttribute("data-bc-open"));
     });
+    $("#buyers").addEventListener("keydown", function (e) {
+      if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("article[data-bc-open]")) { e.preventDefault(); ULA.buyercard.open(e.target.getAttribute("data-bc-open")); }
+    });
+    $("#buyers-search").addEventListener("input", function (e) { state.buyersQ = e.target.value; renderBuyers(); });
+    if (ULA.adminhub) ULA.adminhub.bind();
 
     // поиск и фильтры
     $("#search").addEventListener("input", function (e) { state.q = e.target.value; state.limit = PAGE_SIZE; renderOrders(); });
@@ -3522,6 +3528,7 @@
     }
     $("#buyers-loading").classList.add("hidden");
     renderBuyers();
+    if (ULA.adminhub) ULA.adminhub.load();   // пульт «Что требует внимания» (js/adminhub.js)
     if (ULA.errors) ULA.errors.load();   // ошибки у пользователей (js/errors.js)
   }
 
@@ -3565,30 +3572,43 @@
       shown = bcard.sortList(bcard.filterList(shown));
     }
 
-    $("#buyers").innerHTML = shown.map(function (w) {
+    // поиск: название кабинета, имя, почта, телефон (по цифрам)
+    var q = String(state.buyersQ || "").trim().toLowerCase(), qd = q.replace(/\D/g, "");
+    if (q) shown = shown.filter(function (w) {
+      var hay = [w.name, w.owner_name, w.owner_email].join(" ").toLowerCase();
+      return hay.indexOf(q) !== -1 || (qd.length >= 3 && String(w.owner_phone || "").replace(/\D/g, "").indexOf(qd) !== -1);
+    });
+    var ready = bcard && bcard.ready();
+    $("#buyers-count").textContent = t("b_shown", { n: shown.length, m: state.buyers.length });
+    $("#buyers").innerHTML = shown.length ? shown.map(function (w) {
       var mine = state.myWs && state.myWs.id === w.id;
       var canBlock = !mine && w.owner_id && w.owner_role !== "admin";
-      return '<article class="client-row buyer-row">' +
-        "<div>" +
-          '<div class="client-row-name">' + (w.country ? '<span class="b-flag" title="' + esc(countryName(w.country)) + '">' + countryFlag(w.country) + "</span> " : "") + esc(w.name) + "</div>" +
-          '<div class="client-row-date">' + [w.owner_name, w.owner_email].filter(Boolean).map(esc).join(" · ") + "</div>" +
-          (bcard ? bcard.rowHtml(w) : "") +
+      var bits = bcard ? bcard.rowBits(w) : null;
+      var ini = ((w.owner_name || w.name || "?").trim().replace(/[^\p{L}\p{N}]/gu, "")[0] || "?").toUpperCase();
+      return '<article class="buyer-row2' + (bits ? " bh-" + esc(bits.health) : "") + (w.owner_active ? "" : " is-off") + '"' +
+          (ready ? ' data-bc-open="' + esc(w.id) + '" tabindex="0" aria-label="' + esc(t("bc_card") + ": " + w.name) + '"' : "") + ">" +
+        '<span class="br-ava" aria-hidden="true">' + esc(ini) + "</span>" +
+        '<div class="br-main">' +
+          '<div class="br-top"><b class="br-name">' + (w.country ? '<span class="b-flag" title="' + esc(countryName(w.country)) + '">' + countryFlag(w.country) + "</span> " : "") + esc(w.name) + "</b>" +
+            (mine ? '<span class="pill st-arrived">' + esc(t("b_you")) + "</span>" : !w.owner_active ? '<span class="pill st-cancelled">' + esc(t("b_blocked")) + "</span>" : bits ? bits.pill : "") +
+            (bits ? bits.tags : "") + "</div>" +
+          '<div class="br-sub">' + [w.owner_name, w.owner_email].filter(Boolean).map(esc).join(" · ") +
+            (w.owner_phone ? " · " + phoneLink(w.owner_phone) : "") + "</div>" +
+          (bits ? '<div class="br-why">' + esc(bits.seen) + (bits.why ? " · " + esc(bits.why) : "") + "</div>" : "") +
         "</div>" +
-        '<div class="client-row-contacts">' + (w.owner_phone ? phoneLink(w.owner_phone) : '<span class="muted">—</span>') + "</div>" +
-        '<div class="client-row-place">' + esc(t("b_counts", { o: w.orders_count, c: w.clients_count })) +
-          '<span class="muted"> · ' + esc(t("l_added")) + ": " + fmtDate(w.created_at) + "</span></div>" +
-        "<div>" + (mine
-          ? '<span class="pill st-arrived">' + esc(t("b_you")) + "</span>"
-          : '<span class="pill ' + (w.owner_active ? "st-arrived" : "st-cancelled") + '">' + esc(t(w.owner_active ? "b_active" : "b_blocked")) + "</span>") +
-        "</div>" +
-        '<div class="buyer-actions">' +
-          '<button type="button" class="btn btn-primary" data-ws-open="' + esc(w.id) + '">' + esc(t("b_open")) + "</button>" +
-          (bcard ? bcard.buttonHtml(w) : "") +
-          (canBlock ? '<button type="button" class="btn ' + (w.owner_active ? "btn-danger" : "") + '" data-ws-block="' + esc(w.id) + '">' +
+        '<div class="br-nums"><span><b>' + esc(String(w.orders_count || 0)) + "</b> " + esc(t("b_n_orders")) + "</span>" +
+          "<span><b>" + esc(String(w.clients_count || 0)) + "</b> " + esc(t("b_n_clients")) + "</span>" +
+          '<span class="muted">' + esc(t("b_since", { d: fmtDate(w.created_at) })) + "</span></div>" +
+        '<div class="br-act">' +
+          (ready ? '<button type="button" class="btn btn-primary btn-sm" data-bc-open="' + esc(w.id) + '">' + esc(t("bc_card")) + "</button>" : "") +
+          '<button type="button" class="btn btn-sm" data-ws-open="' + esc(w.id) + '">' + esc(t("b_open")) + "</button>" +
+          // без файла 86 карточки нет — блокировка остаётся в строке, как раньше
+          (!ready && canBlock ? '<button type="button" class="btn btn-sm ' + (w.owner_active ? "btn-danger" : "") + '" data-ws-block="' + esc(w.id) + '">' +
             esc(t(w.owner_active ? "b_block" : "b_unblock")) + "</button>" : "") +
         "</div>" +
       "</article>";
-    }).join("");
+    }).join("") : '<div class="state-box">' + esc(t(q ? "b_search_none" : "b_none")) + "</div>";
+    if (ULA.adminhub) ULA.adminhub.render();
   }
 
   async function createInvite() {
@@ -3628,11 +3648,13 @@
 
   async function toggleBuyer(wsId) {
     var w = state.buyers.filter(function (x) { return x.id === wsId; })[0];
-    if (!w || !w.owner_id) return;
-    if (w.owner_active && !window.confirm(t("b_confirm_block", { n: w.name }))) return;
+    if (!w || !w.owner_id) return false;
+    if (w.owner_active && !window.confirm(t("b_confirm_block", { n: w.name }))) return false;
     var res = await db.rpc("admin_set_user_active", { p_user: w.owner_id, p_active: !w.owner_active });
-    if (res.error) { handleError(res.error); return; }
+    if (res.error) { handleError(res.error); return false; }
+    toast(t(w.owner_active ? "b_blocked_ok" : "b_unblocked_ok", { n: w.name }), "ok");
     await loadBuyers();
+    return true;
   }
 
   // =====================================================
@@ -4767,7 +4789,8 @@
   }
 
   // ---------- Помощники для частей сайта в отдельных файлах ----------
-  ULA.buyersRender = function () { renderBuyers(); };   // js/buyercard.js: перерисовать после сохранения меток
+  ULA.buyersRender = function () { renderBuyers(); };
+  ULA.buyersToggle = function (wsId) { return toggleBuyer(wsId); };   // js/buyercard.js: блокировка из карточки   // js/buyercard.js: перерисовать после сохранения меток
   ULA.core = {
     $: $, $$: $$, esc: esc, toast: toast, handleError: handleError,
     money: money, numStr: numStr, parseNum: parseNum, locale: locale,

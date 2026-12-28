@@ -386,7 +386,7 @@ I18N.vi = {
   sum_debt: "Khách còn nợ",
   sum_note: "Không tính đơn đã hủy. Mỗi loại tiền được cộng riêng.",
   as_title: "Trợ lý thông minh: vấn đề đơn hàng",
-  as_admin_title: "Trợ lý quản trị",
+  as_admin_title: "Trạng thái nền tảng",
   ai_title: "Trợ lý AI",
   ai_placeholder: "Hỏi bất cứ điều gì về người mua, đơn hàng, lợi nhuận — hoặc nhờ soạn tin nhắn cho nhà cung cấp",
   ai_send: "Hỏi",
@@ -3751,3 +3751,54 @@ I18N.vi.b_invite_open = "+ Mời người mua hộ";
 I18N.vi.b_tools_title = "Công cụ quản trị";
 I18N.vi.sup_page_title = "Hỗ trợ";
 I18N.vi.sup_page_sub = "Yêu cầu của người mua hộ. Mới nhất ở trên, có số đỏ.";
+I18N.vi.ap_title = "Cần xử lý";
+I18N.vi.ap_todo = "Việc cần làm: {n}";
+I18N.vi.ap_calm = "Mọi thứ ổn";
+I18N.vi.ap_attention = "Cần chú ý";
+I18N.vi.ap_attention_sub = "Đơn giảm hoặc lâu không vào";
+I18N.vi.ap_all_fine = "Mọi người mua đều ổn";
+I18N.vi.ap_support = "Hỗ trợ";
+I18N.vi.ap_support_sub = "Tin nhắn chờ trả lời";
+I18N.vi.ap_support_none = "Đã trả lời hết";
+I18N.vi.ap_kyc = "Kiểm tra người đổi tiền";
+I18N.vi.ap_kyc_sub = "Giấy tờ chờ duyệt";
+I18N.vi.ap_kyc_none = "Không ai chờ";
+I18N.vi.ap_disputes = "Tranh chấp đổi tiền";
+I18N.vi.ap_disputes_sub = "Đang mở, cần bạn quyết định";
+I18N.vi.ap_disputes_none = "Không có tranh chấp mở";
+I18N.vi.ap_rate = "Tỷ giá ULA";
+I18N.vi.ap_rate_ok = "Hôm nay";
+I18N.vi.ap_rate_ok_sub = "Đã đặt cho hôm nay";
+I18N.vi.ap_rate_old = "Cũ";
+I18N.vi.ap_rate_old_sub = "Cập nhật tỷ giá hôm nay";
+I18N.vi.ap_rate_none = "Chưa có";
+I18N.vi.ap_rate_none_sub = "Người mua không thấy tỷ giá";
+I18N.vi.ap_buyers = "Người mua";
+I18N.vi.ap_buyers_new = "+{n} tuần này";
+I18N.vi.ap_buyers_none = "Tuần này không có mới";
+I18N.vi.b_shown = "{n} / {m}";
+I18N.vi.b_n_orders = "đơn";
+I18N.vi.b_n_clients = "khách";
+I18N.vi.b_since = "từ {d}";
+I18N.vi.b_search_ph = "Tìm: không gian, tên, email hoặc số điện thoại";
+I18N.vi.b_search_none = "Không tìm thấy. Kiểm tra chính tả hoặc bỏ bộ lọc.";
+I18N.vi.b_none = "Chưa có người mua. Mời người đầu tiên bằng nút «Mời người mua».";
+I18N.vi.b_blocked_ok = "{n}: đã chặn truy cập";
+I18N.vi.b_unblocked_ok = "{n}: đã mở lại truy cập";
+I18N.vi.b_news_title = "Tin cho người mua";
+I18N.vi.b_news_hint = "Tin hiện trên Trang chủ của người mua. Gửi cho tất cả hoặc chỉ người có nhãn, và gửi ngay qua Telegram.";
+I18N.vi.b_news_list = "Đã đăng trong 30 ngày";
+I18N.vi.b_news_empty = "Không có tin trong 30 ngày.";
+I18N.vi.bc_analytics = "Phân tích";
+I18N.vi.bc_access = "Truy cập trang";
+I18N.vi.bc_access_hint = "Người mua bị chặn không đăng nhập được. Dữ liệu được giữ và có thể mở lại.";
+I18N.vi.bc_access_blocked = "Đã chặn: người mua không đăng nhập được. Dữ liệu được giữ.";
+I18N.vi.fx_adm_rate = "Tỷ giá ULA";
+I18N.vi.fx_adm_kyc = "Kiểm tra";
+I18N.vi.fx_adm_disputes = "Tranh chấp";
+I18N.vi.fx_adm_mine = "Đổi tiền của tôi";
+I18N.vi.fx_adm_rate_old = "Tỷ giá chưa cập nhật hôm nay";
+I18N.vi.tg_chip_on = "Đã kết nối";
+I18N.vi.tg_chip_off = "Chưa kết nối";
+I18N.vi.bi_orders_n = "Đơn: {n}";
+I18N.vi.bi_not_yet = "Chưa tính lợi nhuận ròng, trễ hạn và nhà cung cấp: chưa đủ dữ liệu.";

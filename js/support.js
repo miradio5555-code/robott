@@ -64,7 +64,8 @@
 
   function avatarUrl(path) { return c.db().storage.from("avatars").getPublicUrl(path).data.publicUrl; }
   function initials(name) {
-    var p = String(name || "").trim().split(/\s+/).filter(Boolean);
+    // только буквы и цифры: «Бакыт (VIP)» → «БV», а не «Б(»
+    var p = String(name || "").replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
     return ((p[0] || "?").charAt(0) + (p[1] ? p[1].charAt(0) : "")).toUpperCase();
   }
   function avaHtml(name, path) {
@@ -539,6 +540,11 @@
     el.className = "tg-status";
     el.textContent = t("loading");
     var r = await tgCall("status");
+    var box = $("#tg-box");
+    if (box) box.classList.toggle("is-on", !!(r.ok && r.connected));
+    if (box && !(r.ok && r.connected)) box.open = true;   // не подключено — сразу видно, что сделать
+    var chip = $("#tg-chip");
+    if (chip) chip.textContent = t(r.ok && r.connected ? "tg_chip_on" : "tg_chip_off");
     if (r.ok && r.connected) {
       el.textContent = t("tg_on", { bot: r.bot ? "@" + r.bot : "", name: r.chat_name || "" });
       el.classList.add("on");

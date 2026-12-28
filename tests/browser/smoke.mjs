@@ -4,6 +4,7 @@
 //   npm run smoke                         (то же: node tests/browser/smoke.mjs)
 //   node tests/browser/smoke.mjs --shots=папка      ещё и сохранить снимки экранов
 //   node tests/browser/smoke.mjs --only=375         только одна ширина (375, 390, 768, 1280)
+//   node tests/browser/smoke.mjs --screens=admin- только экраны, чьё имя начинается так (--full — снимок всей страницы)
 //   node tests/browser/smoke.mjs --verbose          показать мелкие кнопки по экранам
 //   node tests/browser/smoke.mjs --theme=light       светлая или тёмная тема (dark); по умолчанию — как у системы
 //   node tests/browser/smoke.mjs --audit=файл.json  ещё и разбор интерфейса: размеры шрифта, контраст, значки-эмодзи,
@@ -33,7 +34,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const arg = (n) => (process.argv.find((a) => a.startsWith("--" + n + "=")) || "").split("=").slice(1).join("=");
-const SHOTS = arg("shots"), ONLY = arg("only"), VERBOSE = process.argv.includes("--verbose"), AUDIT = arg("audit"), THEME = arg("theme");
+const SHOTS = arg("shots"), ONLY = arg("only"), SCR = arg("screens"), FULL = process.argv.includes("--full"), VERBOSE = process.argv.includes("--verbose"), AUDIT = arg("audit"), THEME = arg("theme");
 
 function cannot(msg) { console.log("⚠️  Экраны НЕ проверены: " + msg); process.exit(3); }
 if (typeof WebSocket === "undefined") cannot("нужен Node 22 или новее (сейчас " + process.version + ")");
@@ -267,6 +268,13 @@ const SCREENS = [
       await waitFor(visible('#placeDialog[open] #placeKindSeg input[value="hotel"]'), "окно нового места"); },
     see: "#placeDialog[open] .add-photo",
     after: async () => { await ev(`(function(){var d=document.getElementById("placeDialog");if(d&&d.open)d.close();var t=document.querySelector('#tabbar [data-page="map"]');if(t)t.click();return true})()`); } },
+  // Администратор платформы (сценарий admin): байеры, карточка байера, поддержка, аналитика, обмен, новости
+  { id: "admin-buyers", name: "Админ: байеры", go: async () => { await open("?scn=admin"); await tab("buyers"); await waitFor(visible("#buyers .buyer-row2"), "список байеров"); }, see: "#tab-buyers" },
+  { id: "admin-buyer-card", name: "Админ: карточка байера", go: async () => { await click("#buyers [data-bc-open]"); await waitFor(visible("#modal-buyer.open"), "карточка байера"); }, see: "#modal-buyer", after: closeModals },
+  { id: "admin-support", name: "Админ: поддержка", go: async () => { await tab("support"); }, see: "#tab-support" },
+  { id: "admin-business", name: "Админ: аналитика кабинетов", go: async () => { await tab("business"); }, see: "#tab-business" },
+  { id: "admin-fx", name: "Админ: обмен валюты", go: async () => { await tab("exchange"); }, see: "#tab-exchange" },
+  { id: "admin-home", name: "Админ: главная и новости", go: async () => { await tab("home"); }, see: "#tab-home" },
   { id: "public-order", name: "Страница клиента по ссылке", go: async () => { await open("?scn=cab&order=f" + "1".padStart(31, "0")); await waitFor(visible("#view-client"), "страница клиента"); }, see: "#view-client" },
   { id: "public-cabinet", name: "Кабинет клиента", go: async () => { await open("?scn=cab&c=" + "1".repeat(32)); await waitFor(visible("#view-client"), "кабинет клиента"); }, see: "#view-client" },
 ];
@@ -281,6 +289,7 @@ for (const vp of VIEWPORTS) {
   let smallTotal = 0;
   for (const sc of SCREENS) {
     if (sc.phoneOnly && !vp.phone) continue;
+    if (SCR && !sc.id.startsWith(SCR)) continue;
     const where = vp.name + " · " + sc.name;
     try {
       await sc.go();
@@ -302,7 +311,9 @@ for (const vp of VIEWPORTS) {
       if (AUDIT) await waitFor("document.getAnimations().filter(function(x){return x.playState==='running'&&isFinite(x.effect&&x.effect.getComputedTiming().endTime)}).length===0", "анимации закончились", 1500).catch(() => {});
       if (AUDIT) { const a = await ev(AUDIT_JS); a.screen = sc.id; a.name = sc.name; a.vp = vp.id; audit.push(a); }
       if (SHOTS) {
-        const shot = await cdp("Page.captureScreenshot", { format: "png" });
+        let opt = { format: "png" };
+        if (FULL) { const lm = await cdp("Page.getLayoutMetrics"); const h = Math.min(6000, Math.ceil(lm.cssContentSize.height)); opt = { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: vp.w, height: h, scale: 1 } }; }
+        const shot = await cdp("Page.captureScreenshot", opt);
         fs.writeFileSync(path.join(SHOTS, vp.id + "-" + sc.id + ".png"), Buffer.from(shot.data, "base64"));
       }
     } catch (e) {
