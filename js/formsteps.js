@@ -89,9 +89,10 @@
     box.classList.toggle("ok", !miss.length);
     box.textContent = "";
     if (!miss.length) { box.textContent = t("f_ready_ok"); return; }
-    box.appendChild(document.createTextNode(t("f_ready_need") + " "));
-    miss.forEach(function (n, i) {
-      if (i) box.appendChild(document.createTextNode(" · "));
+    var lab = document.createElement("span");
+    lab.textContent = t("f_ready_need");
+    box.appendChild(lab);
+    miss.forEach(function (n) {
       var b = document.createElement("button");
       b.type = "button";
       b.className = "f-ready-go";
