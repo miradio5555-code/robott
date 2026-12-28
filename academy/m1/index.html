@@ -25,7 +25,17 @@ header p{margin:0;color:var(--mute)}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:12px 0 4px}
 .bar i{display:block;height:100%;background:var(--tq);transition:width .3s}
 .saved{font-size:14px;color:var(--mute)}
-nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav{background:var(--bg);border-bottom:1px solid var(--line)}
+nav.steps{position:sticky;top:0;z-index:5}
+nav.steps button{flex:none;font-size:14px;padding:8px 12px;border-radius:18px;border:0;background:var(--card);color:var(--ink);min-height:44px;cursor:pointer}
+nav.steps button.cur{background:var(--lapis);color:#fff;font-weight:700}
+nav.steps button.top{background:var(--paper);border:1px solid var(--line);font-weight:700}
+.inday header p,.inday .reward{display:none}.inday header{padding:12px 0 14px}.inday header h1{font-size:22px;margin:8px 0 4px}
+.tools{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.fsz{display:flex;gap:6px}.fsz button{font:700 15px Inter,system-ui,sans-serif;background:var(--card);color:var(--ink);border:0;border-radius:10px;min-width:48px;min-height:44px;cursor:pointer}
+.fsz button:disabled{opacity:.4;cursor:default}
+.f .ok{font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--tq);display:block;min-height:1.4em}
+.f .ok.bad{color:var(--bad)}
 nav .scroll{display:flex;gap:6px;overflow-x:auto;padding:8px 20px;max-width:720px;margin:0 auto;scrollbar-width:none}
 nav a{flex:none;font-size:14px;padding:8px 12px;border-radius:18px;background:var(--card);color:var(--ink);text-decoration:none;min-height:40px;min-width:44px;display:flex;align-items:center;justify-content:center;gap:4px}
 nav a.ok{background:#d5e8df;color:#155a50}
@@ -57,7 +67,7 @@ p,li{max-width:66ch}
 .f{margin:16px 0}
 .f label{display:block;font-weight:600;font-size:16px;line-height:1.45;margin-bottom:6px}
 textarea,input[type=number]{width:100%;font:16px/1.5 Inter,system-ui,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}
-textarea{min-height:110px;resize:vertical}
+textarea{min-height:110px;resize:vertical;field-sizing:content}
 .go{background:var(--tq);color:#fff;border:0;border-radius:10px;padding:14px 18px;font-weight:700;font-size:16px;min-height:50px;cursor:pointer;width:100%;margin-top:10px}
 .go:disabled{background:#8fb5ad;cursor:default}
 .alt{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:16px;min-height:46px;cursor:pointer;width:100%;margin-top:8px}
@@ -112,7 +122,7 @@ footer{padding:26px 0 50px;color:var(--mute);font-size:14px;font-family:Inter,sy
 <body>
 <header>
  <div class="wrap">
-  <a href="/academy/">← Путь стратега</a>
+  <div class="tools"><a href="/academy/">← Путь стратега</a><div class="fsz" role="group" aria-label="Размер текста"><button type="button" id="fsM" aria-label="Мельче">А−</button><button type="button" id="fsP" aria-label="Крупнее">А+</button></div></div>
   <h1>Миссия 1. Системное мышление и логика</h1>
   <p>10 дней · ≈ 1,5–2 часа в день · простыми словами, на примерах вашего бизнеса</p>
   <div class="reward">Награда: часы в трекер каждый день · в день 10 босс: <b>тест ×20 XP</b> и <b>кейс ×20 XP</b></div>
@@ -121,6 +131,7 @@ footer{padding:26px 0 50px;color:var(--mute);font-size:14px;font-family:Inter,sy
  </div>
 </header>
 <nav aria-label="Дни"><div class="scroll" id="dnav"></div></nav>
+<nav class="steps" aria-label="Шаги дня" id="steps" hidden><div class="scroll" id="snav"></div></nav>
 
 <main class="wrap">
 
@@ -628,7 +639,7 @@ footer{padding:26px 0 50px;color:var(--mute);font-size:14px;font-family:Inter,sy
 <section>
  <textarea id="out" hidden readonly aria-label="Текст для копирования"></textarea>
  <details><summary>Сохранить копию или перенести на другое устройство</summary>
-  <p>Ответы лежат только в этом браузере, а копия трекера хранит часы, но не ответы. Поэтому раз в несколько дней делайте копию здесь: нажмите «Скопировать код» и сохраните его в заметках.</p>
+  <p>Проще всего делать копию в трекере, в блоке «Резервная копия»: она сохраняет часы, XP и ответы сразу. Здесь можно скопировать только ответы.</p>
   <button class="alt" type="button" id="bkCopy">Скопировать код с ответами</button>
   <label for="bkIn" style="display:block;margin-top:14px;font-weight:600;font-size:16px">Вставьте код, чтобы вернуть ответы</label>
   <textarea id="bkIn"></textarea>
@@ -729,7 +740,7 @@ save();
 
 const zh=c=>"speechSynthesis" in window?`<button class="say" type="button" lang="zh-CN" title="Послушать">${esc(c)}</button>`:`<span lang="zh-CN">${esc(c)}</span>`;
 // вопросы и термины
-document.querySelectorAll(".qs").forEach(box=>{box.innerHTML=QS[box.dataset.d].map(([id,q])=>`<div class="f"><label for="${id}">${esc(q)}</label><textarea id="${id}" data-a="${id}"></textarea></div>`).join("")});
+document.querySelectorAll(".qs").forEach(box=>{box.innerHTML=QS[box.dataset.d].map(([id,q])=>`<div class="f"><label for="${id}">${esc(q)}</label><textarea id="${id}" data-a="${id}"></textarea><span class="ok" aria-live="polite"></span></div>`).join("")});
 document.querySelectorAll("tbody[data-t]").forEach(tb=>{tb.innerHTML=TERMS[tb.dataset.t].map(r=>`<tr>${r.map((c,i)=>`<td>${i===1?zh(c):esc(c)}</td>`).join("")}</tr>`).join("")});
 for(let d=1;d<=10;d++){
  const sec=$("d"+d),goal=sec.querySelector(".goal"),task=sec.querySelector(".task"),box=sec.querySelector(".donebox");
@@ -741,7 +752,9 @@ for(let d=1;d<=10;d++){
 }
 if("speechSynthesis" in window)document.addEventListener("click",e=>{const b=e.target.closest(".say");if(!b)return;const u=new SpeechSynthesisUtterance(b.textContent.replace(/ \/ /g,"，"));u.lang="zh-CN";u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)});
 document.querySelectorAll("textarea[data-a]").forEach(t=>{if(typeof st.a[t.id]==="string")t.value=st.a[t.id]});
-let tm;document.addEventListener("input",e=>{const t=e.target;if(!t.dataset||!t.dataset.a)return;st.a[t.id]=t.value;clearTimeout(tm);tm=setTimeout(save,300)});
+let tm;document.addEventListener("input",e=>{const t=e.target;if(!t.dataset||!t.dataset.a)return;st.a[t.id]=t.value;clearTimeout(tm);tm=setTimeout(()=>{const k=save(),m=t.parentNode.querySelector(".ok");if(m){m.textContent=k?"✓ Сохранено":"Не сохранилось. Скопируйте ответ в заметки.";m.classList.toggle("bad",!k)}qcount()},300)});
+addEventListener("pagehide",()=>{clearTimeout(tm);save()});
+addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 
 // мини-игры «выбери ответ»
 function renderQuiz(box){
@@ -886,13 +899,42 @@ $("clear").addEventListener("click",()=>{
  document.querySelectorAll("textarea[data-a]").forEach(t=>t.value="");document.querySelectorAll(".quiz").forEach(renderQuiz);newGame();simView();$("clearMsg").textContent="Ответы стёрты.";
 });
 DAYS.forEach(donebox);
+// шаги внутри дня
+const LBL=[[/^Сначала/,"Повторить"],[/Читать/,"Читать"],[/^Инструмент/,"Калькулятор"],[/Мир/,"История"],[/^Игра/,"Игра"],[/Практика/,"Практика"],[/Вопросы/,"Вопросы"],[/中文/,"中文"],[/^Кейс/,"Кейс"],[/тест/,"Тест"],[/^Паспорт/,"Паспорт"],[/^Итоги/,"Итоги"]];
+let steps=[],curDay=0;
+function buildSteps(d){
+ curDay=d;$("steps").hidden=!d;document.body.classList.toggle("inday",d>0);steps=[];if(!d)return;
+ const sec=$("d"+d);
+ steps=[...sec.querySelectorAll("h3")].filter(h=>!h.closest(".donebox")).map(h=>({el:h,t:(LBL.find(([re])=>re.test(h.textContent))||[0,h.textContent])[1]}));
+ steps.push({el:sec.querySelector(".donebox"),t:"Закончить"});
+ $("snav").innerHTML=`<button type="button" class="top" data-s="-1" aria-label="К списку дней">${d===10?"Босс":"День "+d} ↑</button>`+steps.map((x,i)=>`<button type="button" data-s="${i}">${esc(x.t)}</button>`).join("");
+ lastS=-2;qcount();mark();
+}
+function qcount(){
+ const i=steps.findIndex(x=>x.t==="Вопросы"),b=i>=0&&$("snav").querySelector(`[data-s="${i}"]`);if(!b)return;
+ const q=QS[curDay];b.textContent=`Вопросы ${q.filter(([id])=>(st.a[id]||"").trim()).length}/${q.length}`;
+}
+let lastS=-2;
+function mark(force){
+ if(!curDay)return;let c=-1;steps.forEach((x,i)=>{if(x.el.getBoundingClientRect().top<130)c=i});
+ if(typeof force==="number")c=force;else if(scrollY>0&&steps.at(-1).el.getBoundingClientRect().bottom<innerHeight*.9)c=steps.length-1;
+ const key=curDay*100+c;if(key===lastS)return;lastS=key;if(c<0)$("snav").scrollLeft=0;
+ $("snav").querySelectorAll("button").forEach(b=>{const on=+b.dataset.s===c&&c>=0;b.classList.toggle("cur",on);if(on){const p=$("snav");p.scrollLeft=b.offsetLeft-p.offsetLeft-(p.clientWidth-b.offsetWidth)/2}});
+}
+let raf=0;addEventListener("scroll",()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;mark()})},{passive:true});
+$("snav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.s;if(i<0){scrollTo(0,0);mark()}else{steps[i].el.scrollIntoView({block:"start"});mark(i)}});
+// размер текста
+const FS=[1,1.12,1.25],FK="ula-academy-fs";let fs=0;try{fs=Math.max(0,Math.min(2,+localStorage.getItem(FK)||0))}catch(e){}
+function setFs(){document.querySelectorAll("section.day").forEach(x=>x.style.zoom=FS[fs]);$("fsM").disabled=fs===0;$("fsP").disabled=fs===2;try{localStorage.setItem(FK,fs)}catch(e){}}
+$("fsM").onclick=()=>{fs--;setFs()};$("fsP").onclick=()=>{fs++;setFs()};setFs();
+document.querySelectorAll("section.day").forEach(x=>{const h=[...x.querySelectorAll("h3")].find(h=>/Вопросы|^Кейс/.test(h.textContent));if(h&&x.id!=="d10")h.insertAdjacentHTML("afterend",'<p class="saved">Не хочется печатать? Нажмите микрофон на клавиатуре телефона и надиктуйте ответ. Всё сохраняется само.</p>')});
 function show(){
  const m=/^#d(\d{1,2})$/.exec(location.hash);let d=m?Number(m[1]):null;
  if(d==null||d>10){d=Object.keys(st.a).length||Object.keys(st.done).length?(DAYS.find(x=>!st.done[x])||10):0}
  document.querySelectorAll("section.day").forEach(s=>s.hidden=s.id!=="d"+d);
- nav(d);
+ nav(d);buildSteps(d);
 }
-addEventListener("hashchange",()=>{show();scrollTo(0,0)});
+addEventListener("hashchange",()=>{show();scrollTo(0,0);mark()});
 show();
 }
 </script>
