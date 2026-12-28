@@ -3737,3 +3737,4 @@ I18N.zh.hr_most = "最多在「{s}」：{n}。";
 I18N.zh.hr_soon = "最近到达 — {d}。";
 I18N.zh.hr_s_new = "新订单";
 I18N.zh.hr_all_new = "目前都是新订单：算好价格并开始采购，路线就会前进。";
+I18N.zh.ch_sending = "发送中…";

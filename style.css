@@ -7142,3 +7142,66 @@ html[data-theme="dark"] .ha-main small { color: rgba(255, 255, 255, .85); }
 #tab-home .ha-main .ha-ico { background: none; border: 2px solid #fff; color: #fff; }
 #tab-home .ha-main small { color: rgba(255, 255, 255, .85); }
 @media (hover: hover) { #tab-home .ha-main:hover { background: var(--brand-red-hover); border-color: var(--brand-red-hover); } }
+
+/* =====================================================
+   ЧАТ — ПЛАВНО, КАК В ТЕЛЕГРАМЕ (js/chat.js: patchLog, временные пузыри, свайп «Ответить»)
+   ===================================================== */
+/* новое сообщение мягко выпрыгивает: своё — справа снизу, чужое — слева снизу */
+@keyframes ch-pop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+.ch-msg.ch-pop .ch-bubble { animation: ch-pop .22s cubic-bezier(.2, .9, .3, 1.2) both; transform-origin: 0 100%; }
+.ch-msg.me.ch-pop .ch-bubble { transform-origin: 100% 100%; }
+.ch-day.ch-pop, .ch-typing-row.ch-pop { animation: ch-pop .2s var(--ease) both; }
+/* временное сообщение (ещё отправляется) — чуть прозрачнее, часики вместо галочки */
+.ch-msg.pending .ch-bubble { opacity: .78; }
+.ch-ticks.wait { display: inline-flex; vertical-align: -2px; color: var(--text-3); }
+/* группы как в Телеграме: пузыри одного автора прижаты друг к другу, «хвост» и аватар — у последнего */
+.ch-msg { margin-top: 2px; }
+.ch-msg:not(.cont) { margin-top: 10px; }
+.ch-msg:not(.cont):not(.me) .ch-bubble, .ch-msg.me:not(.cont) .ch-bubble { border-bottom-left-radius: var(--r-lg); border-bottom-right-radius: var(--r-lg); }
+.ch-msg:not(.me).cont .ch-bubble { border-top-left-radius: 6px; }
+.ch-msg:not(.me):not(.last) .ch-bubble { border-bottom-left-radius: 6px; }
+.ch-msg:not(.me).last .ch-bubble { border-bottom-left-radius: 3px; }
+.ch-msg.me.cont .ch-bubble { border-top-right-radius: 6px; }
+.ch-msg.me:not(.last) .ch-bubble { border-bottom-right-radius: 6px; }
+.ch-msg.me.last .ch-bubble { border-bottom-right-radius: 3px; }
+/* свайп влево — «Ответить»: стрелка появляется справа */
+.ch-log { touch-action: pan-y; overscroll-behavior: contain; }
+.ch-msg { position: relative; will-change: auto; }
+.ch-msg.ch-swipe-back { transition: transform .2s var(--ease); }
+.ch-msg::after { content: "↩"; position: absolute; right: -34px; bottom: 6px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--surface-sunken); color: var(--text-2); font-size: 15px; opacity: 0; transform: scale(.6); transition: opacity .12s, transform .12s; pointer-events: none; }
+.ch-msg.ch-swipe-ok::after { opacity: 1; transform: none; background: var(--brand-red); color: #fff; }
+/* кнопка «вниз» и «отправить» / «микрофон» появляются мягко */
+@keyframes ch-in-btn { from { opacity: 0; transform: scale(.6) rotate(-20deg); } to { opacity: 1; transform: none; } }
+.ch-send:not(.hidden), .ch-mic:not(.hidden) { animation: ch-in-btn .16s var(--ease); }
+.ch-down:not(.hidden) { animation: ch-in-btn .18s var(--ease); }
+.ch-log { scroll-behavior: auto; }
+#ch-input { transition: height .12s var(--ease); }
+/* панель «Ответ на…» выезжает снизу */
+@keyframes ch-bar-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.ch-bar:not(.hidden) { animation: ch-bar-in .16s var(--ease); }
+/* телефон: переписка выезжает справа поверх списка и уезжает обратно (как в Телеграме) */
+@media (max-width: 899px) {
+  .ch-main { display: flex; position: fixed; inset: 0; z-index: 30; height: 100dvh; transform: translateX(100%); visibility: hidden;
+    transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .28s; box-shadow: -8px 0 24px rgba(0, 0, 0, .12); }
+  body.ch-in .ch-main { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+  .ch-side { transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .28s; }
+  body.ch-in .ch-side { transform: translateX(-18%); opacity: .6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ch-msg.ch-pop .ch-bubble, .ch-send:not(.hidden), .ch-mic:not(.hidden), .ch-down:not(.hidden), .ch-bar:not(.hidden) { animation: none; }
+  .ch-main, body.ch-in .ch-main, .ch-side { transition: none; }
+}
+.ch-log { overflow-x: hidden; }
+/* свои сообщения — светлый красный ULA, чужие — белые; фон переписки — тише, чтобы пузыри читались (как обои в Телеграме) */
+.ch-msg.me .ch-bubble { background: #FBE3E5; color: var(--brand-ink); }
+html[data-theme="dark"] .ch-msg.me .ch-bubble { background: #4A1C22; color: #fff; }
+.ch-msg.me .ch-meta { color: #8A4A50; }
+html[data-theme="dark"] .ch-msg.me .ch-meta { color: #E7B4B9; }
+.ch-msg.me .ch-ticks.read { color: var(--brand-red); }
+html[data-theme="dark"] .ch-msg.me .ch-ticks.read { color: #FF8A94; }
+.ch-log { background: #E4E8EC; background-image: radial-gradient(rgba(23, 25, 29, .045) 1px, transparent 1.2px); background-size: 18px 18px; }
+html[data-theme="dark"] .ch-log { background: #0F1215; background-image: radial-gradient(rgba(255, 255, 255, .035) 1px, transparent 1.2px); background-size: 18px 18px; }
+.ch-msg.me .ch-quote { background: rgba(181, 9, 25, .08); border-left-color: var(--brand-red); }
+/* закрытая переписка на телефоне убрана со страницы совсем — иначе она, сдвинутая вправо, расширяет страницу */
+@media (max-width: 899px) { .ch-main.ch-gone { display: none; } }

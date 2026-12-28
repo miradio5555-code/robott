@@ -3709,3 +3709,4 @@ I18N.vi.hr_most = "Nhiều nhất ở «{s}»: {n}.";
 I18N.vi.hr_soon = "Lần đến gần nhất — {d}.";
 I18N.vi.hr_s_new = "Mới";
 I18N.vi.hr_all_new = "Hiện tất cả đơn đều mới: tính giá và bắt đầu mua — lộ trình sẽ đi tiếp.";
+I18N.vi.ch_sending = "Đang gửi…";

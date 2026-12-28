@@ -3737,3 +3737,4 @@ I18N.en.hr_most = "Most are at “{s}”: {n}.";
 I18N.en.hr_soon = "Next arrival — {d}.";
 I18N.en.hr_s_new = "New";
 I18N.en.hr_all_new = "All orders are new so far: set the price and start buying — the route moves on.";
+I18N.en.ch_sending = "Sending…";

@@ -163,15 +163,18 @@
     var log = $("#cc-log");
     if (!log) return;
     var near = log.scrollHeight - log.scrollTop - log.clientHeight < 140;
-    var html = "", lastDay = "";
-    if (!K.msgs.length) html = '<div class="ch-empty">' + esc(tr("cc_empty", { name: brandName() })) + "</div>";
+    var first = !log.firstChild, items = [], lastDay = "";
+    if (!K.msgs.length) items.push({ k: "empty", h: '<div class="ch-empty">' + esc(tr("cc_empty", { name: brandName() })) + "</div>" });
     K.msgs.forEach(function (m, i) {
       var dk = dayKey(m.at);
-      if (dk !== lastDay) { html += '<div class="ch-day"><span>' + esc(dayLabel(m.at)) + "</span></div>"; lastDay = dk; }
-      html += msgHtml(m, K.msgs[i - 1]);
+      if (dk !== lastDay) { items.push({ k: "d:" + dk, h: '<div class="ch-day"><span>' + esc(dayLabel(m.at)) + "</span></div>" }); lastDay = dk; }
+      items.push({ k: "m:" + m.id, h: msgHtml(m, K.msgs[i - 1]), msg: true });
     });
-    log.innerHTML = html;
-    if (stickBottom || near) log.scrollTop = log.scrollHeight;
+    // как в чатах команды (js/chat.js → patchLog): меняются только изменившиеся пузыри, новые мягко появляются
+    if (U.chat && U.chat.patchLog) U.chat.patchLog(log, items, !first);
+    else log.innerHTML = items.map(function (x) { return x.h; }).join("");
+    var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (stickBottom || near) { if (first || calm) log.scrollTop = log.scrollHeight; else log.scrollTo({ top: log.scrollHeight, behavior: "smooth" }); }
   }
   function renderBar() {
     var bar = $("#cc-bar"), m = K.reply;
