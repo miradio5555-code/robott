@@ -21,8 +21,10 @@
     msgs: [], reacts: {}, hasOlder: false, loadingOlder: false,
     reply: null, edit: null, q: "", found: null, urls: {}, busy: false,
     dbCh: null, rtCh: null, live: false, typing: {}, online: {}, typingSentAt: 0,
-    rec: null, listTimer: null, pollTimer: null, readTimer: null, bound: false, jump: null
+    rec: null, listTimer: null, pollTimer: null, readTimer: null, bound: false, jump: null,
+    tmpN: 0, alias: {}, folder: "all", svc: []   // alias: id настоящего сообщения → ключ его временной копии (пузырь не мигает при замене)
   };
+  function reduced() { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
 
   function db() { return c.db(); }
   function tr(k, v) { return t(k, v); }
@@ -202,7 +204,8 @@
     await Promise.all([loadReacts(id), signFiles()]);
   }
   async function loadNewer(id) {
-    var last = S.msgs.length ? S.msgs[S.msgs.length - 1].id : 0;
+    var real = S.msgs.filter(function (m) { return !m.pending; });
+    var last = real.length ? real[real.length - 1].id : 0;
     var r = await db().from("chat_messages").select("*").eq("chat_id", id).gt("id", last).order("id", { ascending: true }).limit(200);
     if (r.error || S.open !== id) return;
     (r.data || []).forEach(upsertMsg);
@@ -227,8 +230,12 @@
     for (var i = 0; i < S.msgs.length; i++) {
       if (S.msgs[i].id === m.id) { S.msgs[i] = m; return; }
     }
+    if (!m.from_client && m.author_user === S.me && m.kind === "text") {
+      var tmp = S.msgs.filter(function (x) { return x.pending && x.body === m.body; })[0];
+      if (tmp) { S.alias[m.id] = tmp.id; S.msgs = S.msgs.filter(function (x) { return x !== tmp; }); }
+    }
     S.msgs.push(m);
-    S.msgs.sort(function (a, b) { return a.id - b.id; });
+    S.msgs.sort(function (a, b) { return (a.pending ? 1e15 : a.id) - (b.pending ? 1e15 : b.id); });
   }
   function msgById(id) { return S.msgs.filter(function (m) { return m.id === id; })[0] || null; }
 
@@ -375,12 +382,13 @@
           '<aside class="ch-side">' +
             '<div class="ch-side-head"><h1 class="page-title">' + esc(tr("ch_title")) + '</h1>' +
               '<button type="button" class="btn btn-primary ch-new" data-ch="new" data-plus="bn_p_chat">' + icon("plus", 18) + "<span>" + esc(tr("ch_new")) + "</span></button></div>" +
-            // WhatsApp, поддержка, обмен, команда — та же полоса каналов, что была в «Сообщениях» (js/msghub.js)
-            '<nav id="ch-mh" class="mh-bar ch-mh" aria-label="Channels"></nav>' +
+            '<p class="page-sub ch-sub">' + esc(tr("ch_sub")) + "</p>" +
             '<input id="ch-search" class="search" type="search" autocomplete="off" placeholder="' + esc(tr("ch_search")) + '">' +
+            // папки, как в Телеграме: все чаты, только клиенты, только команда (личные и группы)
+            '<nav id="ch-folders" class="chips ch-folders" role="tablist" aria-label="' + esc(tr("ch_title")) + '"></nav>' +
             '<div id="ch-list" class="ch-list" role="list"></div>' +
           "</aside>" +
-          '<section id="ch-main" class="ch-main"></section>' +
+          '<section id="ch-main" class="ch-main ch-gone"></section>' +
         "</div>";
       $("#ch-search").value = S.q;
       if (U.msghub && U.msghub.paint) U.msghub.paint();
@@ -389,12 +397,49 @@
     renderMain();
   }
 
+  // ---------- папки и другие переписки ----------
+  function inFolder(ch, f) { return f === "clients" ? ch.kind === "client" : f === "team" ? ch.kind !== "client" : true; }
+  function renderFolders() {
+    var nav = $("#ch-folders");
+    if (!nav) return;
+    var hasClients = S.clientOn || S.chats.some(function (ch) { return ch.kind === "client"; });
+    var fs = hasClients ? ["all", "clients", "team"] : ["all", "team"];
+    if (fs.indexOf(S.folder) === -1) S.folder = "all";
+    nav.innerHTML = fs.map(function (f) {
+      var n = S.chats.filter(function (ch) { return inFolder(ch, f) && Number(ch.unread) > 0; }).length;
+      return '<button type="button" class="chip' + (S.folder === f ? " active" : "") + '" role="tab" aria-selected="' + (S.folder === f) + '" data-folder="' + f + '">' +
+        esc(tr("ch_f_" + f)) + (n ? " <b>" + n + "</b>" : "") + "</button>";
+    }).join("");
+  }
+  var SVC = { support: { ico: "lifebuoy", t: "ch_svc_support", d: "ch_svc_support_d" }, clients: { ico: "message", t: "ch_svc_wa", d: "ch_svc_wa_d" },
+    fx: { ico: "swap", t: "ch_svc_fx", d: "ch_svc_fx_d" }, team: { ico: "select", t: "ch_svc_team", d: "ch_svc_team_d" } };
+  function svcHtml() {
+    if (!S.svc.length) return "";
+    return '<div class="ch-svc" id="ch-svc">' + S.svc.map(function (c) {
+      var m = SVC[c.k];
+      if (!m) return "";
+      return '<button type="button" class="ch-item ch-svc-item" data-svc="' + c.k + '">' +
+        '<span class="ch-ava ch-svc-ava ch-svc-' + c.k + '">' + icon(m.ico, 22) + "</span>" +
+        '<span class="ch-item-t"><span class="ch-item-row"><b>' + esc(tr(m.t)) + "</b>" + '<span class="ch-svc-go" aria-hidden="true">›</span></span>' +
+        '<span class="ch-item-row"><span class="ch-prev">' + esc(tr(m.d)) + "</span>" +
+        (c.n ? '<b class="ch-n">' + (c.n > 99 ? "99+" : c.n) + "</b>" : "") + "</span></span></button>";
+    }).join("") + "</div>";
+  }
+  function paintServices(list) {
+    var key = JSON.stringify(list.map(function (c) { return [c.k, c.n]; }));
+    if (key === S.svcKey) return;
+    S.svcKey = key; S.svc = list;
+    renderList();
+  }
+
   // ---------- список чатов ----------
   function renderList() {
     var box = $("#ch-list");
     if (!box) return;
     var q = S.q.trim().toLowerCase();
+    renderFolders();
     var list = S.chats.filter(function (ch) {
+      if (!inFolder(ch, S.folder)) return false;
       if (!q) return true;
       return (title(ch) + " " + (ch.client_phone || "") + " " + (ch.last_text || "")).toLowerCase().indexOf(q) !== -1;
     });
@@ -406,7 +451,7 @@
       return '<button type="button" class="ch-item' + (ch.id === S.open ? " on" : "") + '" data-open="' + esc(ch.id) + '" role="listitem">' +
         chatAva(ch) +
         '<span class="ch-item-t"><span class="ch-item-row"><b>' + esc(title(ch)) + "</b>" +
-          (ch.kind === "client" ? '<span class="ch-tag">' + esc(tr("ch_client")) + "</span>" : "") +
+          (ch.kind === "client" ? '<span class="ch-tag">' + esc(tr("ch_client")) + "</span>" : ch.kind === "group" ? '<span class="ch-tag ch-tag-group">' + esc(tr("ch_group_tag")) + "</span>" : "") +
           (ch.muted ? '<span class="ch-muted" title="' + esc(tr("ch_muted")) + '">' + icon("bell", 13) + "</span>" : "") +
           '<span class="ch-time">' + (mine && ch.last_id ? '<span class="ch-ticks' + (Number(ch.others_read) >= Number(ch.last_id) ? " read" : "") + '">' + (Number(ch.others_read) >= Number(ch.last_id) ? "✓✓" : "✓") + "</span> " : "") + esc(listTime(ch.last_at)) + "</span></span>" +
           '<span class="ch-item-row"><span class="ch-prev">' + prev + "</span>" +
@@ -414,6 +459,9 @@
           (n ? '<b class="ch-n' + (ch.muted ? " mute" : "") + '">' + (n > 99 ? "99+" : n) + "</b>" : "") + "</span></span></button>";
     }).join("");
     if (!S.chats.length) html = '<div class="ch-empty-list"><p>' + esc(tr("ch_empty_list")) + "</p></div>";
+    else if (!list.length && !q) html = '<div class="ch-empty-list"><p>' + esc(tr("ch_f_empty_" + S.folder)) + "</p></div>";
+    // «Все»: сверху — другие переписки (поддержка, WhatsApp, обмен); они открывают свои разделы
+    if (S.folder === "all" && !q) html = svcHtml() + (S.svc.length && list.length ? '<p class="ch-list-h">' + esc(tr("ch_list_h")) + "</p>" : "") + html;
     else if (!list.length && !(S.found && S.found.length)) html = '<p class="fine-print ch-pad">' + esc(tr("nothing_found")) + "</p>";
     if (S.found && S.found.length) {
       html += '<div class="ch-found-h">' + esc(tr("ch_found_msgs")) + "</div>" + S.found.map(function (m) {
@@ -444,8 +492,11 @@
     if (!chatById(id)) return;
     stopRecording(true);
     S.open = id; S.reply = null; S.edit = null; S.msgs = []; S.reacts = {}; S.jump = jumpTo || null;
-    document.body.classList.toggle("ch-in", isPhone());
     render();
+    // телефон: переписка выезжает справа — вернуть её на страницу, дать браузеру кадр, потом поехать
+    var mainEl = $("#ch-main");
+    if (mainEl) { mainEl.classList.remove("ch-gone"); void mainEl.offsetWidth; }
+    document.body.classList.toggle("ch-in", isPhone());
     if (c.armBack) c.armBack();   // на телефоне «назад» (кнопка, жест) закрывает чат, а не уходит с сайта
     try {
       if (jumpTo) await loadAround(id, jumpTo); else await loadMsgs(id);
@@ -457,8 +508,12 @@
   function closeChat() {
     stopRecording(true);
     S.open = null;
+    var phone = document.body.classList.contains("ch-in");
     document.body.classList.remove("ch-in");
-    render();
+    renderList();
+    // на телефоне переписка уезжает вправо (style.css) — очищаем её, когда уехала
+    var hide = function () { if (S.open) return; renderMain(); var m = $("#ch-main"); if (m) m.classList.add("ch-gone"); };
+    if (phone && !reduced()) setTimeout(hide, 300); else hide();
   }
 
   function renderMain() {
@@ -539,11 +594,14 @@
     return "";
   }
 
-  function msgHtml(m, prev, ch) {
+  function sameGroup(a, b) {
+    return !!a && !!b && a.kind !== "system" && b.kind !== "system" && a.from_client === b.from_client && a.author_user === b.author_user &&
+      dayKey(a.created_at) === dayKey(b.created_at) && Math.abs(new Date(b.created_at) - new Date(a.created_at)) < 5 * 60000;
+  }
+  function msgHtml(m, prev, ch, next) {
     if (m.kind === "system") return '<div class="ch-sys">' + esc(sysText(m)) + "</div>";
     var mine = !m.from_client && m.author_user === S.me;
-    var sameAuthor = prev && prev.kind !== "system" && prev.from_client === m.from_client && prev.author_user === m.author_user &&
-      dayKey(prev.created_at) === dayKey(m.created_at) && new Date(m.created_at) - new Date(prev.created_at) < 5 * 60000;
+    var sameAuthor = sameGroup(prev, m), lastInGroup = !sameGroup(m, next);
     var author = m.from_client ? title(ch) : person(m.author_user).name;
     var showName = !mine && ch.kind !== "direct" && !sameAuthor;
     var meta = m.meta || {}, body = "";
@@ -583,15 +641,16 @@
       var who = groups[e].map(function (w) { return w === "client" ? title(ch) : person(w).name; }).join(", ");
       return '<button type="button" class="ch-react' + (me ? " me" : "") + '" data-react="' + m.id + '" data-e="' + esc(e) + '" title="' + esc(who) + '">' + e + (groups[e].length > 1 ? " " + groups[e].length : "") + "</button>";
     }).join("") + "</div>" : "";
-    var read = mine && Number(ch.others_read) >= m.id;
-    return '<div class="ch-msg' + (mine ? " me" : "") + (sameAuthor ? " cont" : "") + (m.id === S.jump ? " flash" : "") + '" data-mid="' + m.id + '">' +
-      (!mine && ch.kind !== "direct" ? (sameAuthor ? '<span class="ch-ava-gap"></span>' : (m.from_client ? avaHtml(ch.client_id, author, "", "xs") : avaHtml(m.author_user, author, avaUrl(person(m.author_user)), "xs"))) : "") +
+    var read = mine && !m.pending && Number(ch.others_read) >= m.id;
+    return '<div class="ch-msg' + (mine ? " me" : "") + (sameAuthor ? " cont" : "") + (lastInGroup ? " last" : "") + (m.pending ? " pending" : "") + (m.id === S.jump ? " flash" : "") + '" data-mid="' + m.id + '">' +
+      (!mine && ch.kind !== "direct" ? (!lastInGroup ? '<span class="ch-ava-gap"></span>' : (m.from_client ? avaHtml(ch.client_id, author, "", "xs") : avaHtml(m.author_user, author, avaUrl(person(m.author_user)), "xs"))) : "") +
       '<div class="ch-bubble' + (m.kind === "photo" && !m.body ? " media" : "") + '">' +
         (showName ? '<b class="ch-author" style="--h:' + hue(m.from_client ? ch.client_id : m.author_user) + '">' + esc(author) + (m.from_client ? ' <span class="ch-tag">' + esc(tr("ch_client")) + "</span>" : "") + "</b>" : "") +
         body + reactHtml +
         '<span class="ch-meta">' + (m.edited_at && !m.deleted_at ? esc(tr("ch_edited")) + " · " : "") + esc(hhmm(m.created_at)) +
-          (mine ? ' <span class="ch-ticks' + (read ? " read" : "") + '" title="' + esc(tr(read ? "ch_read" : "ch_sent")) + '">' + (read ? "✓✓" : "✓") + "</span>" : "") + "</span>" +
-        (m.deleted_at ? "" : '<button type="button" class="ch-more" data-menu="' + m.id + '" aria-label="' + esc(tr("ch_actions")) + '">⌄</button>') +
+          (mine ? (m.pending ? ' <span class="ch-ticks wait" title="' + esc(tr("ch_sending")) + '">' + icon("clock", 12) + "</span>"
+            : ' <span class="ch-ticks' + (read ? " read" : "") + '" title="' + esc(tr(read ? "ch_read" : "ch_sent")) + '">' + (read ? "✓✓" : "✓") + "</span>") : "") + "</span>" +
+        (m.deleted_at || m.pending ? "" : '<button type="button" class="ch-more" data-menu="' + m.id + '" aria-label="' + esc(tr("ch_actions")) + '">⌄</button>') +
       "</div></div>";
   }
 
@@ -600,25 +659,54 @@
     var log = $("#ch-log"), ch = cur();
     if (!log || !ch) return;
     var stick = forceBottom || nearBottom(log), prevH = log.scrollHeight, prevTop = log.scrollTop;
-    var html = S.hasOlder ? '<button type="button" class="ch-older" data-ch="older">' + esc(tr("ch_older")) + "</button>" : "";
+    var first = !log.firstChild, items = [];
+    if (S.hasOlder) items.push({ k: "older", h: '<button type="button" class="ch-older" data-ch="older">' + esc(tr("ch_older")) + "</button>" });
     var lastDay = "";
-    if (!S.msgs.length) html += '<div class="ch-empty">' + esc(tr(ch.kind === "client" ? "ch_empty_client" : "ch_empty")) + "</div>";
+    if (!S.msgs.length) items.push({ k: "empty", h: '<div class="ch-empty">' + esc(tr(ch.kind === "client" ? "ch_empty_client" : "ch_empty")) + "</div>" });
     S.msgs.forEach(function (m, i) {
       var dk = dayKey(m.created_at);
-      if (dk !== lastDay) { html += '<div class="ch-day"><span>' + esc(dayLabel(m.created_at)) + "</span></div>"; lastDay = dk; }
-      html += msgHtml(m, S.msgs[i - 1], ch);
+      if (dk !== lastDay) { items.push({ k: "d:" + dk, h: '<div class="ch-day"><span>' + esc(dayLabel(m.created_at)) + "</span></div>" }); lastDay = dk; }
+      items.push({ k: "m:" + (S.alias[m.id] || m.id), h: msgHtml(m, S.msgs[i - 1], ch, S.msgs[i + 1]), msg: true });
     });
-    var typing = typingNames(ch.id);
-    if (typing.length) html += '<div class="ch-typing-row"><span class="ch-dots"><i></i><i></i><i></i></span></div>';
-    log.innerHTML = html;
+    if (typingNames(ch.id).length) items.push({ k: "typing", h: '<div class="ch-typing-row"><span class="ch-dots"><i></i><i></i><i></i></span></div>' });
+    patchLog(log, items, !first && !S.loadingOlder);
     if (S.jump) {
       var el = log.querySelector('[data-mid="' + S.jump + '"]');
       if (el) { el.scrollIntoView({ block: "center" }); S.jump = null; return; }
       S.jump = null;
     }
-    if (stick) log.scrollTop = log.scrollHeight;
-    else if (S.loadingOlder) log.scrollTop = prevTop + (log.scrollHeight - prevH);
+    if (stick) {
+      if (first || reduced()) log.scrollTop = log.scrollHeight;
+      else log.scrollTo({ top: log.scrollHeight, behavior: "smooth" });
+    } else if (S.loadingOlder) log.scrollTop = prevTop + (log.scrollHeight - prevH);
     updateDownBtn();
+  }
+  // заменить в ленте только изменившиеся пузыри; новые снизу — мягко «выпрыгивают» (класс ch-pop)
+  function patchLog(log, items, animate) {
+    var old = {}, had = false;
+    Array.prototype.forEach.call(log.children, function (n) { if (n._k) { old[n._k] = n; had = true; } else n.remove(); });
+    var tpl = document.createElement("template"), prev = null, fresh = [];
+    items.forEach(function (it) {
+      var n = old[it.k];
+      if (n && n._h === it.h) delete old[it.k];
+      else {
+        tpl.innerHTML = it.h;
+        var nn = tpl.content.firstElementChild;
+        nn._k = it.k; nn._h = it.h;
+        if (n) { delete old[it.k]; n.replaceWith(nn); }
+        else if (had && animate && it.msg) fresh.push(nn);
+        n = nn;
+      }
+      var want = prev ? prev.nextSibling : log.firstChild;
+      if (n !== want) log.insertBefore(n, want);
+      prev = n;
+    });
+    Object.keys(old).forEach(function (k) { old[k].remove(); });
+    if (reduced()) return;
+    fresh.forEach(function (n) {
+      n.classList.add("ch-pop");
+      n.addEventListener("animationend", function () { n.classList.remove("ch-pop"); }, { once: true });
+    });
   }
   function updateDownBtn() {
     var log = $("#ch-log"), b = $("#ch-down"), ch = cur();
@@ -682,9 +770,17 @@
     S.busy = true;
     var reply = S.reply ? S.reply.id : null;
     S.reply = null; renderBar();
+    var tmp = null;
+    if (kind === "text") {
+      tmp = { id: "tmp" + (++S.tmpN), chat_id: ch.id, kind: "text", body: body, author_user: S.me, from_client: false,
+        created_at: new Date().toISOString(), reply_to: reply, pending: true };
+      S.msgs.push(tmp);
+      renderLog(true);
+    }
     try {
       var r = await db().rpc("chat_send", { p_chat: ch.id, p_kind: kind, p_body: body || null, p_file: file || null, p_reply: reply, p_meta: meta || null });
       if (r.error) throw r.error;
+      if (tmp && S.msgs.indexOf(tmp) !== -1) { S.alias[r.data] = tmp.id; S.msgs = S.msgs.filter(function (x) { return x !== tmp; }); }
       ch.last_author = S.me;
       await loadNewer(ch.id);
       renderLog(true);
@@ -692,6 +788,7 @@
       notifyPush(ch.id, r.data);
       return r.data;
     } catch (err) {
+      if (tmp) { S.msgs = S.msgs.filter(function (x) { return x !== tmp; }); renderLog(false); }
       if (!planErr(err)) c.handleError(err);
       if (kind === "text") { var inp = $("#ch-input"); if (inp && !inp.value) { inp.value = body; syncSendBtn(); } }
       return null;
@@ -1026,9 +1123,9 @@
     var r = await db().rpc("chat_leave", { p_chat: ch.id });
     if (r.error) return c.handleError(r.error);
     c.closeModal("modal-chat");
-    S.open = null;
+    closeChat();   // и на телефоне переписка уезжает, а не остаётся пустой
     await loadList();
-    render();
+    renderList();
   }
 
   var fwdMsg = null;
@@ -1135,6 +1232,7 @@
     });
     root.addEventListener("click", function (e) {
       var b;
+      if ((b = e.target.closest("[data-folder]"))) { S.folder = b.getAttribute("data-folder"); renderList(); return; }
       if ((b = e.target.closest("[data-open]"))) { var j = b.getAttribute("data-jump"); openChat(b.getAttribute("data-open"), j ? Number(j) : null); return; }
       if ((b = e.target.closest("[data-jump]"))) { jumpTo(Number(b.getAttribute("data-jump"))); return; }
       if ((b = e.target.closest("[data-react]"))) { react(Number(b.getAttribute("data-react")), b.getAttribute("data-e")); return; }
@@ -1192,6 +1290,38 @@
   function bindLog() {
     var log = $("#ch-log");
     if (!log) return;
+    var sw = null;
+    log.addEventListener("touchstart", function (e) {
+      var row = e.target.closest(".ch-msg[data-mid]");
+      sw = row && e.touches.length === 1 && !row.classList.contains("pending") ? { el: row, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, on: false } : null;
+    }, { passive: true });
+    log.addEventListener("touchmove", function (e) {
+      if (!sw) return;
+      var t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+      if (!sw.on) {
+        if (Math.abs(dy) > 12) { sw = null; return; }
+        if (dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.5) sw.on = true; else return;
+      }
+      sw.dx = Math.max(-80, Math.min(0, dx));
+      sw.el.style.transform = "translateX(" + sw.dx + "px)";
+      sw.el.classList.toggle("ch-swipe-ok", sw.dx < -56);
+    }, { passive: true });
+    var swEnd = function () {
+      if (!sw) return;
+      var s0 = sw; sw = null;
+      s0.el.classList.add("ch-swipe-back");
+      s0.el.style.transform = "";
+      s0.el.classList.remove("ch-swipe-ok");
+      setTimeout(function () { s0.el.classList.remove("ch-swipe-back"); }, 220);
+      if (!s0.on || s0.dx > -56) return;
+      var m = msgById(Number(s0.el.getAttribute("data-mid")));
+      if (!m || m.deleted_at) return;
+      S.reply = m; S.edit = null; renderBar();
+      var inp = $("#ch-input"); if (inp) inp.focus();
+      if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) { /* ignore */ }
+    };
+    log.addEventListener("touchend", swEnd);
+    log.addEventListener("touchcancel", swEnd);
     log.addEventListener("scroll", function () {
       updateDownBtn();
       if (log.scrollTop < 80 && S.hasOlder && !S.loadingOlder && S.open && S.msgs.length) {
@@ -1226,7 +1356,7 @@
     if (a === "rec-send") return stopRecording(false);
     if (a === "bar-x") { S.reply = S.edit = null; if ($("#ch-input")) $("#ch-input").value = ""; renderBar(); syncSendBtn(); return; }
     if (a === "older") { if (S.msgs.length) { S.loadingOlder = true; loadMsgs(S.open, { before: S.msgs[0].id }).then(function () { renderLog(false); }).finally(function () { S.loadingOlder = false; }); } return; }
-    if (a === "down") { var log = $("#ch-log"); log.scrollTop = log.scrollHeight; markReadSoon(); return; }
+    if (a === "down") { var log = $("#ch-log"); log.scrollTo({ top: log.scrollHeight, behavior: reduced() ? "auto" : "smooth" }); markReadSoon(); return; }
     if (a === "unpin") { var ch = cur(); if (ch) menuAct("unpin", Number(ch.pinned_msg)); return; }
     if (a === "create-group") return createGroup();
     if (a === "save-info") return saveInfo(null, null);
@@ -1264,7 +1394,7 @@
 
   U.chat = {
     start: start, prime: prime, open: open, unread: unread, openClient: openClient, onLeave: onLeave, go: go, canBack: canBack, back: back, sendToClient: sendToClient,
-    isOn: function () { return S.on; }, clientOn: function () { return S.clientOn; }, title: title,
+    isOn: function () { return S.on; }, clientOn: function () { return S.clientOn; }, title: title, patchLog: patchLog, paintServices: paintServices,
     _state: S
   };
 })(window.ULA = window.ULA || {});

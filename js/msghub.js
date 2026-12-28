@@ -59,6 +59,8 @@
     setCount("#msg-badge", ch ? 0 : total);
     setCount("#bn-msg-badge", ch ? 0 : total);
     if (ch) { setCount("#chats-badge", total); setCount("#bn-chats-badge", total); }
+    // в «Чатах» строки «Поддержка ULA», «WhatsApp», «Обмен» вверху списка — с теми же цифрами
+    if (ch && U.chat && U.chat.paintServices) U.chat.paintServices(list.filter(function (c) { return c.k !== "chats"; }));
   }
   function paintBar(sel, here) {
     var list = channels(here);
@@ -87,8 +89,8 @@
   function bind() {
     // одна подписка на весь документ: полоса есть и в «Сообщениях», и в «Чатах» (её рисует js/chat.js)
     document.addEventListener("click", function (e) {
-      var b = e.target.closest && e.target.closest(".mh-bar [data-mh]");
-      if (b && !b.classList.contains("on")) go(b.getAttribute("data-mh"));
+      var b = e.target.closest && e.target.closest(".mh-bar [data-mh], [data-svc]");
+      if (b && !b.classList.contains("on")) go(b.getAttribute("data-mh") || b.getAttribute("data-svc"));
     });
     // цифры других каналов меняются сами (Realtime, опрос) — следим за их значками
     var mo = new MutationObserver(function () { paint(); });
@@ -99,6 +101,6 @@
     paint();
   }
 
-  U.msghub = { bind: bind, paint: paint };
+  U.msghub = { bind: bind, paint: paint, go: go };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind); else bind();
 })(window.ULA);

@@ -719,7 +719,7 @@ I18N.vi = {
   gm_b_streak7: "Tuần liên tiếp",
   gm_b_streak7_how: "Hoàn thành mọi việc 7 ngày liên tiếp",
   menu_goods: "Hàng hóa & vận chuyển",
-  menu_admin: "Quản lý",
+  menu_admin: "Nền tảng ULA",
   nav_fmap: "Bản đồ nhà máy",
   nav_academy: "Học viện",
   nav_all: "Tất cả mục",
@@ -1384,8 +1384,8 @@ I18N.vi = {
   fx_req_chat: "Chưa có thông tin thanh toán. Hãy hỏi quản trị viên trong chat.",
   fx_req_none: "Chưa có thông tin thanh toán. Hãy hỏi người mua hộ.",
   fx_req_copied: "Đã sao chép thông tin thanh toán",
-  fx_tab_ula: "Đổi qua ULA",
-  fx_tab_mine: "Đổi tiền cho khách của tôi",
+  fx_tab_ula: "Mua tệ từ ULA",
+  fx_tab_mine: "Yêu cầu của khách tôi",
   fx_ula_title: "Tỷ giá ULA",
   fx_all_tiers: "Tất cả mức tỷ giá",
   fx_step_t: "Cách hoạt động",
@@ -1958,7 +1958,7 @@ I18N.vi = {
   cab_wallet: "Số dư của bạn",
   cab_wallet_hint: "Số tiền bạn đã trả trước. Dùng để thanh toán đơn hàng.",
   cab_wallet_ops: "Lịch sử số dư",
-  bi_title: "Phân tích kinh doanh", bi_hint: "Tổng quan không gian đã chọn dành cho quản trị viên.",
+  bi_title: "Phân tích không gian", bi_hint: "Tổng quan không gian đã chọn dành cho quản trị viên.",
   bi_choose_workspace: "Chọn không gian trong danh sách phía trên.", bi_workspace: "Không gian: {name}", bi_workspace_label: "Không gian người mua", bi_select_workspace: "Chọn không gian", bi_no_workspaces: "Không có không gian khả dụng. Hãy kiểm tra đăng nhập quản trị viên và xác minh 2FA.",
   bi_period: "Khoảng thời gian", bi_7: "7 ngày", bi_30: "30 ngày", bi_90: "90 ngày", bi_365: "1 năm", bi_custom: "Tùy chọn", bi_from: "Từ", bi_to: "Đến", bi_show: "Xem",
   bi_insufficient: "Không đủ dữ liệu", bi_empty: "Không có đơn hàng hoặc chi phí trong kỳ này.", bi_no_orders: "Không có đơn hàng bằng tiền tệ này trong kỳ.", bi_bad_dates: "Chọn ngày hợp lệ: ngày bắt đầu không được sau ngày kết thúc.",
@@ -3709,3 +3709,45 @@ I18N.vi.hr_most = "Nhiều nhất ở «{s}»: {n}.";
 I18N.vi.hr_soon = "Lần đến gần nhất — {d}.";
 I18N.vi.hr_s_new = "Mới";
 I18N.vi.hr_all_new = "Hiện tất cả đơn đều mới: tính giá và bắt đầu mua — lộ trình sẽ đi tiếp.";
+I18N.vi.ch_sending = "Đang gửi…";
+I18N.vi.ch_sub = "Trò chuyện với nhóm và khách hàng";
+I18N.vi.ch_f_all = "Tất cả";
+I18N.vi.ch_f_clients = "Khách hàng";
+I18N.vi.ch_f_team = "Nhóm";
+I18N.vi.ch_group_tag = "Nhóm chat";
+I18N.vi.ch_list_h = "Chat của bạn";
+I18N.vi.ch_f_empty_clients = "Chưa có chat với khách. Nhấn «+» → «Với khách», hoặc khách tự nhắn từ trang của họ.";
+I18N.vi.ch_f_empty_team = "Chưa có chat nhóm. Nhấn «+» → «Riêng» hoặc «Nhóm».";
+I18N.vi.ch_f_empty_all = "Chưa có chat. Nhấn «+» để bắt đầu.";
+I18N.vi.ch_svc_support = "Hỗ trợ ULA";
+I18N.vi.ch_svc_support_d = "Câu hỏi về trang — đội ULA trả lời";
+I18N.vi.ch_svc_wa = "WhatsApp";
+I18N.vi.ch_svc_wa_d = "Tin nhắn khách từ WhatsApp của bạn";
+I18N.vi.ch_svc_fx = "Đổi tiền";
+I18N.vi.ch_svc_fx_d = "Trao đổi về yêu cầu đổi tiền";
+I18N.vi.ch_svc_team = "Việc của nhóm";
+I18N.vi.ch_svc_team_d = "Giao việc và kiểm tra";
+I18N.vi.fx_rt_new = "Yêu cầu";
+I18N.vi.fx_rt_paid = "Thanh toán";
+I18N.vi.fx_rt_confirmed = "Đã kiểm tra";
+I18N.vi.fx_rt_sent = "Đã gửi tệ";
+I18N.vi.fx_rt_done = "Đã nhận";
+I18N.vi.fx_nx_new = "Đang chờ khách thanh toán: khách thấy tỷ giá và thông tin của bạn.";
+I18N.vi.fx_nx_paid = "Khách đã gửi ảnh chuyển khoản — hãy kiểm tra tiền đã về.";
+I18N.vi.fx_nx_confirmed = "Đã kiểm tra thanh toán — hãy gửi tệ và đính kèm ảnh chuyển.";
+I18N.vi.fx_nx_sent = "Đã gửi tệ — chờ khách xác nhận đã nhận.";
+I18N.vi.fx_nx_done = "Đổi tiền hoàn tất.";
+I18N.vi.fx_nx_cancelled = "Yêu cầu đã huỷ.";
+I18N.vi.fx_nx_dispute = "Khách mở tranh chấp — trả lời bên dưới.";
+I18N.vi.fx_w1 = "Số tiền";
+I18N.vi.fx_w2 = "Nơi nhận";
+I18N.vi.fx_w3 = "Thanh toán";
+I18N.vi.fx_w4 = "Gửi";
+I18N.vi.fx_who = "Người đổi: {name}";
+I18N.vi.fx_how = "4 bước: nhập số tiền, đính kèm QR Alipay hoặc WeChat, thanh toán bằng som và gửi yêu cầu. Trạng thái và chat với người đổi ở trang riêng.";
+I18N.vi.b_page_title = "Người mua hộ";
+I18N.vi.b_page_sub = "Tất cả không gian trên nền tảng: ai đang hoạt động, ai cần giúp, gói và ghi chú.";
+I18N.vi.b_invite_open = "+ Mời người mua hộ";
+I18N.vi.b_tools_title = "Công cụ quản trị";
+I18N.vi.sup_page_title = "Hỗ trợ";
+I18N.vi.sup_page_sub = "Yêu cầu của người mua hộ. Mới nhất ở trên, có số đỏ.";

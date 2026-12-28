@@ -740,7 +740,7 @@ I18N.en = {
   gm_b_streak7: "Week streak",
   gm_b_streak7_how: "Close all tasks 7 days in a row",
   menu_goods: "Goods & delivery",
-  menu_admin: "Management",
+  menu_admin: "ULA platform",
   nav_fmap: "Factory map",
   nav_academy: "Academy",
   nav_all: "All sections",
@@ -1412,8 +1412,8 @@ I18N.en = {
   fx_req_chat: "No payment details yet. Ask the administrator in the chat.",
   fx_req_none: "No payment details yet. Ask the buyer.",
   fx_req_copied: "Payment details copied",
-  fx_tab_ula: "Exchange via ULA",
-  fx_tab_mine: "My exchange for clients",
+  fx_tab_ula: "Buy yuan from ULA",
+  fx_tab_mine: "My clients' requests",
   fx_ula_title: "ULA rate",
   fx_all_tiers: "All rate tiers",
   fx_step_t: "How it works",
@@ -1986,7 +1986,7 @@ I18N.en = {
   cab_wallet: "Your balance",
   cab_wallet_hint: "Money you paid in advance. It is used for your orders.",
   cab_wallet_ops: "Balance history",
-  bi_title: "Business intelligence", bi_hint: "Administrator overview of the selected workspace.",
+  bi_title: "Workspace analytics", bi_hint: "Administrator overview of the selected workspace.",
   bi_choose_workspace: "Choose a workspace from the list above.", bi_workspace: "Workspace: {name}", bi_workspace_label: "Buyer workspace", bi_select_workspace: "Choose a workspace", bi_no_workspaces: "No workspaces available. Check your administrator sign-in and 2FA verification.",
   bi_period: "Period", bi_7: "7 days", bi_30: "30 days", bi_90: "90 days", bi_365: "1 year", bi_custom: "Custom dates", bi_from: "From", bi_to: "To", bi_show: "Show",
   bi_insufficient: "Insufficient data", bi_empty: "No orders or expenses in this period.", bi_no_orders: "There are no orders in this currency for this period.", bi_bad_dates: "Choose valid dates: the start must be no later than the end.",
@@ -3737,3 +3737,45 @@ I18N.en.hr_most = "Most are at “{s}”: {n}.";
 I18N.en.hr_soon = "Next arrival — {d}.";
 I18N.en.hr_s_new = "New";
 I18N.en.hr_all_new = "All orders are new so far: set the price and start buying — the route moves on.";
+I18N.en.ch_sending = "Sending…";
+I18N.en.ch_sub = "Messages with your team and clients";
+I18N.en.ch_f_all = "All";
+I18N.en.ch_f_clients = "Clients";
+I18N.en.ch_f_team = "Team";
+I18N.en.ch_group_tag = "Group";
+I18N.en.ch_list_h = "Your chats";
+I18N.en.ch_f_empty_clients = "No client chats yet. Tap “+” → “With a client”, or a client writes from their page.";
+I18N.en.ch_f_empty_team = "No team chats yet. Tap “+” → “Direct” or “Group”.";
+I18N.en.ch_f_empty_all = "No chats yet. Tap “+” to start.";
+I18N.en.ch_svc_support = "ULA support";
+I18N.en.ch_svc_support_d = "Questions about the site — the ULA team answers";
+I18N.en.ch_svc_wa = "WhatsApp";
+I18N.en.ch_svc_wa_d = "Client messages from your WhatsApp";
+I18N.en.ch_svc_fx = "Currency exchange";
+I18N.en.ch_svc_fx_d = "Messages about exchange requests";
+I18N.en.ch_svc_team = "Team tasks";
+I18N.en.ch_svc_team_d = "Assignments and reviews";
+I18N.en.fx_rt_new = "Request";
+I18N.en.fx_rt_paid = "Payment";
+I18N.en.fx_rt_confirmed = "Checked";
+I18N.en.fx_rt_sent = "Yuan sent";
+I18N.en.fx_rt_done = "Received";
+I18N.en.fx_nx_new = "Waiting for the client to pay: they see the rate and your details.";
+I18N.en.fx_nx_paid = "The client sent a payment screenshot — check the money arrived.";
+I18N.en.fx_nx_confirmed = "Payment checked — send the yuan and attach a photo of the transfer.";
+I18N.en.fx_nx_sent = "Yuan sent — waiting for the client to confirm receipt.";
+I18N.en.fx_nx_done = "Exchange completed.";
+I18N.en.fx_nx_cancelled = "Request cancelled.";
+I18N.en.fx_nx_dispute = "The client opened a dispute — reply below.";
+I18N.en.fx_w1 = "Amount";
+I18N.en.fx_w2 = "Where to receive";
+I18N.en.fx_w3 = "Payment";
+I18N.en.fx_w4 = "Send";
+I18N.en.fx_who = "Exchanged by: {name}";
+I18N.en.fx_how = "4 steps: enter the amount, attach an Alipay or WeChat QR, pay in som and send the request. Status and chat with the exchanger are on a separate page.";
+I18N.en.b_page_title = "Buyers";
+I18N.en.b_page_sub = "All platform workspaces: who is active, who needs help, plans and notes.";
+I18N.en.b_invite_open = "+ Invite a buyer";
+I18N.en.b_tools_title = "Admin tools";
+I18N.en.sup_page_title = "Support";
+I18N.en.sup_page_sub = "Buyer requests. New ones on top, with a red number.";

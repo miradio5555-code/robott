@@ -7142,3 +7142,133 @@ html[data-theme="dark"] .ha-main small { color: rgba(255, 255, 255, .85); }
 #tab-home .ha-main .ha-ico { background: none; border: 2px solid #fff; color: #fff; }
 #tab-home .ha-main small { color: rgba(255, 255, 255, .85); }
 @media (hover: hover) { #tab-home .ha-main:hover { background: var(--brand-red-hover); border-color: var(--brand-red-hover); } }
+
+/* =====================================================
+   ЧАТ — ПЛАВНО, КАК В ТЕЛЕГРАМЕ (js/chat.js: patchLog, временные пузыри, свайп «Ответить»)
+   ===================================================== */
+/* новое сообщение мягко выпрыгивает: своё — справа снизу, чужое — слева снизу */
+@keyframes ch-pop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+.ch-msg.ch-pop .ch-bubble { animation: ch-pop .22s cubic-bezier(.2, .9, .3, 1.2) both; transform-origin: 0 100%; }
+.ch-msg.me.ch-pop .ch-bubble { transform-origin: 100% 100%; }
+.ch-day.ch-pop, .ch-typing-row.ch-pop { animation: ch-pop .2s var(--ease) both; }
+/* временное сообщение (ещё отправляется) — чуть прозрачнее, часики вместо галочки */
+.ch-msg.pending .ch-bubble { opacity: .78; }
+.ch-ticks.wait { display: inline-flex; vertical-align: -2px; color: var(--text-3); }
+/* группы как в Телеграме: пузыри одного автора прижаты друг к другу, «хвост» и аватар — у последнего */
+.ch-msg { margin-top: 2px; }
+.ch-msg:not(.cont) { margin-top: 10px; }
+.ch-msg:not(.cont):not(.me) .ch-bubble, .ch-msg.me:not(.cont) .ch-bubble { border-bottom-left-radius: var(--r-lg); border-bottom-right-radius: var(--r-lg); }
+.ch-msg:not(.me).cont .ch-bubble { border-top-left-radius: 6px; }
+.ch-msg:not(.me):not(.last) .ch-bubble { border-bottom-left-radius: 6px; }
+.ch-msg:not(.me).last .ch-bubble { border-bottom-left-radius: 3px; }
+.ch-msg.me.cont .ch-bubble { border-top-right-radius: 6px; }
+.ch-msg.me:not(.last) .ch-bubble { border-bottom-right-radius: 6px; }
+.ch-msg.me.last .ch-bubble { border-bottom-right-radius: 3px; }
+/* свайп влево — «Ответить»: стрелка появляется справа */
+.ch-log { touch-action: pan-y; overscroll-behavior: contain; }
+.ch-msg { position: relative; will-change: auto; }
+.ch-msg.ch-swipe-back { transition: transform .2s var(--ease); }
+.ch-msg::after { content: "↩"; position: absolute; right: -34px; bottom: 6px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--surface-sunken); color: var(--text-2); font-size: 15px; opacity: 0; transform: scale(.6); transition: opacity .12s, transform .12s; pointer-events: none; }
+.ch-msg.ch-swipe-ok::after { opacity: 1; transform: none; background: var(--brand-red); color: #fff; }
+/* кнопка «вниз» и «отправить» / «микрофон» появляются мягко */
+@keyframes ch-in-btn { from { opacity: 0; transform: scale(.6) rotate(-20deg); } to { opacity: 1; transform: none; } }
+.ch-send:not(.hidden), .ch-mic:not(.hidden) { animation: ch-in-btn .16s var(--ease); }
+.ch-down:not(.hidden) { animation: ch-in-btn .18s var(--ease); }
+.ch-log { scroll-behavior: auto; }
+#ch-input { transition: height .12s var(--ease); }
+/* панель «Ответ на…» выезжает снизу */
+@keyframes ch-bar-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.ch-bar:not(.hidden) { animation: ch-bar-in .16s var(--ease); }
+/* телефон: переписка выезжает справа поверх списка и уезжает обратно (как в Телеграме) */
+@media (max-width: 899px) {
+  .ch-main { display: flex; position: fixed; inset: 0; z-index: 30; height: 100dvh; transform: translateX(100%); visibility: hidden;
+    transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .28s; box-shadow: -8px 0 24px rgba(0, 0, 0, .12); }
+  body.ch-in .ch-main { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+  .ch-side { transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .28s; }
+  body.ch-in .ch-side { transform: translateX(-18%); opacity: .6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ch-msg.ch-pop .ch-bubble, .ch-send:not(.hidden), .ch-mic:not(.hidden), .ch-down:not(.hidden), .ch-bar:not(.hidden) { animation: none; }
+  .ch-main, body.ch-in .ch-main, .ch-side { transition: none; }
+}
+.ch-log { overflow-x: hidden; }
+/* свои сообщения — светлый красный ULA, чужие — белые; фон переписки — тише, чтобы пузыри читались (как обои в Телеграме) */
+.ch-msg.me .ch-bubble { background: #FBE3E5; color: var(--brand-ink); }
+html[data-theme="dark"] .ch-msg.me .ch-bubble { background: #4A1C22; color: #fff; }
+.ch-msg.me .ch-meta { color: #8A4A50; }
+html[data-theme="dark"] .ch-msg.me .ch-meta { color: #E7B4B9; }
+.ch-msg.me .ch-ticks.read { color: var(--brand-red); }
+html[data-theme="dark"] .ch-msg.me .ch-ticks.read { color: #FF8A94; }
+.ch-log { background: #E4E8EC; background-image: radial-gradient(rgba(23, 25, 29, .045) 1px, transparent 1.2px); background-size: 18px 18px; }
+html[data-theme="dark"] .ch-log { background: #0F1215; background-image: radial-gradient(rgba(255, 255, 255, .035) 1px, transparent 1.2px); background-size: 18px 18px; }
+.ch-msg.me .ch-quote { background: rgba(181, 9, 25, .08); border-left-color: var(--brand-red); }
+/* закрытая переписка на телефоне убрана со страницы совсем — иначе она, сдвинутая вправо, расширяет страницу */
+@media (max-width: 899px) { .ch-main.ch-gone { display: none; } }
+
+/* =====================================================
+   «ЧАТЫ» — ПОНЯТНАЯ СТРУКТУРА: папки «Все · Клиенты · Команда»; поддержка, WhatsApp и обмен — строками вверху списка
+   ===================================================== */
+.ch-sub { margin: -4px 0 10px; color: var(--text-2); font-size: var(--fs-sm); }
+.ch-folders { margin: 8px 0 6px; }
+.ch-svc { display: grid; gap: 2px; padding: 0 0 4px; }
+.ch-svc-item .ch-prev { white-space: normal; }
+.ch-svc-ava { display: grid; place-items: center; color: #fff; border-radius: 14px; }
+.ch-svc-support { background: var(--brand-ink); }
+.ch-svc-clients { background: #1F8A4C; }
+.ch-svc-fx { background: #A8650E; }
+.ch-svc-team { background: #3A5BA8; }
+html[data-theme="dark"] .ch-svc-support { background: #3A3F46; }
+.ch-svc-go { margin-left: auto; color: var(--text-3); font-size: var(--fs-2xl); line-height: 1; }
+.ch-list-h { margin: 10px 12px 4px; font-family: var(--font-display); font-size: var(--fs-sm); font-weight: 700; color: var(--text-2); }
+.ch-tag-group { background: var(--surface-sunken); color: var(--text-2); }
+.ch-sub { padding: 0 16px; }
+.ch-folders { padding-left: 16px; padding-right: 16px; margin-left: 0; margin-right: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.ch-folders::-webkit-scrollbar { display: none; }
+#ch-search { margin-left: 16px; margin-right: 16px; width: auto; }
+@media (min-width: 900px) { .ch-wrap { grid-template-columns: minmax(330px, 400px) 1fr; } }
+
+/* =====================================================
+   ОБМЕН — ПОНЯТНАЯ СТРУКТУРА: путь заявки, «что сделать сейчас» и одна главная кнопка; шаги клиента — словами
+   ===================================================== */
+.fx-route { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); position: relative; margin: 12px 0 8px; padding: 0; }
+.fx-wiz-route { grid-template-columns: repeat(4, 1fr); margin: 4px 0 14px; }
+.fx-route::before { content: ""; position: absolute; left: 10%; right: 10%; top: 8px; border-top: 2px dashed var(--border-strong); }
+.fx-wiz-route::before { left: 12.5%; right: 12.5%; }
+.fx-route li { position: relative; display: grid; justify-items: center; gap: 5px; text-align: center; font-size: var(--fs-xs); color: var(--text-2); line-height: 1.2; }
+.fx-route i { width: 18px; height: 18px; border-radius: 50%; background: var(--surface); border: 2px solid var(--border-strong); box-sizing: border-box; }
+.fx-route li.done i { background: var(--seal); border-color: var(--seal); }
+.fx-route li.now i { border: 5px solid var(--seal); box-shadow: 0 0 0 4px color-mix(in srgb, var(--seal) 18%, transparent); }
+.fx-route li.now span { color: var(--text); font-weight: 700; }
+.fx-nextstep { margin: 6px 0 10px; font-size: var(--fs-md); color: var(--text-2); }
+.fx-nextstep.todo { color: var(--text); font-weight: 600; }
+.fx-main-act { margin: 0 0 10px; }
+.fx-main-act .btn { width: 100%; }
+@media (min-width: 900px) { .fx-main-act .btn { width: auto; min-width: 240px; } }
+.fx-quiet-act { margin-top: 6px; }
+.fx-quiet-act .link-btn { min-height: 44px; color: var(--text-2); font-size: var(--fs-sm); display: inline-flex; align-items: center; gap: 4px; }
+.fx-page-head .fx-who { margin: 2px 0 6px; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-md); }
+.fx-wiz-n, .fx-wiz-bar { display: none; }
+/* узкая карточка заявки: подпись только у текущего шага — остальные шаги видны точками, полный текст ниже */
+@media (max-width: 640px) {
+  .fx-row .fx-route li span { visibility: hidden; white-space: nowrap; }
+  .fx-row .fx-route li.now span { visibility: visible; }
+  .fx-row .fx-route li:first-child.now span { justify-self: start; }
+  .fx-row .fx-route li:last-child.now span { justify-self: end; }
+}
+
+/* =====================================================
+   АДМИНИСТРАТОР — ПОНЯТНАЯ СТРУКТУРА: «Платформа ULA» первой группой меню, свой кабинет — ниже
+   ===================================================== */
+body.is-admin .section-menu-list .menu-profile { order: -3; }
+body.is-admin .section-menu-list .mg-admin { order: -2; }
+body.is-admin .section-menu-list [data-group="admin"], body.is-admin .section-menu-list [data-tab="business"] { order: -1; }
+body.is-admin .section-menu-list .mg-main { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+@media (min-width: 1024px) { body.is-admin #view-admin .section-menu .mg-main { border-top-color: #2A2E34; } }
+.b-tools-h { margin-top: 28px; }
+#tab-buyers .page-head, #tab-support .page-head { margin-bottom: 14px; }
+/* иероглиф печати — только у статусов заказов; у статусов байеров (Активен, Заблокирован) его нет */
+#tab-buyers .pill::after, #modal-buyer .pill::after { content: none !important; }
+/* карточка заявки на обмен — одна колонка сверху вниз (раньше брала 4 колонки калькулятора курса: тот же класс .fx-row) */
+.fx-row[data-fx-row] { grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 900px) { .fx-row[data-fx-row] { max-width: 760px; } }

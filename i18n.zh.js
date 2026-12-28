@@ -740,7 +740,7 @@ I18N.zh = {
   gm_b_streak7: "连续一周",
   gm_b_streak7_how: "连续 7 天完成所有任务",
   menu_goods: "商品与物流",
-  menu_admin: "管理",
+  menu_admin: "ULA 平台",
   nav_fmap: "工厂地图",
   nav_academy: "学院",
   nav_all: "全部栏目",
@@ -1412,8 +1412,8 @@ I18N.zh = {
   fx_req_chat: "暂无收款信息，请在聊天中询问管理员。",
   fx_req_none: "暂无收款信息，请向买手询问。",
   fx_req_copied: "收款信息已复制",
-  fx_tab_ula: "通过 ULA 兑换",
-  fx_tab_mine: "我的客户兑换",
+  fx_tab_ula: "向 ULA 购买人民币",
+  fx_tab_mine: "我的客户申请",
   fx_ula_title: "ULA 汇率",
   fx_all_tiers: "全部汇率档位",
   fx_step_t: "流程说明",
@@ -1986,7 +1986,7 @@ I18N.zh = {
   cab_wallet: "您的余额",
   cab_wallet_hint: "您提前支付的款项，会用于您的订单。",
   cab_wallet_ops: "余额明细",
-  bi_title: "商业分析", bi_hint: "管理员查看所选工作区的概览。",
+  bi_title: "工作区分析", bi_hint: "管理员查看所选工作区的概览。",
   bi_choose_workspace: "请在上方列表中选择工作区。", bi_workspace: "工作区：{name}", bi_workspace_label: "买手工作区", bi_select_workspace: "选择工作区", bi_no_workspaces: "没有可用的工作区。请检查管理员登录和双重验证。",
   bi_period: "时间范围", bi_7: "7天", bi_30: "30天", bi_90: "90天", bi_365: "1年", bi_custom: "自定义日期", bi_from: "开始", bi_to: "结束", bi_show: "查看",
   bi_insufficient: "数据不足", bi_empty: "此期间没有订单或费用记录。", bi_no_orders: "此期间没有使用该货币的订单。", bi_bad_dates: "请选择有效日期，开始日期不能晚于结束日期。",
@@ -3737,3 +3737,45 @@ I18N.zh.hr_most = "最多在「{s}」：{n}。";
 I18N.zh.hr_soon = "最近到达 — {d}。";
 I18N.zh.hr_s_new = "新订单";
 I18N.zh.hr_all_new = "目前都是新订单：算好价格并开始采购，路线就会前进。";
+I18N.zh.ch_sending = "发送中…";
+I18N.zh.ch_sub = "与团队和客户的对话";
+I18N.zh.ch_f_all = "全部";
+I18N.zh.ch_f_clients = "客户";
+I18N.zh.ch_f_team = "团队";
+I18N.zh.ch_group_tag = "群组";
+I18N.zh.ch_list_h = "您的聊天";
+I18N.zh.ch_f_empty_clients = "还没有客户聊天。点「+」→「与客户」，或客户从自己的页面发消息。";
+I18N.zh.ch_f_empty_team = "还没有团队聊天。点「+」→「私聊」或「群组」。";
+I18N.zh.ch_f_empty_all = "还没有聊天。点「+」开始。";
+I18N.zh.ch_svc_support = "ULA 客服";
+I18N.zh.ch_svc_support_d = "网站问题 — 由 ULA 团队回答";
+I18N.zh.ch_svc_wa = "WhatsApp";
+I18N.zh.ch_svc_wa_d = "来自您 WhatsApp 的客户消息";
+I18N.zh.ch_svc_fx = "货币兑换";
+I18N.zh.ch_svc_fx_d = "兑换申请的对话";
+I18N.zh.ch_svc_team = "团队任务";
+I18N.zh.ch_svc_team_d = "任务分配与检查";
+I18N.zh.fx_rt_new = "申请";
+I18N.zh.fx_rt_paid = "付款";
+I18N.zh.fx_rt_confirmed = "已核实";
+I18N.zh.fx_rt_sent = "人民币已发出";
+I18N.zh.fx_rt_done = "已收到";
+I18N.zh.fx_nx_new = "等待客户付款：客户能看到汇率和您的收款信息。";
+I18N.zh.fx_nx_paid = "客户发来了付款截图——请核实款项已到账。";
+I18N.zh.fx_nx_confirmed = "付款已核实——请发出人民币并附上转账照片。";
+I18N.zh.fx_nx_sent = "人民币已发出——等待客户确认收到。";
+I18N.zh.fx_nx_done = "兑换已完成。";
+I18N.zh.fx_nx_cancelled = "申请已取消。";
+I18N.zh.fx_nx_dispute = "客户发起了争议——请在下方回复。";
+I18N.zh.fx_w1 = "金额";
+I18N.zh.fx_w2 = "收款方式";
+I18N.zh.fx_w3 = "付款";
+I18N.zh.fx_w4 = "提交";
+I18N.zh.fx_who = "兑换方：{name}";
+I18N.zh.fx_how = "4 步：输入金额，附上支付宝或微信收款码，用索姆付款并提交申请。状态和与兑换方的聊天在单独页面。";
+I18N.zh.b_page_title = "买手";
+I18N.zh.b_page_sub = "平台所有工作区：谁在活跃、谁需要帮助、套餐和备注。";
+I18N.zh.b_invite_open = "+ 邀请买手";
+I18N.zh.b_tools_title = "管理员工具";
+I18N.zh.sup_page_title = "客服";
+I18N.zh.sup_page_sub = "买手的咨询。新的在最上面，带红色数字。";

@@ -420,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231ze"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zi"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1523,6 +1523,13 @@
     $("#fab").addEventListener("click", function () { if (state.tab === "suppliers") openSupplierForm(null); else openOrderForm(null); });
     // «+» внизу создаёт то, что нужно в открытом разделе: кнопка раздела помечена data-plus (задача, контакт, чат…),
     // иначе — новый заказ. На телефоне сами кнопки разделов спрятаны, чтобы не было двух «+» (style.css → «УМНАЯ +»).
+    // «Байеры» у администратора: кнопка в шапке ведёт к приглашению ниже списка
+    var bInv = document.getElementById("b-invite-open");
+    if (bInv) bInv.addEventListener("click", function () {
+      var box = document.getElementById("b-invite-box"), inp = document.getElementById("invite-note");
+      if (box) box.scrollIntoView({ block: "start", behavior: "smooth" });
+      if (inp) setTimeout(function () { inp.focus({ preventScroll: true }); }, 350);
+    });
     $("#bn-plus").addEventListener("click", function () {
       var b = plusTarget();
       if (b) b.run(); else openOrderForm(null);
