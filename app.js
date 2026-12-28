@@ -420,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231y"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231z"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -2237,13 +2237,12 @@
               '<span class="card-date">' + fmtDate(o.order_date) + "</span></div>" +
           "</div>" +
         "</div>" +
-        factsHtml(o) + step +
+        factsHtml(o) + progressHtml(o) + step +   // путь заказа виден сразу (вид «Печать и путь»)
         '<div class="card-actions">' +
           '<button type="button" class="btn btn-primary" data-act="' + pa.act + '"' + (pa.act === "open" ? "" : " data-write") + ">" + esc(pa.label) + "</button>" +
           '<details class="card-more-info">' +
             '<summary class="btn card-more-btn">' + esc(t("ca_details")) + "</summary>" +
             '<div class="card-more-body">' +
-              progressHtml(o) +
               payHtml(o) +
               '<div class="card-sub">' + shipTag(o) + trackTag(o) + tgTag(o) + "</div>" +
               fillWarnHtml(o) +

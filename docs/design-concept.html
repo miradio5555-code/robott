@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ULA Factory — концепт «Печать и путь»</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Концепт для обсуждения, не часть сайта. Шрифты в макете — с Google Fonts; на сайте будут свои файлы (Китай). */
+  :root {
+    --concrete: #E9ECEF;   /* фон: бетон склада, холодный, не кремовый */
+    --sheet: #FFFFFF;      /* лист накладной */
+    --ink: #15171A;        /* тушь */
+    --ink-2: #5B616B;
+    --line: #D3D8DE;
+    --seal: #B50919;       /* красный ULA = печать */
+    --jade: #1F7A5C;       /* нефрит: доставлено, оплачено */
+    --amber: #8A5A0B;
+    --display: "Unbounded", "Inter", sans-serif;
+    --body: "Inter", -apple-system, "PingFang SC", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #C9CED4; font-family: var(--body); color: var(--ink); }
+  .stage { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; padding: 32px 16px 48px; }
+  .cap { width: 100%; max-width: 1240px; margin: 0 auto; padding: 28px 16px 0; }
+  .cap h1 { margin: 0 0 6px; font: 800 28px/1.15 var(--display); letter-spacing: -.01em; }
+  .cap p { margin: 0; max-width: 70ch; color: #33373D; font-size: 16px; line-height: 1.5; }
+
+  .phone { width: 390px; height: 844px; overflow: hidden; position: relative; border-radius: 44px; background: var(--concrete);
+    box-shadow: 0 0 0 10px #15171A, 0 30px 60px rgba(21, 23, 26, .35); }
+  .scroll { height: 100%; overflow: hidden; padding: 0 0 110px; }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 54px 18px 10px; }
+  .logo { display: flex; align-items: center; gap: 8px; font: 800 15px var(--display); letter-spacing: .02em; }
+  .logo img { display: block; }
+  .logo b { color: var(--seal); }
+  .ava { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font: 700 13px var(--body); }
+
+  h2.page { margin: 6px 18px 14px; font: 800 30px/1.05 var(--display); letter-spacing: -.02em; }
+
+  /* ПЕЧАТЬ — главный узнаваемый элемент */
+  .seal { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px 4px; color: var(--seal);
+    border: 2px solid currentColor; border-radius: 4px; outline: 1px solid currentColor; outline-offset: 2px;
+    font: 700 11px/1 var(--display); letter-spacing: .04em; transform: rotate(-2.5deg); background: rgba(181, 9, 25, .04);
+    -webkit-mask-image: radial-gradient(circle at 30% 40%, #000 60%, rgba(0,0,0,.82) 61%, #000 75%); mask-image: radial-gradient(circle at 30% 40%, #000 60%, rgba(0,0,0,.82) 61%, #000 75%); }
+  .seal.jade { color: var(--jade); background: rgba(31, 122, 92, .05); transform: rotate(1.5deg); }
+  .seal.ink { color: var(--ink-2); background: none; transform: rotate(-1deg); }
+  .seal .zh { font: 700 12px/1 "PingFang SC", "Noto Sans SC", sans-serif; letter-spacing: 0; }
+
+  /* МАРШРУТ */
+  .route { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); margin: 14px 0 4px; }
+  .route::before { content: ""; position: absolute; left: 10%; right: 10%; top: 9px; border-top: 2px dashed var(--line); }
+  .route .done-line { position: absolute; left: 10%; top: 9px; height: 2px; background: var(--seal); }
+  .stop { position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 12px; color: var(--ink-2); }
+  .stop i { width: 20px; height: 20px; border-radius: 50%; background: var(--concrete); border: 2px solid var(--line); }
+  .stop.done i { background: var(--seal); border-color: var(--seal); }
+  .stop.now i { background: #fff; border: 5px solid var(--seal); box-shadow: 0 0 0 5px rgba(181, 9, 25, .15); }
+  .stop.now b { color: var(--ink); }
+  .stop b { font-weight: 600; color: var(--ink-2); }
+
+  /* Сегодня */
+  .hero { margin: 0 12px 12px; padding: 18px 16px 16px; background: var(--ink); color: #fff; border-radius: 22px; }
+  .hero .k { font-size: 13px; color: #B9BEC6; }
+  .hero .big { margin: 4px 0 2px; font: 800 34px/1 var(--display); letter-spacing: -.02em; }
+  .hero .big small { font: 700 15px var(--display); color: #B9BEC6; }
+  .hero .route::before { border-color: #3A3F46; }
+  .hero .stop { color: #9AA0A8; }
+  .hero .stop i { background: var(--ink); border-color: #3A3F46; }
+  .hero .stop.done i, .hero .stop.now i { border-color: #FF5C6A; }
+  .hero .stop.done i { background: #FF5C6A; }
+  .hero .stop.now i { background: var(--ink); box-shadow: 0 0 0 5px rgba(255, 92, 106, .2); }
+  .hero .stop.now b { color: #fff; }
+  .hero .done-line { background: #FF5C6A; }
+  .hero .note { margin: 12px 0 0; font-size: 14px; color: #D6D9DE; }
+
+  .todo { margin: 0 12px; background: var(--sheet); border-radius: 18px; overflow: hidden; }
+  .todo h3 { margin: 0; padding: 14px 16px 6px; font: 700 15px var(--body); }
+  .row { display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-top: 1px solid #EEF0F2; font-size: 16px; }
+  .row:first-of-type { border-top: 0; }
+  .row .n { margin-left: auto; font: 800 18px var(--display); }
+  .row .n.red { color: var(--seal); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--seal); flex: none; }
+  .dot.am { background: #D49A2A; }
+
+  /* Заказы */
+  .stages { display: flex; gap: 8px; padding: 0 12px 12px; overflow: hidden; }
+  .stg { flex: none; padding: 9px 14px; border-radius: 999px; background: var(--sheet); font-size: 15px; font-weight: 600; }
+  .stg b { font: 800 13px var(--display); margin-left: 6px; }
+  .stg.on { background: var(--ink); color: #fff; }
+  .order { margin: 0 12px 10px; padding: 14px 16px 14px; background: var(--sheet); border-radius: 18px; }
+  .order .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .order .no { font: 800 17px/1.1 var(--display); letter-spacing: .01em; }
+  .order .what { margin: 6px 0 0; font-size: 16px; font-weight: 600; }
+  .order .who { margin: 2px 0 0; font-size: 14px; color: var(--ink-2); }
+  .order .money { display: flex; align-items: baseline; justify-content: space-between; margin-top: 12px; padding-top: 10px; border-top: 1px solid #EEF0F2; font-size: 14px; color: var(--ink-2); }
+  .order .money b { font: 700 16px var(--display); color: var(--ink); }
+  .order .money b.owe { color: var(--seal); }
+
+  /* Карточка заказа */
+  .sheetcard { margin: 0 12px 12px; padding: 18px 16px; background: var(--sheet); border-radius: 22px; }
+  .sheetcard .no { font: 800 26px/1 var(--display); letter-spacing: -.01em; }
+  .sheetcard .sub { margin: 6px 0 14px; color: var(--ink-2); font-size: 15px; }
+  .sheetcard .seals { display: flex; flex-wrap: wrap; gap: 10px 12px; margin: 6px 0 14px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #EEF0F2; border-radius: 14px; overflow: hidden; margin-top: 14px; }
+  .facts div { background: var(--sheet); padding: 11px 12px; }
+  .facts span { display: block; font-size: 13px; color: var(--ink-2); }
+  .facts b { font: 700 17px var(--display); }
+  .eta { margin: 14px 0 0; padding: 12px 14px; border-radius: 14px; background: rgba(31, 122, 92, .08); color: var(--jade); font-size: 15px; font-weight: 600; }
+
+  .bn { position: absolute; left: 10px; right: 10px; bottom: 22px; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+    padding: 8px 6px; border-radius: 26px; background: rgba(255, 255, 255, .92); box-shadow: 0 8px 24px rgba(21, 23, 26, .14); }
+  .bn span { display: grid; justify-items: center; gap: 3px; font-size: 12px; color: var(--ink-2); }
+  
+  .bn span.on { color: var(--seal); font-weight: 600; }
+  .bn .plus { justify-self: center; width: 54px; height: 54px; margin-top: -26px; border-radius: 16px; background: var(--seal); color: #fff;
+    display: grid; place-items: center; font: 800 30px/1 var(--display); transform: rotate(-4deg); box-shadow: 0 6px 16px rgba(181, 9, 25, .35); }
+  .lbl { text-align: center; margin-top: 14px; font: 700 14px var(--display); color: #33373D; }
+</style>
+</head>
+<body>
+<div class="cap">
+  <h1>Концепт «Печать и путь»</h1>
+  <p>Статус заказа — красная печать, как на китайских документах. Путь заказа — маршрут от фабрики до клиента. Номера и суммы — широким шрифтом, как маркировка на контейнере. Всё остальное — спокойно.</p>
+</div>
+<div class="stage">
+
+  <!-- 1. Сегодня -->
+  <div>
+    <div class="phone"><div class="scroll">
+      <div class="top"><div class="logo"><img src="../img/ula-mark.png" alt="" width="32" height="32"><span><b>ULA</b> FACTORY</span></div><div class="ava">АТ</div></div>
+      <h2 class="page">Сегодня</h2>
+      <div class="hero">
+        <div class="k">В пути сейчас</div>
+        <div class="big">23 <small>заказа</small></div>
+        <div class="route">
+          <i class="done-line" style="width:40%"></i>
+          <div class="stop done"><i></i><b>Иу</b></div>
+          <div class="stop done"><i></i><b>Склад</b></div>
+          <div class="stop now"><i></i><b>Иркештам</b></div>
+          <div class="stop"><i></i><b>Ош</b></div>
+          <div class="stop"><i></i><b>Бишкек</b></div>
+        </div>
+        <p class="note">9 заказов на границе. Ближайший приезд — 31 декабря.</p>
+      </div>
+      <div class="todo">
+        <h3>Что сделать сегодня</h3>
+        <div class="row"><i class="dot"></i>Просрочена оплата<span class="n red">3</span></div>
+        <div class="row"><i class="dot"></i>Срок доставки прошёл<span class="n red">2</span></div>
+        <div class="row"><i class="dot am"></i>Новые заявки — рассчитать цену<span class="n">10</span></div>
+        <div class="row"><i class="dot am"></i>На складе в Китае, нет веса<span class="n">53</span></div>
+      </div>
+    </div>
+    <nav class="bn"><span class="on"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v12h14V9"/><path d="M10 21v-6h4v6"/></svg>Сегодня</span><span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg>Заказы</span><span class="plus">+</span><span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Чаты</span><span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Ещё</span></nav>
+    </div>
+    <div class="lbl">Сегодня</div>
+  </div>
+
+  <!-- 2. Заказы -->
+  <div>
+    <div class="phone"><div class="scroll">
+      <div class="top"><div class="logo"><img src="../img/ula-mark.png" alt="" width="32" height="32"><span><b>ULA</b> FACTORY</span></div><div class="ava">АТ</div></div>
+      <h2 class="page">Заказы</h2>
+      <div class="stages"><span class="stg on">В работе<b>374</b></span><span class="stg">Новые<b>58</b></span><span class="stg">Ждут оплаты<b>53</b></span></div>
+      <div class="order">
+        <div class="head"><div><div class="no">CN-421</div><p class="what">Кроссовки белые, 40 пар</p><p class="who">Айбек Тестов · Бишкек</p></div><span class="seal">На складе <span class="zh">仓</span></span></div>
+        <div class="money">Осталось оплатить<b class="owe">3 000 сом</b></div>
+      </div>
+      <div class="order">
+        <div class="head"><div><div class="no">CN-418</div><p class="what">Куртки зимние, 120 шт</p><p class="who">Нурлан · Ош</p></div><span class="seal">Граница <span class="zh">关</span></span></div>
+        <div class="money">Оплачено полностью<b>18 600 сом</b></div>
+      </div>
+      <div class="order">
+        <div class="head"><div><div class="no">CN-402</div><p class="what">Детские игрушки, 3 коробки</p><p class="who">Айгуль</p></div><span class="seal jade">Доставлено <span class="zh">到</span></span></div>
+        <div class="money">Оплачено полностью<b>7 450 сом</b></div>
+      </div>
+    </div>
+    <nav class="bn"><span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v12h14V9"/><path d="M10 21v-6h4v6"/></svg>Сегодня</span><span class="on"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg>Заказы</span><span class="plus">+</span><span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Чаты</span><span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Ещё</span></nav>
+    </div>
+    <div class="lbl">Заказы</div>
+  </div>
+
+  <!-- 3. Карточка заказа -->
+  <div>
+    <div class="phone"><div class="scroll">
+      <div class="top"><div class="logo"><img src="../img/ula-mark.png" alt="" width="32" height="32"><span><b>ULA</b> FACTORY</span></div><div class="ava">АТ</div></div>
+      <div class="sheetcard" style="margin-top:8px">
+        <div class="no">CN-418</div>
+        <p class="sub">Куртки зимние, 120 шт · для Нурлана</p>
+        <div class="seals"><span class="seal ink">Куплено <span class="zh">购</span></span><span class="seal ink">Склад Иу <span class="zh">仓</span></span><span class="seal">Граница <span class="zh">关</span></span></div>
+        <div class="route">
+          <i class="done-line" style="width:40%"></i>
+          <div class="stop done"><i></i><b>Фабрика</b></div>
+          <div class="stop done"><i></i><b>Иу</b></div>
+          <div class="stop now"><i></i><b>Граница</b></div>
+          <div class="stop"><i></i><b>Ош</b></div>
+          <div class="stop"><i></i><b>Клиент</b></div>
+        </div>
+        <p class="eta">Приедет 31 декабря — 2 января</p>
+        <div class="facts">
+          <div><span>Цена для клиента</span><b>18 600 сом</b></div>
+          <div><span>Оплачено</span><b style="color:var(--jade)">18 600 сом</b></div>
+          <div><span>Вес</span><b>86 кг</b></div>
+          <div><span>Курс</span><b>1 ¥ = 12,6</b></div>
+        </div>
+      </div>
+    </div>
+    <nav class="bn"><span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v12h14V9"/><path d="M10 21v-6h4v6"/></svg>Сегодня</span><span class="on"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg>Заказы</span><span class="plus">+</span><span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Чаты</span><span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Ещё</span></nav>
+    </div>
+    <div class="lbl">Карточка заказа</div>
+  </div>
+</div>
+</body>
+</html>
