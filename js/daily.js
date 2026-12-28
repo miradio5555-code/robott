@@ -171,14 +171,17 @@
 
   var current = [];
   // ---------- «Где сейчас товар»: маршрут Закупка → Склад в Китае → В пути → Прибыл (вид «Печать и путь») ----------
-  var ROUTE = ["purchasing", "china_warehouse", "in_transit", "arrived"];
+  // первая остановка «Новые» — новые и ждут оплаты: маршрут виден с первого заказа, а не только когда товар уже едет
+  var ROUTE = ["new", "purchasing", "china_warehouse", "in_transit", "arrived"];
+  var STOP = { new: "new", awaiting_payment: "new", purchasing: "purchasing", china_warehouse: "china_warehouse", in_transit: "in_transit", arrived: "arrived" };
   function renderRoute() {
     var el = $("#home-route");
     if (!el) return;
     var n = {}, total = 0, soon = null, today = new Date().toISOString().slice(0, 10);
     (state.orders || []).forEach(function (o) {
-      if (ROUTE.indexOf(o.status) === -1) return;
-      n[o.status] = (n[o.status] || 0) + 1; total++;
+      var k = STOP[o.status];
+      if (!k) return;
+      n[k] = (n[k] || 0) + 1; total++;
       var eta = o.delivery_eta_from || o.delivery_eta_to;
       if (o.status !== "arrived" && eta && eta >= today && (!soon || eta < soon)) soon = eta;
     });
@@ -191,7 +194,8 @@
         var cls = (n[k] ? " has" : "") + (k === top && n[k] ? " now" : "");
         return '<button type="button" class="hr-stop' + cls + '" data-hr-status="' + k + '" aria-label="' + esc(t("hr_s_" + k) + ": " + (n[k] || 0)) + '"><b>' + (n[k] || 0) + "</b><i></i><span>" + esc(t("hr_s_" + k)) + "</span></button>";
       }).join("") + "</div>" +
-      '<p class="hr-note">' + esc(t("hr_most", { s: t("hr_s_" + top), n: n[top] || 0 })) + (soon ? " " + esc(t("hr_soon", { d: c.fmtDate(soon) })) : "") + "</p>";
+      '<p class="hr-note">' + (total === (n["new"] || 0) ? esc(t("hr_all_new"))
+        : esc(t("hr_most", { s: t("hr_s_" + top), n: n[top] || 0 })) + (soon ? " " + esc(t("hr_soon", { d: c.fmtDate(soon) })) : "")) + "</p>";
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-hr-status]");
