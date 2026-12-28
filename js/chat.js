@@ -22,7 +22,7 @@
     reply: null, edit: null, q: "", found: null, urls: {}, busy: false,
     dbCh: null, rtCh: null, live: false, typing: {}, online: {}, typingSentAt: 0,
     rec: null, listTimer: null, pollTimer: null, readTimer: null, bound: false, jump: null,
-    tmpN: 0, alias: {}   // alias: id настоящего сообщения → ключ его временной копии (пузырь не мигает при замене)
+    tmpN: 0, alias: {}, folder: "all", svc: []   // alias: id настоящего сообщения → ключ его временной копии (пузырь не мигает при замене)
   };
   function reduced() { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
 
@@ -382,9 +382,10 @@
           '<aside class="ch-side">' +
             '<div class="ch-side-head"><h1 class="page-title">' + esc(tr("ch_title")) + '</h1>' +
               '<button type="button" class="btn btn-primary ch-new" data-ch="new" data-plus="bn_p_chat">' + icon("plus", 18) + "<span>" + esc(tr("ch_new")) + "</span></button></div>" +
-            // WhatsApp, поддержка, обмен, команда — та же полоса каналов, что была в «Сообщениях» (js/msghub.js)
-            '<nav id="ch-mh" class="mh-bar ch-mh" aria-label="Channels"></nav>' +
+            '<p class="page-sub ch-sub">' + esc(tr("ch_sub")) + "</p>" +
             '<input id="ch-search" class="search" type="search" autocomplete="off" placeholder="' + esc(tr("ch_search")) + '">' +
+            // папки, как в Телеграме: все чаты, только клиенты, только команда (личные и группы)
+            '<nav id="ch-folders" class="chips ch-folders" role="tablist" aria-label="' + esc(tr("ch_title")) + '"></nav>' +
             '<div id="ch-list" class="ch-list" role="list"></div>' +
           "</aside>" +
           '<section id="ch-main" class="ch-main ch-gone"></section>' +
@@ -396,12 +397,49 @@
     renderMain();
   }
 
+  // ---------- папки и другие переписки ----------
+  function inFolder(ch, f) { return f === "clients" ? ch.kind === "client" : f === "team" ? ch.kind !== "client" : true; }
+  function renderFolders() {
+    var nav = $("#ch-folders");
+    if (!nav) return;
+    var hasClients = S.clientOn || S.chats.some(function (ch) { return ch.kind === "client"; });
+    var fs = hasClients ? ["all", "clients", "team"] : ["all", "team"];
+    if (fs.indexOf(S.folder) === -1) S.folder = "all";
+    nav.innerHTML = fs.map(function (f) {
+      var n = S.chats.filter(function (ch) { return inFolder(ch, f) && Number(ch.unread) > 0; }).length;
+      return '<button type="button" class="chip' + (S.folder === f ? " active" : "") + '" role="tab" aria-selected="' + (S.folder === f) + '" data-folder="' + f + '">' +
+        esc(tr("ch_f_" + f)) + (n ? " <b>" + n + "</b>" : "") + "</button>";
+    }).join("");
+  }
+  var SVC = { support: { ico: "lifebuoy", t: "ch_svc_support", d: "ch_svc_support_d" }, clients: { ico: "message", t: "ch_svc_wa", d: "ch_svc_wa_d" },
+    fx: { ico: "swap", t: "ch_svc_fx", d: "ch_svc_fx_d" }, team: { ico: "select", t: "ch_svc_team", d: "ch_svc_team_d" } };
+  function svcHtml() {
+    if (!S.svc.length) return "";
+    return '<div class="ch-svc" id="ch-svc">' + S.svc.map(function (c) {
+      var m = SVC[c.k];
+      if (!m) return "";
+      return '<button type="button" class="ch-item ch-svc-item" data-svc="' + c.k + '">' +
+        '<span class="ch-ava ch-svc-ava ch-svc-' + c.k + '">' + icon(m.ico, 22) + "</span>" +
+        '<span class="ch-item-t"><span class="ch-item-row"><b>' + esc(tr(m.t)) + "</b>" + '<span class="ch-svc-go" aria-hidden="true">›</span></span>' +
+        '<span class="ch-item-row"><span class="ch-prev">' + esc(tr(m.d)) + "</span>" +
+        (c.n ? '<b class="ch-n">' + (c.n > 99 ? "99+" : c.n) + "</b>" : "") + "</span></span></button>";
+    }).join("") + "</div>";
+  }
+  function paintServices(list) {
+    var key = JSON.stringify(list.map(function (c) { return [c.k, c.n]; }));
+    if (key === S.svcKey) return;
+    S.svcKey = key; S.svc = list;
+    renderList();
+  }
+
   // ---------- список чатов ----------
   function renderList() {
     var box = $("#ch-list");
     if (!box) return;
     var q = S.q.trim().toLowerCase();
+    renderFolders();
     var list = S.chats.filter(function (ch) {
+      if (!inFolder(ch, S.folder)) return false;
       if (!q) return true;
       return (title(ch) + " " + (ch.client_phone || "") + " " + (ch.last_text || "")).toLowerCase().indexOf(q) !== -1;
     });
@@ -413,7 +451,7 @@
       return '<button type="button" class="ch-item' + (ch.id === S.open ? " on" : "") + '" data-open="' + esc(ch.id) + '" role="listitem">' +
         chatAva(ch) +
         '<span class="ch-item-t"><span class="ch-item-row"><b>' + esc(title(ch)) + "</b>" +
-          (ch.kind === "client" ? '<span class="ch-tag">' + esc(tr("ch_client")) + "</span>" : "") +
+          (ch.kind === "client" ? '<span class="ch-tag">' + esc(tr("ch_client")) + "</span>" : ch.kind === "group" ? '<span class="ch-tag ch-tag-group">' + esc(tr("ch_group_tag")) + "</span>" : "") +
           (ch.muted ? '<span class="ch-muted" title="' + esc(tr("ch_muted")) + '">' + icon("bell", 13) + "</span>" : "") +
           '<span class="ch-time">' + (mine && ch.last_id ? '<span class="ch-ticks' + (Number(ch.others_read) >= Number(ch.last_id) ? " read" : "") + '">' + (Number(ch.others_read) >= Number(ch.last_id) ? "✓✓" : "✓") + "</span> " : "") + esc(listTime(ch.last_at)) + "</span></span>" +
           '<span class="ch-item-row"><span class="ch-prev">' + prev + "</span>" +
@@ -421,6 +459,9 @@
           (n ? '<b class="ch-n' + (ch.muted ? " mute" : "") + '">' + (n > 99 ? "99+" : n) + "</b>" : "") + "</span></span></button>";
     }).join("");
     if (!S.chats.length) html = '<div class="ch-empty-list"><p>' + esc(tr("ch_empty_list")) + "</p></div>";
+    else if (!list.length && !q) html = '<div class="ch-empty-list"><p>' + esc(tr("ch_f_empty_" + S.folder)) + "</p></div>";
+    // «Все»: сверху — другие переписки (поддержка, WhatsApp, обмен); они открывают свои разделы
+    if (S.folder === "all" && !q) html = svcHtml() + (S.svc.length && list.length ? '<p class="ch-list-h">' + esc(tr("ch_list_h")) + "</p>" : "") + html;
     else if (!list.length && !(S.found && S.found.length)) html = '<p class="fine-print ch-pad">' + esc(tr("nothing_found")) + "</p>";
     if (S.found && S.found.length) {
       html += '<div class="ch-found-h">' + esc(tr("ch_found_msgs")) + "</div>" + S.found.map(function (m) {
@@ -1191,6 +1232,7 @@
     });
     root.addEventListener("click", function (e) {
       var b;
+      if ((b = e.target.closest("[data-folder]"))) { S.folder = b.getAttribute("data-folder"); renderList(); return; }
       if ((b = e.target.closest("[data-open]"))) { var j = b.getAttribute("data-jump"); openChat(b.getAttribute("data-open"), j ? Number(j) : null); return; }
       if ((b = e.target.closest("[data-jump]"))) { jumpTo(Number(b.getAttribute("data-jump"))); return; }
       if ((b = e.target.closest("[data-react]"))) { react(Number(b.getAttribute("data-react")), b.getAttribute("data-e")); return; }
@@ -1352,7 +1394,7 @@
 
   U.chat = {
     start: start, prime: prime, open: open, unread: unread, openClient: openClient, onLeave: onLeave, go: go, canBack: canBack, back: back, sendToClient: sendToClient,
-    isOn: function () { return S.on; }, clientOn: function () { return S.clientOn; }, title: title, patchLog: patchLog,
+    isOn: function () { return S.on; }, clientOn: function () { return S.clientOn; }, title: title, patchLog: patchLog, paintServices: paintServices,
     _state: S
   };
 })(window.ULA = window.ULA || {});
