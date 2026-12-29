@@ -42,9 +42,22 @@ ask "2) Ключ ElevenLabs (начинается с sk_), Enter — остав�
 if [ -n "$KEY" ]; then
   case "$KEY" in
     sk_*)
-      code=$(curl -s -o /dev/null -w "%{http_code}" https://api.elevenlabs.io/v1/models -H "xi-api-key: $KEY")
-      if [ "$code" = "200" ]; then echo "   ElevenLabs принял ключ."; save ELEVENLABS_API_KEY
-      else echo "   ❌ ElevenLabs не принял этот ключ (код $code). На elevenlabs.io → Developers → API Keys создайте новый, у «Text to Speech» выберите Access."; fi ;;
+      # проверяем тем же, что делает помощник: озвучить одно слово голосом Maxim (2 символа из лимита)
+      resp=$(curl -s -o /tmp/ula_eleven_test.mp3 -w "%{http_code}" -X POST \
+        "https://api.elevenlabs.io/v1/text-to-speech/6YjFofyVXU1ASguf2hTJ?output_format=mp3_22050_32" \
+        -H "xi-api-key: $KEY" -H "Content-Type: application/json" \
+        -d '{"text":"Ок","model_id":"eleven_flash_v2_5"}')
+      if [ "$resp" = "200" ]; then echo "   ✅ ElevenLabs принял ключ и озвучил пробное слово."; save ELEVENLABS_API_KEY
+      else
+        why=$(grep -o '"status":"[^"]*"' /tmp/ula_eleven_test.mp3 2>/dev/null | head -1)
+        echo "   ❌ ElevenLabs не принял этот ключ (код $resp ${why})."
+        case "$why" in
+          *missing_permissions*) echo "      У ключа нет доступа к озвучке: на elevenlabs.io → Developers → API Keys у «Text to Speech» выберите Access." ;;
+          *invalid_api_key*) echo "      Ключ скопирован не целиком или удалён. Создайте новый и нажмите «Copy» сразу после создания." ;;
+          *quota*|*limit*) echo "      Закончились символы на тарифе." ;;
+        esac
+      fi
+      rm -f /tmp/ula_eleven_test.mp3 ;;
     gsk_*) echo "   Это ключ Groq, а здесь нужен ключ ElevenLabs (sk_…). Пропускаю." ;;
     *) echo "   Это не ключ ElevenLabs: он начинается с sk_. Пропускаю." ;;
   esac
