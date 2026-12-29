@@ -8,3 +8,4 @@ dist/
 .env*
 supabase/.temp/
 tests/browser/ui-audit-*.json
+voice/

@@ -7,6 +7,8 @@
   Cache-Control: public, max-age=2592000
 /factory-map/vendor/*
   Cache-Control: public, max-age=2592000
+/voice/*
+  Cache-Control: public, max-age=2592000
 
 # Защита для всех страниц:
 #   • только HTTPS (браузер сам не пойдёт по http://);

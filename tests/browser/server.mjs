@@ -793,6 +793,14 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname.startsWith("/functions/v1/")) {
     // Telegram клиента обмена (файл 82): бот есть, подписка включается кнопкой «Проверить подключение»
     let out = { ok: false };
+    // Помощник ULA у клиента: проверка тарифа байера (VIP) — на стенде есть
+    if (u.pathname === "/functions/v1/jarvis" && req.method === "POST") {
+      let b = ""; for await (const ch of req) b += ch;
+      const q = JSON.parse(b || "{}");
+      out = q.check === true ? { ok: true } : { answer: "Ваш заказ в пути, ожидаем на складе через 5 дней.", view: "order", action: null };
+      res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify(out));
+      return;
+    }
     if (u.pathname === "/functions/v1/telegram-notify" && req.method === "POST") {
       let b = ""; for await (const ch of req) b += ch;
       const q = JSON.parse(b || "{}"), db = get(new URLSearchParams(String(req.headers["x-stand-q"] || "")).get("scn") || "cab");

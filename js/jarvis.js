@@ -37,15 +37,34 @@
   function wakeOn() { return CAN && flag(WAKE_KEY, false); }
   function isOpen() { var m = $("#modal-jarvis"); return !!m && m.classList.contains("open"); }
 
+  // ---------- тариф: помощник только на VIP (администратор платформы — всегда) ----------
+  function isAdmin() { return !!(state.me && state.me.role === "admin"); }
+  function allowed() {
+    if (J.mode === "client") return J.clientOk === true;
+    if (isAdmin() || !U.plans || !U.plans.isOn()) return true;   // тарифов нет в базе — ничего не закрываем
+    var i = U.plans.info();
+    return !!(i && i.plan === "vip");
+  }
+  function offerVip() {
+    if (isOpen()) c.closeModal("modal-jarvis");
+    if (U.plans) U.plans.offer("jarvis"); else c.toast(t("pl_off_jarvis"), "error");
+  }
+
   // ---------- когда показывать кнопку ----------
   function sync() {
     var b = $("#jv-btn");
     if (b) b.classList.toggle("hidden", !(state.me && state.ws));
+    if (U.ear) { if (state.me && state.ws && allowed()) U.ear.arm(); else if (U.ear.on()) U.ear.stop(); }
   }
   function client(kind, token) {
     J.mode = "client"; J.kind = kind === "cabinet" ? "cabinet" : "order"; J.token = token;
-    var f = $("#jv-fab");
-    if (f) f.classList.remove("hidden");
+    J.clientOk = false;
+    c.db().functions.invoke("jarvis", { body: { mode: "client", kind: J.kind, token: token, check: true } }).then(function (r) {
+      if (!r || r.error || !r.data || r.data.ok !== true) return;
+      J.clientOk = true;
+      var f = $("#jv-fab");
+      if (f) f.classList.remove("hidden");
+    }).catch(function () { /* нет связи — кнопку не показываем */ });
   }
 
   // ---------- приветствие ----------
@@ -86,6 +105,7 @@
   // ---------- окно ----------
   function open() {
     if (J.mode !== "client") J.mode = "buyer";
+    if (!allowed()) { offerVip(); return; }
     bind();
     $("#jv-title").textContent = t(J.mode === "client" ? "jv_title_client" : "jv_title");
     greet();
@@ -94,8 +114,7 @@
     document.body.classList.add("jv-on");
     if (U.orb) U.orb.mount($("#jv-orb-cv"));
     render();
-    setState("idle");
-    if (wakeOn()) recStart("wake");
+    setState(wakeOn() && U.ear && U.ear.on() ? "wake" : "idle");
     setTimeout(function () { if (U.orb) U.orb.resize(); var i = $("#jv-input"); if (i && window.matchMedia("(pointer: fine)").matches) i.focus(); }, 80);
   }
   function onClosed() {
@@ -226,6 +245,7 @@
       msg = { role: "model", text: String(data.answer || "—"), action: data.action || null };
     } catch (err) {
       var m = String(err && err.message || "");
+      if (/plan_vip/.test(m)) { J.busy = false; J.log.pop(); render(); offerVip(); return; }
       var key = /too_many/.test(m) ? "jv_e_many" : /rate_limited/.test(m) ? "jv_e_busy" : /login/.test(m) ? "jv_e_login"
         : /no_api_key|not found|404|Failed to send|FunctionsRelayError|FunctionsFetchError/i.test(m) ? "jv_e_off" : "jv_e";
       if (wake) { J.busy = false; render(); setState("wake"); return; }   // без кнопки ошибки не показываем — просто слушаем дальше
@@ -402,12 +422,9 @@
       R.proc = R.ctx.createScriptProcessor(4096, 1, 1);
       R.proc.onaudioprocess = onChunk;
       R.src.connect(R.proc); R.proc.connect(R.ctx.destination);
-      // микрофон разрешили — с этого раза можно звать «Ула» без кнопки (один раз, если вы это не выключали)
-      try { if (localStorage.getItem(WAKE_KEY) == null) { setFlag(WAKE_KEY, true); paintToggles(); c.toast(t("jv_wake_on"), "ok"); } } catch (x) { /* ignore */ }
     }).catch(function (err) {
       clearTimeout(hang);
       R.starting = false; recStop();
-      setFlag(WAKE_KEY, false); paintToggles();
       c.toast(t(err && err.name === "NotAllowedError" ? "jv_mic_denied" : err && err.name === "NotReadableError" ? "jv_mic_hang" : "jv_mic_none"), "error");
       setState("idle");
     });
@@ -433,7 +450,7 @@
       R.pre.push(new Float32Array(data)); if (R.pre.length > 4) R.pre.shift();
       R.speechMs = loud ? R.speechMs + ms : 0;
       if (R.speechMs >= 160) { R.seg = R.pre.slice(); R.pre = []; R.segMs = R.seg.length * ms; R.silenceMs = 0; if (R.mode === "wake") setState("listen"); }
-      else if (R.mode === "ptt" && (R.waitMs += ms) > 8000) { R.mode = wakeOn() ? "wake" : ""; c.toast(t("jv_noheard"), "error"); setState(wakeOn() ? "wake" : "idle"); if (!wakeOn()) recStop(); }
+      else if (R.mode === "ptt" && (R.waitMs += ms) > 8000) { recStop(); c.toast(t("jv_noheard"), "error"); setState(wakeOn() ? "wake" : "idle"); if (!wakeOn()) recStop(); }
       return;
     }
     R.seg.push(new Float32Array(data)); R.segMs += ms;
@@ -445,7 +462,7 @@
     R.seg = null; R.speechMs = 0;
     if (!seg || R.segMs < 500) { if (mode === "wake") setState("wake"); return; }
     var wav = toWav(seg, R.ctx.sampleRate);
-    if (mode === "ptt") { R.mode = wakeOn() ? "wake" : ""; if (!wakeOn()) recStop(); }
+    if (mode === "ptt") { R.mode = ""; recStop(); }
     ask("", true, wav, mode === "wake");
   }
   // Float32 → WAV 16 кГц моно 16 бит → base64
@@ -473,7 +490,7 @@
   function micTap() {
     if (!CAN) return;
     if (R.mode === "ptt") {   // второе нажатие — отправить то, что уже сказали
-      if (R.seg) finish(); else { R.mode = wakeOn() ? "wake" : ""; if (!wakeOn()) recStop(); setState(wakeOn() ? "wake" : "idle"); }
+      if (R.seg) finish(); else { R.mode = ""; recStop(); setState(wakeOn() ? "wake" : "idle"); }
       return;
     }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
@@ -506,8 +523,8 @@
     });
     $("#jv-wake").addEventListener("click", function () {
       var on = !wakeOn(); setFlag(WAKE_KEY, on); paintToggles();
-      if (on) recStart("wake"); else { recStop(); setState("idle"); }
-      c.toast(t(on ? "jv_wake_on" : "jv_wake_off"), "ok");
+      if (!U.ear) return;
+      if (on) U.ear.start(); else { U.ear.stop(); setState("idle"); c.toast(t("jv_wake_off"), "ok"); }
     });
     $("#jv-hist").addEventListener("click", function () {
       var log = $("#jv-log"), on = log.classList.toggle("hidden") === false;
@@ -538,5 +555,49 @@
     else if (e.target.closest("#jv-fab")) { J.mode = "client"; open(); }
   });
 
-  U.jarvis = { sync: sync, client: client, open: open };
+  // услышали «Ула» (js/jarvisear.js): открыть окно (если закрыто), коротко пискнуть и слушать вопрос
+  function wakeUp() {
+    if (J.mode !== "client") J.mode = "buyer";
+    if (!allowed() || J.busy || R.mode === "ptt") return false;
+    if (!isOpen()) open();
+    if (!isOpen()) return false;
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    stopVoice(); J.speaking = false;
+    recStart("ptt");
+    return true;
+  }
+  // человек ещё говорит «Ула, …» — сразу показываем, что слушаем
+  function wakeHint() {
+    if (J.mode !== "client") J.mode = "buyer";
+    if (!allowed() || busy()) return false;
+    if (!isOpen()) open();
+    if (!isOpen()) return false;
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    stopVoice(); J.speaking = false; J.earHint = true;
+    setState("listen");
+    return true;
+  }
+  // это было не «Ула» — просто перестаём показывать «слушаю»
+  function wakeCancel() { if (J.earHint && !J.busy && R.mode !== "ptt") setState("wake"); J.earHint = false; }
+  // сказали только «Ула» — слушаем вопрос отдельно (своим микрофоном, как по кнопке)
+  function wakeListen() { J.earHint = false; if (!J.busy && R.mode !== "ptt" && isOpen()) recStart("ptt"); }
+  // «Ула, кто мне должен?» — вопрос из той же фразы: вырезанный звук сразу на сервер (без паузы и второго микрофона)
+  function wakeAsk(seg, rate, text) {
+    if (J.mode !== "client") J.mode = "buyer";
+    if (!allowed() || J.busy) return false;
+    var n = 0; seg.forEach(function (x) { n += x.length; });
+    if (n < rate * 0.4) return false;
+    if (!isOpen()) open();
+    if (!isOpen()) return false;
+    J.earHint = false;
+    ask("", true, toWav(seg, rate), false);
+    return true;
+  }
+  // помощник сейчас сам говорит, думает или слушает вопрос — «Ула» не ловим (иначе услышит сам себя)
+  function busy() { return J.busy || J.speaking || R.mode === "ptt" || !!R.starting; }
+
+  U.jarvis = { sync: sync, client: client, open: open, wakeUp: wakeUp, busy: busy, allowed: allowed, offerVip: offerVip,
+    wakeHint: wakeHint, wakeCancel: wakeCancel, wakeListen: wakeListen, wakeAsk: wakeAsk,
+    wakeFlag: function () { return wakeOn(); }, setWakeFlag: function (on) { setFlag(WAKE_KEY, on); paintToggles(); },
+    state: function (s) { if (isOpen() && !J.busy && !J.speaking && R.mode !== "ptt") setState(s); } };
 })(window.ULA);
