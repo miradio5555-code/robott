@@ -42,9 +42,9 @@ ask "2) Ключ ElevenLabs (начинается с sk_), Enter — остав�
 if [ -n "$KEY" ]; then
   case "$KEY" in
     sk_*)
-      # проверяем тем же, что делает помощник: озвучить одно слово голосом Maxim (2 символа из лимита)
+      # проверяем тем же, что делает помощник: озвучить одно слово голосом Сергей (2 символа из лимита)
       resp=$(curl -s -o /tmp/ula_eleven_test.mp3 -w "%{http_code}" -X POST \
-        "https://api.elevenlabs.io/v1/text-to-speech/6YjFofyVXU1ASguf2hTJ?output_format=mp3_22050_32" \
+        "https://api.elevenlabs.io/v1/text-to-speech/XuEV9VY3VUASYgJVNBh0?output_format=mp3_22050_32" \
         -H "xi-api-key: $KEY" -H "Content-Type: application/json" \
         -d '{"text":"Ок","model_id":"eleven_flash_v2_5"}')
       if [ "$resp" = "200" ]; then echo "   ✅ ElevenLabs принял ключ и озвучил пробное слово."; save ELEVENLABS_API_KEY
