@@ -10,7 +10,11 @@
 (function (U) {
   "use strict";
   var O = { cv: null, ctx: null, raf: 0, t: 0, st: "idle", lv: 0, target: 0, kick: 0, pts: null, w: 0, h: 0, dpr: 1, last: 0 };
-  var N = 1700, RINGS = 12;
+  // точек меньше и цвета группами (8 оттенков) — в разы легче для слабых ноутбуков и телефонов
+  var N = window.matchMedia && window.matchMedia("(max-width: 700px)").matches ? 700 : 1000, RINGS = 10, SHADES = 8;
+  var BUCKETS = []; for (var b0 = 0; b0 < SHADES; b0++) BUCKETS.push([]);
+  var COLORS = []; for (var c0 = 0; c0 < SHADES; c0++) { var f0 = (c0 + 0.5) / SHADES;
+    COLORS.push("rgba(255," + Math.round(60 + 90 * f0) + "," + Math.round(70 + 60 * f0) + "," + (0.15 + f0 * 0.55).toFixed(2) + ")"); }
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function points() {
@@ -29,12 +33,14 @@
   function size() {
     if (!O.cv) return;
     var r = O.cv.getBoundingClientRect();
-    O.dpr = Math.min(2, window.devicePixelRatio || 1);
+    O.dpr = Math.min(1.5, window.devicePixelRatio || 1);
     O.w = Math.max(1, r.width); O.h = Math.max(1, r.height);
     O.cv.width = Math.round(O.w * O.dpr); O.cv.height = Math.round(O.h * O.dpr);
   }
 
   function frame(now) {
+    // в покое — 30 кадров в секунду (глазу хватает, батарее легче), в работе — сколько даёт экран
+    if (!still && O.st === "idle" && now && O.last && now - O.last < 30) { O.raf = requestAnimationFrame(frame); return; }
     var dt = Math.min(0.05, ((now || 0) - (O.last || now || 0)) / 1000); O.last = now || 0;
     var speed = O.st === "think" ? 2.4 : O.st === "listen" ? 1.4 : O.st === "speak" ? 1.2 : 0.6;
     O.t += dt * speed;
@@ -73,22 +79,29 @@
       var s = 2.6 / (2.6 - Z);
       return [cx + X * R * s, cy + Y * R * s, Z];
     }
-    // точки
+    // точки: раскладываем по 8 оттенкам (ближе — ярче и крупнее) и рисуем каждый оттенок одним заходом
+    for (var b = 0; b < SHADES; b++) BUCKETS[b].length = 0;
     for (var i = 0; i < O.pts.length; i++) {
       var p = O.pts[i], d = 1 + wob(p[0], p[1], p[2], O.t) * (0.05 + energy * 0.14);
       var q = proj(p[0] * d, p[1] * d, p[2] * d);
-      var front = (q[2] + 1) / 2;
-      ctx.fillStyle = "rgba(255," + Math.round(60 + 90 * front) + "," + Math.round(70 + 60 * front) + "," + (0.15 + front * 0.65 * (0.6 + p[3] * 0.4)) + ")";
-      var sz = 0.8 + front * 1.6;
-      ctx.fillRect(q[0] - sz / 2, q[1] - sz / 2, sz, sz);
+      var front = Math.max(0, Math.min(0.999, (q[2] + 1) / 2 * (0.8 + p[3] * 0.2)));
+      BUCKETS[(front * SHADES) | 0].push(q[0], q[1]);
+    }
+    for (var s2 = 0; s2 < SHADES; s2++) {
+      var arr = BUCKETS[s2], sz = 0.8 + ((s2 + 0.5) / SHADES) * 1.6, hs = sz / 2;
+      if (!arr.length) continue;
+      ctx.fillStyle = COLORS[s2];
+      ctx.beginPath();
+      for (var m = 0; m < arr.length; m += 2) ctx.rect(arr[m] - hs, arr[m + 1] - hs, sz, sz);
+      ctx.fill();
     }
     // волнистые кольца-изолинии
     ctx.lineWidth = 1;
     for (var k = 0; k < RINGS; k++) {
       var lat = -0.8 + (k / (RINGS - 1)) * 1.6;
       ctx.beginPath();
-      for (var j = 0; j <= 80; j++) {
-        var a = (j / 80) * Math.PI * 2;
+      for (var j = 0; j <= 60; j++) {
+        var a = (j / 60) * Math.PI * 2;
         var y0 = lat + Math.sin(a * 3 + O.t * 1.7 + k) * (0.08 + energy * 0.12);
         var rr = Math.sqrt(Math.max(0, 1 - y0 * y0)) * (1 + wob(Math.cos(a), y0, Math.sin(a), O.t) * 0.04);
         var pr = proj(Math.cos(a) * rr, y0, Math.sin(a) * rr);

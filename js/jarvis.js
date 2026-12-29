@@ -100,9 +100,13 @@
   }
   function onClosed() {
     document.body.classList.remove("jv-on");
-    recStop(); stopVoice();
-    clearTimeout(J.timer);
-    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    recStop();
+    // окно закрыла сама команда («открой…») — ответ договариваем поверх нового экрана; закрыли вы — молчим
+    if (!J.keepVoice) {
+      stopVoice(); clearTimeout(J.timer);
+      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    }
+    J.keepVoice = false;
     if (U.orb) U.orb.stop();
   }
 
@@ -238,8 +242,8 @@
     if (msg.action) schedule(J.log.length - 1);
   }
 
-  // ---------- действие: через секунду с небольшим, можно отменить ----------
-  function schedule(i) { clearTimeout(J.timer); J.timer = setTimeout(function () { run(i); }, J.speaking ? 2600 : 1400); }
+  // ---------- действие: почти сразу (0,7 с — успеть нажать «Отмена»), голос при этом продолжает говорить ----------
+  function schedule(i) { clearTimeout(J.timer); J.timer = setTimeout(function () { run(i); }, 700); }
   function run(i) {
     var m = J.log[i];
     if (!m || !m.action || m.cancel) return;
@@ -258,7 +262,7 @@
     var part = list.filter(function (x) { var v = norm(get(x)); return v.indexOf(q) === 0 || (" " + v).indexOf(" " + q) !== -1; });
     return part.length === 1 ? part[0] : null;
   }
-  function leave() { c.closeModal("modal-jarvis"); }
+  function leave() { J.keepVoice = true; c.closeModal("modal-jarvis"); }
 
   function doAction(a) {
     if (a.type === "open_chat") { var cc = $("#cc-btn"); if (!cc) return false; leave(); cc.click(); return true; }
