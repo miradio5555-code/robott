@@ -201,16 +201,19 @@ function systemClient(lang: string, ctx: unknown) {
 
 async function askGemini(key: string, system: string, history: Turn[], userParts: unknown[], schema: unknown) {
   const models = [Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest", "gemini-flash-lite-latest"];
-  const payload = JSON.stringify({
+  // без «обдумывания»: для коротких ответов по заказам оно не нужно, а ответ приходит в разы быстрее
+  // (если модель такую настройку не принимает — повторяем без неё)
+  const make = (think: boolean) => JSON.stringify({
     system_instruction: { parts: [{ text: system }] },
     contents: [...history.map((t) => ({ role: t.role, parts: [{ text: t.text }] })), { role: "user", parts: userParts }],
-    generationConfig: { temperature: 0.3, maxOutputTokens: 1200, responseMimeType: "application/json", responseSchema: schema },
+    generationConfig: { temperature: 0.3, maxOutputTokens: 1200, responseMimeType: "application/json", responseSchema: schema,
+      ...(think ? {} : { thinkingConfig: { thinkingBudget: 0 } }) },
   });
-  let last = 0;
+  let last = 0, think = false;
   for (const model of models) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: payload });
+        { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: make(think) });
       const data = await r.json().catch(() => ({}));
       if (r.ok) {
         const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
@@ -218,6 +221,7 @@ async function askGemini(key: string, system: string, history: Turn[], userParts
       }
       last = r.status;
       console.error("gemini error", model, r.status, JSON.stringify(data).slice(0, 300));
+      if (r.status === 400 && !think && /thinking/i.test(JSON.stringify(data))) { think = true; continue; }
       if (r.status !== 503 && r.status !== 429 && r.status !== 500) break;
       await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
     }
