@@ -90,6 +90,7 @@ async function buyerContext(sb: any, ws: string, owner: boolean) {
   return {
     today: new Date().toISOString().slice(0, 10),
     orders_total: orders.length,
+    no_client_price: active.filter((o: any) => o.client_price == null).length,
     orders_by_status: byStatus,
     money_by_currency: money,
     debtors: Object.values(debtors).sort((a, b) => b.oldest - a.oldest || b.orders - a.orders).slice(0, 25)
@@ -177,6 +178,11 @@ function systemBuyer(lang: string, owner: boolean, ctx: unknown) {
     "и отправляет карго в Центральную Азию). Отвечай коротко и по делу, на " + LANGS[lang] + " языке, простыми словами, без жаргона. " +
     "Про заказы, клиентов, долги и деньги отвечай ТОЛЬКО по данным ниже; ничего не придумывай; если данных нет — так и скажи. " +
     "Статусы: " + STATUS_RU + ". Суммы в разных валютах не складывай. left_to_pay = null — цена для клиента не указана. " +
+    "Говори словами, как люди: «вам должны», «долг», «никто вам не должен», «оплатил», «осталось заплатить»; " +
+    "не говори «дебиторы», «задолженность», «кредиторская», «KGS» (говори «сом»). " +
+    "Если у заказов не указана цена для клиента (no_client_price > 0), долг и прибыль по ним не считаются: когда спрашивают " +
+    "про долги, оплату, прибыль или что делать — скажи об этом и посоветуй указать цену клиенту в этих заказах. " +
+    "На «что сделать» назови 1–3 самых важных дела по данным: кому напомнить о долге, где нет цены, какие заказы давно без движения. " +
     (owner ? "" : "Прибыль этому пользователю не показывай. ") +
     "Можешь писать тексты: сообщение клиенту, письмо поставщику на китайском, перевод. " +
     "Если пользователь просит что-то открыть, показать, найти, создать заказ или напомнить о долге — заполни action: " +
@@ -496,11 +502,16 @@ Deno.serve(async (req) => {
       if (tooMany("u:" + uid, 60, 10 * 60000)) return json({ error: "too_many" }, 429);
       const ws = String(body.ws || "");
       if (!/^[0-9a-f-]{36}$/i.test(ws)) return json({ error: "no_workspace" }, 400);
-      const { data: mem } = await sb.from("workspace_members").select("role").eq("workspace_id", ws).eq("user_id", uid).maybeSingle();
-      const { data: admin } = await sb.rpc("is_admin");
+      // три запроса сразу, а не по очереди — ответ быстрее; прибыль убираем потом, если это не владелец
+      const [{ data: mem }, { data: admin }, full] = await Promise.all([
+        sb.from("workspace_members").select("role").eq("workspace_id", ws).eq("user_id", uid).maybeSingle(),
+        sb.rpc("is_admin"),
+        buyerContext(sb, ws, true).catch((e: unknown) => ({ __err: e })),
+      ]);
       if (!mem && admin !== true) return json({ error: "forbidden" }, 403);
       const owner = admin === true || mem?.role === "owner";
-      system = systemBuyer(lang, owner, await buyerContext(sb, ws, owner));
+      if ((full as { __err?: unknown }).__err) throw (full as { __err: unknown }).__err;
+      system = systemBuyer(lang, owner, owner ? full : await buyerContext(sb, ws, false));
     } else {
       const token = String(body.token || "");
       const kind = body.kind === "cabinet" ? "cabinet" : "order";
@@ -552,6 +563,7 @@ Deno.serve(async (req) => {
     if (key && !audio) steps.push(["gemma", async () => { out = await askGemma(key, system, history, question, mode === "client" ? SHAPE_CLIENT : SHAPE_BUYER + EXAMPLES_BUYER); return null; }]);
     if (key) steps.push(["gemini", () => viaGemini([Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest"], 20000)]);
     let early: Response | null = null, lastErr: unknown = null, done = false;
+    const tAi = Date.now();
     for (const [name, run] of steps) {
       try { heard = ""; early = await run(); engine = name; done = true; break; }
       catch (e) { lastErr = e; console.error(name + " failed:", (e as { why?: string })?.why || (e as Error).message); }
@@ -564,11 +576,12 @@ Deno.serve(async (req) => {
     const answer = String(out?.answer || "—").slice(0, 4000);
     // живой голос (ElevenLabs), если сайт просит озвучку и ключ есть; иначе сайт прочтёт голосом браузера
     // голос: ElevenLabs → бесплатный Gemini → (на сайте) голос браузера
+    const msAi = Date.now() - tAi, tVoice = Date.now();
     let voice = wantVoice ? await speakEleven(answer) : "", voiceMime = "audio/mpeg";
     if (wantVoice && !voice && key) { voice = await speakGemini(key, answer); voiceMime = "audio/wav"; }
     return json({ answer, heard: audio ? heard.slice(0, 500) : undefined,
       action: cleanAction(out?.action, mode), view: view === "orders" && !vs ? null : view, view_status: vs,
-      audio: voice || undefined, audio_mime: voice ? voiceMime : undefined, engine, meta: engine === "groq" ? { ...groqMeta, chars: answer.length } : { model: usedModel, ...usedTokens, chars: answer.length },
+      audio: voice || undefined, audio_mime: voice ? voiceMime : undefined, engine, meta: { ...(engine === "groq" ? groqMeta : { model: usedModel, ...usedTokens }), chars: answer.length, ms_ai: msAi, ms_voice: Date.now() - tVoice },
       voice_why: wantVoice ? [elevenWhy && "eleven " + elevenWhy, geminiVoiceWhy && "gemini " + geminiVoiceWhy].filter(Boolean).join("; ") || undefined : undefined });
   } catch (e) {
     const msg = String((e as Error)?.message || "");
