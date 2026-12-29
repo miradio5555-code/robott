@@ -542,7 +542,6 @@
     var r = await tgCall("status");
     var box = $("#tg-box");
     if (box) box.classList.toggle("is-on", !!(r.ok && r.connected));
-    if (box && !(r.ok && r.connected)) box.open = true;   // не подключено — сразу видно, что сделать
     var chip = $("#tg-chip");
     if (chip) chip.textContent = t(r.ok && r.connected ? "tg_chip_on" : "tg_chip_off");
     if (r.ok && r.connected) {

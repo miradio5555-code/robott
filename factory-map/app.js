@@ -49,7 +49,7 @@ const TERM_GROUPS=[
   ['灯饰','照明','освещен','светильн','lighting'],
   ['面料','布料','ткан','fabric']
 ];
-const ACCENT='#ff6a3d'; // оранжевый из логотипа ULA Factory
+const ACCENT='#b50919'; // красный ULA
 
 // Ключи совпадают с shapeName в data/geo/china-adm1.geojson (Гуандун там подписан как Guangzhou Province).
 const PROVINCES={
@@ -1144,7 +1144,7 @@ function setWorkPoint(lat,lng,accuracy=0,label='Выбранная точка'){
   if(accuracy>0)L.circle([lat,lng],{radius:accuracy,color:me?'#2f7cf6':ACCENT,weight:1,fillOpacity:.08,interactive:false}).addTo(workPointLayer);
   const dot=me
     ?L.marker([lat,lng],{icon:L.divIcon({className:'me-dot',html:'<i></i>',iconSize:[22,22]}),title:'Вы здесь',zIndexOffset:3000,keyboard:false})
-    :L.circleMarker([lat,lng],{radius:8,color:'#1d1d1f',weight:3,fillColor:'#fff',fillOpacity:1});
+    :L.circleMarker([lat,lng],{radius:8,color:'#B50919',weight:3,fillColor:'#fff',fillOpacity:1});
   dot.on('click',e=>{L.DomEvent.stop(e);openAddPopup(L.latLng(lat,lng),me?'Вы здесь':'Выбранная точка')});
   dot.addTo(workPointLayer);
 }

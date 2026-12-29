@@ -834,10 +834,10 @@
         steps + clientHistory +
       "</section>" +
 
-      (TK ? TK.routeHtml(o, dest) : "") +
       nextStepHtml(o) +
       tgTop +
       (deliveryFirst ? delivery : "") +
+      (TK ? TK.routeHtml(o, dest) : "") +
       etaBlockHtml(o) +
       trackHtml(o) +
       (TK ? TK.historyHtml(o) : "") +

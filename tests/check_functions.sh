@@ -42,6 +42,12 @@ for dir in supabase/functions/*/; do
   fi
 done
 
+# «Помощник ULA»: скиллы, подсчёты, действия (поддельные база и ИИ)
+if [ -n "$DENO" ]; then
+  if out="$("$DENO" run --quiet --allow-env --import-map=tests/jarvis_importmap.json tests/jarvis_test.ts 2>&1)"; then echo "   ✓ помощник ULA: скиллы и действия"
+  else echo "❌ tests/jarvis_test.ts"; echo "$out" | sed -e 's/^/     /' | head -20; fail=1; fi
+fi
+
 if [ "$fail" != 0 ]; then echo "❌ Серверные функции: есть ошибки"; exit 1; fi
 if [ -z "$DENO" ]; then
   echo "⚠️  Серверные функции: $checked шт., проверка типов НЕ выполнена — установите Deno (https://deno.com) и повторите"

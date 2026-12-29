@@ -28,6 +28,8 @@ var changed = [];
   if (edit(f, function (s) { return s.replace(/\?v=[0-9a-zA-Z]+/g, "?v=" + next); })) changed.push(f);
 });
 if (edit("app.js", function (s) { return s.replace(/(APP_VERSION\s*=\s*")[^"]+(")/, "$1" + next + "$2"); })) changed.push("app.js");
-if (edit("RELEASE_CHECKLIST.md", function (s) { return s.split("`" + cur[1] + "`").join("`" + next + "`"); })) changed.push("RELEASE_CHECKLIST.md");
+if (edit("RELEASE_CHECKLIST.md", function (s) { 
+  // только шапка и то, что ещё не выложено: в истории выкладок номер версии должен остаться прежним
+  return s.split("\n").map(function (l) { return /^Версия сайта|\*\*не выложено\*\*/.test(l) ? l.split("`" + cur[1] + "`").join("`" + next + "`") : l; }).join("\n"); })) changed.push("RELEASE_CHECKLIST.md");
 console.log("Версия сайта: " + cur[1] + " → " + next + (changed.length ? " (" + changed.join(", ") + ")" : " (уже стояла)"));
 console.log("Дальше: npm run check");

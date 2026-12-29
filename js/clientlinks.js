@@ -46,7 +46,7 @@
       if (!ui.ready) return;
       ui.pairs = d.pairs; ui.wallet = d.wallet; ui.recon = d.recon; ui.loaded = true;
       var n = d.pairs.length + ui.wallet.length;
-      btn.textContent = t("cl_links_btn") + (n ? " (" + n + ")" : "");
+      btn.querySelector("span").textContent = t("cl_links_btn") + (n ? " (" + n + ")" : "");
       if (isOpen()) render();
     });
   }

@@ -267,6 +267,7 @@ I18N.zh = {
   d_never: "尚未提醒",
   d_today: "今天",
   d_ago: "{n} 天前",
+  d_remind_s: "提醒付款",
   d_remind: "提醒付款",
   d_remind_title: "付款提醒",
   d_note: "欠款只统计已填写客户价格的订单。逾期：自下单或最近一次付款起满 7 天。“已提醒”标记保存在此浏览器中。",
@@ -2170,6 +2171,7 @@ I18N.zh = {
   ca_price_unknown: "未填写价格",
   ca_eta: "送达：{d}",
   ca_eta_none: "未设置送达时间",
+  more_tools: "更多操作",
   ca_details: "详情",
   mod_shop: "商店（商品展示）",
   mod_fx: "货币兑换",
@@ -3838,7 +3840,7 @@ I18N.zh.jv_voice_t = "朗读回答";
 I18N.zh.jv_ph = "问题或指令…";
 I18N.zh.jv_mic_t = "语音输入";
 I18N.zh.jv_send = "发送";
-I18N.zh.jv_note = "由 AI（Google Gemini）根据订单数据回答。不会发送电话和地址。重要数字请核对。";
+I18N.zh.jv_note = "由 AI（Groq、Google Gemini）根据订单数据回答。不会发送电话和地址。重要数字请核对。";
 I18N.zh.jv_hello = "问问订单、欠款或利润，或告诉我要做什么。";
 I18N.zh.jv_hello_client = "问问订单在哪里、何时到达、还需付多少。";
 I18N.zh.jv_a_tab = "正在打开：{x}";
@@ -3851,7 +3853,7 @@ I18N.zh.jv_a_chat = "正在打开与卖家的聊天";
 I18N.zh.jv_again = "再来一次";
 I18N.zh.jv_stop = "取消";
 I18N.zh.jv_retry = "重试";
-I18N.zh.jv_a_fail = "没找到。请说明客户名称或订单号。";
+I18N.zh.jv_a_fail = "没能打开。请说明客户名称或订单号。";
 I18N.zh.jv_new_check = "请检查订单并点击“保存”";
 I18N.zh.jv_e_many = "提问太频繁。请稍等几分钟。";
 I18N.zh.jv_e_busy = "AI 当前繁忙。请一分钟后再试。";
@@ -3863,7 +3865,7 @@ I18N.zh.jv_voice_on = "回答将被朗读";
 I18N.zh.jv_voice_off = "朗读已关闭";
 I18N.zh.jv_listening = "请说…";
 I18N.zh.jv_s1 = "谁欠我最多？";
-I18N.zh.jv_s2 = "有多少订单在运输中？";
+I18N.zh.jv_s2 = "今天我该做什么？";
 I18N.zh.jv_s3 = "本月利润是多少？";
 I18N.zh.jv_s4 = "显示待付款订单";
 I18N.zh.jv_s5 = "用中文给供应商写：需要样品";
@@ -3881,8 +3883,8 @@ I18N.zh.jv_st_wake = "等待“ULA”";
 I18N.zh.jv_st_listen = "正在听";
 I18N.zh.jv_st_think = "思考中";
 I18N.zh.jv_st_speak = "正在说";
-I18N.zh.jv_hint_wake = "说“ULA，…”或输入";
-I18N.zh.jv_hint_mic = "点麦克风或输入";
+I18N.zh.jv_hint_wake = "说“乌拉……”、点圆球或输入文字";
+I18N.zh.jv_hint_mic = "点一下圆球说话，或输入文字";
 I18N.zh.jv_hint_type = "输入问题或指令";
 I18N.zh.jv_yes = "我在。";
 I18N.zh.jv_wake_on = "此标签页打开时会监听“ULA”——助手窗口可以关闭";
@@ -3949,3 +3951,49 @@ I18N.zh.jv_ear_fail = "无法开启“ULA”。请刷新页面后重试";
 I18N.zh.jv_ear_unsupported = "此浏览器无法监听“ULA”。请用 Chrome、Edge 或 Safari 打开";
 I18N.zh.pl_off_jarvis = "ULA 助手属于 VIP 套餐：用语音回答您的订单问题、打开页面、创建订单，并能免按键听到“ULA”。";
 I18N.zh.pl_f_jarvis = "ULA 助手：语音、免按键“ULA”、为您的客户提供助手";
+I18N.zh.jv_a_find = "搜索订单：{x}";
+I18N.zh.jv_a_fill_payment = "付款 {v} · 订单 {x}";
+I18N.zh.jv_a_fill_price = "客户价格 {v} · 订单 {x}";
+I18N.zh.jv_a_fill_weight = "重量 {v} 公斤 · 订单 {x}";
+I18N.zh.jv_a_fill_track = "运单号 {v} · 订单 {x}";
+I18N.zh.jv_a_status = "订单 {x} → {s}";
+I18N.zh.jv_a_t_invoice = "PDF 账单 · 订单 {x}";
+I18N.zh.jv_a_t_labels = "二维码标签 · 订单 {x}";
+I18N.zh.jv_a_t_link = "客户链接 · 订单 {x}";
+I18N.zh.jv_a_t_repeat = "重复订单 {x}";
+I18N.zh.jv_a_t_notify = "给客户的消息 · 订单 {x}";
+I18N.zh.jv_a_t_quote = "报价 · 订单 {x}";
+I18N.zh.jv_a_msg = "消息：{x}";
+I18N.zh.jv_a_exp = "支出：{x}";
+I18N.zh.jv_status_check = "点击“{s}”确认";
+I18N.zh.jv_pay_check = "已加 {a}，共付 {b}。请核对后点“保存”";
+I18N.zh.jv_exp_check = "请核对支出后点“保存”";
+I18N.zh.jv_st_mic = "正在打开麦克风…";
+I18N.zh.jv_hint_send = "请说话。点一下圆球立即发送";
+I18N.zh.jv_hint_wait = "稍等，正在打开麦克风";
+I18N.zh.jv_hint_cut = "点一下圆球即可打断并说话";
+I18N.zh.jv_stop_t = "停止";
+I18N.zh.jv_e_slow = "等待回答时间过长，请点“重试”。";
+I18N.zh.jv_e_net = "无法连接服务器。请检查网络后点“重试”。";
+I18N.zh.jv_f_debt = "应该先提醒谁还款？";
+I18N.zh.jv_f_prev = "上个月呢？";
+I18N.zh.jv_f_best = "哪个客户利润最高？";
+I18N.zh.jv_f_stuck = "哪些订单卡住了？";
+I18N.zh.hr_china = "中国";
+I18N.zh.hr_here = "您的时间";
+I18N.zh.hr_bishkek = "比什凯克";
+I18N.zh.hr_cn_open = "营业至 18:00";
+I18N.zh.hr_cn_closed = "9:00 上班";
+I18N.zh.hr_cn_sun = "周一上班";
+I18N.zh.hr_none = "暂无进行中的订单。新建订单后会显示在这里。";
+// чаты: очередь отправки, черновики, голосовые (20261231zz)
+I18N.zh.ch_new_line = "新消息";
+I18N.zh.ch_failed = "未发送";
+I18N.zh.ch_retry = "重试";
+I18N.zh.ch_draft = "草稿：";
+I18N.zh.ch_play = "播放";
+I18N.zh.ch_pause = "暂停";
+I18N.zh.ch_speed = "速度";
+I18N.zh.ch_voice_bad = "无法播放语音";
+I18N.zh.ch_sv_support = "客服";
+I18N.zh.ch_sv_team = "任务";

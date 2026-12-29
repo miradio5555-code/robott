@@ -20,7 +20,7 @@
   var WAKE = { "ула": 1, "улла": 1, "мулла": 1, "юла": 1, "уля": 1, "юля": 1, "аула": 1, "улу": 1, "ulа": 1 };
   var KEEP_S = 35;   // сколько секунд звука держим, чтобы вырезать вопрос после «Ула»
   var E = { on: false, loading: false, model: null, rec: null, ctx: null, stream: null, src: null, proc: null, last: 0, armed: false, pct: 0,
-    rate: 48000, fed: 0, ring: [], ringStart: 0, hinted: 0, cap: null, floor: 0 };
+    rate: 48000, fed: 0, ring: [], ringStart: 0, hinted: 0, cap: null, vad: null, hot: false };
 
   function jv() { return U.jarvis || null; }
   function paint() {
@@ -95,29 +95,39 @@
   }
   // ---------- после «Ула»: дослушиваем фразу до паузы (как голосовой режим ChatGPT), потом отправляем ----------
   // Звук берём из памяти «уха» начиная со слова «Ула» — первое слово вопроса не теряется, второй микрофон не нужен.
-  var CAP_END_MS = 1400, CAP_END_LONG_MS = 1700, CAP_MAX_MS = 30000, CAP_GIVEUP_MS = 6000;
+  var CAP_MAX_MS = 30000, CAP_GIVEUP_MS = 6000;
   function capStart(fromS) {
     var j = jv();
     if (E.cap || !j || j.busy()) return;
-    E.cap = { from: Math.max(0, fromS), silence: 0, talk: 0, total: 0, said: "", done: "" };
-    E.last = Date.now();
+    E.cap = { from: Math.max(0, fromS), silence: 0, talk: 0, total: 0, said: "", done: "", need: 600, giveup: CAP_GIVEUP_MS };
+    E.last = Date.now(); if (E.vad) E.vad.reset();
     if (j.wakeHint()) chime(); else E.cap = null;
   }
   function capFeed(ch) {
-    var C = E.cap, ms = ch.length / E.rate * 1000, sum = 0;
-    for (var i = 0; i < ch.length; i++) sum += ch[i] * ch[i];
-    var rms = Math.sqrt(sum / ch.length), thr = Math.max(0.006, E.floor * 2.2) * 0.6;
+    var C = E.cap, ms = ch.length / E.rate * 1000;
     C.total += ms;
-    if (rms > thr) { C.silence = 0; C.talk += ms; } else C.silence += ms;
+    if (E.hot) { C.silence = 0; C.talk += ms; } else C.silence += ms;
     var j = jv();
     if (!j) { E.cap = null; return; }
+    j.level(E.rms);
     // молчат 6 с после «Ула» — значит, вопроса нет
-    if (C.talk < 600 && C.total > CAP_GIVEUP_MS) { E.cap = null; j.wakeCancel(); return; }
-    if (C.talk >= 600 && (C.silence >= (C.talk > 4000 ? CAP_END_LONG_MS : CAP_END_MS) || C.total >= CAP_MAX_MS)) {
-      var seg = cut(C.from, E.fed / E.rate);
-      E.cap = null;
-      if (!j.wakeAsk(seg, E.rate, C.said)) j.wakeCancel();
-    }
+    if (C.talk < C.need && C.total > C.giveup) { E.cap = null; if (C.ptt) j.noSpeech(C.follow); else j.wakeCancel(); return; }
+    if (C.talk >= C.need && (C.silence >= U.vad.endMs(C.said, C.talk) || C.total >= CAP_MAX_MS)) capSend();
+  }
+  function capSend() {
+    var j = jv(), C = E.cap;
+    if (!C) return;
+    var seg = cut(C.from, E.fed / E.rate);
+    E.cap = null;
+    if (!j || !j.wakeAsk(seg, E.rate, C.said)) { if (j) j.wakeCancel(); }
+  }
+  // вопрос без «Ула»: нажали микрофон или шар, или помощник ждёт продолжения разговора.
+  // Микрофон уже включён — слушаем сразу, второй не открываем (на iPhone два микрофона мешают друг другу)
+  function listen(follow) {
+    if (!E.on || E.cap) return false;
+    if (E.vad) E.vad.reset();
+    E.cap = { from: Math.max(0, E.fed / E.rate - (follow ? 0 : 0.3)), silence: 0, talk: 0, total: 0, said: "", done: "", need: 250, giveup: follow ? 7000 : 8000, ptt: true, follow: !!follow };
+    return true;
   }
   // распознавание ещё идёт: «Ула» в начале — сразу открываем окно и слушаем; дальше показываем, что слышим
   function partial(text) {
@@ -154,11 +164,9 @@
     // пока помощник думает — тишина (фразы не склеятся); пока записывает вопрос по кнопке — настоящий звук,
     // чтобы показывать на экране, что он слышит
     var j = jv(), ch = j && j.thinking() && !E.cap ? new Float32Array(data.length) : new Float32Array(data);
-    if (!E.cap) {   // шум комнаты (для порога «говорят / тишина»)
-      var sum = 0; for (var k = 0; k < ch.length; k++) sum += ch[k] * ch[k];
-      var rms = Math.sqrt(sum / ch.length);
-      E.floor = E.floor ? (rms < E.floor * 2.2 ? E.floor * 0.95 + rms * 0.05 : E.floor) : rms;
-    }
+    E.vad = E.vad || U.vad.make();
+    E.rms = U.vad.rms(data);
+    E.hot = E.vad.feed(E.rms, data.length / E.rate * 1000).talk;   // говорят или тишина (js/jarvisvad.js)
     E.ring.push(ch); E.fed += ch.length;
     if (E.cap) capFeed(ch);
     while (E.ring.length && E.fed - E.ringStart - E.ring[0].length > KEEP_S * E.rate) E.ringStart += E.ring.shift().length;
@@ -211,7 +219,7 @@
     if (E.stream) E.stream.getTracks().forEach(function (x) { x.stop(); });
     try { if (E.rec) E.rec.remove(); } catch (e) { /* ignore */ }
     E.stream = E.src = E.proc = E.rec = null;
-    E.on = false; E.cap = null;
+    E.on = false; E.cap = null; E.vad = null;
     if (!keepModel && E.model) { try { E.model.terminate(); } catch (e) { /* ignore */ } E.model = null; }   // память браузера освобождаем
     paint();
   }
@@ -232,8 +240,10 @@
   }
 
   U.ear = { start: start, stop: function () { stop(false); }, arm: arm,
+    listen: listen, send: capSend, capturing: function () { return !!E.cap; }, heard: function () { return !!E.cap && E.cap.talk >= E.cap.need; },
+    cancel: function () { E.cap = null; },
     // для проверки без микрофона (тесты): подать звук как будто с микрофона
-    _test: function (rate) { E.on = true; E.rate = rate; E.fed = 0; E.ring = []; E.ringStart = 0; E.cap = null; E.floor = 0;
+    _test: function (rate) { E.on = true; E.rate = rate; E.fed = 0; E.ring = []; E.ringStart = 0; E.cap = null; E.vad = null;
       E.rec = new E.model.KaldiRecognizer(rate); E.rec.setWords(true);
       E.rec.on("partialresult", function (m) { partial(m && m.result && m.result.partial); });
       E.rec.on("result", function (m) { result(m && m.result); }); return feed; },

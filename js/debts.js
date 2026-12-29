@@ -280,17 +280,17 @@
       '<div class="debt-head"><div><h3>' + esc(g.name) + "</h3>" +
         (g.phone ? '<div class="debt-meta muted">' + esc(fmtPhone(g.phone)) + "</div>" : "") + "</div>" +
         '<div class="debt-sum">' + totalsText(g.totals) + "</div></div>" +
-      (U.wallet ? U.wallet.chip(g.clientId, g.name) : "") +
       '<div class="debt-flags">' +
         (g.overdue ? '<span class="debt-flag late">' + esc(t("d_overdue", { n: g.maxAge })) + "</span>" : '<span class="debt-flag">' + esc(t("d_days", { n: g.maxAge })) + "</span>") +
         (g.atClient ? '<span class="debt-flag late">' + esc(t("d_at_client")) + "</span>" : "") +
         '<span class="debt-flag muted-flag">' + esc(when ? t("d_reminded", { when: when }) : t("d_never")) + "</span>" +
+        (U.wallet ? U.wallet.chip(g.clientId, g.name, true) : "") +
       "</div>" +
       // список заказов свёрнут: раскрывается у одного клиента за раз
-      '<button type="button" class="debt-toggle" data-debt-toggle="' + esc(g.key) + '" aria-expanded="' + (ui.open === g.key) + '">' +
+      '<div class="debt-foot"><button type="button" class="debt-toggle" data-debt-toggle="' + esc(g.key) + '" aria-expanded="' + (ui.open === g.key) + '">' +
         "<span>" + esc(t("d_orders", { n: g.orders.length })) + '</span><i aria-hidden="true">›</i></button>' +
+      '<button type="button" class="btn btn-primary" data-remind="' + esc(g.key) + '" data-write>' + esc(t("d_remind_s")) + "</button></div>" +
       (ui.open === g.key ? '<div class="debt-orders">' + rows + "</div>" : "") +
-      '<button type="button" class="btn btn-primary" data-remind="' + esc(g.key) + '" data-write>' + esc(t("d_remind")) + "</button>" +
     "</article>";
   }
 

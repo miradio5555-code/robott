@@ -267,6 +267,7 @@ I18N.en = {
   d_never: "Not reminded yet",
   d_today: "today",
   d_ago: "{n} d ago",
+  d_remind_s: "Remind",
   d_remind: "Remind about payment",
   d_remind_title: "Payment reminder",
   d_note: "Debt is counted for orders with a client price set. Overdue: 7+ days since the order or the last payment. The “Reminded” mark is stored in this browser.",
@@ -2170,6 +2171,7 @@ I18N.en = {
   ca_price_unknown: "Price not set",
   ca_eta: "Delivery: {d}",
   ca_eta_none: "No delivery date set",
+  more_tools: "More actions",
   ca_details: "Details",
   mod_shop: "Shop (product showcase)",
   mod_fx: "Currency exchange",
@@ -3838,7 +3840,7 @@ I18N.en.jv_voice_t = "Read answers aloud";
 I18N.en.jv_ph = "Question or command…";
 I18N.en.jv_mic_t = "Speak";
 I18N.en.jv_send = "Send";
-I18N.en.jv_note = "Answers come from AI (Google Gemini) using order data. Phones and addresses are not sent. Double-check important numbers.";
+I18N.en.jv_note = "Answers come from AI (Groq, Google Gemini) using order data. Phones and addresses are not sent. Double-check important numbers.";
 I18N.en.jv_hello = "Ask about orders, debts or profit — or tell me what to do.";
 I18N.en.jv_hello_client = "Ask where your order is, when to expect it and how much is left to pay.";
 I18N.en.jv_a_tab = "Opening: {x}";
@@ -3851,7 +3853,7 @@ I18N.en.jv_a_chat = "Opening chat with the seller";
 I18N.en.jv_again = "Again";
 I18N.en.jv_stop = "Cancel";
 I18N.en.jv_retry = "Retry";
-I18N.en.jv_a_fail = "Couldn't find it. Please specify the client name or order number.";
+I18N.en.jv_a_fail = "Couldn't open that. Please specify the client name or order number.";
 I18N.en.jv_new_check = "Check the order and tap “Save”";
 I18N.en.jv_e_many = "Too many questions in a row. Please wait a couple of minutes.";
 I18N.en.jv_e_busy = "The AI is busy right now. Try again in a minute.";
@@ -3863,7 +3865,7 @@ I18N.en.jv_voice_on = "Answers will be read aloud";
 I18N.en.jv_voice_off = "Read-aloud is off";
 I18N.en.jv_listening = "Listening…";
 I18N.en.jv_s1 = "Who owes me the most?";
-I18N.en.jv_s2 = "How many orders are in transit?";
+I18N.en.jv_s2 = "What should I do today?";
 I18N.en.jv_s3 = "What's my profit this month?";
 I18N.en.jv_s4 = "Show orders awaiting payment";
 I18N.en.jv_s5 = "Write to the supplier in Chinese: we need a sample";
@@ -3881,8 +3883,8 @@ I18N.en.jv_st_wake = "Waiting for “ULA”";
 I18N.en.jv_st_listen = "Listening";
 I18N.en.jv_st_think = "Thinking";
 I18N.en.jv_st_speak = "Speaking";
-I18N.en.jv_hint_wake = "Say “ULA, …” or type";
-I18N.en.jv_hint_mic = "Tap the mic or type";
+I18N.en.jv_hint_wake = "Say “Ula, …”, tap the orb or type";
+I18N.en.jv_hint_mic = "Tap the orb and speak, or type";
 I18N.en.jv_hint_type = "Type a question or command";
 I18N.en.jv_yes = "Yes?";
 I18N.en.jv_wake_on = "Listening for “ULA” while this tab is open — you can close the assistant window";
@@ -3949,3 +3951,49 @@ I18N.en.jv_ear_fail = "Couldn't turn on “ULA”. Reload the page and try again
 I18N.en.jv_ear_unsupported = "This browser can't listen for “ULA”. Open the site in Chrome, Edge or Safari";
 I18N.en.pl_off_jarvis = "ULA Assistant is on the VIP plan: it answers by voice about your orders, opens sections, creates orders and hears “ULA” hands-free.";
 I18N.en.pl_f_jarvis = "ULA Assistant: voice, hands-free “ULA”, an assistant for your clients";
+I18N.en.jv_a_find = "Searching orders: {x}";
+I18N.en.jv_a_fill_payment = "Payment {v} · order {x}";
+I18N.en.jv_a_fill_price = "Client price {v} · order {x}";
+I18N.en.jv_a_fill_weight = "Weight {v} kg · order {x}";
+I18N.en.jv_a_fill_track = "Tracking {v} · order {x}";
+I18N.en.jv_a_status = "Order {x} → {s}";
+I18N.en.jv_a_t_invoice = "PDF invoice · order {x}";
+I18N.en.jv_a_t_labels = "QR label · order {x}";
+I18N.en.jv_a_t_link = "Client link · order {x}";
+I18N.en.jv_a_t_repeat = "Repeating order {x}";
+I18N.en.jv_a_t_notify = "Message to client · order {x}";
+I18N.en.jv_a_t_quote = "Price quote · order {x}";
+I18N.en.jv_a_msg = "Message: {x}";
+I18N.en.jv_a_exp = "Expense: {x}";
+I18N.en.jv_status_check = "Tap “{s}” to confirm";
+I18N.en.jv_pay_check = "Added {a}, total paid {b}. Check and tap Save";
+I18N.en.jv_exp_check = "Check the expense and tap Save";
+I18N.en.jv_st_mic = "Turning the mic on…";
+I18N.en.jv_hint_send = "Speak. Tap the orb to send right away";
+I18N.en.jv_hint_wait = "One second, turning the mic on";
+I18N.en.jv_hint_cut = "Tap the orb to interrupt and speak";
+I18N.en.jv_stop_t = "Stop";
+I18N.en.jv_e_slow = "The answer is taking too long. Tap Retry.";
+I18N.en.jv_e_net = "No connection to the server. Check your internet and tap Retry.";
+I18N.en.jv_f_debt = "Who should I remind about a debt first?";
+I18N.en.jv_f_prev = "And last month?";
+I18N.en.jv_f_best = "Which client is the most profitable?";
+I18N.en.jv_f_stuck = "Which orders are stuck?";
+I18N.en.hr_china = "China";
+I18N.en.hr_here = "Your time";
+I18N.en.hr_bishkek = "Bishkek";
+I18N.en.hr_cn_open = "Open until 18:00";
+I18N.en.hr_cn_closed = "Closed until 9:00";
+I18N.en.hr_cn_sun = "Closed until Monday";
+I18N.en.hr_none = "No active orders. Create one and it will show up here.";
+// чаты: очередь отправки, черновики, голосовые (20261231zz)
+I18N.en.ch_new_line = "New messages";
+I18N.en.ch_failed = "Not sent";
+I18N.en.ch_retry = "Retry";
+I18N.en.ch_draft = "Draft:";
+I18N.en.ch_play = "Play";
+I18N.en.ch_pause = "Pause";
+I18N.en.ch_speed = "Speed";
+I18N.en.ch_voice_bad = "Couldn't play the voice message";
+I18N.en.ch_sv_support = "Support";
+I18N.en.ch_sv_team = "Tasks";

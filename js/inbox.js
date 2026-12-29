@@ -44,26 +44,71 @@
   }
   // ссылки в тексте кликабельны (только http/https), остальной текст экранирован
   function linkify(text){return esc(text).replace(/https?:\/\/[^\s<]+/g,function(u){var clean=u.replace(/[.,;:!?)]+$/,''),tail=u.slice(clean.length);return '<a href="'+clean+'" target="_blank" rel="noopener noreferrer">'+clean+'</a>'+tail;});}
-  function logHtml(msgs){
-    var out='',prevDay='',prevDir='';
+  // переписка: по одному куску на сообщение — меняется только новое, экран не мигает
+  function logItems(msgs){
+    var out=[],prevDay='',prevDir='';
     msgs.forEach(function(m){
       var day=dayKey(m.created_at);
-      if(day!==prevDay){out+='<div class="wa-day"><span>'+esc(dayLabel(m.created_at))+'</span></div>';prevDay=day;prevDir='';}
+      if(day!==prevDay){out.push({k:'d:'+day,h:'<div class="wa-day"><span>'+esc(dayLabel(m.created_at))+'</span></div>'});prevDay=day;prevDir='';}
       var out_=m.direction==='out',cont=prevDir===m.direction;prevDir=m.direction;
-      out+='<article class="wa-message '+(out_?'wa-out':'wa-in')+(cont?' wa-cont':'')+(m.state==='failed'?' wa-failed':'')+'">'+
+      out.push({k:'m:'+(waAlias[m.id]||m.id),msg:true,h:'<article class="wa-message '+(out_?'wa-out':'wa-in')+(cont?' wa-cont':'')+(m.state==='failed'?' wa-failed':'')+'">'+
         (m.body?'<p>'+linkify(m.body)+'</p>':'')+
         (m.media_path?'<button type="button" class="wa-media" data-wa-action="photo" data-wa-media="'+esc(m.media_path)+'">'+esc(l('photo'))+'</button>':'')+
         '<span class="wa-meta">'+esc(hm(m.created_at))+(m.attempts>1&&m.state==='failed'?' · ×'+m.attempts:'')+ticks(m)+'</span>'+
-        (m.state==='failed'&&writable()?'<div class="wa-fail-row">'+esc(l('failed'))+' · <button type="button" class="wa-link" data-wa-action="retry" data-wa-id="'+esc(m.id)+'">'+esc(l('retry'))+'</button></div>':'')+
-        '</article>';
+        (m.local&&m.state==='failed'?U.chat.failHtml(m.id,'wa')
+          :m.state==='failed'&&writable()?'<div class="wa-fail-row">'+esc(l('failed'))+' · <button type="button" class="wa-link" data-wa-action="retry" data-wa-id="'+esc(m.id)+'">'+esc(l('retry'))+'</button></div>':'')+
+        '</article>'});
     });
     return out;
+  }
+  // ---------- отправка: сообщение видно сразу, уходит по очереди; память диалогов и недописанных ответов ----------
+  var waOut={},waAlias={},waCache={},waDraft={},waPrev={},waQueue=Promise.resolve(),waN=0;
+  function waSend(id,text){
+    var have={};((waCache[id]||{}).msgs||[]).forEach(function(m){have[m.id]=1;});
+    var it={id:'tmp'+(++waN),thread:id,ws:ws,body:text,direction:'out',state:'sending',created_at:new Date().toISOString(),local:true,have:have};
+    (waOut[id]=waOut[id]||[]).push(it);paintLog(true);waEnqueue(it);
+  }
+  function waEnqueue(it){waQueue=waQueue.then(function(){return waDeliver(it);});}
+  async function waDeliver(it){
+    if(it.ws!==ws||(waOut[it.thread]||[]).indexOf(it)<0)return;
+    try{
+      if(it.tries){it.sent=true;await loadThread(false,it.thread);it.sent=false;if((waOut[it.thread]||[]).indexOf(it)<0)return;}   // вдруг прошлый раз дошло
+      it.tries=(it.tries||0)+1;
+      await rpc('wa_send',{p_thread:it.thread,p_body:it.body});
+      it.sent=true;await loadThread(false,it.thread);
+    }catch(err){it.sent=false;it.state='failed';paintLog(false);if(!U.chat.isNet(err))c.toast(l('writeError'),'error');}
+  }
+  // пришло настоящее сообщение — временная копия уходит
+  function waSettle(id,msgs){
+    msgs.forEach(function(m){
+      if(m.direction!=='out'||waAlias[m.id])return;
+      var it=(waOut[id]||[]).filter(function(x){return x.sent&&!x.have[m.id]&&x.body===m.body;})[0];
+      if(it){waAlias[m.id]=it.id;waOut[id]=waOut[id].filter(function(x){return x!==it;});}
+    });
+  }
+  function paintLog(end){
+    var log=$('#wa-log'),box=waCache[selected];if(!log||!selected)return;
+    var near=log.scrollHeight-log.scrollTop-log.clientHeight<90,same=log.dataset.t===selected;
+    var msgs=((box&&box.msgs)||[]).concat(waOut[selected]||[]);
+    var items=msgs.length?logItems(msgs):[box?{k:'none',h:'<p class="wa-empty">'+esc(l('noMessages'))+'</p>'}:{k:'wait',h:'<div class="ch-wait" aria-hidden="true"><i></i><i class="me"></i><i></i></div>'}];
+    U.chat.patchLog(log,items,same&&!!box);log.dataset.t=selected;
+    if(end||near||!same)log.scrollTop=log.scrollHeight;
+  }
+  // последние слова каждого диалога — под именем в списке
+  async function loadPreviews(){
+    var need=threads.slice(0,60).filter(function(t){return !waPrev[t.id]||waPrev[t.id].at!==t.last_message_at;}).map(function(t){return t.id;});
+    if(!need.length)return;var g=generation;
+    var r=await c.db().from('wa_messages').select('thread_id,direction,body,media_path,created_at').in('thread_id',need).order('created_at',{ascending:false}).limit(Math.min(300,need.length*6));
+    if(r.error||g!==generation)return;
+    var seen={};(r.data||[]).forEach(function(m){if(seen[m.thread_id])return;seen[m.thread_id]=1;waPrev[m.thread_id]={txt:(m.direction==='out'?t('ch_you')+': ':'')+(m.body?String(m.body).replace(/\s+/g,' ').slice(0,100):m.media_path?l('photo'):'')};});
+    threads.forEach(function(th){if(need.indexOf(th.id)>=0)waPrev[th.id]={txt:(waPrev[th.id]||{}).txt||'',at:th.last_message_at};});
+    renderList();
   }
   function threadHtml(t){
     return '<button type="button" class="wa-thread'+(t.id===selected?' selected':'')+(t.unread?' has-unread':'')+'" data-wa-thread="'+esc(t.id)+'">'+
       '<span class="wa-avatar" style="--ava:'+avaColor(t.phone)+'">'+esc(initials(t))+'</span>'+
       '<span class="wa-thread-copy"><span class="wa-thread-top"><b>'+esc(t.display_name||'+'+t.phone)+'</b><time>'+esc(shortTime(t.last_message_at))+'</time></span>'+
-      '<span class="wa-thread-bottom">'+modePill(t)+(t.unread?'<span class="wa-count">'+esc(t.unread)+'</span>':'')+'</span></span></button>';
+      '<span class="wa-thread-bottom">'+(waDraft[t.id]&&t.id!==selected?'<span class="ch-prev"><span class="ch-draft">'+esc(window.t('ch_draft'))+'</span> '+esc(waDraft[t.id].slice(0,80))+'</span>':'<span class="ch-prev">'+esc((waPrev[t.id]||{}).txt||'+'+t.phone)+'</span>')+modePill(t)+(t.unread?'<span class="wa-count">'+esc(t.unread)+'</span>':'')+'</span></span></button>';
   }
   function orderHtml(o,thread){
     var q=quotes.find(function(x){return x.order_id===o.id;});
@@ -105,7 +150,10 @@
     $('#wa-qr-edit').hidden=!owner||state.readOnly;
   }
   function toggleQuick(open){var pop=$('#wa-qr-pop');open=open===undefined?pop.hidden:open;if(open)renderQuick();pop.hidden=!open;$('#wa-qr-btn').setAttribute('aria-expanded',String(open));}
-  function back(){if(matchMedia('(max-width:760px)').matches)setTimeout(function(){$('#wa-layout').scrollIntoView({block:'start'});},0);selected=null;signature='';$('#wa-layout').classList.remove('has-chat');$('#wa-conversation').hidden=true;$('#wa-info').hidden=true;$('#wa-select-empty').hidden=false;renderList();}
+  // телефон: открытый диалог — на весь экран, как остальные чаты
+  function waFull(){var on=!!selected&&state.tab==='inbox'&&matchMedia('(max-width:760px)').matches;document.body.classList.toggle('wa-in',on);if(U.chat)U.chat.fitScreen();return on;}
+  function showInfo(on){$('#wa-layout').classList.toggle('show-info',on);}
+  function back(){if($('#wa-layout').classList.contains('show-info')){showInfo(false);return;}if(matchMedia('(max-width:760px)').matches)setTimeout(function(){$('#wa-layout').scrollIntoView({block:'start'});},0);keepDraft();selected=null;signature='';$('#wa-layout').classList.remove('has-chat');$('#wa-conversation').hidden=true;$('#wa-info').hidden=true;$('#wa-select-empty').hidden=false;waFull();renderList();}
   Object.assign(labels.ru,{today:'Сегодня',yesterday:'Вчера',back:'Назад к диалогам',openWa:'Открыть в WhatsApp',copyPhone:'Скопировать номер',phoneCopied:'Номер скопирован',sendOff:'Отправка выключена. Включите её в «Автоматизации».',noMessages:'Сообщений пока нет.',moreActions:'Ещё действия',enterHint:'Enter — отправить, Shift+Enter — новая строка'});
   Object.assign(labels.en,{today:'Today',yesterday:'Yesterday',back:'Back to conversations',openWa:'Open in WhatsApp',copyPhone:'Copy number',phoneCopied:'Number copied',sendOff:'Sending is off. Turn it on in Automation.',noMessages:'No messages yet.',moreActions:'More actions',enterHint:'Enter to send, Shift+Enter for a new line'});
   Object.assign(labels.zh,{today:'今天',yesterday:'昨天',back:'返回会话列表',openWa:'在 WhatsApp 中打开',copyPhone:'复制号码',phoneCopied:'号码已复制',sendOff:'消息发送已关闭，请在“自动化”中开启。',noMessages:'暂无消息。',moreActions:'更多操作',enterHint:'Enter 发送，Shift+Enter 换行'});
@@ -116,7 +164,7 @@
     // непрочитанные — наверху, внутри групп порядок прежний (свежие выше)
     var top=function(t){return t.unread>0||t.id===selected;};   // открытый диалог не прыгает вниз, когда его прочитали
     rows=rows.filter(top).concat(rows.filter(function(t){return !top(t);}));
-    $('#wa-list').innerHTML=rows.length?rows.map(threadHtml).join(''):'<p class="wa-empty">'+esc(l('empty'))+'</p>';
+    U.chat.patchLog($('#wa-list'),rows.length?rows.map(function(t){return {k:t.id,h:threadHtml(t)};}):[{k:'none',h:'<p class="wa-empty">'+esc(l('empty'))+'</p>'}],false);
     paintChips();if(U.msghub)U.msghub.paint();
     $('#wa-more').hidden=threads.length<limit;
   }
@@ -219,18 +267,27 @@
     var results=await Promise.all([c.db().from('wa_threads').select('*').eq('workspace_id',w).order('last_message_at',{ascending:false}).limit(limit),(owner?c.db().rpc('wa_settings_owner',{p_workspace:w}):c.db().from('wa_settings').select('workspace_id,enabled,bot_enabled,notify_new,notify_status,notify_payment,language,status_template,last_heartbeat,connection_ok').eq('workspace_id',w).maybeSingle()),owner?c.db().from('wa_pairing').select('*').eq('workspace_id',w).maybeSingle():Promise.resolve({data:null})]);
     if(g!==generation||!live())return;
     if(results[0].error||results[1].error||results[2].error){showError(results[0].error||results[1].error||results[2].error);return;}
-    threads=results[0].data||[];settings=results[1].data||{};acceptPairing(results[2].data||{});$('#wa-feedback').textContent='';renderList();connection();renderPairing();
+    threads=results[0].data||[];settings=results[1].data||{};acceptPairing(results[2].data||{});$('#wa-feedback').textContent='';renderList();connection();renderPairing();loadPreviews().catch(function(){/* список и без них понятен */});
     if(selected)await loadThread(false);
   }
-  async function loadThread(read){
-    if(!selected||!live())return;var id=selected,g=generation;
+  async function loadThread(read,which){
+    var id=which||selected;if(!id||!live())return;var g=generation;
     var results=await Promise.all([c.db().from('wa_messages').select('*').eq('thread_id',id).order('created_at',{ascending:false}).limit(messageLimit),c.db().from('wa_thread_orders').select('order_id').eq('thread_id',id).limit(100),c.db().from('wa_quotes').select('*').eq('thread_id',id).order('created_at',{ascending:false}).limit(30)]);
-    if(g!==generation||id!==selected||!live())return;
-    var err=results.filter(function(r){return r.error;})[0];if(err){showError(err.error);return;}
-    quotes=results[2].data||[];
+    if(g!==generation||!live())return;
+    var err=results.filter(function(r){return r.error;})[0];if(err){if(which)throw err.error;showError(err.error);return;}
     var ids=(results[1].data||[]).map(function(x){return x.order_id;});
     var or=ids.length?await c.db().from('orders').select('id,order_number,client_name,product_ru,status,total_som,paid_amount,client_currency,tracking_number').eq('workspace_id',ws).in('id',ids).order('created_at',{ascending:false}):{data:[]};
-    if(g!==generation||id!==selected||!live())return;if(or.error){showError(or.error);return;}orders=or.data||[];
+    if(g!==generation||!live())return;if(or.error){if(which)throw or.error;showError(or.error);return;}
+    waCache[id]={msgs:(results[0].data||[]).slice().reverse(),quotes:results[2].data||[],orders:or.data||[],more:(results[0].data||[]).length>=messageLimit};
+    waSettle(id,waCache[id].msgs);
+    if(id!==selected)return;
+    paintThread(read);
+    var th=threads.find(function(t){return t.id===id;});
+    if(read&&writable()&&th){await rpc('wa_thread_action',{p_thread:id,p_action:'read'});th.unread=0;renderList();}
+  }
+  // открытый диалог на экране — из памяти сразу, потом то же самое со свежими данными
+  function paintThread(end){
+    var id=selected,box=waCache[id]||{msgs:[],quotes:[],orders:[]};quotes=box.quotes;orders=box.orders;
     var thread=threads.find(function(t){return t.id===id;});if(!thread)return;
     $('#wa-conversation').hidden=false;$('#wa-select-empty').hidden=true;$('#wa-layout').classList.add('has-chat');$('#wa-info').hidden=false;
     var name=thread.display_name||'+'+thread.phone,pill=modePill(thread);
@@ -248,15 +305,13 @@
     $('#wa-mark-client').hidden=!owner||((settings.client_numbers||[]).indexOf(thread.phone)>=0&&(settings.excluded_numbers||[]).indexOf(thread.phone)<0);
     $('#wa-exclude-contact').hidden=!owner||(settings.excluded_numbers||[]).indexOf(thread.phone)>=0;
     $('#wa-more-menu').hidden=$('#wa-mark-client').hidden&&$('#wa-exclude-contact').hidden;
-    $('#wa-older').hidden=(results[0].data||[]).length<messageLimit;
-    var msgs=(results[0].data||[]).slice().reverse(), sig=JSON.stringify([id,msgs,quotes,orders,canSend]);
-    if(sig!==signature){signature=sig;var log=$('#wa-log'),nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<90;
-      log.innerHTML=msgs.length?logHtml(msgs):'<p class="wa-empty">'+esc(l('noMessages'))+'</p>';
-      if(read||nearBottom)log.scrollTop=log.scrollHeight;
+    $('#wa-older').hidden=!box.more;
+    paintLog(end);
+    var sig=JSON.stringify([id,quotes,orders,canSend]);
+    if(sig!==signature){signature=sig;
       $('#wa-info-count').textContent=orders.length?String(orders.length):'';
       $('#wa-orders').innerHTML=orders.length?orders.map(function(o){return orderHtml(o,thread);}).join(''):'<p class="wa-empty">'+esc(l('noOrders'))+'</p>';
     }
-    if(read&&writable()){await rpc('wa_thread_action',{p_thread:id,p_action:'read'});thread.unread=0;renderList();}
   }
   Object.assign(labels.ru,{"audience": "Кому отвечает бот", "newPolicy": "Новые номера", "newFirst": "Отвечать новым номерам и добавлять в клиенты", "newCommand": "Только после команды о покупке", "newNone": "Только существующим клиентам", "clientsList": "Номера клиентов", "excludeList": "Никогда не отвечать автоматически (родные, знакомые)", "phoneListHelp": "Номер с кодом страны, каждый с новой строки. Исключения важнее списка клиентов. Старые диалоги сами по себе не считаются клиентами.", "newHelp": "Новый номер — тот, которого ещё нет в разделе сообщений этого кабинета. Новый знакомый тоже получит ответ, если его нет в исключениях.", "welcomeText": "Приветствие при первом обращении", "deliveryText": "Ответ о доставке", "conditionsText": "Ответ об условиях работы", "customHelp": "Пустое поле — стандартный ответ. {business} — название вашего бизнеса. Для остановки автоответов номер нужно добавить в исключения.", "markClient": "Это клиент", "excludeContact": "Не отвечать этому номеру", "contactSaved": "Правило для номера сохранено"});
   Object.assign(labels.en,{"audience": "Who the bot replies to", "newPolicy": "New numbers", "newFirst": "Reply to new numbers and add as customers", "newCommand": "Only after a purchase request", "newNone": "Existing customers only", "clientsList": "Customer numbers", "excludeList": "Never auto-reply (family and personal contacts)", "phoneListHelp": "One number per line, including country code. Exclusions override customers. Old conversations alone do not count as customers.", "newHelp": "New means no previous conversation in this workspace inbox. A new personal contact will also receive a reply unless excluded.", "welcomeText": "First-contact greeting", "deliveryText": "Delivery reply", "conditionsText": "Business terms reply", "customHelp": "Leave blank for the default reply. {business} inserts your business name. To stop automatic replies, add the number to exclusions.", "markClient": "Mark as customer", "excludeContact": "Do not auto-reply", "contactSaved": "Contact rule saved"});
@@ -270,8 +325,13 @@
     ['welcome_message','delivery_message','conditions_message'].forEach(function(k){$('#wa-setting-'+k).value=settings[k]||'';});
     $('#wa-setting-quick').value=(quick||[]).join('\n');$('#wa-setting-language').value=settings.language||'ru';$('#wa-setting-template').value=settings.status_template||'ULA Factory · №{order}: {status}';
   }
-  async function select(id){selected=id;messageLimit=100;signature='';$('#wa-compose-text').value='';$('#wa-compose-text').style.height='';renderList();if(matchMedia('(max-width:760px)').matches)setTimeout(function(){$('#wa-layout').scrollIntoView({block:'start'});},0);await loadThread(true);}
+  async function select(id){keepDraft();selected=id;messageLimit=100;signature='';$('#wa-compose-text').value=waDraft[id]||'';$('#wa-compose-text').style.height='';renderList();paintThread(true);showInfo(false);if(waFull()&&c.armBack)c.armBack();await loadThread(true);}
+  function keepDraft(){if(!selected)return;var v=$('#wa-compose-text').value;if(v.trim())waDraft[selected]=v;else delete waDraft[selected];}
   async function action(e){
+    var rt=e.target.closest('[data-wa-retry],[data-wa-drop]');
+    if(rt){var tid=rt.getAttribute('data-wa-retry')||rt.getAttribute('data-wa-drop'),mi=(waOut[selected]||[]).filter(function(x){return x.id===tid;})[0];
+      if(mi&&rt.hasAttribute('data-wa-retry')){mi.state='sending';paintLog(false);waEnqueue(mi);}else if(mi){waOut[selected]=waOut[selected].filter(function(x){return x!==mi;});paintLog(false);}
+      return;}
     var threadEl=e.target.closest('[data-wa-thread]');if(threadEl){select(threadEl.dataset.waThread).catch(showError);return;}
     var orderEl=e.target.closest('[data-wa-order]');if(orderEl){var id=orderEl.dataset.waOrder;c.switchTab('orders');c.openDetail(id);return;}
     var b=e.target.closest('[data-wa-action]');if(!b||busy)return;
@@ -315,7 +375,7 @@
     clearInterval(timer);timer=setInterval(function(){if(live())renderPairing();if(live()&&document.visibilityState==='visible')load().catch(showError);},5000);
   }
   function clearSensitive(){
-    generation++;clearInterval(timer);clearInterval(pairTimer);timer=null;pairTimer=null;ws=null;selected=null;owner=false;pairing={};threads=[];orders=[];quotes=[];signature='';
+    generation++;clearInterval(timer);clearInterval(pairTimer);timer=null;pairTimer=null;ws=null;selected=null;owner=false;pairing={};threads=[];orders=[];quotes=[];signature='';document.body.classList.remove('wa-in');waOut={};waAlias={};waCache={};waDraft={};waPrev={};
     $('#wa-qr').removeAttribute('src');$('#wa-phone-code').textContent='';$('#wa-phone-number').value='';$('#wa-phone-form').hidden=true;$('#wa-code-wrap').hidden=true;$('#wa-pairing').hidden=true;
     ['wa-list','wa-log','wa-orders'].forEach(function(id){$('#'+id).innerHTML='';});
     $('#wa-compose-text').value='';$('#wa-conversation').hidden=true;$('#wa-info').hidden=true;$('#wa-layout').classList.remove('has-chat');
@@ -336,7 +396,7 @@
     $('#wa-pair-refresh').addEventListener('click',function(){requestPair('refresh');});
     $('#wa-disconnect').addEventListener('click',function(){requestPair('disconnect');});
     $('#tab-inbox').addEventListener('click',function(e){action(e).catch(showError);});
-    $('#wa-back').addEventListener('click',back);
+    $('#wa-back').addEventListener('click',back);$('#wa-act-info').addEventListener('click',function(){showInfo(true);});$('#wa-info-close').addEventListener('click',function(){showInfo(false);});window.addEventListener('resize',waFull);
     $('#wa-qr-btn').addEventListener('click',function(e){e.stopPropagation();toggleQuick();});
     $('#wa-qr-list').addEventListener('click',function(e){var b=e.target.closest('[data-wa-qr]');if(!b)return;var ta=$('#wa-compose-text'),txt=fillQuick(quickList()[+b.dataset.waQr]||'');ta.value=ta.value.trim()?ta.value.replace(/\s+$/,'')+'\n'+txt:txt;ta.dispatchEvent(new Event('input'));toggleQuick(false);ta.focus();});
     $('#wa-qr-edit').addEventListener('click',function(){toggleQuick(false);var d=$('#wa-settings');d.open=true;$('#wa-gear').setAttribute('aria-expanded','true');renderSettings();setTimeout(function(){$('#wa-setting-quick').focus();$('#wa-setting-quick').scrollIntoView({behavior:'smooth',block:'center'});},50);});
@@ -354,8 +414,8 @@
     $('#wa-older').addEventListener('click',function(){messageLimit+=100;loadThread(false).catch(showError);});
     $('#wa-refresh').addEventListener('click',function(){load().catch(showError);});$('#wa-more').addEventListener('click',function(){limit+=100;load().catch(showError);});
     $('#wa-settings').addEventListener('toggle',function(){if(this.open)renderSettings();});
-    $('#wa-composer').addEventListener('submit',async function(e){e.preventDefault();if(busy||!writable()||!selected)return;var input=$('#wa-compose-text'),text=input.value.trim(),id=selected,w=ws;if(!text)return;busy=true;$('#wa-send').disabled=true;
-      try{await rpc('wa_send',{p_thread:id,p_body:text});if(w===ws&&id===selected)input.value='';await load();}catch(err){c.toast(l('writeError'),'error');}finally{busy=false;$('#wa-send').disabled=false;}
+    $('#wa-composer').addEventListener('submit',function(e){e.preventDefault();if(!writable()||!selected)return;var input=$('#wa-compose-text'),text=input.value.trim();if(!text)return;
+      input.value='';delete waDraft[selected];waSend(selected,text);input.focus();
     });
     $('#wa-settings-form').addEventListener('submit',async function(e){e.preventDefault();if(!owner||!writable()||busy)return;var data={};['enabled','bot_enabled','notify_new','notify_status','notify_payment'].forEach(function(k){data[k]=$('#wa-setting-'+k).checked;});data.new_contact_policy=$('#wa-setting-new_contact_policy').value;
       for(var k of ['client_numbers','excluded_numbers']){
@@ -370,5 +430,5 @@
       try{await rpc('wa_quick_replies_save',{p_workspace:ws,p_items:qLines.length?qLines:null});quick=qLines.length?qLines:null;}catch(qe){if(!/wa_quick_replies_save|PGRST202/.test(String(qe.message||qe.code||'')))throw qe;}await load();c.toast(l('saved'),'ok');}catch(err){c.toast(l('writeError'),'error');}finally{busy=false;$('#wa-settings-save').disabled=false;}
     });
   }
-  U.inbox={bind:bind,open:open,load:load,welcome:welcome,clear:clearSensitive,unread:function(){return ws&&state.ws&&state.ws.id===ws?unreadTotal():0;}};
+  U.inbox={canBack:function(){return document.body.classList.contains('wa-in');},back:back,fit:waFull,bind:bind,open:open,load:load,welcome:welcome,clear:clearSensitive,unread:function(){return ws&&state.ws&&state.ws.id===ws?unreadTotal():0;}};
 })(window.ULA);

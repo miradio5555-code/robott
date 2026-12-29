@@ -256,6 +256,7 @@ I18N.vi = {
   d_never: "Chưa nhắc",
   d_today: "hôm nay",
   d_ago: "{n} ngày trước",
+  d_remind_s: "Nhắc",
   d_remind: "Nhắc thanh toán",
   d_remind_title: "Nhắc thanh toán",
   d_note: "Công nợ được tính cho các đơn đã đặt giá cho khách. Quá hạn: từ 7 ngày kể từ ngày đặt đơn hoặc lần thanh toán gần nhất. Dấu “Đã nhắc” được lưu trong trình duyệt này.",
@@ -2142,6 +2143,7 @@ I18N.vi = {
   ca_price_unknown: "Chưa có giá",
   ca_eta: "Giao hàng: {d}",
   ca_eta_none: "Chưa đặt hạn giao hàng",
+  more_tools: "Thao tác khác",
   ca_details: "Chi tiết",
   mod_shop: "Cửa hàng (trưng bày sản phẩm)",
   mod_fx: "Đổi tiền",
@@ -3810,7 +3812,7 @@ I18N.vi.jv_voice_t = "Đọc câu trả lời";
 I18N.vi.jv_ph = "Câu hỏi hoặc lệnh…";
 I18N.vi.jv_mic_t = "Nói";
 I18N.vi.jv_send = "Gửi";
-I18N.vi.jv_note = "AI (Google Gemini) trả lời theo dữ liệu đơn hàng. Không gửi số điện thoại và địa chỉ. Hãy kiểm tra số liệu quan trọng.";
+I18N.vi.jv_note = "AI (Groq, Google Gemini) trả lời theo dữ liệu đơn hàng. Không gửi số điện thoại và địa chỉ. Hãy kiểm tra số liệu quan trọng.";
 I18N.vi.jv_hello = "Hỏi về đơn hàng, công nợ, lợi nhuận — hoặc bảo tôi làm gì.";
 I18N.vi.jv_hello_client = "Hỏi đơn đang ở đâu, khi nào đến và còn phải trả bao nhiêu.";
 I18N.vi.jv_a_tab = "Đang mở: {x}";
@@ -3823,7 +3825,7 @@ I18N.vi.jv_a_chat = "Đang mở chat với người bán";
 I18N.vi.jv_again = "Lần nữa";
 I18N.vi.jv_stop = "Hủy";
 I18N.vi.jv_retry = "Thử lại";
-I18N.vi.jv_a_fail = "Không tìm thấy. Hãy nói rõ tên khách hoặc số đơn.";
+I18N.vi.jv_a_fail = "Không mở được. Hãy nói rõ tên khách hoặc số đơn.";
 I18N.vi.jv_new_check = "Kiểm tra đơn và bấm «Lưu»";
 I18N.vi.jv_e_many = "Hỏi quá nhiều liên tiếp. Vui lòng đợi vài phút.";
 I18N.vi.jv_e_busy = "AI đang bận. Thử lại sau một phút.";
@@ -3835,7 +3837,7 @@ I18N.vi.jv_voice_on = "Câu trả lời sẽ được đọc to";
 I18N.vi.jv_voice_off = "Đã tắt đọc to";
 I18N.vi.jv_listening = "Đang nghe…";
 I18N.vi.jv_s1 = "Ai nợ tôi nhiều nhất?";
-I18N.vi.jv_s2 = "Bao nhiêu đơn đang vận chuyển?";
+I18N.vi.jv_s2 = "Hôm nay tôi nên làm gì?";
 I18N.vi.jv_s3 = "Lợi nhuận tháng này là bao nhiêu?";
 I18N.vi.jv_s4 = "Hiện các đơn chờ thanh toán";
 I18N.vi.jv_s5 = "Viết cho nhà cung cấp bằng tiếng Trung: cần mẫu";
@@ -3853,8 +3855,8 @@ I18N.vi.jv_st_wake = "Chờ «ULA»";
 I18N.vi.jv_st_listen = "Đang nghe";
 I18N.vi.jv_st_think = "Đang nghĩ";
 I18N.vi.jv_st_speak = "Đang nói";
-I18N.vi.jv_hint_wake = "Nói «ULA, …» hoặc gõ";
-I18N.vi.jv_hint_mic = "Bấm micro hoặc gõ";
+I18N.vi.jv_hint_wake = "Nói «Ula, …», nhấn quả cầu hoặc nhập chữ";
+I18N.vi.jv_hint_mic = "Nhấn quả cầu và nói, hoặc nhập chữ";
 I18N.vi.jv_hint_type = "Gõ câu hỏi hoặc lệnh";
 I18N.vi.jv_yes = "Vâng?";
 I18N.vi.jv_wake_on = "Đang nghe «ULA» khi tab này mở — có thể đóng cửa sổ trợ lý";
@@ -3921,3 +3923,49 @@ I18N.vi.jv_ear_fail = "Không bật được «ULA». Tải lại trang và th�
 I18N.vi.jv_ear_unsupported = "Trình duyệt này không nghe được «ULA». Hãy mở trang bằng Chrome, Edge hoặc Safari";
 I18N.vi.pl_off_jarvis = "Trợ lý ULA thuộc gói VIP: trả lời bằng giọng nói về đơn hàng, mở các mục, tạo đơn và nghe «ULA» không cần bấm.";
 I18N.vi.pl_f_jarvis = "Trợ lý ULA: giọng nói, «ULA» không cần bấm, trợ lý cho khách của bạn";
+I18N.vi.jv_a_find = "Tìm đơn: {x}";
+I18N.vi.jv_a_fill_payment = "Thanh toán {v} · đơn {x}";
+I18N.vi.jv_a_fill_price = "Giá cho khách {v} · đơn {x}";
+I18N.vi.jv_a_fill_weight = "Cân nặng {v} kg · đơn {x}";
+I18N.vi.jv_a_fill_track = "Mã vận đơn {v} · đơn {x}";
+I18N.vi.jv_a_status = "Đơn {x} → {s}";
+I18N.vi.jv_a_t_invoice = "Hoá đơn PDF · đơn {x}";
+I18N.vi.jv_a_t_labels = "Nhãn QR · đơn {x}";
+I18N.vi.jv_a_t_link = "Liên kết cho khách · đơn {x}";
+I18N.vi.jv_a_t_repeat = "Lặp lại đơn {x}";
+I18N.vi.jv_a_t_notify = "Tin nhắn cho khách · đơn {x}";
+I18N.vi.jv_a_t_quote = "Tính giá · đơn {x}";
+I18N.vi.jv_a_msg = "Tin nhắn: {x}";
+I18N.vi.jv_a_exp = "Chi phí: {x}";
+I18N.vi.jv_status_check = "Nhấn “{s}” để xác nhận";
+I18N.vi.jv_pay_check = "Đã cộng {a}, tổng đã trả {b}. Kiểm tra rồi nhấn Lưu";
+I18N.vi.jv_exp_check = "Kiểm tra chi phí rồi nhấn Lưu";
+I18N.vi.jv_st_mic = "Đang bật micro…";
+I18N.vi.jv_hint_send = "Hãy nói. Nhấn quả cầu để gửi ngay";
+I18N.vi.jv_hint_wait = "Chờ một giây, đang bật micro";
+I18N.vi.jv_hint_cut = "Nhấn quả cầu để ngắt lời và nói";
+I18N.vi.jv_stop_t = "Dừng";
+I18N.vi.jv_e_slow = "Chờ trả lời quá lâu. Nhấn «Thử lại».";
+I18N.vi.jv_e_net = "Không kết nối được máy chủ. Kiểm tra mạng rồi nhấn «Thử lại».";
+I18N.vi.jv_f_debt = "Nên nhắc nợ ai trước?";
+I18N.vi.jv_f_prev = "Còn tháng trước?";
+I18N.vi.jv_f_best = "Khách nào mang lại lợi nhuận cao nhất?";
+I18N.vi.jv_f_stuck = "Đơn nào đang bị kẹt?";
+I18N.vi.hr_china = "Trung Quốc";
+I18N.vi.hr_here = "Giờ của bạn";
+I18N.vi.hr_bishkek = "Bishkek";
+I18N.vi.hr_cn_open = "Làm việc đến 18:00";
+I18N.vi.hr_cn_closed = "Nghỉ đến 9:00";
+I18N.vi.hr_cn_sun = "Nghỉ đến thứ Hai";
+I18N.vi.hr_none = "Chưa có đơn đang xử lý. Tạo đơn và đơn sẽ hiện ở đây.";
+// чаты: очередь отправки, черновики, голосовые (20261231zz)
+I18N.vi.ch_new_line = "Tin nhắn mới";
+I18N.vi.ch_failed = "Chưa gửi";
+I18N.vi.ch_retry = "Thử lại";
+I18N.vi.ch_draft = "Bản nháp:";
+I18N.vi.ch_play = "Nghe";
+I18N.vi.ch_pause = "Tạm dừng";
+I18N.vi.ch_speed = "Tốc độ";
+I18N.vi.ch_voice_bad = "Không phát được tin thoại";
+I18N.vi.ch_sv_support = "Hỗ trợ";
+I18N.vi.ch_sv_team = "Công việc";

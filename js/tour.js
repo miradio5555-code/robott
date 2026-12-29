@@ -21,7 +21,7 @@
     { id: "wh", sel: ["#tab-home .warehouse"], tab: "home" },
     { id: "chips", sel: ["#chips"], tab: "orders" },
     { id: "card", sel: ["#orders .card"], tab: "orders" },
-    { id: "bulk", sel: ["#bulk-btn"], tab: "orders" },
+    { id: "bulk", sel: ["#bulk-btn", "#orders-more"], tab: "orders" },
     { id: "menu2", sel: ["#section-menu .section-menu-list"], menu: true },
     { id: "fx", sel: ["#section-menu [data-tab=\"exchange\"]"], menu: true },
     { id: "settings", sel: ["#settings-btn"], menu: true },
