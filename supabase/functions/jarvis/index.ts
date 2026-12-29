@@ -405,8 +405,9 @@ Deno.serve(async (req) => {
         "(подходят похожие: Юла, Уля, Ulla, ULA, «помощник») — это посторонний разговор: верни ignore = true, answer пустой, action none. " +
         "Если обращаются — выполни просьбу после имени, ignore = false."
       : "Это голосовое сообщение пользователя. Распознай речь, запиши дословно в heard и ответь на него. Если речи не слышно — heard пустой и попроси повторить.";
-    let out: any, heard = "";
-    if (groq) {
+    let out: any, heard = "", engine = groq ? "groq" : "gemini";
+    // Groq не ответил (неверный ключ, лимит, сбой) — молча продолжаем на Gemini, если он есть
+    const viaGroq = async () => {
       // Groq: сначала слышим (Whisper), потом отвечаем (Llama) — обычно 1–2 секунды на всё
       let q = question;
       if (audio) {
@@ -419,12 +420,25 @@ Deno.serve(async (req) => {
         if (!q) return json({ answer: lang === "ru" ? "Не расслышал. Повторите, пожалуйста." : "Sorry, I didn't catch that.", heard: "", action: null, view: null });
       }
       out = await groqAsk(groq, system, history, q, mode === "client" ? SHAPE_CLIENT : SHAPE_BUYER);
-    } else {
+      return null;
+    };
+    const viaGemini = async () => {
       const userParts = audio ? [{ inline_data: { mime_type: mime, data: audio } }, { text: voiceHint }] : [{ text: question }];
       out = await askGemini(key, system, history, userParts, schema);
       if (audio && out?.ignore === true) return json({ ignore: true, heard: String(out?.heard || "").slice(0, 500) });
       heard = String(out?.heard || "");
-    }
+      return null;
+    };
+    let early: Response | null = null;
+    if (groq) {
+      try { early = await viaGroq(); }
+      catch (e) {
+        if (!key) throw e;
+        console.error("groq failed, gemini fallback:", (e as { why?: string })?.why || (e as Error).message);
+        engine = "gemini"; heard = ""; early = await viaGemini();
+      }
+    } else early = await viaGemini();
+    if (early) return early;
     const VIEWS = mode === "client" ? ["order"] : ["overview", "debts", "pipeline", "profit", "clients", "orders"];
     const view = VIEWS.includes(out?.view) ? out.view : null;
     const vs = view === "orders" && [...STATUSES, "active"].includes(out?.view_status) ? out.view_status : null;
@@ -433,7 +447,7 @@ Deno.serve(async (req) => {
     const voice = wantVoice ? await speakEleven(answer) : "";
     return json({ answer, heard: audio ? heard.slice(0, 500) : undefined,
       action: cleanAction(out?.action, mode), view: view === "orders" && !vs ? null : view, view_status: vs,
-      audio: voice || undefined, audio_mime: voice ? "audio/mpeg" : undefined, engine: groq ? "groq" : "gemini" });
+      audio: voice || undefined, audio_mime: voice ? "audio/mpeg" : undefined, engine });
   } catch (e) {
     const msg = String((e as Error)?.message || "");
     // why — короткая причина от Google (без ключей и данных), чтобы понимать, что случилось
