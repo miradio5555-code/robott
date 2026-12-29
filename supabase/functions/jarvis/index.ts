@@ -201,16 +201,30 @@ function systemClient(lang: string, ctx: unknown) {
 
 async function askGemini(key: string, system: string, history: Turn[], userParts: unknown[], schema: unknown) {
   const models = [Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest", "gemini-flash-lite-latest"];
-  const payload = JSON.stringify({
+  // без «обдумывания»: для коротких ответов по заказам оно не нужно, а ответ приходит в разы быстрее
+  // (если модель такую настройку не принимает — повторяем без неё)
+  const make = (think: boolean) => JSON.stringify({
     system_instruction: { parts: [{ text: system }] },
     contents: [...history.map((t) => ({ role: t.role, parts: [{ text: t.text }] })), { role: "user", parts: userParts }],
-    generationConfig: { temperature: 0.3, maxOutputTokens: 1200, responseMimeType: "application/json", responseSchema: schema },
+    generationConfig: { temperature: 0.3, maxOutputTokens: 1200, responseMimeType: "application/json", responseSchema: schema,
+      ...(think ? {} : { thinkingConfig: { thinkingBudget: 0 } }) },
   });
-  let last = 0;
+  // каждый запрос — не дольше 20 с, всё вместе — не дольше 45 с (иначе Supabase обрывает функцию)
+  let last = 0, think = false;
+  const deadline = Date.now() + 45000;
   for (const model of models) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: payload });
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const left = deadline - Date.now();
+      if (left < 3000) throw new Error("ai_failed");
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), Math.min(20000, left));
+      let r: Response;
+      try {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: make(think), signal: ctl.signal });
+      } catch (_e) {   // не успела — сразу к следующей (быстрой) модели
+        clearTimeout(timer); last = 504; console.error("gemini timeout", model); break;
+      }
+      clearTimeout(timer);
       const data = await r.json().catch(() => ({}));
       if (r.ok) {
         const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
@@ -218,8 +232,9 @@ async function askGemini(key: string, system: string, history: Turn[], userParts
       }
       last = r.status;
       console.error("gemini error", model, r.status, JSON.stringify(data).slice(0, 300));
+      if (r.status === 400 && !think && /thinking/i.test(JSON.stringify(data))) { think = true; continue; }
       if (r.status !== 503 && r.status !== 429 && r.status !== 500) break;
-      await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
+      await new Promise((res) => setTimeout(res, 800 * (attempt + 1)));
     }
   }
   throw new Error(last === 429 ? "rate_limited" : "ai_failed");
