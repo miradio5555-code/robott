@@ -32,7 +32,7 @@
   function speechLang() { return { ru: "ru-RU", en: "en-US", zh: "zh-CN", vi: "vi-VN" }[lang()] || "ru-RU"; }
   function flag(k, def) { try { var v = localStorage.getItem(k); return v == null ? def : v === "1"; } catch (e) { return def; } }
   function setFlag(k, on) { try { localStorage.setItem(k, on ? "1" : "0"); } catch (e) { /* ignore */ } }
-  function voiceOn() { return flag(VOICE_KEY, false); }
+  function voiceOn() { return flag(VOICE_KEY, true); }   // отвечает голосом по умолчанию; кнопка с динамиком выключает
   // слово «Ула»: сами микрофон не просим — включается после первого нажатия на микрофон (на iPhone — только по кнопке с ухом)
   function wakeOn() { return CAN && flag(WAKE_KEY, false); }
   function isOpen() { var m = $("#modal-jarvis"); return !!m && m.classList.contains("open"); }
@@ -100,7 +100,7 @@
   }
   function onClosed() {
     document.body.classList.remove("jv-on");
-    recStop();
+    recStop(); stopVoice();
     clearTimeout(J.timer);
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
     if (U.orb) U.orb.stop();
@@ -201,6 +201,7 @@
     render();
     var body = { mode: J.mode, question: text, history: history, lang: lang() };
     if (audio) { body.audio = audio; body.mime = "audio/wav"; body.wake = !!wake; }
+    body.tts = !!(J.speakNext || voiceOn());   // попросить живой голос (ElevenLabs), если он подключён на сервере
     if (J.mode === "client") { body.kind = J.kind; body.token = J.token; } else body.ws = state.ws && state.ws.id;
     var msg, data = {};
     try {
@@ -231,7 +232,8 @@
     J.log.push(msg);
     if (data.view) showView(data.view, data.view_status);
     render();
-    if (!msg.error && (J.speakNext || voiceOn())) speak(msg.text); else setState(wakeOn() ? "wake" : "idle");
+    if (!msg.error && (J.speakNext || voiceOn())) { if (data.audio) playVoice(data.audio, msg.text); else speak(msg.text); }
+    else setState(wakeOn() ? "wake" : "idle");
     J.speakNext = false;
     if (msg.action) schedule(J.log.length - 1);
   }
@@ -305,6 +307,44 @@
       return U.debts.remindName(a.client_name);
     }
     return false;
+  }
+
+  // ---------- голос: ответ живым голосом (mp3 с сервера, ElevenLabs) — шар двигается в такт голосу ----------
+  function stopVoice() {
+    var p = J.player; J.player = null;
+    if (p) { try { p.pause(); } catch (e) { /* ignore */ } }
+    clearInterval(J.vIv);
+  }
+  function playVoice(b64, text) {
+    stopVoice();
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    var a = new Audio("data:audio/mpeg;base64," + b64);
+    J.player = a;
+    var done = function () {
+      clearInterval(J.vIv);
+      if (J.player === a) J.player = null;
+      setTimeout(function () { J.speaking = false; }, 350);
+      if (U.orb) U.orb.level(0);
+      if (isOpen()) setState(wakeOn() ? "wake" : "idle");
+    };
+    a.onplay = function () { J.speaking = true; setState("speak"); };
+    a.onended = done; a.onerror = done;
+    try {
+      if (AC) {
+        J.vctx = J.vctx || new AC();
+        var src = J.vctx.createMediaElementSource(a), an = J.vctx.createAnalyser();
+        an.fftSize = 256; src.connect(an); an.connect(J.vctx.destination);
+        var buf = new Uint8Array(an.fftSize);
+        J.vIv = setInterval(function () {
+          an.getByteTimeDomainData(buf);
+          var sum = 0; for (var i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
+          if (U.orb) U.orb.level(Math.min(1, Math.sqrt(sum / buf.length) * 5));
+        }, 50);
+        J.vctx.resume();
+      }
+    } catch (e) { /* без анализа — просто играем */ }
+    var p = a.play();
+    if (p && p.catch) p.catch(function () { done(); speak(text); });   // браузер не дал играть — голос браузера
   }
 
   // ---------- голос: ответ ----------
@@ -433,6 +473,7 @@
       return;
     }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    stopVoice();   // перебили помощника — замолкает и слушает
     J.speaking = false;
     recStart("ptt");
   }
