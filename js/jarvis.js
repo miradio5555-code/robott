@@ -214,6 +214,7 @@
     text = String(text || "").trim();
     if ((!text && !audio) || J.busy) return;
     if (byVoice) J.speakNext = true;
+    J.voiceTurn = !!audio;   // спросили голосом — после ответа сами послушаем следующий вопрос
     J.interim = "";
     var history = J.log.filter(function (m) { return !m.error && !m.voice; }).slice(-6).map(function (m) { return { role: m.role, text: m.text }; });
     var mine = { role: "user", text: text || t("jv_voice_msg"), voice: !!audio };
@@ -347,7 +348,7 @@
     var done = function () {
       clearInterval(J.vIv);
       if (J.player === a) J.player = null;
-      setTimeout(function () { J.speaking = false; }, 350);
+      setTimeout(function () { J.speaking = false; followUp(); }, 350);
       if (U.orb) U.orb.level(0);
       if (isOpen()) setState(wakeOn() ? "wake" : "idle");
     };
@@ -387,7 +388,7 @@
       u.onstart = function () { J.speaking = true; setState("speak"); };
       u.onboundary = function () { if (U.orb) U.orb.pulse(); };
       // пока говорит — не слушаем (иначе услышит сам себя); после — короткая пауза
-      u.onend = u.onerror = function () { setTimeout(function () { J.speaking = false; }, 450); if (isOpen()) setState(wakeOn() ? "wake" : "idle"); };
+      u.onend = u.onerror = function () { setTimeout(function () { J.speaking = false; followUp(); }, 450); if (isOpen()) setState(wakeOn() ? "wake" : "idle"); };
       window.speechSynthesis.speak(u);
     } catch (e) { J.speaking = false; setState("idle"); }
   }
@@ -396,9 +397,15 @@
   // Определяем начало и конец фразы по громкости, записываем её в WAV 16 кГц и отправляем в Gemini.
   // ptt — нажали микрофон (одна фраза); wake — слушаем без кнопки, сервер ответит только если звали «Ула».
   var R = { ctx: null, stream: null, proc: null, src: null, mode: "", pre: [], seg: null, segMs: 0, speechMs: 0, silenceMs: 0, floor: 0, waitMs: 0, starting: false };
-  function recStart(mode) {
+  // разговор: ответили голосом на голосовой вопрос — 7 секунд слушаем следующий вопрос без «Ула» и без кнопки
+  function followUp() {
+    if (!J.voiceTurn || !isOpen() || J.busy || J.speaking || R.mode === "ptt" || R.starting) return;
+    J.voiceTurn = false;
+    recStart("ptt", true);
+  }
+  function recStart(mode, follow) {
     if (!CAN) return;
-    R.mode = mode;
+    R.mode = mode; R.follow = !!follow;
     R.seg = null; R.speechMs = 0; R.silenceMs = 0; R.waitMs = 0;
     if (mode === "ptt") setState("listen"); else if (!J.busy && !J.speaking) setState("wake");
     if (R.ctx) { try { R.ctx.resume(); } catch (e) { /* ignore */ } return; }
@@ -433,7 +440,7 @@
     try { if (R.proc) { R.proc.onaudioprocess = null; R.proc.disconnect(); } if (R.src) R.src.disconnect(); } catch (e) { /* ignore */ }
     if (R.stream) R.stream.getTracks().forEach(function (x) { x.stop(); });
     if (R.ctx) { try { R.ctx.close(); } catch (e) { /* ignore */ } }
-    R.ctx = R.stream = R.proc = R.src = null; R.mode = ""; R.seg = null; R.pre = []; R.floor = 0;
+    R.ctx = R.stream = R.proc = R.src = null; R.mode = ""; R.follow = false; R.seg = null; R.pre = []; R.floor = 0;
   }
   function onChunk(e) {
     var data = e.inputBuffer.getChannelData(0), ms = data.length / R.ctx.sampleRate * 1000;
@@ -450,7 +457,7 @@
       R.pre.push(new Float32Array(data)); if (R.pre.length > 4) R.pre.shift();
       R.speechMs = loud ? R.speechMs + ms : 0;
       if (R.speechMs >= 160) { R.seg = R.pre.slice(); R.pre = []; R.segMs = R.seg.length * ms; R.silenceMs = 0; if (R.mode === "wake") setState("listen"); }
-      else if (R.mode === "ptt" && (R.waitMs += ms) > 8000) { recStop(); c.toast(t("jv_noheard"), "error"); setState(wakeOn() ? "wake" : "idle"); if (!wakeOn()) recStop(); }
+      else if (R.mode === "ptt" && (R.waitMs += ms) > (R.follow ? 7000 : 8000)) { var fw = R.follow; recStop(); if (!fw) c.toast(t("jv_noheard"), "error"); setState(wakeOn() ? "wake" : "idle"); if (!wakeOn()) recStop(); }
       return;
     }
     R.seg.push(new Float32Array(data)); R.segMs += ms;
@@ -509,7 +516,7 @@
   function bind() {
     if (J.bound) return;
     J.bound = true;
-    $("#jv-form").addEventListener("submit", function (e) { e.preventDefault(); ask($("#jv-input").value); });
+    $("#jv-form").addEventListener("submit", function (e) { e.preventDefault(); J.voiceTurn = false; ask($("#jv-input").value); });
     var ta = $("#jv-input");
     ta.addEventListener("input", grow);
     ta.addEventListener("keydown", function (e) {
@@ -570,6 +577,7 @@
   function wakeHint() {
     if (J.mode !== "client") J.mode = "buyer";
     if (!allowed() || busy()) return false;
+    clearTimeout(J.timer);
     if (!isOpen()) open();
     if (!isOpen()) return false;
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
@@ -589,15 +597,19 @@
     if (n < rate * 0.4) return false;
     if (!isOpen()) open();
     if (!isOpen()) return false;
-    J.earHint = false;
+    J.earHint = false; clearTimeout(J.timer);
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    stopVoice(); J.speaking = false;   // перебили ответ — замолкаем
     ask("", true, toWav(seg, rate), false);
     return true;
   }
-  // помощник сейчас сам говорит, думает или слушает вопрос — «Ула» не ловим (иначе услышит сам себя)
-  function busy() { return J.busy || J.speaking || R.mode === "ptt" || !!R.starting; }
+  // помощник думает или уже слушает вопрос — «Ула» не нужна. Пока он говорит, «Ула» перебивает его
+  // (браузер вычитает из микрофона его собственный голос — echoCancellation)
+  function busy() { return J.busy || R.mode === "ptt" || !!R.starting; }
 
   U.jarvis = { sync: sync, client: client, open: open, wakeUp: wakeUp, busy: busy, allowed: allowed, offerVip: offerVip,
     wakeHint: wakeHint, wakeCancel: wakeCancel, wakeListen: wakeListen, wakeAsk: wakeAsk,
+    speaking: function () { return !!J.speaking; },
     wakeFlag: function () { return wakeOn(); }, setWakeFlag: function (on) { setFlag(WAKE_KEY, on); paintToggles(); },
     state: function (s) { if (isOpen() && !J.busy && !J.speaking && R.mode !== "ptt") setState(s); } };
 })(window.ULA);

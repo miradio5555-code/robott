@@ -76,7 +76,13 @@
     } catch (e) { /* без звука */ }
   }
   function words(text) { return String(text || "").toLowerCase().replace(/ё/g, "е").split(/\s+/).filter(Boolean); }
-  function wakeAt(list) { for (var i = 0; i < Math.min(2, list.length); i++) if (WAKE[list[i]]) return i; return -1; }
+  // обычно «Ула» — первое или второе слово фразы; пока помощник говорит, в начало фразы может попасть остаток
+  // его голоса — тогда ищем во всей фразе
+  function wakeAt(list) {
+    var j = jv(), lim = j && j.speaking() ? list.length : Math.min(2, list.length);
+    for (var i = 0; i < lim; i++) if (WAKE[list[i]]) return i;
+    return -1;
+  }
   // звук с момента at (секунды от начала слушания) до конца — для вопроса после «Ула»
   function cut(fromS, toS) {
     var a = Math.max(0, Math.round(fromS * E.rate) - E.ringStart), b = Math.round(toS * E.rate) - E.ringStart, out = [], pos = 0;
@@ -103,7 +109,8 @@
     var hinted = Date.now() - E.hinted < 15000;
     if (i === -1) { if (hinted) { E.hinted = 0; j.wakeCancel(); } return; }
     if (j.busy() && !hinted) return;
-    if (Date.now() - E.last < 2500) return;
+    // одна фраза даёт один итог; короткая пауза — только от случайного двойного срабатывания
+    if (Date.now() - E.last < 800) { if (hinted) { E.hinted = 0; j.wakeCancel(); } return; }
     E.last = Date.now(); E.hinted = 0;
     var ws = (r && r.result) || [], rest = list.slice(i + 1);
     if (rest.length && ws[i] && ws[ws.length - 1]) {
@@ -115,7 +122,9 @@
 
   function feed(data) {
     if (!E.on || !E.rec) return;
-    var ch = new Float32Array(data);
+    // помощник думает или записывает ваш вопрос своим микрофоном — сюда подаём тишину: так распознавание
+    // не склеит ваш следующий «Ула, …» с прошлой фразой, а время слов не собьётся
+    var j = jv(), ch = j && j.busy() ? new Float32Array(data.length) : new Float32Array(data);
     E.ring.push(ch); E.fed += ch.length;
     while (E.ring.length && E.fed - E.ringStart - E.ring[0].length > KEEP_S * E.rate) E.ringStart += E.ring.shift().length;
     try { E.rec.acceptWaveformFloat(ch, E.rate); } catch (e) { /* ignore */ }
