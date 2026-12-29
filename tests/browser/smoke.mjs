@@ -255,7 +255,7 @@ const SCREENS = [
   { id: "chat-new", name: "Чаты: новая группа", go: async () => { await click('[data-ch="new"]'); await waitFor(visible('#modal-chat.open [data-newtab="group"]'), "окно нового чата"); await click('#modal-chat [data-newtab="group"]'); await waitFor(visible("#ch-g-title"), "название группы"); }, see: "#modal-chat.open .ch-dept", after: closeModals },
   { id: "cab-chat", name: "Чат клиента на его странице", go: async () => { await open("?scn=cab&c=" + "1".repeat(32)); await waitFor(visible("#cc-btn"), "кнопка «Написать»"); await click("#cc-btn"); await waitFor(visible("#cc-log .ch-msg"), "переписка"); }, see: "#cc-panel .ch-compose",
     after: async () => { await ev(`(function(){var b=document.querySelector('#cc-panel [data-cc="close"]');if(b)b.click();return true})()`); } },
-  { id: "wa-open", name: "WhatsApp: переписка", go: async () => { await open("?scn=wa"); await tab("inbox"); await waitFor(visible("[data-wa-thread]"), "список диалогов"); await click("[data-wa-thread]"); await waitFor(visible("#wa-log .wa-message"), "сообщения"); }, see: "#wa-composer",
+  { id: "wa-open", name: "WhatsApp: переписка", go: async () => { await open("?scn=wa"); await tab("inbox"); await waitFor(visible("[data-wa-thread]"), "список диалогов"); await click('[data-wa-thread="wt1"]'); await waitFor(visible("#wa-log .wa-message"), "сообщения"); }, see: "#wa-composer",
     after: async () => { await ev(`(function(){var b=document.querySelector("#wa-back");if(b&&b.offsetParent)b.click();return true})()`); } },
   { id: "track", name: "Путь доставки (байер)", go: async () => { await open("?scn=track"); await tab("orders"); await waitFor(visible("#orders [data-id]"), "заказы"); await click('#orders [data-id] [data-act="open"]'); await waitFor(visible("#modal-detail.open .detail"), "карточка заказа"); }, see: "#modal-detail.open .detail", after: closeModals },
   // раздел «Команда» (файлы 67–68): владелец — задачи, карточка задачи, сотрудники, роли; сотрудник — свои задачи
@@ -290,8 +290,11 @@ const SCREENS = [
       await click('.gl-lswitch button:nth-child(2)');
       await waitFor(`document.querySelector(".gl-lrow").scrollLeft > 150 && document.querySelector('.gl-lswitch button:nth-child(2)').getAttribute("aria-pressed") === "true"`, "второй список");
       if (!await ev(`!!document.querySelector('.gl-card[data-id="gt2"] .gl-next')`)) return;
+      // база стенда одна на все ширины: карточка могла уже переехать, поэтому ждём «следующий список от того, где она сейчас»
+      const at = `Array.from(document.querySelectorAll(".gl-lcol")).indexOf(document.querySelector('.gl-card[data-id="gt2"]').closest(".gl-lcol"))`;
+      const was = await ev(at);
       await ev(`(document.querySelector('.gl-card[data-id="gt2"] .gl-next').click(), true)`);
-      await waitFor(`document.querySelector('.gl-card[data-id="gt2"]').closest(".gl-lcol") === document.querySelectorAll(".gl-lcol")[2] && document.querySelector(".gl-lrow").scrollLeft > 150`, "карточка в следующем списке, доска на месте"); }, see: ".gl-card" },
+      await waitFor(`${at} === ${was + 1} && document.querySelector(".gl-lrow").scrollLeft > 150`, "карточка в следующем списке, доска на месте"); }, see: ".gl-card" },
   { id: "goals-boards", name: "Мои цели: все доски", go: async () => { await click('[data-gl="view"][data-v="boards"]'); await waitFor(visible(".gl-tpl .gl-cvc i"), "обложки досок"); }, see: ".gl-bnew" },
   { id: "goals-calendar", name: "Мои цели: календарь", go: async () => { await click('[data-gl="view"][data-v="calendar"]'); await waitFor(visible(".gl-day.is-today"), "сегодняшний день");
       await click('[data-gl="calnext"]'); await waitFor(visible('[data-gl="caltoday"]'), "кнопка «Сегодня»"); await click('[data-gl="caltoday"]'); await waitFor(visible(".gl-day.is-today.sel"), "снова сегодня"); }, see: ".gl-rem summary" },
