@@ -8,7 +8,8 @@
 // раздел не трогает. Без файла 72 в базе раздел показывает понятное сообщение, остальной сайт работает как раньше.
 // Минуты в фокусе прибавляет только функция базы my_focus_add() — сайт их не пишет напрямую.
 // Удаление карточки, цели или доски можно отменить 8 секунд («Вернуть»); доска сначала уходит в архив.
-// Подключается после app.js. ULA.goals: open(), home()
+// «Квадрат» (главная цель → 8 направлений → 64 действия) — в js/goalsquare.js: лежит в тех же досках, списках и задачах.
+// Подключается после app.js и goalsquare.js. ULA.goals: open(), home()
 // =====================================================
 (function (U) {
   "use strict";
@@ -27,6 +28,8 @@
   // S.ext — в базе запущен файл 79: у карточек есть метки, начало и свой порядок. Без него доска работает как раньше.
 
   function db() { return c.db(); }
+  var SQ = U.goalSquare({ S: S, esc: esc, toast: toast, db: db, t: function (k, v) { return t(k, v); }, today: today, touch: touch, byPos: byPos, saveRow: saveRow, saveTask: saveTask, deleteTask: deleteTask, deleteBoard: deleteBoard,
+    fail: fail, render: function () { render(); }, checkBtn: function (x) { return checkBtn(x); }, dueChip: dueChip, toggleDone: toggleDone, setFocus: setFocus, openTask: openTask });
   function pad(n) { return String(n).padStart(2, "0"); }
   function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function parseYmd(s) { var p = String(s).split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
@@ -86,6 +89,13 @@
       if (err) { if (isMissing(err)) S.missing = true; else c.handleError(err); }
       else {
         S.missing = false;
+        // у квадрата сделанные действия нужны все, а не только за последние 90 дней
+        var sq = (r[4].data || []).filter(function (l) { return l.pos > SQ.BASE && l.pos <= SQ.BASE + 8; }).map(function (l) { return l.board_id; }).filter(function (k, i, a) { return a.indexOf(k) === i; });
+        if (sq.length) {
+          var old = await db().from("my_tasks").select("*").in("board_id", sq).eq("col", "done").limit(3000);
+          if (old.error) c.handleError(old.error);
+          (old.data || []).forEach(function (x) { if (!byId(r[1].data, x.id)) r[1].data.push(x); });
+        }
         S.goals = r[0].data || []; S.tasks = r[1].data || []; S.boards = r[3].data || []; S.lists = r[4].data || []; S.days = {};
         (r[2].data || []).forEach(function (d) { S.days[d.day] = d.minutes; });
         if (S.board && S.board !== "main" && !brd(S.board)) S.board = null;
@@ -216,6 +226,7 @@
     return b;
   }
   function openBoard(id) {
+    if (SQ.is(id)) { S.board = null; SQ.show(id); return; }
     S.view = "boards"; S.board = id; S.q = "";
     var b = brd(id);
     if (b) { b.viewed_at = new Date().toISOString(); db().from("my_boards").update({ viewed_at: b.viewed_at }).eq("id", id).then(function () {}); }
@@ -285,8 +296,9 @@
     var out = [], g = goal(goalId), guard = 0;
     while (g && guard++ < 6) { out.push(g); g = goal(g.parent_id); }
     if (!out.length) return "";
-    return '<span class="gl-chain">' + out.map(function (x) { return "<span><b>" + esc(hz(x.horizon)) + "</b> " + esc(x.title) + "</span>"; }).join("<i>→</i>") + "</span>";
+    return '<span class="gl-chain" title="' + esc(out.map(function (x) { return hz(x.horizon) + ": " + x.title; }).join(" → ")) + '"><span><b>' + esc(hz(out[0].horizon)) + "</b> " + esc(out[0].title) + "</span></span>";
   }
+  function way(x) { return SQ.trail(x) || chain(x.goal_id); }
   // срок карточки; с началом (файл 79) — «1 сент. — 25 июня», как в Trello
   function dueChip(x) {
     var d = today(), st = x.start_date;
@@ -302,9 +314,9 @@
   function boardChip(x) { var b = x.board_id && brd(x.board_id); return b ? '<span class="gl-chip brd"><i class="gl-sw gl-c-' + esc(b.color) + '"></i>' + esc(b.title) + "</span>" : ""; }
   function scale(h) { var lv = LEVEL[h] || 0; return '<span class="gl-scale" aria-hidden="true">' + [1, 2, 3, 4].map(function (i) { return '<i class="' + (i <= lv ? "on" : "") + '"></i>'; }).join("") + "</span>"; }
   function checkBtn(x, sm) { return '<button type="button" class="gl-check' + (sm ? " sm" : "") + (x.col === "done" ? " on" : "") + '" data-gl="done" data-id="' + x.id + '" aria-label="' + esc(t("gl_mark_done")) + '" aria-pressed="' + (x.col === "done") + '">' + (x.col === "done" ? CHECK : "") + "</button>"; }
-  function row(x, withFocus) {
+  function row(x, withFocus, inGoal) {
     var d = today();
-    return "<li>" + checkBtn(x) + '<div class="gl-row-main"><button type="button" class="gl-t" data-gl="edit-task" data-id="' + x.id + '">' + esc(x.title) + '</button><div class="gl-chips">' + dueChip(x) + boardChip(x) + goalChip(x) + "</div></div>" +
+    return "<li>" + checkBtn(x) + '<div class="gl-row-main"><button type="button" class="gl-t" data-gl="edit-task" data-id="' + x.id + '">' + esc(x.title) + '</button><div class="gl-chips">' + dueChip(x) + (SQ.is(x.board_id) ? SQ.chip(x) : boardChip(x)) + (inGoal ? "" : goalChip(x)) + "</div></div>" +
       (withFocus && x.focus_date !== d && x.col !== "done" ? '<button type="button" class="gl-ibtn" data-gl="focus" data-id="' + x.id + '" title="' + esc(t("gl_to_focus")) + '" aria-label="' + esc(t("gl_to_focus")) + '">★</button>' : "<span></span>") + "</li>";
   }
   function listBlock(title, arr, empty) {
@@ -361,19 +373,21 @@
       var x = focus[i];
       if (!x) { slots += '<li class="gl-slot empty"><span class="gl-n">' + (i + 1) + '</span><button type="button" class="gl-add-slot" data-gl="pick">' + esc(t("gl_pick_slot")) + "</button></li>"; continue; }
       slots += '<li class="gl-slot' + (x.col === "done" ? " is-done" : "") + '">' + checkBtn(x) +
-        '<div class="gl-row-main"><button type="button" class="gl-st" data-gl="edit-task" data-id="' + x.id + '">' + esc(x.title) + "</button>" + (chain(x.goal_id) || '<span class="gl-meta">' + esc(t("gl_no_goal")) + "</span>") +
-        (boardChip(x) || x.focus_min ? '<div class="gl-chips">' + boardChip(x) + (x.focus_min ? '<span class="gl-chip">' + esc(t("gl_in_focus_min", { n: x.focus_min })) + "</span>" : "") + "</div>" : "") + "</div>" +
+        '<div class="gl-row-main"><button type="button" class="gl-st" data-gl="edit-task" data-id="' + x.id + '">' + esc(x.title) + "</button>" + (way(x) || '<span class="gl-meta">' + esc(t("gl_no_goal")) + "</span>") +
+        ((boardChip(x) && !SQ.is(x.board_id)) || x.focus_min ? '<div class="gl-chips">' + (SQ.is(x.board_id) ? "" : boardChip(x)) + (x.focus_min ? '<span class="gl-chip">' + esc(t("gl_in_focus_min", { n: x.focus_min })) + "</span>" : "") + "</div>" : "") + "</div>" +
         '<div class="gl-acts">' + (x.col !== "done" ? '<button type="button" class="gl-ibtn play" data-gl="timer-task" data-id="' + x.id + '" title="' + esc(t("gl_timer_task")) + '" aria-label="' + esc(t("gl_timer_task")) + '">▶</button>' : "") +
         '<button type="button" class="gl-ibtn" data-gl="unfocus" data-id="' + x.id + '" title="' + esc(t("gl_unfocus")) + '" aria-label="' + esc(t("gl_unfocus")) + '">✕</button></div></li>';
     }
     var st = streak();
-    return '<section class="gl-today"><div class="gl-panel"><div class="gl-ph"><h2>' + esc(t("gl_focus")) + '</h2><span class="gl-meta">' + esc(t("gl_focus_done", { n: focus.filter(function (y) { return y.col === "done"; }).length, m: Math.max(focus.length, FOCUS_MAX) })) + "</span></div>" +
+    // пустые блоки не показываем: на экране только то, что требует внимания
+    var lists = [["gl_l_overdue", overdue], ["gl_l_today", dueToday], ["gl_l_doing", doing]].map(function (g) { return g[1].length ? listBlock(t(g[0]), g[1], "") : ""; }).join("");
+    return SQ.strip() + '<section class="gl-today"><div class="gl-panel"><div class="gl-ph"><h2>' + esc(t("gl_focus")) + '</h2><span class="gl-meta">' + esc(t("gl_focus_done", { n: focus.filter(function (y) { return y.col === "done"; }).length, m: Math.max(focus.length, FOCUS_MAX) })) + "</span></div>" +
       '<p class="gl-lede">' + esc(t("gl_focus_hint")) + '</p><ol class="gl-slots">' + slots + "</ol>" +
       (focus.length > FOCUS_MAX ? '<p class="gl-meta">' + esc(t("gl_more_focus", { list: focus.slice(FOCUS_MAX).map(function (y) { return y.title; }).join(", ") })) + "</p>" : "") +
-      '</div><div class="gl-panel">' + timerHtml() + "</div></section>" +
-      '<section class="gl-stats"><div class="gl-stat"><b>' + dayMin(d) + "</b><span>" + esc(t("gl_s_min")) + '</span></div><div class="gl-stat"><b>' + doneToday + "</b><span>" + esc(t("gl_s_done")) + '</span></div><div class="gl-stat"><b>' + st + "</b><span>" + esc(t("gl_s_streak")) + "</span></div></section>" +
+      '</div><div class="gl-panel gl-tpanel">' + timerHtml() + "</div></section>" +
       '<form class="gl-panel gl-quick" data-gl-form="quick"><div class="gl-ph"><h3>' + esc(t("gl_quick")) + '</h3><span class="gl-meta">' + esc(t("gl_quick_hint")) + '</span></div><div class="gl-rowf"><input id="gl-quick" class="input" maxlength="200" autocomplete="off" placeholder="' + esc(t("gl_quick_ph")) + '"><button class="btn btn-primary" type="submit">' + esc(t("gl_quick_btn")) + "</button></div></form>" +
-      '<section class="gl-lists">' + listBlock(t("gl_l_overdue"), overdue, t("gl_e_overdue")) + listBlock(t("gl_l_today"), dueToday, t("gl_e_today")) + listBlock(t("gl_l_doing"), doing, t("gl_e_doing")) + "</section>" +
+      (lists ? '<section class="gl-lists">' + lists + "</section>" : "") +
+      '<section class="gl-stats"><div class="gl-stat"><b>' + dayMin(d) + "</b><span>" + esc(t("gl_s_min")) + '</span></div><div class="gl-stat"><b>' + doneToday + "</b><span>" + esc(t("gl_s_done")) + '</span></div><div class="gl-stat"><b>' + st + "</b><span>" + esc(t("gl_s_streak")) + "</span></div></section>" +
       weekHtml();
   }
 
@@ -405,7 +419,7 @@
     return out;
   }
   function renderBoardsHome() {
-    var act = S.boards.filter(function (b) { return !b.archived; }), arch = S.boards.filter(function (b) { return b.archived; });
+    var act = S.boards.filter(function (b) { return !b.archived && !SQ.is(b.id); }), arch = S.boards.filter(function (b) { return b.archived; });
     var starred = act.filter(function (b) { return b.starred; });
     var recent = act.filter(function (b) { return b.viewed_at && !b.starred; })   // отмеченные ★ уже выше — не повторяем.sort(function (a, b) { return String(b.viewed_at).localeCompare(String(a.viewed_at)); }).slice(0, 4);
     var html = '<div class="gl-search"><input id="gl-q" class="input" type="search" maxlength="100" autocomplete="off" data-gl-input="q" placeholder="' + esc(t("gl_b_search_ph")) + '" aria-label="' + esc(t("gl_b_search_ph")) + '" value="' + esc(S.q) + '"></div>';
@@ -498,31 +512,36 @@
     var dn = linked.filter(function (x) { return x.col === "done"; }).length + kids.filter(function (k) { return k.status === "done"; }).length, total = linked.length + kids.length;
     return { dn: dn, total: total, pct: g.status === "done" ? 100 : total ? Math.round(dn / total * 100) : 0, linked: linked, kids: kids };
   }
+  function goalSq(id) { return SQ.all().filter(function (b) { return b.goal_id === id; })[0] || null; }
   function goalCard(g) {
     var p = progress(g), parent = goal(g.parent_id), d = today(), lower = HZ[HZ.indexOf(g.horizon) + 1];
-    var bs = S.boards.filter(function (b) { return b.goal_id === g.id && !b.archived; });
+    var bs = S.boards.filter(function (b) { return b.goal_id === g.id && !b.archived && !SQ.is(b.id); }), sqb = goalSq(g.id);
     var dl = "";
     if (g.due) { var n = daysBetween(d, g.due); dl = n < 0 && g.status !== "done" ? '<span class="gl-chip late">' + esc(t("gl_overdue_goal")) + " · " + esc(fmtDay(g.due)) + "</span>" : '<span class="gl-chip">' + esc(t("gl_until", { d: fmtDay(g.due) })) + (g.status !== "done" && n >= 0 ? " · " + esc(t("gl_days_left", { n: n })) : "") + "</span>"; }
     var open = p.linked.filter(function (x) { return x.col !== "done"; }).slice(0, 4);
     return '<article class="gl-goal' + (g.status === "done" ? " is-done" : "") + '"><div class="gl-chips">' + (g.area ? '<span class="gl-chip goal">' + esc(g.area) + "</span>" : "") + dl + "</div>" +
-      '<h3 class="gl-gt">' + esc(g.title) + (g.status === "done" ? " ✓" : "") + "</h3>" + (parent ? '<div class="gl-meta">' + esc(t("gl_leads_to", { name: parent.title })) + "</div>" : "") +
+      '<h3 class="gl-gt"><button type="button" data-gl="edit-goal" data-id="' + g.id + '">' + esc(g.title) + (g.status === "done" ? " ✓" : "") + "</button></h3>" + (parent ? '<div class="gl-meta">' + esc(t("gl_leads_to", { name: parent.title })) + "</div>" : "") +
       '<div><div class="gl-bar"><span style="width:' + p.pct + '%"></span></div><div class="gl-meta">' + esc(p.total ? t("gl_steps", { d: p.dn, t: p.total, p: p.pct }) : t("gl_no_steps")) + "</div></div>" +
       (g.why || g.strategy ? "<details><summary>" + esc(t("gl_why_strategy")) + "</summary>" + (g.why ? "<h4>" + esc(t("gl_why")) + '</h4><p class="gl-txt">' + esc(g.why) + "</p>" : "") + (g.strategy ? "<h4>" + esc(t("gl_strategy")) + '</h4><p class="gl-txt">' + esc(g.strategy) + "</p>" : "") + "</details>" : "") +
       (p.kids.length ? '<div class="gl-chips">' + p.kids.map(function (k) { return '<span class="gl-chip">' + esc(hz(k.horizon)) + ": " + esc(k.title) + (k.status === "done" ? " ✓" : "") + "</span>"; }).join("") + "</div>" : "") +
       (bs.length ? '<div class="gl-chips">' + bs.map(function (b) { return '<button type="button" class="gl-chip brd" data-gl="open-board" data-id="' + b.id + '"><i class="gl-sw gl-c-' + esc(b.color) + '"></i>' + esc(b.title) + "</button>"; }).join("") + "</div>" : "") +
-      (open.length ? '<ul class="gl-list">' + open.map(function (x) { return row(x, true); }).join("") + "</ul>" : "") +
-      '<div class="gl-gacts"><button type="button" class="btn btn-sm" data-gl="edit-goal" data-id="' + g.id + '">' + esc(t("gl_edit")) + '</button><button type="button" class="btn btn-sm" data-gl="new-task" data-goal="' + g.id + '" data-col="plan">' + esc(t("gl_add_step")) + "</button>" +
-      (lower ? '<button type="button" class="btn btn-sm" data-gl="new-goal" data-h="' + lower + '" data-parent="' + g.id + '">+ ' + esc(t("gl_add_" + lower)) + "</button>" : "") +
-      (bs.length ? "" : '<button type="button" class="btn btn-sm" data-gl="new-board" data-goal="' + g.id + '">' + esc(t("gl_board_for_goal")) + "</button>") +
-      (g.due ? '<button type="button" class="btn btn-sm" data-gl="ics-goal" data-id="' + g.id + '">' + esc(t("gl_ics_btn")) + "</button>" : "") +
-      '<button type="button" class="btn btn-sm" data-gl="goal-done" data-id="' + g.id + '">' + esc(t(g.status === "done" ? "gl_reopen" : "gl_achieved")) + "</button></div></article>";
+      (open.length ? '<ul class="gl-list">' + open.map(function (x) { return row(x, true, true); }).join("") + "</ul>" : "") +
+      '<div class="gl-gacts"><button type="button" class="btn btn-sm" data-gl="new-task" data-goal="' + g.id + '" data-col="plan">' + esc(t("gl_add_step")) + "</button>" +
+      (g.status === "done" || !S.ext ? "" : '<button type="button" class="btn btn-sm gl-sqb" data-gl="goal-square" data-id="' + g.id + '">' + U.icon("grid", 16) + esc(t(sqb ? "sq_open" : "sq_split")) + "</button>") + '<span class="gl-sp"></span>' +
+      '<details class="sq-more"><summary class="btn btn-sm" aria-label="' + esc(t("sq_more")) + '" title="' + esc(t("sq_more")) + '">' + U.icon("dots", 20) + '</summary><div class="sq-menu">' +
+      '<button type="button" data-gl="goal-done" data-id="' + g.id + '">' + U.icon("check", 18) + esc(t(g.status === "done" ? "gl_reopen" : "gl_achieved")) + "</button>" +
+      '<button type="button" data-gl="edit-goal" data-id="' + g.id + '">' + U.icon("edit", 18) + esc(t("gl_edit")) + "</button>" +
+      (lower ? '<button type="button" data-gl="new-goal" data-h="' + lower + '" data-parent="' + g.id + '">' + U.icon("plus", 18) + esc(t("gl_add_" + lower)) + "</button>" : "") +
+      (bs.length ? "" : '<button type="button" data-gl="new-board" data-goal="' + g.id + '">' + U.icon("board", 18) + esc(t("gl_board_for_goal").replace(/^\+\s*/, "")) + "</button>") +
+      (g.due ? '<button type="button" data-gl="ics-goal" data-id="' + g.id + '">' + U.icon("calendar", 18) + esc(t("gl_ics_btn")) + "</button>" : "") + "</div></details></div></article>";
   }
   function renderGoals() {
-    var html = '<div class="gl-ladder">' + HZ.map(function (h) { return "<span>" + scale(h) + esc(hz(h)) + "</span>"; }).join("<i>→</i>") + "<i>→</i><span>★ " + esc(t("gl_focus")) + "</span></div>";
+    var html = SQ.all().length ? "" : SQ.strip();
     HZ.forEach(function (h) {
-      var gs = S.goals.filter(function (g) { return g.horizon === h; }).sort(function (a, b) { return (a.status === "done") - (b.status === "done") || byDue(a, b); });
-      html += '<section class="gl-hz"><div class="gl-hzh">' + scale(h) + "<h2>" + esc(hz(h)) + '</h2><span class="gl-meta">' + esc(t("gl_active", { n: gs.filter(function (g) { return g.status !== "done"; }).length })) + '</span><span class="gl-sp"></span><button type="button" class="btn btn-sm" data-gl="new-goal" data-h="' + h + '">+ ' + esc(t("gl_add_" + h)) + "</button></div>" +
-        (gs.length ? '<div class="gl-ggrid">' + gs.map(goalCard).join("") + "</div>" : '<p class="gl-hzempty">' + esc(t("gl_hint_" + h)) + "</p>") + "</section>";
+      var gs = S.goals.filter(function (g) { return g.horizon === h; }).sort(byDue), act = gs.filter(function (g) { return g.status !== "done"; }), dn = gs.filter(function (g) { return g.status === "done"; });
+      html += '<section class="gl-hz' + (act.length ? "" : " none") + '"><div class="gl-hzh">' + scale(h) + "<h2>" + esc(hz(h)) + "</h2>" + (act.length ? '<span class="gl-meta">' + esc(t("gl_active", { n: act.length })) + "</span>" : "") + '<span class="gl-sp"></span><button type="button" class="btn btn-sm" data-gl="new-goal" data-h="' + h + '">+ ' + esc(t("gl_add_" + h)) + "</button></div>" +
+        (act.length ? '<div class="gl-ggrid">' + act.map(goalCard).join("") + "</div>" : '<p class="gl-meta">' + esc(t("gl_hint_" + h)) + "</p>") +
+        (dn.length ? '<details class="gl-arch"><summary>' + esc(t("gl_g_reached", { n: dn.length })) + '</summary><div class="gl-ggrid">' + dn.map(goalCard).join("") + "</div></details>" : "") + "</section>";
     });
     return html;
   }
@@ -590,7 +609,7 @@
     return d;
   }
   function boardOptions(sel) {
-    return '<option value="">' + esc(t("gl_main_board")) + "</option>" + S.boards.filter(function (b) { return !b.archived || b.id === sel; }).map(function (b) { return '<option value="' + b.id + '"' + (b.id === sel ? " selected" : "") + ">" + esc(b.title) + "</option>"; }).join("");
+    return '<option value="">' + esc(t("gl_main_board")) + "</option>" + S.boards.filter(function (b) { return b.id === sel || (!b.archived && !SQ.is(b.id)); }).map(function (b) { return '<option value="' + b.id + '"' + (b.id === sel ? " selected" : "") + ">" + esc(b.title) + "</option>"; }).join("");
   }
   function fillCols() {
     var bid = $("#glf-board").value, sel = $("#glf-col"), x = S.dlg.x, lab = $("#glf-col-l");
@@ -602,14 +621,17 @@
       var ls = boardLists(bid), want = x.board_id === bid ? x.list_id : (S.dlg.list || "");
       sel.innerHTML = ls.map(function (l) { return '<option value="' + l.id + '"' + (l.id === want ? " selected" : "") + ">" + esc(l.title) + "</option>"; }).join("");
     }
+    f_where();
     $("#glf-done-w").classList.toggle("hidden", !bid);
     fillPos();
   }
+  // действие квадрата стоит на своём месте: доску, список и место в карточке не меняем
+  function f_where() { var w = document.querySelector("#gl-dlg .gl-where"); if (w) w.classList.toggle("in-sq", SQ.is(S.dlg.x.board_id)); }
   // «Место в списке» — как «Переместить» в Trello: на телефоне карточку не перетащишь, а место выбрать можно
   function fillPos() {
     var w = document.getElementById("glf-pos-w"); if (!w) return;
     var bid = $("#glf-board").value, cv = $("#glf-col").value, slot = (bid ? "l:" : "c:") + cv;
-    var hide = !cv || (!bid && cv === "done"); w.classList.toggle("hidden", hide); if (hide) return;
+    var hide = !cv || (!bid && cv === "done") || SQ.is(bid); w.classList.toggle("hidden", hide); if (hide) return;
     var all = S.tasks.filter(function (y) { return inSlot(y, slot); }).sort(byPos), me = S.dlg.id ? all.indexOf(task(S.dlg.id)) : -1;
     var n = all.length + (me === -1 ? 1 : 0), cur = me === -1 ? n : me + 1, o = "";
     for (var i = 1; i <= n; i++) o += '<option value="' + i + '"' + (i === cur ? " selected" : "") + ">" + i + (i === n && n > 1 ? " · " + esc(t("gl_pos_last")) : "") + "</option>";
@@ -793,13 +815,17 @@
     var day = today();
     if (focusList(day).length >= FOCUS_MAX) { toast(t("gl_e_focus_full"), "error"); return; }
     var open = S.tasks.filter(function (x) { return x.col !== "done" && x.focus_date !== day; });
+    var sqs = open.filter(function (x) { return SQ.is(x.board_id); }), sg = [];
+    sqs.forEach(function (x) { var l = lst(x.list_id), g = sg.filter(function (y) { return y[2] === x.list_id; })[0]; if (!g) sg.push(g = [l && l.title !== SQ.NONE ? l.title : t("sq_title"), [], x.list_id, (l && l.pos) || 0]); g[1].push(x); });
+    sg.sort(function (a, b) { return a[3] - b[3]; });
     var early = function (x) { return x.due && x.due <= day; };
-    var groups = [[t("gl_pick_g1"), open.filter(early)], [t("gl_c_doing"), open.filter(function (x) { return x.col === "doing" && !early(x); })], [t("gl_c_plan"), open.filter(function (x) { return x.col === "plan" && !early(x); })], [t("gl_c_inbox"), open.filter(function (x) { return x.col === "inbox" && !early(x); })]];
+    var plain = open.filter(function (x) { return !SQ.is(x.board_id); });
+    var groups = [[t("gl_pick_g1"), open.filter(early)]].concat(["doing", "plan", "inbox"].map(function (k) { return [t("gl_c_" + k), plain.filter(function (x) { return x.col === k && !early(x); })]; }), sg.map(function (g) { return [g[0], g[1].filter(function (x) { return !early(x); })]; }));
     var d = dlg(), f = d.querySelector("form");
     S.dlg = { kind: "pick" };
     f.innerHTML = "<h2>" + esc(t("gl_pick_title")) + '</h2><p class="gl-lede">' + esc(t("gl_pick_hint")) + "</p>" +
       '<div class="gl-rowf"><input id="glp-new" class="input" maxlength="200" autocomplete="off" placeholder="' + esc(t("gl_pick_new")) + '"><button type="submit" class="btn btn-primary">' + esc(t("gl_to_focus")) + "</button></div>" +
-      groups.map(function (g) { return g[1].length ? '<div class="gl-pg"><h4>' + esc(g[0]) + "</h4>" + g[1].sort(byDue).map(function (x) { return '<button type="button" class="gl-pick" data-gd="pick" data-id="' + x.id + '"><b>' + esc(x.title) + "</b>" + chain(x.goal_id) + (boardChip(x) ? '<span class="gl-chips">' + boardChip(x) + "</span>" : "") + "</button>"; }).join("") + "</div>" : ""; }).join("") +
+      groups.map(function (g) { return g[1].length ? '<div class="gl-pg"><h4>' + esc(g[0]) + "</h4>" + (g[2] ? g[1] : g[1].sort(byDue)).map(function (x) { return '<button type="button" class="gl-pick" data-gd="pick" data-id="' + x.id + '"><b>' + esc(x.title) + "</b>" + way(x) + (boardChip(x) && !SQ.is(x.board_id) ? '<span class="gl-chips">' + boardChip(x) + "</span>" : "") + "</button>"; }).join("") + "</div>" : ""; }).join("") +
       (open.length ? "" : '<p class="gl-meta">' + esc(t("gl_pick_none")) + "</p>") +
       '<div class="gl-dacts"><span class="gl-sp"></span><button type="button" class="btn" data-gd="cancel">' + esc(t("gl_close")) + "</button></div>";
     d.showModal();
@@ -863,7 +889,7 @@
     var f = focusList(today()).slice(0, FOCUS_MAX), dn = f.filter(function (x) { return x.col === "done"; }).length;
     el.innerHTML = '<section class="gl-home" aria-labelledby="gl-home-h"><div class="gl-ph"><h2 id="gl-home-h" class="home-h"><span class="gl-bsi">★</span>' + esc(t("gl_home_title")) + "</h2>" +
       (f.length ? '<span class="gl-meta">' + esc(t("gl_focus_done", { n: dn, m: Math.max(f.length, FOCUS_MAX) })) + "</span>" : "") + "</div>" +
-      (f.length ? '<ul class="gl-list">' + f.map(function (x) { return "<li>" + checkBtn(x) + '<div class="gl-row-main"><span class="gl-t' + (x.col === "done" ? " is-done" : "") + '">' + esc(x.title) + "</span>" + chain(x.goal_id) + "</div><span></span></li>"; }).join("") + "</ul>" : '<p class="gl-empty">' + esc(t("gl_home_empty")) + "</p>") +
+      (f.length ? '<ul class="gl-list">' + f.map(function (x) { return "<li>" + checkBtn(x) + '<div class="gl-row-main"><span class="gl-t' + (x.col === "done" ? " is-done" : "") + '">' + esc(x.title) + "</span>" + way(x) + "</div><span></span></li>"; }).join("") + "</ul>" : '<p class="gl-empty">' + esc(t("gl_home_empty")) + "</p>") +
       '<div><button type="button" class="btn btn-sm" data-go-tab="goals">' + esc(t(f.length ? "gl_home_open" : "gl_home_pick")) + "</button></div></section>";
   }
   var homeBound = false;
@@ -873,24 +899,29 @@
       homeBound = true;
       el.addEventListener("click", function (e) { var b = e.target.closest('[data-gl="done"]'); if (b) toggleDone(b.getAttribute("data-id")); });
     }
-    if (state.me.id !== S.uid) { S.uid = state.me.id; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; }
+    if (state.me.id !== S.uid) { S.uid = state.me.id; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; SQ.reset(); }
     homeRender();
     if (!S.loading) await load();
   }
 
   // ---------- отрисовка и события ----------
-  var VIEWS = ["today", "boards", "goals", "calendar"];
+  var VIEWS = [["today", "sun"], ["square", "grid"], ["goals", "target"], ["boards", "board"], ["calendar", "calendar"]], shown = null;
   function render() {
     homeRender();
     var nav = $("#gl-nav"), body = $("#gl-body"); if (!nav || !body || state.tab !== "goals") return;
-    nav.innerHTML = VIEWS.map(function (v) { return '<button type="button" class="gl-tab" data-gl="view" data-v="' + v + '" aria-pressed="' + (S.view === v) + '">' + esc(t("gl_v_" + v)) + "</button>"; }).join("");
+    if (nav.getAttribute("data-v") !== S.view + "|" + t("gl_v_today")) {
+      nav.setAttribute("data-v", S.view + "|" + t("gl_v_today"));
+      nav.innerHTML = VIEWS.map(function (v) { return '<button type="button" class="gl-tab" data-gl="view" data-v="' + v[0] + '" aria-pressed="' + (S.view === v[0]) + '">' + U.icon(v[1], 20) + "<span>" + esc(t("gl_v_" + v[0])) + "</span></button>"; }).join("");
+    }
     var ae = document.activeElement, keep = null;
     if (ae && ae.id && body.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) keep = { id: ae.id, v: ae.value };
     if (S.missing) body.innerHTML = '<p class="state-box">' + esc(t("gl_missing")) + "</p>";
     else if (!S.loaded) body.innerHTML = '<p class="state-box">' + esc(t("loading")) + "</p>";
-    else body.innerHTML = S.view === "boards" ? renderBoards() : S.view === "goals" ? renderGoals() : S.view === "calendar" ? renderCal() : renderToday();
+    else body.innerHTML = S.view === "boards" ? renderBoards() : S.view === "square" ? SQ.render() : S.view === "goals" ? renderGoals() : S.view === "calendar" ? renderCal() : renderToday();
     if (keep) { var el = document.getElementById(keep.id); if (el) { el.value = keep.v; el.focus(); } }
     body.querySelectorAll(".gl-grow").forEach(grow);
+    // плавно появляется только новая вкладка; отметки и правки внутри вкладки экран не «моргают»
+    if (S.loaded && shown !== S.view) { shown = S.view; body.classList.remove("gl-in"); void body.offsetWidth; body.classList.add("gl-in"); }
   }
   function bind() {
     if (S.bound) return; S.bound = true;
@@ -903,10 +934,13 @@
       else if (e.key === "Escape" && el.form && el.form.getAttribute("data-gl-form") === "addcard") { e.preventDefault(); S.compose = null; render(); }
     });
     var root = $("#tab-goals"); if (!root) return;
+    root.addEventListener("keydown", SQ.keydown);
     root.addEventListener("click", function (e) {
+      var q = e.target.closest("[data-sq]"); if (q && root.contains(q)) { SQ.click(q); return; }
       var b = e.target.closest("[data-gl]"); if (!b || !root.contains(b)) return;
       var a = b.getAttribute("data-gl"), id = b.getAttribute("data-id"), x;
       if (a === "view") { var v = b.getAttribute("data-v"); if (v === "boards" && S.view === "boards") S.board = null; S.view = v; render(); }
+      else if (a === "goal-square") { var gq = goal(id), sb = goalSq(id); if (sb) SQ.show(sb.id); else if (gq) SQ.create(gq.title, gq.id); }
       else if (a === "compose") { S.compose = b.getAttribute("data-k"); render(); focusCompose(); }
       else if (a === "compose-close") { S.compose = null; render(); }
       else if (a === "pick") openPicker();
@@ -938,13 +972,14 @@
       else if (a === "caltoday") { var n = new Date(); S.calMonth = new Date(n.getFullYear(), n.getMonth(), 1); S.calSel = today(); render(); }
       else if (a === "ics-daily") icsDaily();
     });
-    root.addEventListener("change", function (e) { if (e.target.getAttribute("data-gl-change") === "filter") { S.goalFilter = e.target.value; render(); } });
+    root.addEventListener("change", function (e) { if (e.target.getAttribute("data-gl-change") === "square") { SQ.show(e.target.value); return; } if (e.target.getAttribute("data-gl-change") === "filter") { S.goalFilter = e.target.value; render(); } });
     root.addEventListener("input", function (e) { if (e.target.getAttribute("data-gl-input") === "q") { S.q = e.target.value; render(); } });
     root.addEventListener("submit", function (e) {
       var kind = e.target.getAttribute("data-gl-form"); if (!kind) return; e.preventDefault();
       var i = e.target.querySelector("input, textarea"), v = i.value.replace(/\s+/g, " ").trim(); if (!v) { i.focus(); return; } i.value = "";
       if (i.classList.contains("gl-grow")) grow(i);
-      if (kind === "quick") saveTask(null, withPos({ title: v.slice(0, 200), col: "inbox" }, "c:inbox")).then(function (r) { if (r) toast(t("gl_quick_ok")); });
+      if (kind === "square") SQ.create(v, null);
+      else if (kind === "quick") saveTask(null, withPos({ title: v.slice(0, 200), col: "inbox" }, "c:inbox")).then(function (r) { if (r) toast(t("gl_quick_ok")); });
       else if (kind === "addcard") {
         var k = e.target.getAttribute("data-k") || "", job = null;
         if (k.indexOf("l:") === 0) { var l = lst(k.slice(2)), b = l && brd(l.board_id); if (l) job = saveTask(null, withPos({ title: v.slice(0, 200), col: "plan", board_id: l.board_id, list_id: l.id, goal_id: (b && b.goal_id) || null }, k)); }
@@ -989,7 +1024,7 @@
   function open() {
     bind();
     var uid = state.me && state.me.id;
-    if (uid !== S.uid) { S.uid = uid; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; S.board = null; }   // другой человек на том же устройстве
+    if (uid !== S.uid) { S.uid = uid; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; S.board = null; SQ.reset(); shown = null; }   // другой человек на том же устройстве
     render();
     if (!S.loading) load();
   }

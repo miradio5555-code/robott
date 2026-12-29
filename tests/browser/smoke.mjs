@@ -277,6 +277,14 @@ const SCREENS = [
   { id: "goals-board", name: "Мои цели: доска", go: async () => { await open("?scn=goalsboard"); await tab("goals"); await click('[data-gl="view"][data-v="boards"]'); await waitFor(visible('[data-gl="open-board"][data-id="gb1"]'), "плитка доски"); await click('[data-gl="open-board"][data-id="gb1"]'); await waitFor(visible(".gl-canvas .gl-lbl"), "метки на карточках"); }, see: ".gl-canvas .gl-lcol" },
   { id: "goals-card", name: "Мои цели: окно карточки", go: async () => { await click('.gl-card[data-id="gt2"]'); await waitFor(visible("#gl-dlg[open] #glf-lbls .gl-lbl"), "метки в окне карточки"); }, see: "#gl-dlg[open] #glf-pos",
     after: async () => { await ev(`(function(){var d=document.getElementById("gl-dlg");if(d&&d.open)d.close();return true})()`); } },
+  // «Квадрат» (js/goalsquare.js): правка клетки уходит в базу сразу при закрытии окна, даже если тут же открыть другую
+  { id: "goals-square", name: "Мои цели: квадрат 9×9", go: async () => { await open("?scn=goalsquare"); await tab("goals"); await click('[data-gl="view"][data-v="square"]'); await waitFor(visible('.sq-c[data-c="m"]'), "квадрат");
+      await ev(`(function(){var q=function(s){return document.querySelector(s)};q('.sq-c[data-c="a5-1"]').click();q("#sq-etext").value="Нанять помощника";q('#sq-ed [data-se="ok"]').click();q('.sq-c[data-c="a5-2"]').click();q('#sq-ed [data-se="ok"]').click();return true})()`);
+      await waitFor(`document.querySelectorAll(".sq-c").length === 81 && document.querySelector('.sq-c[data-c="a5-1"] .sq-t').textContent === "Нанять помощника"`, "действие записано"); }, see: ".sq-c.sq-m" },
+  { id: "goals-cell", name: "Мои цели: окно клетки", go: async () => { await click('.sq-c[data-c="d7"]'); await waitFor(visible("#sq-ed[open] .sq-idea"), "подсказки направлений"); }, see: "#sq-etext",
+    after: async () => { await ev(`(function(){var d=document.getElementById("sq-ed");if(d&&d.open)d.querySelector('[data-se="ok"]').click();return true})()`); } },
+  { id: "goals-goals", name: "Мои цели: цели", go: async () => { await click('[data-gl="view"][data-v="goals"]'); await waitFor(visible(".gl-goal .gl-sqb"), "карточка цели"); }, see: ".gl-goal" },
+  { id: "goals-today", name: "Мои цели: сегодня", go: async () => { await click('[data-gl="view"][data-v="today"]'); await waitFor(visible(".sq-strip"), "полоска квадрата"); }, see: ".gl-slots" },
   { id: "fmap-form", name: "Карта фабрик: окно новой фабрики", go: async () => {
       events.length = 0;
       await cdp("Page.navigate", { url: BASE.replace("/index.html", "/factory-map/") + "?scn=fmadmin" });
