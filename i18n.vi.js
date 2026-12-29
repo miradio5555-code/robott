@@ -3958,3 +3958,14 @@ I18N.vi.hr_cn_open = "Làm việc đến 18:00";
 I18N.vi.hr_cn_closed = "Nghỉ đến 9:00";
 I18N.vi.hr_cn_sun = "Nghỉ đến thứ Hai";
 I18N.vi.hr_none = "Chưa có đơn đang xử lý. Tạo đơn và đơn sẽ hiện ở đây.";
+// чаты: очередь отправки, черновики, голосовые (20261231zz)
+I18N.vi.ch_new_line = "Tin nhắn mới";
+I18N.vi.ch_failed = "Chưa gửi";
+I18N.vi.ch_retry = "Thử lại";
+I18N.vi.ch_draft = "Bản nháp:";
+I18N.vi.ch_play = "Nghe";
+I18N.vi.ch_pause = "Tạm dừng";
+I18N.vi.ch_speed = "Tốc độ";
+I18N.vi.ch_voice_bad = "Không phát được tin thoại";
+I18N.vi.ch_sv_support = "Hỗ trợ";
+I18N.vi.ch_sv_team = "Công việc";

@@ -3986,3 +3986,14 @@ I18N.zh.hr_cn_open = "营业至 18:00";
 I18N.zh.hr_cn_closed = "9:00 上班";
 I18N.zh.hr_cn_sun = "周一上班";
 I18N.zh.hr_none = "暂无进行中的订单。新建订单后会显示在这里。";
+// чаты: очередь отправки, черновики, голосовые (20261231zz)
+I18N.zh.ch_new_line = "新消息";
+I18N.zh.ch_failed = "未发送";
+I18N.zh.ch_retry = "重试";
+I18N.zh.ch_draft = "草稿：";
+I18N.zh.ch_play = "播放";
+I18N.zh.ch_pause = "暂停";
+I18N.zh.ch_speed = "速度";
+I18N.zh.ch_voice_bad = "无法播放语音";
+I18N.zh.ch_sv_support = "客服";
+I18N.zh.ch_sv_team = "任务";

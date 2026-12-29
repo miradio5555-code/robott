@@ -420,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zy"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zz"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -2443,7 +2443,7 @@
   function canGoBack() {
     if (!state.me || shownView !== "admin") return false;
     return $("#lightbox").classList.contains("open") || backOpenModals().length > 0 || backMenuOpen() ||
-      !!(ULA.chat && ULA.chat.canBack && ULA.chat.canBack()) || backNav.tabs.length > 0 || (!!state.tab && state.tab !== backRoot());
+      !!(ULA.chat && ULA.chat.canBack && ULA.chat.canBack()) || !!(ULA.inbox && ULA.inbox.canBack && ULA.inbox.canBack()) || backNav.tabs.length > 0 || (!!state.tab && state.tab !== backRoot());
   }
   function armBack() {
     if (backNav.armed || !canGoBack()) return;
@@ -2455,6 +2455,7 @@
     if (open.length) { requestClose(open[open.length - 1].id); return true; }
     if (backMenuOpen()) { closeSectionMenu(); return true; }
     if (ULA.chat && ULA.chat.canBack && ULA.chat.canBack()) { ULA.chat.back(); return true; }
+    if (ULA.inbox && ULA.inbox.canBack && ULA.inbox.canBack()) { ULA.inbox.back(); return true; }   // диалог WhatsApp на телефоне
     var to = null;
     while (backNav.tabs.length && !to) { var t0 = backNav.tabs.pop(); if (t0 !== state.tab) to = t0; }
     if (!to && state.tab && state.tab !== backRoot()) to = backRoot();
@@ -2562,6 +2563,7 @@
     if (state.tab === "report") ULA.report.open();
     if (state.tab === "analytics") ULA.analytics.open();
     if (state.tab === "business") ULA.business.open();
+    if (ULA.inbox) ULA.inbox.fit();
     if (state.tab === "inbox") ULA.inbox.open().catch(handleError);
     if (state.tab === "home") ULA.inbox.welcome().catch(handleError);
     if (state.tab === "expenses" && db && state.ws) ULA.expenses.open();

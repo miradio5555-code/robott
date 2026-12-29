@@ -3986,3 +3986,14 @@ I18N.en.hr_cn_open = "Open until 18:00";
 I18N.en.hr_cn_closed = "Closed until 9:00";
 I18N.en.hr_cn_sun = "Closed until Monday";
 I18N.en.hr_none = "No active orders. Create one and it will show up here.";
+// чаты: очередь отправки, черновики, голосовые (20261231zz)
+I18N.en.ch_new_line = "New messages";
+I18N.en.ch_failed = "Not sent";
+I18N.en.ch_retry = "Retry";
+I18N.en.ch_draft = "Draft:";
+I18N.en.ch_play = "Play";
+I18N.en.ch_pause = "Pause";
+I18N.en.ch_speed = "Speed";
+I18N.en.ch_voice_bad = "Couldn't play the voice message";
+I18N.en.ch_sv_support = "Support";
+I18N.en.ch_sv_team = "Tasks";

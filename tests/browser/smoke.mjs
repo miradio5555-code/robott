@@ -227,9 +227,36 @@ const SCREENS = [
   { id: "chats", name: "Чаты: список", go: async () => { await open("?scn=chats"); await tab("chats"); await waitFor(visible("#ch-list .ch-item"), "список чатов"); }, see: "#ch-list .ch-item" },
   { id: "chat-open", name: "Чаты: переписка с клиентом", go: async () => { await click('#ch-list [data-open="c-cl"]'); await waitFor(visible("#ch-log .ch-product"), "заявка «Найти товар»"); }, see: "#ch-log .ch-msg",
     after: async () => { await ev(`(function(){var b=document.querySelector('[data-ch="back"]');if(b&&b.offsetParent)b.click();return true})()`); } },
+  { id: "chat-fast", name: "Чаты: сообщения подряд, обрыв связи, повтор, черновик", go: async () => {
+    await open("?scn=chats"); await tab("chats"); await waitFor(visible('#ch-list [data-open="c-cl"]'), "список чатов");
+    await click('#ch-list [data-open="c-cl"]'); await waitFor(visible("#ch-log .ch-msg"), "переписка");
+    const r = await ev(`(async function(){
+      var w=function(ms){return new Promise(function(r){setTimeout(r,ms)})}, q=function(s){return document.querySelector(s)}, all=function(s){return document.querySelectorAll(s)};
+      var type=function(v){var i=q("#ch-input");i.value=v;i.dispatchEvent(new Event("input",{bubbles:true}));};
+      var n=all("#ch-log .ch-msg.me").length;
+      ["a1","a2","a3"].forEach(function(v){type(v);q('[data-ch="send"]').click();});
+      if(all("#ch-log .ch-msg.me").length!==n+3) return "сообщения видны не сразу";
+      for(var k=0;k<40&&q("#ch-log .ch-ticks.wait");k++) await w(100);
+      if(q("#ch-log .ch-ticks.wait")||all("#ch-log .ch-msg.me").length!==n+3) return "после отправки лишние или зависшие сообщения";
+      var rf=window.fetch; window.fetch=function(u,o){return /chat_send/.test(String(u)+String((o&&o.body)||""))?Promise.reject(new TypeError("Failed to fetch")):rf.apply(this,arguments)};
+      type("a4");q('[data-ch="send"]').click(); await w(300);
+      window.fetch=rf;
+      if(!q("#ch-log .ch-msg.failed [data-ch-retry]")) return "неотправленное сообщение пропало";
+      q("[data-ch-retry]").click();
+      for(k=0;k<40&&(q("#ch-log .ch-ticks.wait")||q("#ch-log .ch-msg.failed"));k++) await w(100);
+      if(all("#ch-log .ch-msg.me").length!==n+4) return "повтор отправил сообщение не один раз";
+      type("draft"); q('#ch-list [data-open="c-gr"], #ch-list [data-open]:not([data-open="c-cl"])').click(); await w(200);
+      if(!q('#ch-list [data-open="c-cl"] .ch-draft')) return "черновик не показан в списке";
+      if(q("#ch-input").value==="draft") return "черновик попал в чужой чат";
+      return "";
+    })()`);
+    if (r) throw new Error(r);
+  }, see: "#ch-list .ch-draft, #ch-log .ch-msg", after: async () => { await ev(`(function(){var b=document.querySelector('[data-ch="back"]');if(b&&b.offsetParent)b.click();return true})()`); } },
   { id: "chat-new", name: "Чаты: новая группа", go: async () => { await click('[data-ch="new"]'); await waitFor(visible('#modal-chat.open [data-newtab="group"]'), "окно нового чата"); await click('#modal-chat [data-newtab="group"]'); await waitFor(visible("#ch-g-title"), "название группы"); }, see: "#modal-chat.open .ch-dept", after: closeModals },
   { id: "cab-chat", name: "Чат клиента на его странице", go: async () => { await open("?scn=cab&c=" + "1".repeat(32)); await waitFor(visible("#cc-btn"), "кнопка «Написать»"); await click("#cc-btn"); await waitFor(visible("#cc-log .ch-msg"), "переписка"); }, see: "#cc-panel .ch-compose",
     after: async () => { await ev(`(function(){var b=document.querySelector('#cc-panel [data-cc="close"]');if(b)b.click();return true})()`); } },
+  { id: "wa-open", name: "WhatsApp: переписка", go: async () => { await open("?scn=wa"); await tab("inbox"); await waitFor(visible("[data-wa-thread]"), "список диалогов"); await click("[data-wa-thread]"); await waitFor(visible("#wa-log .wa-message"), "сообщения"); }, see: "#wa-composer",
+    after: async () => { await ev(`(function(){var b=document.querySelector("#wa-back");if(b&&b.offsetParent)b.click();return true})()`); } },
   { id: "track", name: "Путь доставки (байер)", go: async () => { await open("?scn=track"); await tab("orders"); await waitFor(visible("#orders [data-id]"), "заказы"); await click('#orders [data-id] [data-act="open"]'); await waitFor(visible("#modal-detail.open .detail"), "карточка заказа"); }, see: "#modal-detail.open .detail", after: closeModals },
   // раздел «Команда» (файлы 67–68): владелец — задачи, карточка задачи, сотрудники, роли; сотрудник — свои задачи
   { id: "team", name: "Команда: задачи", go: async () => { await open("?scn=team"); await waitFor("document.body.classList.contains('tw-on')", "раздел «Команда» включился"); await tab("team"); await waitFor(visible('[data-tw-group="tasks"]'), "вкладки раздела «Команда»"); await click('[data-tw-group="tasks"]'); await waitFor(visible('[data-tw-view="all"]'), "подвкладки задач"); await click('[data-tw-view="all"]'); await waitFor(visible("#tw-body .tw-task"), "задачи команды"); }, see: "#tw-body .tw-task" },
