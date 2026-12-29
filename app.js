@@ -420,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zx"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zy"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1469,6 +1469,19 @@
     var nbtn = $("#clients-nocard-btn");
     if (nbtn) nbtn.addEventListener("click", function () { state.clientsAll = !state.clientsAll; renderClients(); });
     $("#clients-export").addEventListener("click", exportClientsCsv);
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-tools]");
+      $$("[data-tools]").forEach(function (x) {
+        var box = document.getElementById(x.getAttribute("data-tools")), on = x === b && !box.classList.contains("tools-open");
+        if (on) box.style.top = Math.round(x.getBoundingClientRect().bottom - x.closest("main").getBoundingClientRect().top + 6) + "px";
+        box.classList.toggle("tools-open", on);
+        x.setAttribute("aria-expanded", String(on));
+      });
+    });
+    document.addEventListener("keydown", function (e) {
+      var o = e.key === "Escape" && document.querySelector(".tools-open");
+      if (o) { var x = document.querySelector('[data-tools="' + o.id + '"]'); x.click(); x.focus(); }
+    });
     $("#clients").addEventListener("click", function (e) {
       var b = e.target.closest("[data-order-id]");
       if (b) { openDetail(b.getAttribute("data-order-id")); return; }
@@ -1780,6 +1793,8 @@
 
   // Настройки по шагам: каждый блок свёрнут в строку-заголовок, открыт один за раз.
   // Если настройки открыли «на нужном месте» (из профиля, подсказки) — сразу раскрыт этот блок.
+  var SETTINGS_ICONS = { s_sec_profile: "id", s_sec_look: "sun", mfa_title: "shield", s_sec_workspace: "store", tz_title: "clock", logo_title: "camera",
+    warehouse_title: "factory", s_sec_money: "swap", tk_def_title: "truck", cab_contact_set: "message", tgw_title: "send", nq_title: "bell", rm_title: "wallet", pk_title: "lock" };
   function settingsAccordion(openSec) {
     var body = $("#settings-form .modal-body");
     if (!body) return;
@@ -1792,6 +1807,10 @@
         h.setAttribute("data-s-toggle", "");
         h.setAttribute("role", "button");
         h.setAttribute("tabindex", "0");
+        var kEl = h.hasAttribute("data-i18n") ? h : h.querySelector("[data-i18n]");
+        var ic = s.id === "s-passkey" ? "lock" : SETTINGS_ICONS[kEl ? kEl.getAttribute("data-i18n") : ""];
+        if (ic) s.setAttribute("data-s-ico", "");
+        if (ic) h.insertAdjacentHTML("beforebegin", '<span class="s-ico" aria-hidden="true">' + ULA.icon(ic, 20) + "</span>");
         var toggle = function (e) {
           if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
           e.preventDefault();
@@ -2034,6 +2053,10 @@
     $("#sum-paid").innerHTML = lines(paid);
     $("#sum-debt").innerHTML = lines(debt);
     $("#sum-profit").innerHTML = lines(profit);
+    // минус — не «оплачено»: зелёным показываем только настоящую прибыль
+    var loss = Object.keys(profit).some(function (k) { return num(profit[k]) < 0; });
+    $("#sum-profit").classList.toggle("paid", !loss);
+    $("#sum-profit").classList.toggle("debt", loss);
   }
 
   // Заказ закрыт: выдан клиенту и долга нет. На главном экране («В работе») его не показываем,
@@ -2257,12 +2280,12 @@
               '<span class="card-date">' + fmtDate(o.order_date) + "</span></div>" +
           "</div>" +
         "</div>" +
-        factsHtml(o) + progressHtml(o) + step +   // путь заказа виден сразу (вид «Печать и путь»)
+        factsHtml(o) + '<div class="card-road">' + step + progressHtml(o) + "</div>" +   // путь заказа виден сразу (вид «Печать и путь»)
         '<div class="card-actions">' +
           // делать нечего (завершён, отменён, только просмотр) — спокойная кнопка, а не красная/чёрная
           '<button type="button" class="btn ' + (pa.act === "open" ? "card-open-btn" : "btn-primary") + '" data-act="' + pa.act + '"' + (pa.act === "open" ? "" : " data-write") + ">" + esc(pa.label) + "</button>" +
           '<details class="card-more-info">' +
-            '<summary class="btn card-more-btn">' + esc(t("ca_details")) + "</summary>" +
+            '<summary class="btn card-more-btn" title="' + esc(t("ca_details")) + '">' + ULA.icon("dots", 20) + '<span class="sr-only">' + esc(t("ca_details")) + "</span></summary>" +
             '<div class="card-more-body">' +
               payHtml(o) +
               '<div class="card-sub">' + shipTag(o) + trackTag(o) + tgTag(o) + "</div>" +
@@ -2550,7 +2573,7 @@
   function updateSectionMenuLabel() {
     var label = $("#section-menu-label"), active = $(".section-menu .tab.active");
     // название раздела без красной цифры (она лежит в отдельном <span>)
-    var name = active && (active.querySelector("[data-i18n]") || active);
+    var name = active && (active.querySelector(document.body.classList.contains("is-admin") ? "[data-i18n]" : "[data-i18n]:not(.nav-for-admin)") || active);
     if (label) label.textContent = name ? name.textContent.trim() : t("nav_menu");
     // значок открытого раздела в цвете его группы (Главное — синий, Деньги — зелёный, Ещё — фиолетовый)
     var ico = $("#section-menu-ico");
@@ -2766,7 +2789,7 @@
     if (nb) {
       var nStub = state.clients.filter(function (c) { return !c.city; }).length;
       nb.classList.toggle("hidden", !nStub || nStub === state.clients.length);   // у всех нет адреса — кнопка не нужна
-      nb.textContent = t(state.clientsAll ? "cl_hide_nocard" : "cl_show_nocard", { n: nStub });
+      nb.querySelector("span").textContent = t(state.clientsAll ? "cl_hide_nocard" : "cl_show_nocard", { n: nStub });
     }
 
     if (!state.clients.length) {
@@ -3222,14 +3245,16 @@
         '<div class="cl-top"><b class="client-row-name">' + esc(c.name) + "</b>" +
           (debt ? '<span class="cl-debt-amt' + (g.overdue ? " bad" : "") + '"><small>' + esc(t("wl_debt")) + "</small>" + debt + "</span>" : "") + "</div>" +
         '<div class="cl-meta">' + (c.phone ? phoneLink(c.phone) : "") + (c.telegram ? telegramLink(c.telegram) : "") +
-          '<span class="' + (c.city ? "" : "muted") + '">' + where + "</span></div>" +
-        '<div class="cl-sum">' + (orders.length ? esc(t("cl_sum", { n: orders.length, a: active })) + " · " : "") + esc(t("l_added")) + " " + fmtDate(c.created_at) + "</div>" +
+          (c.city || !card ? '<span class="' + (c.city ? "" : "muted") + '">' + where + "</span>" : "") +
+          (orders.length ? "<span>" + esc(t("cl_sum", { n: orders.length, a: active })) + "</span>" : "") + "</div>" +
         '<div class="cl-foot"><div class="client-row-orders">' + orders.slice(0, 6).map(function (o) {
             return '<button type="button" class="order-tag st-' + esc(o.status) + '" data-order-id="' + esc(o.id) + '" title="' +
               esc(t("status_" + o.status)) + '"><span class="dot"></span>№ ' + esc(o.order_number) + "</button>";
           }).join("") + (orders.length > 6 ? '<span class="muted cl-more">+' + (orders.length - 6) + "</span>" : "") + "</div>" +
-          '<div class="cl-btns">' + (ULA.wallet ? ULA.wallet.chip(ULA.wallet.keyOf(c.id), c.name) : "") +
-            '<button type="button" class="btn btn-light btn-sm" data-write data-client-edit="' + esc(c.id) + '">' + esc(t("cl_edit")) + "</button></div>" +
+          // баланс виден, только когда он не нулевой; «Исправить» — внутри карточки клиента
+          '<div class="cl-btns">' + (ULA.wallet ? ULA.wallet.chip(ULA.wallet.keyOf(c.id), c.name, true) : "") +
+            (card ? '<i class="cl-go" aria-hidden="true">›</i>'
+                  : '<button type="button" class="btn btn-light btn-sm" data-write data-client-edit="' + esc(c.id) + '">' + esc(t("cl_edit")) + "</button>") + "</div>" +
         "</div>" +
       "</article>";
   }

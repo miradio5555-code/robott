@@ -7712,3 +7712,151 @@ html[data-theme="dark"] .ch-bubble a { color: #BFE6D6; }
 .ch-msg.me :is(.ch-quote, .ch-product) { background: color-mix(in srgb, var(--surface) 62%, transparent); }
 .jv-note { font-size: var(--fs-xs); }
 .lp-note small, .fx-side small { font-size: var(--fs-xs); }
+
+/* =====================================================
+   РАСПОЛОЖЕНИЕ (20261231zy): главное сверху, действие рядом с тем, к чему относится, остальное — под «⋯»
+   ===================================================== */
+/* ---------- Верх на телефоне: поиск, помощник, поддержка, а профиль — крайний справа ---------- */
+@media (max-width: 767px) {
+  .topbar-actions { margin-left: auto; }
+  body:not(.no-bottom-nav) .top-profile { order: 4; }
+}
+
+/* ---------- «Сегодня»: слева дела, справа деньги и быстрые действия ---------- */
+.home-main > :last-child, .home-side > :last-child { margin-bottom: 0; }
+.home-cols { margin-bottom: 20px; }
+.home-main, .home-side { min-width: 0; }
+@media (max-width: 1179px) { .home-main { margin-bottom: 28px; } }
+@media (min-width: 1180px) {
+  .home-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
+  #tab-home .home-side .summary { grid-template-columns: 1fr 1fr; }
+  #tab-home .home-side .summary-item { padding: 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+  #tab-home .home-side .summary-item:nth-child(odd) { border-right: 1px solid var(--line); }
+  #tab-home .home-side .summary-item:nth-child(n+3) { border-bottom: 0; }
+  #tab-home .home-side .summary-value { font-size: var(--fs-xl); }
+  #tab-home .home-side .ha-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #tab-home .home-side .ha-main { grid-column: 1 / -1; min-height: 64px; padding: 12px 14px; }
+  #tab-home .home-side .ha-tile:not(.ha-main) { align-items: center; justify-content: center; padding: 12px 6px; text-align: center; min-height: 96px; }
+  #tab-home .home-side .ha-tile:not(.ha-main) small { display: none; }
+  #tab-home .home-side .ha-tile:not(.ha-main) b { font-size: var(--fs-sm); }
+  #tab-home .home-side .warehouse { flex-direction: column; align-items: stretch; }
+}
+
+/* ---------- Карточка заказа: одно действие и «⋯» в одной строке, шаги — одной группой ---------- */
+.card-road { display: grid; gap: 8px; }
+.card-road .card-step { margin: 0; }
+#tab-orders .card-actions { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+#tab-orders .card-actions > .btn { grid-area: 1 / 1; z-index: 1; width: calc(100% - 56px); min-height: 46px; margin: 0; }
+#tab-orders .card-actions > .card-more-info { grid-area: 1 / 1; }
+#tab-orders .card-more-info > summary { width: 48px; min-height: 46px; margin-left: auto; padding: 0; }
+#tab-orders .card-more-info[open] > summary { background: var(--border); border-color: transparent; }
+#tab-orders .card-more-body { margin-top: 12px; }
+
+/* ---------- «⋯» рядом с поиском: на телефоне прячет второстепенные действия раздела ---------- */
+.more-tools { display: none; }
+@media (max-width: 767px) {
+  .more-tools { display: grid; place-items: center; width: 46px; min-height: 46px; padding: 0; }
+  .more-tools[aria-expanded="true"] { background: var(--border); }
+  #tab-orders .search-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+  #tab-orders, #tab-clients { position: relative; }
+  #tab-clients .toolbar-clients { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  #tab-orders #orders-tools:not(.tools-open), #tab-clients #clients-tools:not(.tools-open) { display: none; }
+  #tab-orders #orders-tools.tools-open, #tab-clients #clients-tools.tools-open {
+    position: absolute; z-index: 40; right: 16px; display: grid; gap: 2px; width: min(270px, calc(100% - 32px)); margin: 0; padding: 8px; overflow: visible;
+    border-radius: 16px; background: var(--surface-raised); box-shadow: 0 18px 44px -12px rgba(60, 20, 18, .35), 0 0 0 1px var(--border); animation: ula-pop .14s var(--ease); }
+  #tab-orders #orders-tools.tools-open .btn, #tab-clients #clients-tools.tools-open .btn:not(.hidden) {
+    display: flex; justify-content: flex-start; gap: 12px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--text); box-shadow: none; font-size: var(--fs-md); }
+  #tab-orders #orders-tools.tools-open .btn:active, #tab-clients #clients-tools.tools-open .btn:active { background: var(--surface-sunken); }
+  #tab-orders #orders-tools .toolbar-new { display: none; }
+}
+
+/* ---------- Клиенты: строка, а не плита ---------- */
+.client-row.cl-row { gap: 4px; }
+.cl-foot { margin-top: 6px; flex-wrap: nowrap; }
+.cl-foot .client-row-orders { min-width: 0; }
+.cl-go { font-style: normal; font-size: var(--fs-3xl); line-height: 1; color: var(--text-3); }
+.cl-row[data-client-card]:hover .cl-go { color: var(--accent-text); }
+
+/* ---------- Долги: список заказов и «Напомнить» в одной строке ---------- */
+.debt-foot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.debt-foot .debt-toggle { width: auto; gap: 10px; min-height: 46px; white-space: nowrap; }
+.debt-foot .btn { min-height: 46px; margin: 0; }
+.debt-flags { align-items: center; }
+
+/* ---------- Карточка клиента: связь — ряд значков, ниже цифры и действия ---------- */
+.cc-head .info { padding-top: 0; border-top: 0; }
+.cc-contact { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.cc-way { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 64px; padding: 8px 4px; border: 0; border-radius: var(--r-md); cursor: pointer;
+  background: var(--hero); color: var(--on-hero); font: 600 var(--fs-xs)/1.2 var(--font); text-align: center; text-decoration: none; }
+.cc-way .ico { color: var(--accent-text); }
+.cc-way:hover { background: var(--neutral-btn-hover, var(--border)); }
+.cc-way:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.cc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cc-actions .btn { flex: 1 1 calc(50% - 4px); min-height: 46px; margin: 0; }
+.cc-actions .btn-primary { flex-basis: 100%; }
+.cc-order .pill { grid-row: 1; grid-column: 2; justify-self: end; }
+.cc-order { grid-template-columns: minmax(0, 1fr) auto; }
+.cc-order > b { grid-column: 1; grid-row: 1; }
+.cc-order-p, .cc-order small { grid-column: 1 / -1; }
+
+/* ---------- «Ещё» на телефоне: четыре в ряд, без пустых мест ---------- */
+@media (min-width: 341px) and (max-width: 767px) {
+  body:not(.no-bottom-nav) .section-menu-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; }
+  body:not(.no-bottom-nav) .section-menu .tab:not(.menu-profile) { justify-content: flex-start; min-height: 88px; padding: 6px 2px; background: none; }
+  body:not(.no-bottom-nav) .section-menu .tab:not(.menu-profile) .tab-ico { width: 52px; height: 52px; border-radius: 16px 15px 18px 15px; background: var(--hero); color: var(--accent-text); }
+  body:not(.no-bottom-nav) .section-menu .tab.active:not(.menu-profile) .tab-ico { background: var(--primary); color: var(--on-primary); }
+  /* «Китай» продолжает «Работу», «Инструменты» продолжают «Ещё» — отдельный заголовок ради одной плитки не нужен */
+  body:not(.no-bottom-nav):not(.is-admin) .section-menu .menu-group.mg-goods,
+  body:not(.no-bottom-nav):not(.is-admin) .section-menu .menu-group.mg-more { display: none; }
+}
+
+/* ---------- Настройки: значок слева помогает найти пункт ---------- */
+.settings-body.s-acc .s-section[data-s-ico] { position: relative; }
+.settings-body.s-acc .s-section[data-s-ico] > .s-ico { position: absolute; top: 9px; left: 0; display: grid !important; place-items: center; width: 36px; height: 36px; border-radius: 11px 10px 12px 10px; background: var(--hero); color: var(--accent-text); pointer-events: none; }
+.settings-body.s-acc .s-section[data-s-ico] > h3[data-s-toggle] { padding-left: 50px; }
+
+/* ---------- Новый заказ: рамка у поля одна; красная — только у ошибки ---------- */
+.fstep:focus-within, #tab-quote .q-step:focus-within { border-color: var(--border-strong); background: var(--surface); }
+#order-form.form-quick .fstep.q-step { padding: 0; border: 0; background: none; box-shadow: none; }
+
+/* ---------- Помощник на странице клиента: в самом углу, нижнего меню там нет ---------- */
+body:not(:has(#view-admin:not(.hidden))) .jv-fab { bottom: calc(16px + env(safe-area-inset-bottom)); }
+
+@media (max-width: 767px) {
+  #tab-clients .toolbar-clients { display: grid; }
+  #tab-clients .toolbar-clients > .search, #tab-clients .toolbar-clients > .more-tools { grid-column: auto; width: auto; min-width: 0; margin: 0; }
+  #tab-clients .toolbar-clients > .more-tools { width: 46px; }
+  body:not(.no-bottom-nav) .section-menu .tab.active:not(.menu-profile) { background: none; }
+}
+#order-form.form-quick .fstep.q-step .field { margin-bottom: 4px; }
+#order-form.form-quick .fstep.q-step { margin-bottom: 14px; }
+.cc-actions .btn { flex-basis: auto; white-space: nowrap; }
+.cc-way:only-child { grid-auto-flow: column; justify-content: center; min-height: 46px; }
+#tab-home .home-side .home-sec-head { align-items: baseline; flex-wrap: nowrap; }
+#tab-home .home-side .home-h { font-size: var(--fs-xl); }
+#tab-home .home-side .home-more { white-space: nowrap; font-size: var(--fs-sm); }
+#tab-home .warehouse { padding: 16px; border: 0; background: var(--hero); }
+#tab-home .warehouse::before { display: none; }
+#tab-home .warehouse h2 { font-size: var(--fs-sm); letter-spacing: 0; text-transform: none; }
+.clients-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.clients-actions .btn.hidden { display: none; }
+@media (max-width: 767px) { #tab-orders #orders-tools.tools-open .toolbar-new { display: none; } }
+#tab-orders .card-actions .card-more-info > .card-more-btn { min-height: 46px; height: 46px; }
+.fstep.q-step .field-error:empty { display: none; }
+
+/* ---------- Первые шаги: видно только то, что осталось; сделанное — в полоске сверху ---------- */
+.ob-step.done { display: none; }
+.home-cols, .onboard-card { scroll-margin-top: 80px; }
+
+/* ---------- Клиенты и долги на планшете и компьютере ---------- */
+@media (min-width: 768px) {
+  #tab-clients .toolbar-clients { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  #tab-clients .toolbar-clients > .search { flex: 1 1 280px; width: auto; }
+  #tab-clients .clients-actions { flex: 0 1 auto; }
+  #tab-clients .clients-actions .btn { flex: none; width: auto; }
+  .debt-foot { grid-template-columns: auto auto; justify-content: space-between; }
+  .debt-foot .btn { width: auto; min-width: 200px; }
+}
+/* название раздела в шапке планшета — в цветах сайта */
+.section-menu-ico[class*="g-"], html[data-theme="dark"] .section-menu-ico[class*="g-"] { background: var(--hero); color: var(--accent-text); }
+.fx-who small, .fx-dispute small, #tab-exchange small { font-size: max(12px, .85em); }

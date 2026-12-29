@@ -62,9 +62,10 @@
   }
 
   // ---------- Значок «Баланс» (Долги, Клиенты) ----------
-  function chip(key, name) {
+  function chip(key, name, onlyMoney) {
     if (!ready || !key) return "";
     var s = sums(key), txt = sumsText(s);
+    if (onlyMoney && !txt) return "";
     var neg = Object.keys(s).some(function (x) { return s[x] < 0; });
     return '<button type="button" class="wallet-chip' + (txt ? (neg ? " neg" : " pos") : "") + '" data-wallet="' + esc(key) + '" data-wallet-name="' + esc(name || "") + '">' +
       U.icon("wallet", 14) + "<span>" + esc(t("wl_chip")) + (txt ? ": <b>" + txt + "</b>" : "") + "</span></button>";

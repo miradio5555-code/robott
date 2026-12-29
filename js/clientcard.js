@@ -103,10 +103,14 @@
     document.getElementById("cc-title").textContent = client.name || t("cp_noname");
     var ro = !!state.readOnly;
 
+    var chatOn = !ro && U.chat && U.chat.isOn && U.chat.isOn();
     var contacts = [
-      s.phone ? '<a class="btn btn-sm" href="tel:' + esc(s.phone) + '">' + esc(t("cc_call")) + "</a>" : "",
-      s.phone ? '<a class="btn btn-sm" href="https://wa.me/' + esc(s.phone.slice(1)) + '" target="_blank" rel="noopener">WhatsApp</a>' : "",
-      s.telegram ? '<a class="btn btn-sm" href="https://t.me/' + encodeURIComponent(s.telegram) + '" target="_blank" rel="noopener">Telegram</a>' : ""
+      s.phone ? '<a class="cc-way" href="tel:' + esc(s.phone) + '">' + U.icon("phone", 20) + "<span>" + esc(t("cc_call")) + "</span></a>" : "",
+      s.phone ? '<a class="cc-way" href="https://wa.me/' + esc(s.phone.slice(1)) + '" target="_blank" rel="noopener">' + U.icon("message", 20) + "<span>WhatsApp</span></a>" : "",
+      s.telegram ? '<a class="cc-way" href="https://t.me/' + encodeURIComponent(s.telegram) + '" target="_blank" rel="noopener">' + U.icon("send", 20) + "<span>Telegram</span></a>" : "",
+      // чат клиента (файл 93): клиент пишет со своей страницы, команда отвечает здесь
+      chatOn ? '<button type="button" class="cc-way" data-cc="chat">' + U.icon("message", 20) + "<span>" + esc(t("cc_chat_open")) + "</span></button>" : "",
+      ro ? "" : '<button type="button" class="cc-way" data-cc="edit" data-write>' + U.icon("edit", 20) + "<span>" + esc(t("cl_edit")) + "</span></button>"
     ].filter(Boolean).join("");
     var place = client.city ? [client.city, client.address || client.pickup_point].filter(Boolean).join(", ") : "";
 
@@ -127,8 +131,6 @@
       (paidText ? '<p class="fine-print">' + esc(t("cc_paid_total", { s: paidText })) + "</p>" : "") +
       '<div class="card-actions cc-actions">' +
         (ro ? "" : '<button type="button" class="btn btn-primary" data-cc="new">' + esc(t("cc_new_order")) + "</button>") +
-        // чат клиента (файл 93): клиент пишет со своей страницы, команда отвечает здесь
-        (ro || !(U.chat && U.chat.isOn && U.chat.isOn()) ? "" : '<button type="button" class="btn" data-cc="chat">' + esc(t("cc_chat_open")) + "</button>") +
         (ro || !s.last ? "" : '<button type="button" class="btn" data-cc="repeat">' + esc(t("cc_repeat_last", { n: s.last.order_number })) + "</button>") +
         (debtText ? '<button type="button" class="btn" data-cc="debt">' + esc(t("cc_open_debt")) + "</button>" : "") +
         (U.wallet && !ro ? '<button type="button" class="btn" data-cc="wallet">' + esc(t("cc_wallet")) + "</button>" : "") +
@@ -166,7 +168,9 @@
     var client = (state.clients || []).filter(function (x) { return x.id === ui.id; })[0];
     var s = summarize(client || { id: ui.id }, state.orders, Date.now());
     c.closeModal("modal-clientcard");
-    if (act === "new") {
+    if (act === "edit" && U.clientlinks && U.clientlinks.editClient) {
+      U.clientlinks.editClient(ui.id);
+    } else if (act === "new") {
       c.openOrderForm(null);
       c.setPickedClient(ui.id);   // имя и телефон — из карточки клиента
     } else if (act === "repeat" && s.last) {
