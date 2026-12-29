@@ -24,7 +24,7 @@
   var TPL = [["goal", "green"], ["kanban", "blue"], ["day", "orange"], ["study", "purple"], ["kaizen", "teal"], ["year", "red"]];
   var FOCUS_MAX = 3, UNDO_MS = 8000;
   var S = { goals: [], tasks: [], boards: [], lists: [], days: {}, loaded: false, loading: false, missing: false, view: "today", board: null, q: "", compose: null,
-    boardCol: "plan", goalFilter: "", calMonth: null, calSel: null, dlg: null, uid: null, bound: false, ext: false };
+    boardCol: "plan", goalFilter: "", calMonth: null, calSel: null, calDir: "", dlg: null, uid: null, bound: false, ext: false };
   // S.ext — в базе запущен файл 79: у карточек есть метки, начало и свой порядок. Без него доска работает как раньше.
 
   function db() { return c.db(); }
@@ -393,9 +393,18 @@
 
   // ---------- Доски: главная страница досок ----------
   function mainBoard() { return { id: "main", title: t("gl_main_board"), color: "gray", main: true }; }
+  // обложка — миниатюра самой доски: столбик на список, полоска на карточку (сделанные бледнее)
+  function cover(color, cols) {
+    return '<span class="gl-cover gl-c-' + esc(color) + '" aria-hidden="true">' + cols.slice(0, 5).map(function (cs) {
+      return '<span class="gl-cvc">' + cs.slice(0, 4).map(function (dn) { return '<i' + (dn ? ' class="d"' : "") + "></i>"; }).join("") + "</span>"; }).join("") + "</span>";
+  }
+  function boardCover(b) {
+    var isD = function (x) { return x.col === "done"; }, cs = boardCards(b.id);
+    return cover(b.color, b.main ? COLS.map(function (k) { return cs.filter(function (x) { return x.col === k; }).map(isD); }) : boardLists(b.id).map(function (l) { return cs.filter(function (x) { return x.list_id === l.id; }).sort(byPos).map(isD); }));
+  }
   function tile(b) {
     var cards = boardCards(b.id), open = cards.filter(function (x) { return x.col !== "done"; }).length, g = goal(b.goal_id), p = g ? progress(g) : null;
-    return '<article class="gl-btile"><button type="button" class="gl-bopen" data-gl="open-board" data-id="' + b.id + '"><span class="gl-cover gl-c-' + esc(b.color) + '"></span>' +
+    return '<article class="gl-btile"><button type="button" class="gl-bopen" data-gl="open-board" data-id="' + b.id + '">' + boardCover(b) +
       '<span class="gl-btitle">' + esc(b.title) + '</span><span class="gl-meta">' + esc(t("gl_b_count", { n: open, d: cards.length - open })) + "</span>" +
       (g ? '<span class="gl-bgoal"><span class="gl-chip goal">' + esc(g.title) + '</span><span class="gl-bar"><span style="width:' + p.pct + '%"></span></span></span>' : "") + "</button>" +
       (b.main ? "" : '<button type="button" class="gl-bstar' + (b.starred ? " on" : "") + '" data-gl="star" data-id="' + b.id + '" aria-pressed="' + !!b.starred + '" title="' + esc(t(b.starred ? "gl_unstar" : "gl_star")) + '" aria-label="' + esc(t(b.starred ? "gl_unstar" : "gl_star")) + '">★</button>') + "</article>";
@@ -420,15 +429,13 @@
   }
   function renderBoardsHome() {
     var act = S.boards.filter(function (b) { return !b.archived && !SQ.is(b.id); }), arch = S.boards.filter(function (b) { return b.archived; });
-    var starred = act.filter(function (b) { return b.starred; });
-    var recent = act.filter(function (b) { return b.viewed_at && !b.starred; })   // отмеченные ★ уже выше — не повторяем.sort(function (a, b) { return String(b.viewed_at).localeCompare(String(a.viewed_at)); }).slice(0, 4);
+    // каждая доска показана один раз: сначала отмеченные ★, потом недавно открытые
+    act.sort(function (a, b) { return !!b.starred - !!a.starred || String(b.viewed_at || "").localeCompare(String(a.viewed_at || "")); });
     var html = '<div class="gl-search"><input id="gl-q" class="input" type="search" maxlength="100" autocomplete="off" data-gl-input="q" placeholder="' + esc(t("gl_b_search_ph")) + '" aria-label="' + esc(t("gl_b_search_ph")) + '" value="' + esc(S.q) + '"></div>';
     if (S.q.trim()) return html + searchHtml();
-    if (starred.length) html += bsec(t("gl_b_starred"), starred.map(tile).join(""), '<span class="gl-bsi">★</span>');
-    if (recent.length) html += bsec(t("gl_b_recent"), recent.map(tile).join(""));
-    html += bsec(t("gl_b_mine"), tile(mainBoard()) + act.map(tile).join("") + '<button type="button" class="gl-bnew" data-gl="new-board">+ ' + esc(t("gl_b_new")) + "</button>");
-    html += '<section class="gl-bsec"><h2 class="gl-bsh">' + esc(t("gl_b_templates")) + '</h2><p class="gl-meta">' + esc(t("gl_b_tpl_hint")) + '</p><div class="gl-bgrid">' + TPL.map(function (p) {
-      return '<button type="button" class="gl-tpl" data-gl="tpl" data-k="' + p[0] + '"><span class="gl-cover gl-c-' + p[1] + '"></span><span class="gl-btitle">' + esc(t("gl_tpl_" + p[0])) + '</span><span class="gl-meta">' + esc(t("gl_tpl_" + p[0] + "_d")) + "</span></button>";
+    html += bsec(t("gl_b_mine"), tile(mainBoard()) + act.map(tile).join("") + '<button type="button" class="gl-bnew" data-gl="new-board">' + U.icon("plus", 20) + esc(t("gl_b_new").replace(/^\+\s*/, "")) + "</button>");
+    html += '<section class="gl-bsec"><h2 class="gl-bsh">' + esc(t("gl_b_templates")) + '</h2><p class="gl-meta">' + esc(t("gl_b_tpl_hint")) + '</p><div class="gl-bgrid gl-tplrow">' + TPL.map(function (p) {
+      return '<button type="button" class="gl-tpl" data-gl="tpl" data-k="' + p[0] + '">' + cover(p[1], t("gl_tpl_" + p[0] + "_lists").split("|").map(function (_, i) { return [0, 0, 0, 0].slice(0, [3, 4, 2, 1, 2][i] || 1); })) + '<span class="gl-btitle">' + esc(t("gl_tpl_" + p[0])) + '</span><span class="gl-meta">' + esc(t("gl_tpl_" + p[0] + "_d")) + "</span></button>";
     }).join("") + "</div></section>";
     if (arch.length) html += '<details class="gl-arch"><summary>' + esc(t("gl_b_archive", { n: arch.length })) + '</summary><ul class="gl-list">' + arch.map(function (b) {
       return '<li><i class="gl-sw gl-c-' + esc(b.color) + '"></i><div class="gl-row-main"><button type="button" class="gl-t" data-gl="open-board" data-id="' + b.id + '">' + esc(b.title) + '</button></div><div class="gl-acts"><button type="button" class="btn btn-sm" data-gl="unarchive" data-id="' + b.id + '">' + esc(t("gl_b_restore")) + '</button><button type="button" class="btn btn-sm gl-danger" data-gl="board-delete" data-id="' + b.id + '">' + esc(t("gl_b_delete")) + "</button></div></li>";
@@ -441,21 +448,33 @@
     var ls = labelsOf(x); if (!ls.length) return "";
     return '<div class="gl-lbls">' + ls.map(function (l) { var n = String(l.n || "").trim(); return '<span class="gl-lbl gl-c-' + lblColor(l.c) + (n ? "" : " bar") + '"' + (n ? "" : ' aria-hidden="true"') + ">" + esc(n) + "</span>"; }).join("") + "</div>";
   }
+  // следующий список доски (или колонка «Моих задач»): на телефоне карточку не перетащишь — её двигает кнопка
+  function nextOf(x) {
+    if (x.board_id) { var ls = boardLists(x.board_id), l = ls[ls.indexOf(lst(x.list_id)) + 1]; return l ? { slot: "l:" + l.id, patch: { list_id: l.id }, name: l.title } : null; }
+    var k = COLS[COLS.indexOf(x.col) + 1]; return k ? { slot: "c:" + k, patch: { col: k }, name: t("gl_c_" + k) } : null;
+  }
+  async function moveNext(id) {
+    var x = task(id), n = x && nextOf(x); if (!n) return;
+    if (S.ext) n.patch.pos = nextPos(n.slot);
+    if (await saveTask(id, n.patch)) toast(t("gl_moved", { to: n.name }));
+  }
   function card(x, withCheck) {
-    var d = today(), ck = x.checklist || [], cd = ck.filter(function (i) { return i.d; }).length, nt = String(x.notes || "").trim();
+    var nx = touch() ? nextOf(x) : null, d = today(), ck = x.checklist || [], cd = ck.filter(function (i) { return i.d; }).length, nt = String(x.notes || "").trim();
     return '<article class="gl-card' + (x.col === "done" ? " is-done" : "") + '" draggable="true" data-gl="edit-task" data-id="' + x.id + '" tabindex="0">' +
       (x.focus_date === d ? '<span class="gl-star" title="' + esc(t("gl_focus")) + '">★</span>' : "") + lblHtml(x) +
       '<div class="gl-ctr">' + (withCheck ? checkBtn(x, true) : "") + '<div class="gl-ct">' + esc(x.title) + '</div></div><div class="gl-chips">' + dueChip(x) + goalChip(x) +
       (nt ? '<span class="gl-chip gl-ico" title="' + esc(t("gl_has_notes")) + '" aria-label="' + esc(t("gl_has_notes")) + '">≡</span>' : "") +
-      (ck.length ? '<span class="gl-chip' + (cd === ck.length ? " ok" : "") + '">☑ ' + cd + "/" + ck.length + "</span>" : "") + (x.focus_min ? '<span class="gl-chip">' + esc(t("gl_min", { n: x.focus_min })) + "</span>" : "") + "</div></article>";
+      (ck.length ? '<span class="gl-chip' + (cd === ck.length ? " ok" : "") + '">☑ ' + cd + "/" + ck.length + "</span>" : "") + (x.focus_min ? '<span class="gl-chip">' + esc(t("gl_min", { n: x.focus_min })) + "</span>" : "") + "</div>" +
+      (nx ? '<button type="button" class="gl-next" data-gl="move-next" data-id="' + x.id + '" aria-label="' + esc(t("gl_move_to", { to: nx.name })) + '">' + esc(nx.name) + U.icon("chevron", 16) + "</button>" : "") + "</article>";
   }
   function boardHead(b) {
     var g = !b.main && goal(b.goal_id);
-    return '<div class="gl-bhead"><button type="button" class="btn btn-sm" data-gl="home">' + esc(t("gl_back")) + '</button><i class="gl-sw lg gl-c-' + esc(b.color) + '"></i><h2 class="gl-bname">' + esc(b.title) + "</h2>" +
+    return '<div class="gl-bhead"><button type="button" class="btn btn-sm gl-back" data-gl="home" aria-label="' + esc(t("gl_back").replace(/^←\s*/, "")) + '">' + U.icon("back", 20) + "<span>" + esc(t("gl_back").replace(/^←\s*/, "")) + '</span></button><i class="gl-sw lg gl-c-' + esc(b.color) + '"></i><h2 class="gl-bname">' + esc(b.title) + "</h2>" +
       (b.main ? "" : '<button type="button" class="gl-bstar inline' + (b.starred ? " on" : "") + '" data-gl="star" data-id="' + b.id + '" aria-pressed="' + !!b.starred + '" title="' + esc(t(b.starred ? "gl_unstar" : "gl_star")) + '" aria-label="' + esc(t(b.starred ? "gl_unstar" : "gl_star")) + '">★</button>') +
-      (g ? '<span class="gl-chip goal">' + esc(g.title) + " · " + progress(g).pct + "%</span>" : "") + '<span class="gl-sp"></span>' +
-      (b.main ? '<select id="gl-filter" class="input" data-gl-change="filter" aria-label="' + esc(t("gl_all_goals")) + '"><option value="">' + esc(t("gl_all_goals")) + "</option>" + goalOptions(S.goalFilter) + "</select>" : '<button type="button" class="btn btn-sm" data-gl="edit-board" data-id="' + b.id + '">' + esc(t("gl_board_settings")) + "</button>") +
-      '<button type="button" class="btn btn-primary btn-sm" data-gl="new-task" data-plus="bn_p_task" data-col="plan"' + (b.main ? "" : ' data-board="' + b.id + '"') + ">" + esc(t("gl_new_task")) + "</button></div>";
+      '<span class="gl-sp"></span>' + (b.main ? "" : '<button type="button" class="btn btn-sm gl-bset" data-gl="edit-board" data-id="' + b.id + '" aria-label="' + esc(t("gl_board_settings")) + '">' + U.icon("edit", 18) + "<span>" + esc(t("gl_board_settings")) + "</span></button>") +
+      '<button type="button" class="btn btn-primary btn-sm" data-gl="new-task" data-plus="bn_p_task" data-col="plan"' + (b.main ? "" : ' data-board="' + b.id + '"') + ">" + esc(t("gl_new_task")) + "</button></div>" +
+      (g ? '<div class="gl-bsub"><span class="gl-chip goal">' + esc(g.title) + '</span><span class="gl-bar"><span style="width:' + progress(g).pct + '%"></span></span><b>' + progress(g).pct + "%</b></div>" : "") +
+      (b.main && S.goals.length ? '<div class="gl-bsub"><select id="gl-filter" class="input" data-gl-change="filter" aria-label="' + esc(t("gl_all_goals")) + '"><option value="">' + esc(t("gl_all_goals")) + "</option>" + goalOptions(S.goalFilter) + "</select></div>" : "");
   }
   // «+ Добавить карточку» как в Trello: кнопка внизу списка, по нажатию — поле, которое растёт вниз по мере набора
   function composer(key) {
@@ -490,6 +509,7 @@
     var ls = boardLists(b.id);
     var html = boardHead(b);
     if (b.archived) html += '<div class="gl-banner"><span>' + esc(t("gl_b_in_archive")) + '</span><button type="button" class="btn btn-sm" data-gl="unarchive" data-id="' + b.id + '">' + esc(t("gl_b_restore")) + "</button></div>";
+    if (ls.length > 1) html += '<div class="gl-colswitch gl-lswitch">' + ls.map(function (l, i) { return '<button type="button" data-gl="golist" data-id="' + l.id + '" aria-pressed="' + (i === 0) + '">' + esc(l.title) + " · " + S.tasks.filter(function (x) { return x.list_id === l.id; }).length + "</button>"; }).join("") + "</div>";
     html += '<div class="gl-canvas gl-bg-' + esc(b.color) + '"><div class="gl-lrow">' + ls.map(function (l) {
       var cs = S.tasks.filter(function (x) { return x.list_id === l.id; }).sort(byPos);
       return '<section class="gl-col gl-lcol" data-list="' + l.id + '"><div class="gl-colh"><button type="button" class="gl-lt" data-gl="edit-list" data-id="' + l.id + '" title="' + esc(t("gl_list")) + '">' + esc(l.title) + '</button><span class="gl-meta">' + cs.length + "</span></div>" +
@@ -560,19 +580,25 @@
     for (var i = 0; i < weeks * 7; i++) {
       var day = new Date(start); day.setDate(start.getDate() + i); var s = ymd(day), ts = dueBy[s] || [], gs = goalBy[s] || [];
       var marks = ts.slice(0, 4).map(function (x) { return '<span class="gl-dot' + (x.col !== "done" && s < d0 ? " late" : "") + '"></span>'; }).join("") + gs.slice(0, 2).map(function () { return '<span class="gl-dia"></span>'; }).join("") + (dayMin(s) ? '<span class="gl-fbar"></span>' : "");
-      cells += '<button type="button" class="gl-day' + (day.getMonth() !== m.getMonth() ? " out" : "") + (s === d0 ? " is-today" : "") + (s === S.calSel ? " sel" : "") + '" data-gl="calday" data-d="' + s + '" aria-label="' + esc(fmtDay(s)) + '"><span class="gl-dn">' + day.getDate() + '</span><span class="gl-marks">' + marks + "</span></button>";
+      var evs = gs.map(function (g) { return '<span class="gl-ev goal">' + esc(g.title) + "</span>"; }).concat(ts.slice().sort(function (a, b) { return (a.col === "done") - (b.col === "done"); }).map(function (x) { return '<span class="gl-ev' + (x.col === "done" ? " done" : s < d0 ? " late" : "") + '">' + esc(x.title) + "</span>"; }));
+      if (evs.length > 2) evs = evs.slice(0, 2).concat('<span class="gl-evm">+' + (evs.length - 2) + "</span>");
+      cells += '<button type="button" class="gl-day' + (i % 7 > 4 ? " we" : "") + (day.getMonth() !== m.getMonth() ? " out" : "") + (s === d0 ? " is-today" : "") + (s === S.calSel ? " sel" : "") + '" data-gl="calday" data-d="' + s + '" aria-label="' + esc(fmtDay(s) + (ts.length + gs.length ? ": " + gs.concat(ts).map(function (x) { return x.title; }).join(", ") : "")) + '"' + (s === S.calSel ? ' aria-current="date"' : "") + '><span class="gl-dn">' + day.getDate() + '</span><span class="gl-marks">' + marks + '</span><span class="gl-evs">' + evs.join("") + "</span></button>";
     }
     var sel = S.calSel, sT = (dueBy[sel] || []).slice().sort(function (a, b) { return (a.col === "done") - (b.col === "done"); }), sG = goalBy[sel] || [];
     var title = m.toLocaleDateString(c.locale(), { month: "long" }) + " " + m.getFullYear();
+    // ближайшие сроки: просроченное и то, что впереди — чтобы не искать по клеткам
+    var soon = S.tasks.filter(function (x) { return x.due && x.col !== "done" && x.due !== sel; }).sort(byDue).slice(0, 6);
     var remT = (function () { try { return localStorage.getItem("ula_goals_rem") || "08:00"; } catch (e) { return "08:00"; } })();
-    return '<div class="gl-calwrap"><div class="gl-panel"><div class="gl-calnav"><button type="button" class="gl-ibtn" data-gl="calprev" aria-label="‹">‹</button><h2>' + esc(title) + '</h2><button type="button" class="btn btn-sm" data-gl="caltoday">' + esc(t("gl_v_today")) + '</button><button type="button" class="gl-ibtn" data-gl="calnext" aria-label="›">›</button></div>' +
-      '<div class="gl-cal">' + wd + cells + '</div><div class="gl-legend"><span><span class="gl-dot"></span>' + esc(t("gl_cal_task")) + '</span><span><span class="gl-dot late"></span>' + esc(t("gl_cal_late")) + '</span><span><span class="gl-dia"></span>' + esc(t("gl_cal_goal")) + '</span><span><span class="gl-fbar"></span>' + esc(t("gl_cal_focus")) + "</span></div></div>" +
+    return '<div class="gl-calwrap"><div class="gl-panel"><div class="gl-calnav"><h2>' + esc(title) + "</h2>" + (ymd(m).slice(0, 7) === d0.slice(0, 7) && sel === d0 ? "" : '<button type="button" class="btn btn-sm" data-gl="caltoday">' + esc(t("gl_v_today")) + "</button>") +
+      '<button type="button" class="gl-ibtn gl-cala prev" data-gl="calprev" aria-label="' + esc(t("gl_cal_prev")) + '">' + U.icon("chevron", 20) + '</button><button type="button" class="gl-ibtn gl-cala" data-gl="calnext" aria-label="' + esc(t("gl_cal_next")) + '">' + U.icon("chevron", 20) + "</button></div>" +
+      '<div class="gl-cal' + (S.calDir ? " " + S.calDir : "") + '">' + wd + cells + '</div><div class="gl-legend"><span><span class="gl-dot"></span>' + esc(t("gl_cal_task")) + '</span><span><span class="gl-dot late"></span>' + esc(t("gl_cal_late")) + '</span><span><span class="gl-dia"></span>' + esc(t("gl_cal_goal")) + '</span><span><span class="gl-fbar"></span>' + esc(t("gl_cal_focus")) + "</span></div></div>" +
       '<div class="gl-stack"><div class="gl-panel"><div class="gl-ph"><h2>' + esc(fmtDay(sel)) + "</h2></div>" +
       (sG.length ? "<div>" + sG.map(function (g) { return '<div class="gl-chain"><span><b>' + esc(hz(g.horizon)) + "</b> " + esc(g.title) + "</span></div>"; }).join("") + "</div>" : "") +
       (sT.length ? '<ul class="gl-list">' + sT.map(function (x) { return row(x, sel === d0); }).join("") + "</ul>" : '<p class="gl-empty">' + esc(t("gl_day_empty")) + "</p>") +
       (dayMin(sel) ? '<p class="gl-meta">' + esc(t("gl_day_focus", { n: dayMin(sel) })) + "</p>" : "") +
       '<div><button type="button" class="btn btn-sm" data-gl="new-task" data-due="' + sel + '" data-col="plan">' + esc(t("gl_day_add")) + "</button></div></div>" +
-      '<div class="gl-panel"><h2>' + esc(t("gl_rem_title")) + '</h2><p class="gl-lede">' + esc(t("gl_rem_hint")) + '</p><div class="gl-rowf"><label class="gl-tl" for="gl-rem">' + esc(t("gl_rem_time")) + ' <input id="gl-rem" class="input" type="time" value="' + esc(remT) + '"></label><button type="button" class="btn btn-primary" data-gl="ics-daily">' + esc(t("gl_rem_btn")) + "</button></div></div></div></div>";
+      (soon.length ? '<div class="gl-panel"><h2>' + esc(t("gl_soon")) + '</h2><ul class="gl-list">' + soon.map(function (x) { return row(x); }).join("") + "</ul></div>" : "") +
+      '<details class="gl-panel gl-rem"><summary>' + U.icon("bell", 20) + "<span>" + esc(t("gl_rem_title")) + '</span></summary><p class="gl-lede">' + esc(t("gl_rem_hint")) + '</p><div class="gl-rowf"><label class="gl-tl" for="gl-rem">' + esc(t("gl_rem_time")) + ' <input id="gl-rem" class="input" type="time" value="' + esc(remT) + '"></label><button type="button" class="btn btn-primary" data-gl="ics-daily">' + esc(t("gl_rem_btn")) + "</button></div></details></div></div>";
   }
 
   // ---------- календарь телефона (.ics) ----------
@@ -678,6 +704,8 @@
       '<label class="gl-cb"><input type="checkbox" id="glf-focus"' + (x.focus_date === today() ? " checked" : "") + "> " + esc(t("gl_f_focus")) + "</label>" +
       '</div>' +
       (S.ext ? '<div class="gl-fr"><label class="gl-fld"><span>' + esc(t("gl_f_start")) + '</span><input id="glf-start" class="input" type="date" value="' + esc(x.start_date || "") + '"></label>' + due + "</div>" : '<div class="gl-fr">' + due + "</div>") +
+      '<div class="gl-chips gl-qd">' + [["gl_v_today", today()], ["gl_qd_tom", addDays(today(), 1)], ["gl_in_week", addDays(today(), 7)], ["gl_no_due", ""]].map(function (q) { return '<button type="button" class="gl-qdb" data-gd="due" data-d="' + q[1] + '" aria-pressed="' + ((x.due || "") === q[1]) + '">' + esc(t(q[0])) + "</button>"; }).join("") + "</div>" +
+      '<details class="gl-more"' + (id ? " open" : "") + "><summary>" + esc(t("gl_more_fields")) + '</summary><div class="gl-morein">' +
       (S.ext ? '<div class="gl-fld"><span>' + esc(t("gl_f_labels")) + '</span><div id="glf-lbls" class="gl-lbls gl-lbled"></div><div id="glf-lq" class="gl-lbls gl-lq hidden"></div>' +
         '<div id="glf-lnew" class="gl-lnew hidden"><div class="gl-lsw" role="radiogroup" aria-label="' + esc(t("gl_b_color")) + '">' + LBL.map(function (k, i) { return '<label class="gl-swl"><input type="radio" name="glf-lc" value="' + k + '"' + (i === 0 ? " checked" : "") + '><i class="gl-sw lg gl-c-' + k + '"></i><span class="sr-only">' + esc(t("gl_lc_" + k)) + "</span></label>"; }).join("") + "</div>" +
         '<div class="gl-rowf"><input id="glf-lname" class="input" maxlength="40" autocomplete="off" placeholder="' + esc(t("gl_lbl_name_ph")) + '" aria-label="' + esc(t("gl_lbl_name_ph")) + '"><button type="button" class="btn btn-sm" data-gd="lbl-add">' + esc(t("gl_add")) + "</button></div></div></div>" : "") +
@@ -686,7 +714,7 @@
       '<fieldset class="gl-where"><legend>' + esc(t("gl_f_where")) + '</legend>' +
       '<div class="gl-fr"><label class="gl-fld"><span>' + esc(t("gl_f_board")) + '</span><select id="glf-board" class="input">' + boardOptions(x.board_id) + "</select></label>" +
       '<label class="gl-fld"><span id="glf-col-l"></span><select id="glf-col" class="input"></select></label></div>' +
-      (S.ext ? '<div class="gl-fr"><label class="gl-fld" id="glf-pos-w"><span>' + esc(t("gl_f_pos")) + '</span><select id="glf-pos" class="input"></select></label>' + gsel + "</div>" : gsel) + "</fieldset>" +
+      (S.ext ? '<div class="gl-fr"><label class="gl-fld" id="glf-pos-w"><span>' + esc(t("gl_f_pos")) + '</span><select id="glf-pos" class="input"></select></label>' + gsel + "</div>" : gsel) + "</fieldset></div></details>" +
       (x.focus_min ? '<p class="gl-meta">' + esc(t("gl_f_total", { n: x.focus_min })) + "</p>" : "") +
       (id ? '<div class="gl-dextra"><button type="button" class="btn btn-sm gl-danger" data-gd="delete">' + esc(t("gl_delete")) + "</button>" + (x.due ? '<button type="button" class="btn btn-sm" data-gd="ics">' + esc(t("gl_ics_btn")) + "</button>" : "") + "</div>" : "") +
       '<p class="gl-msg" id="glf-msg"></p>' +
@@ -831,8 +859,10 @@
     d.showModal();
   }
   function armed(b, text) { if (b.hasAttribute("data-armed")) return true; b.setAttribute("data-armed", "1"); b.textContent = text; return false; }
+  function qdPaint() { var v = ($("#glf-due") || {}).value || ""; document.querySelectorAll("#gl-dlg .gl-qdb").forEach(function (q) { q.setAttribute("aria-pressed", String(q.getAttribute("data-d") === v)); }); }
   function bindDialog(d) {
     var f = d.querySelector("form");
+    f.addEventListener("input", function (e) { if (e.target.id === "glf-due") qdPaint(); });
     f.addEventListener("submit", async function (e) {
       e.preventDefault(); if (!S.dlg) return;
       if (S.dlg.kind === "task") return submitTask(d);
@@ -849,6 +879,7 @@
       var b = e.target.closest("[data-gd]"); if (!b || !S.dlg) return;
       var a = b.getAttribute("data-gd"), id = S.dlg.id;
       if (a === "cancel") d.close();
+      else if (a === "due") { $("#glf-due").value = b.getAttribute("data-d"); qdPaint(); }
       else if (a === "pick") { var r = await setFocus(b.getAttribute("data-id")); if (r) d.close(); }
       else if (a === "check-add") { var i = $("#glf-cnew"), v = i.value.trim(); if (v && S.dlg.check.length < 50) { S.dlg.check.push({ t: v.slice(0, 300), d: false }); i.value = ""; renderCheck(); i.focus(); } }
       else if (a === "check-del") { S.dlg.check.splice(Number(b.getAttribute("data-ci")), 1); renderCheck(); }
@@ -915,14 +946,34 @@
     }
     var ae = document.activeElement, keep = null;
     if (ae && ae.id && body.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) keep = { id: ae.id, v: ae.value };
+    var row0 = body.querySelector(".gl-lrow"), left = row0 && shown === "boards|" + S.board ? row0.scrollLeft : 0, sw0 = body.querySelector(".gl-colswitch"), sl = sw0 ? sw0.scrollLeft : 0;
     if (S.missing) body.innerHTML = '<p class="state-box">' + esc(t("gl_missing")) + "</p>";
     else if (!S.loaded) body.innerHTML = '<p class="state-box">' + esc(t("loading")) + "</p>";
-    else body.innerHTML = S.view === "boards" ? renderBoards() : S.view === "square" ? SQ.render() : S.view === "goals" ? renderGoals() : S.view === "calendar" ? renderCal() : renderToday();
+    else body.innerHTML = (T.running && S.view !== "today" ? '<button type="button" class="gl-tmini" data-gl="view" data-v="today">' + U.icon("clock", 18) + '<b id="gl-clock">' + mmss(remaining()) + "</b><span>" + esc((T.taskId && task(T.taskId) || {}).title || t("gl_timer")) + "</span></button>" : "") + (S.view === "boards" ? renderBoards() : S.view === "square" ? SQ.render() : S.view === "goals" ? renderGoals() : S.view === "calendar" ? renderCal() : renderToday());
+    S.calDir = "";
     if (keep) { var el = document.getElementById(keep.id); if (el) { el.value = keep.v; el.focus(); } }
     body.querySelectorAll(".gl-grow").forEach(grow);
-    // плавно появляется только новая вкладка; отметки и правки внутри вкладки экран не «моргают»
-    if (S.loaded && shown !== S.view) { shown = S.view; body.classList.remove("gl-in"); void body.offsetWidth; body.classList.add("gl-in"); }
+    $("#tab-goals").classList.toggle("in-board", S.view === "boards" && !!S.board);
+    // после отметки или переноса доска остаётся там, куда её прокрутили
+    var lr = body.querySelector(".gl-lrow"), sw = body.querySelector(".gl-colswitch"); if (sw) sw.scrollLeft = sl;
+    if (lr) { lr.scrollLeft = left; lr.addEventListener("scroll", function () { listPaint(lr); }, { passive: true }); listPaint(lr); }
+    // плавно появляется только новый экран; отметки и правки внутри него не «моргают»
+    var key = S.view === "boards" ? "boards|" + S.board : S.view;
+    if (S.loaded && shown !== key) { shown = key; body.classList.remove("gl-in"); void body.offsetWidth; body.classList.add("gl-in"); }
   }
+  // какой список сейчас перед глазами — такая вкладка и выделена (телефон)
+  function listPaint(lr) {
+    var bs = document.querySelectorAll("#gl-body .gl-lswitch button"); if (!bs.length || !bs[0].offsetParent) return;
+    var cols = lr.querySelectorAll(".gl-lcol"), best = 0, end = lr.scrollLeft + lr.clientWidth >= lr.scrollWidth - 4;
+    cols.forEach(function (k, i) { if (k.offsetLeft - cols[0].offsetLeft <= lr.scrollLeft + lr.clientWidth * .4) best = i; });
+    if (end && lr.scrollLeft > 0 && best < cols.length - 1 && cols[cols.length - 1].offsetLeft - lr.offsetLeft < lr.scrollLeft + lr.clientWidth * .5) best = cols.length - 1;
+    bs.forEach(function (b, i) {
+      if (b.getAttribute("aria-pressed") === String(i === best)) return;
+      b.setAttribute("aria-pressed", String(i === best));
+      if (i === best) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 24;
+    });
+  }
+  function calGo(n) { S.calMonth = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + n, 1); S.calDir = n < 0 ? "from-l" : "from-r"; render(); }
   function bind() {
     if (S.bound) return; S.bound = true;
     // поле карточки растёт вниз по мере набора; Enter — добавить (Shift+Enter не нужен: в названии одна строка), Esc — закрыть
@@ -935,6 +986,10 @@
     });
     var root = $("#tab-goals"); if (!root) return;
     root.addEventListener("keydown", SQ.keydown);
+    // календарь листается пальцем
+    var tx = null;
+    root.addEventListener("touchstart", function (e) { tx = e.touches.length === 1 && e.target.closest(".gl-cal") ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+    root.addEventListener("touchend", function (e) { if (!tx) return; var p = e.changedTouches[0], dx = p.clientX - tx.x, dy = p.clientY - tx.y; tx = null; if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) calGo(dx > 0 ? -1 : 1); }, { passive: true });
     root.addEventListener("click", function (e) {
       var q = e.target.closest("[data-sq]"); if (q && root.contains(q)) { SQ.click(q); return; }
       var b = e.target.closest("[data-gl]"); if (!b || !root.contains(b)) return;
@@ -958,6 +1013,8 @@
       else if (a === "goal-done") { var g = goal(id); if (g) saveGoal(id, { status: g.status === "done" ? "active" : "done" }); }
       else if (a === "ics-goal") { var gg = goal(id); if (gg && gg.due) icsDeadline(t("gl_hz_" + gg.horizon) + ": " + gg.title, gg.due, [gg.why, gg.strategy].filter(Boolean).join("\n\n")); }
       else if (a === "boardcol") { S.boardCol = b.getAttribute("data-c"); render(); }
+      else if (a === "move-next") moveNext(id);
+      else if (a === "golist") { var gl = root.querySelector('.gl-lcol[data-list="' + id + '"]'), lr = gl && gl.parentNode; if (lr) b.parentNode.querySelectorAll("button").forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); }); if (lr) lr.scrollTo({ left: gl.offsetLeft - lr.querySelector(".gl-lcol").offsetLeft, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
       else if (a === "home") { S.board = null; render(); }
       else if (a === "open-board") openBoard(id);
       else if (a === "new-board") openBoardDlg(null, { goal: b.getAttribute("data-goal") });
@@ -968,7 +1025,7 @@
       else if (a === "board-delete") { if (armed(b, t("gl_b_delete_sure"))) deleteBoard(id); }
       else if (a === "edit-list") openListDlg(id);
       else if (a === "calday") { S.calSel = b.getAttribute("data-d"); var dd = parseYmd(S.calSel); if (dd.getMonth() !== S.calMonth.getMonth()) S.calMonth = new Date(dd.getFullYear(), dd.getMonth(), 1); render(); }
-      else if (a === "calprev" || a === "calnext") { S.calMonth = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + (a === "calprev" ? -1 : 1), 1); render(); }
+      else if (a === "calprev" || a === "calnext") calGo(a === "calprev" ? -1 : 1);
       else if (a === "caltoday") { var n = new Date(); S.calMonth = new Date(n.getFullYear(), n.getMonth(), 1); S.calSel = today(); render(); }
       else if (a === "ics-daily") icsDaily();
     });

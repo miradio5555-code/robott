@@ -277,6 +277,21 @@ const SCREENS = [
   { id: "goals-board", name: "Мои цели: доска", go: async () => { await open("?scn=goalsboard"); await tab("goals"); await click('[data-gl="view"][data-v="boards"]'); await waitFor(visible('[data-gl="open-board"][data-id="gb1"]'), "плитка доски"); await click('[data-gl="open-board"][data-id="gb1"]'); await waitFor(visible(".gl-canvas .gl-lbl"), "метки на карточках"); }, see: ".gl-canvas .gl-lcol" },
   { id: "goals-card", name: "Мои цели: окно карточки", go: async () => { await click('.gl-card[data-id="gt2"]'); await waitFor(visible("#gl-dlg[open] #glf-lbls .gl-lbl"), "метки в окне карточки"); }, see: "#gl-dlg[open] #glf-pos",
     after: async () => { await ev(`(function(){var d=document.getElementById("gl-dlg");if(d&&d.open)d.close();return true})()`); } },
+  // на телефоне: вкладка списка прокручивает доску, кнопка на карточке переносит её в следующий список, доска не прыгает к началу
+  { id: "goals-move", name: "Мои цели: доска, второй список", go: async () => {
+      if (!await ev(visible(".gl-lswitch button"))) return;
+      await click('.gl-lswitch button:nth-child(2)');
+      await waitFor(`document.querySelector(".gl-lrow").scrollLeft > 150 && document.querySelector('.gl-lswitch button:nth-child(2)').getAttribute("aria-pressed") === "true"`, "второй список");
+      if (!await ev(`!!document.querySelector('.gl-card[data-id="gt2"] .gl-next')`)) return;
+      await ev(`(document.querySelector('.gl-card[data-id="gt2"] .gl-next').click(), true)`);
+      await waitFor(`document.querySelector('.gl-card[data-id="gt2"]').closest(".gl-lcol") === document.querySelectorAll(".gl-lcol")[2] && document.querySelector(".gl-lrow").scrollLeft > 150`, "карточка в следующем списке, доска на месте"); }, see: ".gl-card" },
+  { id: "goals-boards", name: "Мои цели: все доски", go: async () => { await click('[data-gl="view"][data-v="boards"]'); await waitFor(visible(".gl-tpl .gl-cvc i"), "обложки досок"); }, see: ".gl-bnew" },
+  { id: "goals-calendar", name: "Мои цели: календарь", go: async () => { await click('[data-gl="view"][data-v="calendar"]'); await waitFor(visible(".gl-day.is-today"), "сегодняшний день");
+      await click('[data-gl="calnext"]'); await waitFor(visible('[data-gl="caltoday"]'), "кнопка «Сегодня»"); await click('[data-gl="caltoday"]'); await waitFor(visible(".gl-day.is-today.sel"), "снова сегодня"); }, see: ".gl-rem summary" },
+  { id: "goals-newtask", name: "Мои цели: новая задача", go: async () => { await ev(`(document.querySelector('#gl-body [data-gl="new-task"][data-due]').click(), true)`); await waitFor(visible("#gl-dlg[open] .gl-qdb"), "быстрые сроки");
+      await ev(`(document.querySelectorAll("#gl-dlg .gl-qdb")[3].click(), document.querySelectorAll("#gl-dlg .gl-qdb")[1].click(), true)`);
+      await waitFor(`!!document.getElementById("glf-due").value && document.querySelectorAll("#gl-dlg .gl-qdb")[1].getAttribute("aria-pressed") === "true"`, "срок «Завтра»"); }, see: "#glf-title",
+    after: async () => { await ev(`(function(){var d=document.getElementById("gl-dlg");if(d&&d.open)d.close();return true})()`); } },
   // «Квадрат» (js/goalsquare.js): правка клетки уходит в базу сразу при закрытии окна, даже если тут же открыть другую
   { id: "goals-square", name: "Мои цели: квадрат 9×9", go: async () => { await open("?scn=goalsquare"); await tab("goals"); await click('[data-gl="view"][data-v="square"]'); await waitFor(visible('.sq-c[data-c="m"]'), "квадрат");
       await ev(`(function(){var q=function(s){return document.querySelector(s)};q('.sq-c[data-c="a5-1"]').click();q("#sq-etext").value="Нанять помощника";q('#sq-ed [data-se="ok"]').click();q('.sq-c[data-c="a5-2"]').click();q('#sq-ed [data-se="ok"]').click();return true})()`);

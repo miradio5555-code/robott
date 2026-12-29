@@ -8174,3 +8174,120 @@ html[data-theme="dark"] #tab-inbox .wa-out :is(.wa-fail-row, .wa-link), html[dat
 }
 .sq-enav .btn { white-space: nowrap; padding-left: 14px; padding-right: 14px; }
 @media (prefers-reduced-motion: reduce) { .gl-body.gl-in, .sq-c.pop, .sq-ed[open], .sq-menu { animation: none; } .sq-c, .gl-bar > span { transition: none; } }
+
+/* =====================================================
+   «Мои цели»: доски, календарь, окно задачи (js/goals.js)
+   ===================================================== */
+/* цвета досок и меток — те же мягкие, что в квадрате; буквы на метках тёмные и читаются */
+.gl-c-red, .gl-bg-red { --k: #E5737A; } .gl-c-orange, .gl-bg-orange { --k: #E8935A; } .gl-c-yellow { --k: #D9A93A; } .gl-c-green, .gl-bg-green { --k: #4FA37A; }
+.gl-c-teal, .gl-bg-teal { --k: #4FA6A6; } .gl-c-blue, .gl-bg-blue { --k: #7FA9C9; } .gl-c-purple, .gl-bg-purple { --k: #A58BC9; } .gl-c-pink, .gl-bg-pink { --k: #D98BB4; } .gl-c-gray, .gl-bg-gray { --k: #A9A09C; }
+.gl-sw[class*="gl-c-"], .gl-lbl.bar[class*="gl-c-"] { background: var(--k); }
+.gl-lbl[class*="gl-c-"]:not(.bar) { background: color-mix(in srgb, var(--k) 34%, var(--surface)); color: var(--text); border-radius: var(--r-xs); }
+.gl-canvas { --bgc: var(--k); background: color-mix(in srgb, var(--k) 16%, var(--surface)); }
+.gl-canvas .gl-col { background: color-mix(in srgb, var(--surface) 72%, transparent); border-color: transparent; box-shadow: none; }
+.gl-card { border-color: transparent; border-radius: var(--r-md); padding: 12px; box-shadow: 0 1px 3px rgba(60, 30, 26, .1); transition: box-shadow .16s, transform .16s; }
+@media (hover: hover) { .gl-card:hover { border-color: transparent; box-shadow: 0 5px 16px rgba(60, 30, 26, .14); transform: translateY(-1px); } }
+.gl-card.dragging { transform: rotate(1.5deg); }
+.gl-card .gl-chips:empty { display: none; }
+.gl-addc { border: 0; min-height: 44px; }
+.gl-addc:hover { background: color-mix(in srgb, var(--k, var(--accent)) 14%, transparent); }
+
+/* плитка доски: миниатюра настоящих списков и карточек */
+.gl-bgrid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.gl-bopen, .gl-tpl { border-color: var(--border); transition: border-color .16s, box-shadow .16s, transform .16s; }
+@media (hover: hover) { .gl-bopen:hover, .gl-tpl:hover { border-color: var(--border-strong); box-shadow: 0 6px 18px rgba(60, 30, 26, .1); transform: translateY(-2px); } }
+.gl-cover[class*="gl-c-"] { height: 76px; padding: 12px 12px 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; overflow: hidden; background: color-mix(in srgb, var(--k) 30%, var(--surface)); }
+.gl-cvc { display: flex; flex-direction: column; gap: 4px; padding: 5px; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--surface) 62%, transparent); }
+.gl-cvc i { height: 7px; flex: none; border-radius: 3px; background: var(--k); }
+.gl-cvc i.d { opacity: .4; }
+.gl-bstar:not(.inline) { width: 44px; height: 44px; top: 0; right: 0; background: none; color: color-mix(in srgb, var(--text) 55%, transparent); font-size: 20px; opacity: 1; }
+.gl-bstar:not(.inline).on, .gl-bstar.inline.on { color: var(--accent-text); }
+.gl-bstar.inline { width: 44px; height: 44px; border: 0; background: none; font-size: 20px; }
+.gl-btile:has(.gl-bstar) .gl-cover { padding-right: 44px; }
+.gl-bnew { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 140px; }
+.gl-bnew:hover { color: var(--accent-text); border-color: var(--accent); background: var(--accent-tint); }
+
+/* внутри доски */
+.gl-bhead { flex-wrap: nowrap; }
+.gl-back, .gl-bset { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.gl-bhead .btn { flex: none; }
+.gl-bsub { display: flex; align-items: center; gap: 10px; margin: -2px 0 12px; max-width: 460px; font-size: var(--fs-sm); }
+.gl-bsub .gl-bar { flex: 1; min-width: 40px; margin: 0; }
+.gl-bsub select { width: 100%; }
+.gl-colswitch { gap: 6px; scrollbar-width: none; }
+.gl-colswitch::-webkit-scrollbar { display: none; }
+.gl-colswitch button { min-height: 44px; border-color: var(--border); color: var(--text-2); transition: background-color .18s, color .18s; }
+.gl-colswitch button[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-text); border-color: transparent; }
+.gl-next { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; align-self: flex-end; min-height: 44px; margin: -4px -6px -8px 0; padding: 0 6px; border: 0; background: none; color: var(--accent-text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+@media (max-width: 760px) {
+  .in-board > .page-head { display: none; }
+  .in-board > .gl-nav { margin-top: 4px; }
+  .gl-bhead { gap: 6px; }
+  .gl-back span, .gl-bset span { display: none; }
+  .gl-back, .gl-bset { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .gl-bname { font-size: var(--fs-2xl); }
+  .gl-bhead > .btn-primary { display: none; }   /* задачу добавляет красная кнопка «+» внизу экрана */
+  .gl-canvas .gl-lrow { scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .gl-canvas .gl-lrow::-webkit-scrollbar { display: none; }
+  .gl-lrow > .gl-col { flex-basis: calc(100% - 26px); }
+  .gl-bgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .gl-bgrid.gl-tplrow { display: flex; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -16px; padding: 0 16px 6px; scroll-padding: 0 16px; scrollbar-width: none; }
+  .gl-tplrow::-webkit-scrollbar { display: none; }
+  .gl-tplrow > .gl-tpl { flex: 0 0 62%; height: auto; scroll-snap-align: start; }
+}
+
+/* календарь: на компьютере в клетке видны сами дела, на телефоне — точки */
+.gl-cala { width: 44px; height: 44px; flex: none; }
+.gl-cala.prev .ico { transform: rotate(180deg); }
+.gl-wd { text-transform: none; letter-spacing: 0; font-size: var(--fs-xs); }
+.gl-day { transition: background-color .16s, border-color .16s; }
+.gl-day.we:not(.out) { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
+.gl-day:hover { border-color: var(--border-strong); }
+.gl-day.sel { background: var(--accent-tint); }
+.gl-day.is-today .gl-dn { background: var(--accent); color: var(--on-accent); padding: 1px 6px; }
+.gl-dot { background: var(--accent); }
+.gl-dot.late { background: var(--error); box-shadow: 0 0 0 2px var(--error-tint); }
+.gl-dia { background: var(--success); }
+.gl-evs { display: none; }
+@keyframes gl-from-r { from { opacity: 0; transform: translateX(22px); } }
+@keyframes gl-from-l { from { opacity: 0; transform: translateX(-22px); } }
+.gl-cal { touch-action: pan-y; }
+.gl-cal.from-r { animation: gl-from-r .22s cubic-bezier(.2, .8, .2, 1); }
+.gl-cal.from-l { animation: gl-from-l .22s cubic-bezier(.2, .8, .2, 1); }
+@media (min-width: 1000px) {
+  .gl-day { height: 88px; justify-content: flex-start; gap: 4px; }
+  .gl-evs { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; }
+  .gl-ev { display: block; padding: 1px 5px; border-radius: 4px; background: var(--surface-sunken); color: var(--text); font-size: var(--fs-xs); font-weight: 500; line-height: 1.35; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gl-ev.goal { background: var(--success-tint); color: var(--success-text); }
+  .gl-ev.late { background: var(--error-tint); color: var(--error-text); }
+  .gl-ev.done { color: var(--text-2); text-decoration: line-through; }
+  .gl-evm { font-size: var(--fs-xs); color: var(--text-2); text-align: left; }
+  .gl-day .gl-marks { min-height: 0; } .gl-day .gl-marks .gl-dot, .gl-day .gl-marks .gl-dia { display: none; }
+}
+.gl-rem > summary { display: flex; align-items: center; gap: 10px; min-height: 28px; list-style: none; cursor: pointer; font-weight: 600; }
+.gl-rem > summary::-webkit-details-marker, .gl-more > summary::-webkit-details-marker { display: none; }
+.gl-rem > summary::after, .gl-more > summary::after { content: ""; width: 8px; height: 8px; margin-left: auto; margin-right: 4px; border: solid var(--text-3); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .18s; flex: none; }
+.gl-rem[open] > summary::after, .gl-more[open] > summary::after { transform: rotate(-135deg); }
+
+/* окно задачи: срок одним нажатием, редкие поля свёрнуты */
+.gl-dlg[open] { animation: gl-in .2s cubic-bezier(.2, .8, .2, 1); }
+.gl-qd { gap: 6px; margin-top: -4px; }
+.gl-qdb { min-height: 40px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.gl-qdb[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-text); border-color: transparent; }
+.gl-more > summary { display: flex; align-items: center; min-height: 44px; list-style: none; cursor: pointer; font-size: var(--fs-md); font-weight: 600; }
+.gl-morein { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+
+/* таймер идёт — он виден на любой вкладке */
+.gl-tmini { display: flex; align-items: center; gap: 10px; max-width: 640px; width: 100%; min-height: 44px; margin-bottom: 14px; padding: 8px 14px; border: 0; border-radius: var(--r-lg); background: var(--accent-tint); color: var(--accent-text); font: inherit; text-align: left; cursor: pointer; }
+.gl-tmini b { position: static; display: inline; font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.gl-tmini span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--fs-md); }
+.gl-tmini .ico { flex: none; }
+.gl-pre.on { background: var(--accent-tint); border-color: transparent; color: var(--accent-text); }
+.gl-ring .fg, .gl-wcol i { stroke: var(--accent); }
+.gl-wcol i { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.gl-wb.now .gl-wcol i { background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .gl-cal, .gl-dlg[open] { animation: none !important; } .gl-card, .gl-bopen, .gl-tpl { transition: none; transform: none !important; } }
+/* кнопки окна видны целиком, а не уходят под край; просроченное отличается от обычного срока */
+.gl-dlg form { padding-bottom: 0; }
+.gl-dlg form .gl-dacts { bottom: 0; margin: 0 -20px; padding: 12px 20px calc(14px + env(safe-area-inset-bottom)); }
+.gl-dot { background: var(--text-3); }
