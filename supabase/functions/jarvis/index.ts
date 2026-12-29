@@ -327,12 +327,13 @@ async function groqAsk(key: string, system: string, history: Turn[], question: s
 
 // ---------- ElevenLabs: живой голос ответа (mp3) ----------
 // Нужен секрет ELEVENLABS_API_KEY (голос — ELEVEN_VOICE_ID, по умолчанию «Maxim»); без ключа голос остаётся голосом браузера.
-let elevenWhy = "";   // почему не озвучил (для проверки): код ответа ElevenLabs и короткое сообщение
+let elevenWhy = "", elevenOffUntil = 0;   // почему не озвучил (для проверки): код ответа ElevenLabs и короткое сообщение
 async function speakEleven(text: string) {
   elevenWhy = "";
   // голос по умолчанию — «Maxim» (мужской, разговорный, русский) из библиотеки ElevenLabs; свой — секрет ELEVEN_VOICE_ID
   const key = Deno.env.get("ELEVENLABS_API_KEY"), voice = Deno.env.get("ELEVEN_VOICE_ID") || "6YjFofyVXU1ASguf2hTJ";
   if (!key || !voice || !text) { elevenWhy = key ? "no_text" : "no_key"; return ""; }
+  if (Date.now() < elevenOffUntil) { elevenWhy = "401 invalid_api_key (не проверяю 5 минут)"; return ""; }
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
   try {
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_64`, {
@@ -345,6 +346,7 @@ async function speakEleven(text: string) {
       console.error("eleven", r.status, t);
       let m = ""; try { const j = JSON.parse(t); m = String(j?.detail?.status || j?.detail?.message || j?.detail || "").slice(0, 120); } catch { m = t.slice(0, 120); }
       elevenWhy = r.status + " " + m;
+      if (r.status === 401) elevenOffUntil = Date.now() + 5 * 60000;   // неверный ключ — не ждём его каждый раз
       return "";
     }
     const buf = new Uint8Array(await r.arrayBuffer());
@@ -365,13 +367,14 @@ const EXAMPLES_BUYER = "\nПримеры (вопрос → JSON):\n" +
   "Если просят открыть, показать, найти, создать или напомнить — action ОБЯЗАТЕЛЕН. Цифры бери только из данных.";
 // ---------- бесплатный живой голос: Google Gemini TTS (тот же GEMINI_API_KEY) ----------
 // Отдаёт PCM 24 кГц — заворачиваем в WAV, чтобы браузер сыграл сам. Не ответил за 12 с — голос браузера.
-let geminiVoiceWhy = "";
+let geminiVoiceWhy = "", geminiVoiceOffUntil = 0;   // упёрлись в лимит — 10 минут не пробуем, сразу голос браузера
 async function speakGemini(key: string, text: string) {
   geminiVoiceWhy = "";
   if (!key || !text) return "";
-  const models = [Deno.env.get("GEMINI_TTS_MODEL") || "", "gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts"].filter(Boolean);
+  if (Date.now() < geminiVoiceOffUntil) { geminiVoiceWhy = "limit"; return ""; }
+  const models = [Deno.env.get("GEMINI_TTS_MODEL") || "gemini-2.5-flash-preview-tts"];
   for (const model of models) {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 7000);
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: ctl.signal,
@@ -384,7 +387,11 @@ async function speakGemini(key: string, text: string) {
       const d = await r.json().catch(() => ({}));
       const part = (d?.candidates?.[0]?.content?.parts ?? []).find((p: any) => p?.inlineData?.data || p?.inline_data?.data);
       const b64 = part?.inlineData?.data || part?.inline_data?.data || "";
-      if (!r.ok || !b64) { geminiVoiceWhy = model + ": " + r.status + " " + String(d?.error?.message || "").slice(0, 100); continue; }
+      if (!r.ok || !b64) {
+        geminiVoiceWhy = model + ": " + r.status + " " + String(d?.error?.message || "").slice(0, 100);
+        if (r.status === 429 || r.status === 404) geminiVoiceOffUntil = Date.now() + 10 * 60000;
+        continue;
+      }
       const mime = String(part?.inlineData?.mimeType || part?.inline_data?.mime_type || "");
       const rate = Number(/rate=(\d+)/.exec(mime)?.[1] || 24000);
       const pcm = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
@@ -397,7 +404,7 @@ async function speakGemini(key: string, text: string) {
       let bin = "";
       for (let i = 0; i < wav.length; i += 0x8000) bin += String.fromCharCode(...wav.subarray(i, i + 0x8000));
       return btoa(bin);
-    } catch (_e) { geminiVoiceWhy = model + ": timeout"; } finally { clearTimeout(timer); }
+    } catch (_e) { geminiVoiceWhy = model + ": timeout"; geminiVoiceOffUntil = Date.now() + 3 * 60000; } finally { clearTimeout(timer); }
   }
   return "";
 }
