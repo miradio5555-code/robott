@@ -295,6 +295,8 @@ async function groqHear(key: string, b64: string, lang: string) {
 
 // модели Groq по очереди: какая есть у вас в аккаунте — та и ответит (отключённые пропускаем)
 const GROQ_MODELS = [Deno.env.get("GROQ_MODEL") || "", "llama-3.3-70b-versatile", "openai/gpt-oss-120b", "meta-llama/llama-4-maverick-17b-128e-instruct"].filter(Boolean);
+// сколько ушло на ответ и сколько осталось на день/минуту (заголовки Groq) — для расчёта лимитов, без данных и ключей
+let groqMeta: Record<string, unknown> = {};
 async function groqAsk(key: string, system: string, history: Turn[], question: string, shape: string) {
   const messages = [
     { role: "system", content: system + "\nОтветь ТОЛЬКО одним объектом JSON такого вида: " + shape },
@@ -310,6 +312,9 @@ async function groqAsk(key: string, system: string, history: Turn[], question: s
       const r = await fetch(GROQ + "/chat/completions", {
         method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
       const d = await r.json().catch(() => ({}));
+      const h = (n: string) => r.headers.get("x-ratelimit-" + n) || undefined;
+      groqMeta = { model, in: d?.usage?.prompt_tokens, out: d?.usage?.completion_tokens,
+        req_day: h("limit-requests"), req_left: h("remaining-requests"), tok_min: h("limit-tokens"), tok_left: h("remaining-tokens") };
       if (r.ok) {
         const text = String(d?.choices?.[0]?.message?.content || "").trim();
         try { return JSON.parse(text); } catch { return { answer: text || "—", action: null }; }
@@ -515,7 +520,7 @@ Deno.serve(async (req) => {
     if (wantVoice && !voice && key) { voice = await speakGemini(key, answer); voiceMime = "audio/wav"; }
     return json({ answer, heard: audio ? heard.slice(0, 500) : undefined,
       action: cleanAction(out?.action, mode), view: view === "orders" && !vs ? null : view, view_status: vs,
-      audio: voice || undefined, audio_mime: voice ? voiceMime : undefined, engine,
+      audio: voice || undefined, audio_mime: voice ? voiceMime : undefined, engine, meta: engine === "groq" ? { ...groqMeta, chars: answer.length } : undefined,
       voice_why: wantVoice ? [elevenWhy && "eleven " + elevenWhy, geminiVoiceWhy && "gemini " + geminiVoiceWhy].filter(Boolean).join("; ") || undefined : undefined });
   } catch (e) {
     const msg = String((e as Error)?.message || "");
