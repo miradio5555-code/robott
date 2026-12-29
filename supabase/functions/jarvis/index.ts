@@ -210,7 +210,7 @@ async function askGemini(key: string, system: string, history: Turn[], userParts
       ...(think ? {} : { thinkingConfig: { thinkingBudget: 0 } }) },
   });
   // каждый запрос — не дольше 20 с, всё вместе — не дольше 45 с (иначе Supabase обрывает функцию)
-  let last = 0, think = false;
+  let last = 0, think = false, why = "";
   const deadline = Date.now() + 45000;
   for (const model of models) {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -222,7 +222,7 @@ async function askGemini(key: string, system: string, history: Turn[], userParts
         r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
           { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: make(think), signal: ctl.signal });
       } catch (_e) {   // не успела — сразу к следующей (быстрой) модели
-        clearTimeout(timer); last = 504; console.error("gemini timeout", model); break;
+        clearTimeout(timer); last = 504; why = model + ": timeout"; console.error("gemini timeout", model); break;
       }
       clearTimeout(timer);
       const data = await r.json().catch(() => ({}));
@@ -231,13 +231,16 @@ async function askGemini(key: string, system: string, history: Turn[], userParts
         try { return JSON.parse(text); } catch { return { answer: text || "—", action: null }; }
       }
       last = r.status;
+      why = model + ": " + r.status + " " + String(data?.error?.message || "").slice(0, 160);
       console.error("gemini error", model, r.status, JSON.stringify(data).slice(0, 300));
       if (r.status === 400 && !think && /thinking/i.test(JSON.stringify(data))) { think = true; continue; }
       if (r.status !== 503 && r.status !== 429 && r.status !== 500) break;
       await new Promise((res) => setTimeout(res, 800 * (attempt + 1)));
     }
   }
-  throw new Error(last === 429 ? "rate_limited" : "ai_failed");
+  const err = new Error(last === 429 ? "rate_limited" : "ai_failed") as Error & { why?: string };
+  err.why = why;
+  throw err;
 }
 
 // действие проверяем ещё раз: только из списка и только понятные поля
@@ -320,7 +323,8 @@ Deno.serve(async (req) => {
       action: cleanAction(out?.action, mode), view: view === "orders" && !vs ? null : view, view_status: vs });
   } catch (e) {
     const msg = String((e as Error)?.message || "");
-    if (msg === "rate_limited" || msg === "ai_failed") return json({ error: msg }, 502);
+    // why — короткая причина от Google (без ключей и данных), чтобы понимать, что случилось
+    if (msg === "rate_limited" || msg === "ai_failed") return json({ error: msg, why: String((e as { why?: string })?.why || "").slice(0, 200) }, 502);
     console.error(e);
     return json({ error: "server_error" }, 500);
   }
