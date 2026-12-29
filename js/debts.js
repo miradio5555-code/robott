@@ -439,5 +439,15 @@
     loadBot().then(function () { if (!$("#tab-debts").classList.contains("hidden")) render(); });
   }
 
-  U.debts = { open: open, refresh: render, bind: bind, _collect: collect, _build: buildReminder };
+  // «Помощник ULA»: напомнить клиенту по имени (одно совпадение — открываем окно напоминания)
+  function remindName(name) {
+    var q = String(name || "").toLowerCase().trim();
+    if (!q) return false;
+    var list = collect(), hit = list.filter(function (g) { return String(g.name || "").toLowerCase().trim() === q; });
+    if (hit.length !== 1) hit = list.filter(function (g) { return String(g.name || "").toLowerCase().indexOf(q) !== -1; });
+    if (hit.length !== 1) return false;
+    remind(hit[0].key);
+    return true;
+  }
+  U.debts = { open: open, refresh: render, bind: bind, remindName: remindName, _collect: collect, _build: buildReminder };
 })(window.ULA);

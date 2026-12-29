@@ -91,7 +91,17 @@ var photoMem = {};
       upload: function (p, blob) { try { if (blob instanceof Blob) photoMem[p] = URL.createObjectURL(blob); } catch (e) { /* ignore */ } return Promise.resolve({ data: { path: p }, error: null }); }, remove: function () { return Promise.resolve({ data: [], error: null }); },
       getPublicUrl: function (p) { return { data: { publicUrl: "/img/" + p } }; }, createSignedUrl: function () { return Promise.resolve({ data: { signedUrl: "" }, error: null }); },
         createSignedUrls: function (ps) { return Promise.resolve({ data: (ps || []).filter(function (p) { return photoMem[p]; }).map(function (p) { return { path: p, signedUrl: photoMem[p], error: null }; }), error: null }); } }; } },
-    functions: { invoke: function () { return Promise.resolve({ data: null, error: null }); } },
+    // «Помощник ULA» (supabase/functions/jarvis): на стенде отвечаем заготовкой, чтобы проверить окно и действия
+    functions: { invoke: function (name, opt) {
+      if (name !== "jarvis") return Promise.resolve({ data: null, error: null });
+      var q = String((opt && opt.body && opt.body.question) || "").toLowerCase();
+      var out = /долг|долж/.test(q) ? { answer: "Больше всех должен **Клиент 35**: 5 050 KGS, просрочено 405 дн.\n- Клиент 27 — 4 970 KGS\n- Клиент 19 — 4 890 KGS", action: { type: "open_tab", tab: "debts" }, view: "debts" }
+        : /пути/.test(q) ? { answer: "В пути **52** заказа. Показываю их.", action: { type: "filter_orders", status: "in_transit" }, view: "pipeline" }
+        : /создай/.test(q) ? { answer: "Открываю новый заказ — проверьте и нажмите «Сохранить».", action: { type: "new_order", client_name: "Клиент 1", product: "Кроссовки", quantity: 40, client_price: null } }
+        : /где/.test(q) ? { answer: "Ваш заказ **№ CAB-1** отправлен из Китая и едет к вам.", action: null, view: "order" }
+        : { answer: "Прибыль за этот месяц — около 599 тысяч сомов. Это больше, чем в прошлом месяце.", action: null, view: "profit" };
+      return new Promise(function (res) { setTimeout(function () { res({ data: out, error: null }); }, 400); });
+    } },
     channel: function () { return chan; }, removeChannel: function () {}
   };
   window.supabase = { createClient: function () { return client; } };
