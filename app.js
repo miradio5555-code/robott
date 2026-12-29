@@ -420,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zk"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zl"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -2532,6 +2532,7 @@
     if (state.tab === "home" && ULA.goals && db) ULA.goals.home();   // «Фокус дня» на Главной
     if (ULA.profile) ULA.profile.refreshCard();
     if (state.tab === "exchange" && db) ULA.exchange.open();
+    if (ULA.jarvis) ULA.jarvis.sync();   // кнопка «Помощник ULA» в шапке (js/jarvis.js)
     if (state.tab === "shop" && db && state.ws) ULA.shop.open();
     if (state.tab === "shipments") ULA.shipments.open();
     if (state.tab === "debts") ULA.debts.open();

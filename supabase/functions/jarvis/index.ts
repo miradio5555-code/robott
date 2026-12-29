@@ -1,0 +1,294 @@
+// =====================================================
+// ULA FACTORY — «Помощник ULA»: ИИ-помощник байера и его клиента (Supabase Edge Function)
+//
+// Два режима:
+//   • buyer  — байер в своём кабинете. Вход обязателен; заказы читаются ОТ ИМЕНИ байера (RLS), поэтому
+//              помощник видит ровно то, что видит сам байер. Отвечает про заказы, долги, прибыль и предлагает
+//              действие (открыть раздел, заказ, клиента, новый заказ, напомнить о долге) — сайт выполняет его сам,
+//              а всё, что записывает, байер подтверждает в обычной форме.
+//   • client — клиент на своей странице заказа (?order=…) или в кабинете клиента (?c=…). Без входа: данные
+//              берутся теми же функциями, что и страница (get_client_order / get_client_cabinet), по токену из ссылки.
+//
+// В Google Gemini уходят имена клиентов и цифры заказов. Телефоны, адреса, Telegram и ссылки — НЕ уходят.
+// Секрет GEMINI_API_KEY — тот же, что у ai-assistant (Supabase → Edge Functions → Secrets). В коде сайта ключа нет.
+// Ответ: { answer, action } — action: { type, … } или null.
+// =====================================================
+
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+type Turn = { role: "user" | "model"; text: string };
+
+const STATUSES = ["new", "awaiting_payment", "purchasing", "china_warehouse", "in_transit", "arrived", "delivered", "cancelled"];
+const TABS = ["home", "orders", "clients", "debts", "chats", "exchange", "quote", "expenses", "analytics", "suppliers", "goals", "team", "shipments"];
+const LANGS: Record<string, string> = { ru: "русском", en: "английском", zh: "китайском", vi: "вьетнамском" };
+
+// ---------- простая защита от слишком частых вопросов (на один экземпляр функции) ----------
+const hits = new Map<string, number[]>();
+function tooMany(key: string, max: number, windowMs: number) {
+  const now = Date.now(), list = (hits.get(key) || []).filter((t) => now - t < windowMs);
+  list.push(now);
+  hits.set(key, list);
+  if (hits.size > 5000) hits.clear();
+  return list.length > max;
+}
+
+const n = (v: unknown) => (v == null || v === "" ? 0 : Number(v) || 0);
+const short = (s: unknown, len = 48) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, len);
+const days = (iso: unknown) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(String(iso)).getTime()) / 86400000)) : null);
+
+// ---------- данные кабинета байера (без телефонов и адресов) ----------
+async function buyerContext(sb: any, ws: string, owner: boolean) {
+  const cols = "order_number, status, product_ru, quantity, client_name, client_currency, client_price, total_som, paid_amount, balance_som, " +
+    (owner ? "profit_som, " : "") + "order_date, updated_at, weight_kg, tracking_number, source";
+  const { data: rows, error } = await sb.from("orders").select(cols).eq("workspace_id", ws).order("order_date", { ascending: false }).limit(3000);
+  if (error) throw error;
+  const orders = rows || [];
+  const month = new Date().toISOString().slice(0, 7);
+  const byStatus: Record<string, number> = {};
+  const money: Record<string, { due: number; paid: number; debt: number; profit?: number; profit_month?: number }> = {};
+  const debtors: Record<string, { name: string; debt: Record<string, number>; orders: number; oldest: number }> = {};
+  for (const o of orders) {
+    byStatus[o.status] = (byStatus[o.status] || 0) + 1;
+    if (o.status === "cancelled") continue;
+    const c = o.client_currency || "KGS";
+    const m = (money[c] ??= owner ? { due: 0, paid: 0, debt: 0, profit: 0, profit_month: 0 } : { due: 0, paid: 0, debt: 0 });
+    if (o.client_price != null) m.due += n(o.total_som);
+    m.paid += n(o.paid_amount);
+    const bal = o.client_price != null ? Math.max(0, n(o.balance_som)) : 0;
+    m.debt += bal;
+    if (owner && o.profit_som != null) {
+      m.profit! += n(o.profit_som);
+      if (String(o.order_date).slice(0, 7) === month) m.profit_month! += n(o.profit_som);
+    }
+    if (bal > 0) {
+      const k = String(o.client_name || "—");
+      const d = (debtors[k] ??= { name: k, debt: {}, orders: 0, oldest: 0 });
+      d.debt[c] = (d.debt[c] || 0) + bal;
+      d.orders++;
+      d.oldest = Math.max(d.oldest, days(o.order_date) || 0);
+    }
+  }
+  for (const m of Object.values(money)) for (const k of Object.keys(m)) (m as any)[k] = Math.round((m as any)[k]);
+  const row = (o: any) => [o.order_number, o.status, short(o.product_ru), n(o.quantity) || null, short(o.client_name, 32), o.client_currency,
+    o.client_price == null ? null : Math.round(n(o.total_som)), Math.round(n(o.paid_amount)), o.client_price == null ? null : Math.round(n(o.balance_som)),
+    String(o.order_date || "").slice(0, 10), days(o.updated_at), n(o.weight_kg) || null, o.tracking_number ? 1 : 0, o.source === "request" ? 1 : 0,
+    ...(owner ? [o.profit_som == null ? null : Math.round(n(o.profit_som))] : [])];
+  const active = orders.filter((o: any) => o.status !== "delivered" && o.status !== "cancelled");
+  const done = orders.filter((o: any) => o.status === "delivered").slice(0, 30);
+  return {
+    today: new Date().toISOString().slice(0, 10),
+    orders_total: orders.length,
+    orders_by_status: byStatus,
+    money_by_currency: money,
+    debtors: Object.values(debtors).sort((a, b) => b.oldest - a.oldest || b.orders - a.orders).slice(0, 25)
+      .map((d) => ({ client: d.name, debt: Object.fromEntries(Object.entries(d.debt).map(([k, v]) => [k, Math.round(v)])), orders: d.orders, oldest_days: d.oldest })),
+    order_columns: ["number", "status", "product", "qty", "client", "currency", "client_total", "paid", "left_to_pay", "date", "days_since_change",
+      "weight_kg", "has_tracking", "from_client_request", ...(owner ? ["profit"] : [])],
+    active_orders: active.slice(0, 250).map(row),
+    active_orders_not_shown: Math.max(0, active.length - 250),
+    recent_delivered: done.map(row),
+  };
+}
+
+// ---------- данные клиента по ссылке (без телефонов и адресов) ----------
+function clientOrder(o: any) {
+  if (!o) return null;
+  return {
+    number: o.order_number, product: short(o.product_ru, 80), qty: o.quantity, status: o.status, stage: o.track_stage || o.stage || null,
+    currency: o.client_currency, total: o.price_set === false ? null : o.total_som, paid: o.paid_amount ?? o.paid_total, left_to_pay: o.price_set === false ? null : o.balance_som,
+    date: o.order_date, eta_from: o.delivery_eta_from || null, eta_to: o.delivery_eta_to || null, shipped_at: o.shipped_at || null,
+    weight_kg: o.weight_kg || null, has_tracking: !!o.tracking_number,
+    transit_days: o.transit_days_min != null ? [o.transit_days_min, o.transit_days_max] : undefined,
+    // история приходит новыми сверху — берём 8 последних событий
+    history: Array.isArray(o.status_history) ? o.status_history.slice(0, 8).map((h: any) => ({ status: h.status || h.stage || h.event_type, at: String(h.created_at || h.at || "").slice(0, 10) })) : undefined,
+  };
+}
+async function clientContext(sb: any, kind: string, token: string) {
+  if (kind === "cabinet") {
+    const { data, error } = await sb.rpc("get_client_cabinet", { p_token: token });
+    if (error || !data) return null;
+    const d = typeof data === "string" ? JSON.parse(data) : data;
+    return { today: new Date().toISOString().slice(0, 10), seller: short(d.brand?.name || d.brand || "", 60),
+      debt: d.debt ?? [], prepaid_balance: d.wallet ?? [],
+      orders: (d.orders || []).slice(0, 60).map(clientOrder) };
+  }
+  const { data, error } = await sb.rpc("get_client_order", { p_token: token });
+  if (error || !data) return null;
+  const d = typeof data === "string" ? JSON.parse(data) : data;
+  return { today: new Date().toISOString().slice(0, 10), seller: short(d.brand?.name || d.brand || "", 60), order: clientOrder(d) };
+}
+
+// ---------- что вернуть: ответ и (необязательно) одно действие ----------
+const SCHEMA_BUYER = {
+  type: "OBJECT",
+  properties: {
+    answer: { type: "STRING" },
+    // какую панель с цифрами показать рядом с ответом (цифры считает сам сайт по заказам)
+    view: { type: "STRING", enum: ["none", "overview", "debts", "pipeline", "profit", "clients", "orders"], nullable: true },
+    view_status: { type: "STRING", enum: [...STATUSES, "active"], nullable: true },
+    action: {
+      type: "OBJECT", nullable: true,
+      properties: {
+        type: { type: "STRING", enum: ["none", "open_tab", "filter_orders", "open_order", "open_client", "new_order", "remind_debt"] },
+        tab: { type: "STRING", enum: TABS, nullable: true },
+        status: { type: "STRING", enum: [...STATUSES, "active", "all"], nullable: true },
+        order_number: { type: "STRING", nullable: true },
+        client_name: { type: "STRING", nullable: true },
+        product: { type: "STRING", nullable: true },
+        quantity: { type: "NUMBER", nullable: true },
+        client_price: { type: "NUMBER", nullable: true },
+      },
+      required: ["type"],
+    },
+  },
+  required: ["answer"],
+};
+const SCHEMA_CLIENT = {
+  type: "OBJECT",
+  properties: {
+    answer: { type: "STRING" },
+    view: { type: "STRING", enum: ["none", "order"], nullable: true },
+    action: { type: "OBJECT", nullable: true, properties: { type: { type: "STRING", enum: ["none", "open_chat"] } }, required: ["type"] },
+  },
+  required: ["answer"],
+};
+
+const STATUS_RU = "new — новый, awaiting_payment — ждёт оплаты, purchasing — закупается, china_warehouse — на складе в Китае, " +
+  "in_transit — в пути, arrived — прибыл, delivered — выдан клиенту, cancelled — отменён";
+
+function systemBuyer(lang: string, owner: boolean, ctx: unknown) {
+  return "Ты — «Помощник ULA», личный ассистент байера в программе ULA Factory (байер закупает товары в Китае для своих клиентов " +
+    "и отправляет карго в Центральную Азию). Отвечай коротко и по делу, на " + LANGS[lang] + " языке, простыми словами, без жаргона. " +
+    "Про заказы, клиентов, долги и деньги отвечай ТОЛЬКО по данным ниже; ничего не придумывай; если данных нет — так и скажи. " +
+    "Статусы: " + STATUS_RU + ". Суммы в разных валютах не складывай. left_to_pay = null — цена для клиента не указана. " +
+    (owner ? "" : "Прибыль этому пользователю не показывай. ") +
+    "Можешь писать тексты: сообщение клиенту, письмо поставщику на китайском, перевод. " +
+    "Если пользователь просит что-то открыть, показать, найти, создать заказ или напомнить о долге — заполни action: " +
+    "open_tab (tab), filter_orders (status; active — все в работе), open_order (order_number как в данных), open_client (client_name), " +
+    "new_order (client_name, product, quantity, client_price — что назвал пользователь), remind_debt (client_name из debtors). " +
+    "Сам ничего не записываешь: сайт откроет форму, и пользователь подтвердит. В answer коротко скажи, что сделаешь. " +
+    "Если действие не нужно — action.type = none. Номер заказа пиши как в данных. " +
+    "Ответ будет прочитан вслух: пиши разговорно, 1–3 коротких предложения, без таблиц; цифры округляй. " +
+    "Если вопрос про цифры — выбери панель view, сайт сам покажет плитки и графики: overview — общая картина по заказам, " +
+    "debts — долги клиентов, pipeline — где заказы по этапам, profit — прибыль, clients — клиенты, orders — список заказов " +
+    "в одном статусе (view_status). Иначе view = none.\n" +
+    "ДАННЫЕ КАБИНЕТА (JSON):\n" + JSON.stringify(ctx);
+}
+function systemClient(lang: string, ctx: unknown) {
+  return "Ты — «Помощник ULA» на странице заказа клиента. Клиент купил товар в Китае через байера (продавца). " +
+    "Отвечай коротко, вежливо, на " + LANGS[lang] + " языке, простыми словами. Отвечай ТОЛЬКО по данным ниже: где сейчас товар, " +
+    "когда ожидать, сколько оплачено и сколько осталось оплатить. Ничего не придумывай и не обещай сроков, которых нет в данных. " +
+    "Статусы: " + STATUS_RU + ". total = null — продавец ещё не назвал цену. " +
+    "Если вопрос не про данные (обмен, скидка, изменить заказ, жалоба) — посоветуй написать продавцу и поставь action.type = open_chat. " +
+    "Иначе action.type = none. Ответ будет прочитан вслух: 1–3 коротких предложения. " +
+    "Если спрашивают, где заказ, сколько платить или когда привезут — view = order (сайт покажет путь заказа), иначе none.\n" +
+    "ДАННЫЕ ЗАКАЗА (JSON):\n" + JSON.stringify(ctx);
+}
+
+async function askGemini(key: string, system: string, history: Turn[], question: string, schema: unknown) {
+  const models = [Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest", "gemini-flash-lite-latest"];
+  const payload = JSON.stringify({
+    system_instruction: { parts: [{ text: system }] },
+    contents: [...history.map((t) => ({ role: t.role, parts: [{ text: t.text }] })), { role: "user", parts: [{ text: question }] }],
+    generationConfig: { temperature: 0.3, maxOutputTokens: 1200, responseMimeType: "application/json", responseSchema: schema },
+  });
+  let last = 0;
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: payload });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) {
+        const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
+        try { return JSON.parse(text); } catch { return { answer: text || "—", action: null }; }
+      }
+      last = r.status;
+      console.error("gemini error", model, r.status, JSON.stringify(data).slice(0, 300));
+      if (r.status !== 503 && r.status !== 429 && r.status !== 500) break;
+      await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
+    }
+  }
+  throw new Error(last === 429 ? "rate_limited" : "ai_failed");
+}
+
+// действие проверяем ещё раз: только из списка и только понятные поля
+function cleanAction(a: any, mode: string) {
+  if (!a || typeof a !== "object" || !a.type || a.type === "none") return null;
+  if (mode === "client") return a.type === "open_chat" ? { type: "open_chat" } : null;
+  const out: Record<string, unknown> = { type: a.type };
+  if (a.type === "open_tab") { if (!TABS.includes(a.tab)) return null; out.tab = a.tab; }
+  else if (a.type === "filter_orders") { if (![...STATUSES, "active", "all"].includes(a.status)) return null; out.status = a.status; }
+  else if (a.type === "open_order") { if (!a.order_number) return null; out.order_number = short(a.order_number, 40); }
+  else if (a.type === "open_client" || a.type === "remind_debt") { if (!a.client_name) return null; out.client_name = short(a.client_name, 80); }
+  else if (a.type === "new_order") {
+    out.client_name = a.client_name ? short(a.client_name, 80) : null;
+    out.product = a.product ? short(a.product, 120) : null;
+    out.quantity = n(a.quantity) > 0 ? Math.min(1e6, n(a.quantity)) : null;
+    out.client_price = n(a.client_price) > 0 ? n(a.client_price) : null;
+  } else return null;
+  return out;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  try {
+    const body = await req.json().catch(() => ({}));
+    const mode = body.mode === "client" ? "client" : "buyer";
+    const question = String(body.question ?? "").trim().slice(0, 1500);
+    const lang = LANGS[body.lang] ? body.lang : "ru";
+    const history: Turn[] = Array.isArray(body.history)
+      ? body.history.slice(-6).map((t: Turn) => ({ role: t.role === "model" ? "model" : "user", text: String(t.text ?? "").slice(0, 1500) }))
+      : [];
+    if (!question) return json({ error: "empty_question" }, 400);
+    const key = Deno.env.get("GEMINI_API_KEY");
+    if (!key) return json({ error: "no_api_key" }, 500);
+    const anon = Deno.env.get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
+
+    let system = "", schema: unknown = SCHEMA_BUYER;
+    if (mode === "buyer") {
+      const auth = req.headers.get("Authorization") ?? "";
+      const sb = createClient(Deno.env.get("SUPABASE_URL")!, anon, { global: { headers: { Authorization: auth } } });
+      const { data: u } = await sb.auth.getUser();
+      const uid = u?.user?.id;
+      if (!uid) return json({ error: "login" }, 401);
+      if (tooMany("u:" + uid, 30, 10 * 60000)) return json({ error: "too_many" }, 429);
+      const ws = String(body.ws || "");
+      if (!/^[0-9a-f-]{36}$/i.test(ws)) return json({ error: "no_workspace" }, 400);
+      const { data: mem } = await sb.from("workspace_members").select("role").eq("workspace_id", ws).eq("user_id", uid).maybeSingle();
+      const { data: admin } = await sb.rpc("is_admin");
+      if (!mem && admin !== true) return json({ error: "forbidden" }, 403);
+      const owner = admin === true || mem?.role === "owner";
+      system = systemBuyer(lang, owner, await buyerContext(sb, ws, owner));
+    } else {
+      const token = String(body.token || "");
+      const kind = body.kind === "cabinet" ? "cabinet" : "order";
+      if (!/^[A-Za-z0-9_-]{16,80}$/.test(token)) return json({ error: "bad_token" }, 400);
+      if (tooMany("t:" + token, 15, 10 * 60000)) return json({ error: "too_many" }, 429);
+      const sb = createClient(Deno.env.get("SUPABASE_URL")!, anon);
+      const ctx = await clientContext(sb, kind, token);
+      if (!ctx) return json({ error: "not_found" }, 404);
+      system = systemClient(lang, ctx);
+      schema = SCHEMA_CLIENT;
+    }
+
+    const out = await askGemini(key, system, history, question, schema);
+    const VIEWS = mode === "client" ? ["order"] : ["overview", "debts", "pipeline", "profit", "clients", "orders"];
+    const view = VIEWS.includes(out?.view) ? out.view : null;
+    const vs = view === "orders" && [...STATUSES, "active"].includes(out?.view_status) ? out.view_status : null;
+    return json({ answer: String(out?.answer || "—").slice(0, 4000), action: cleanAction(out?.action, mode), view: view === "orders" && !vs ? null : view, view_status: vs });
+  } catch (e) {
+    const msg = String((e as Error)?.message || "");
+    if (msg === "rate_limited" || msg === "ai_failed") return json({ error: msg }, 502);
+    console.error(e);
+    return json({ error: "server_error" }, 500);
+  }
+});

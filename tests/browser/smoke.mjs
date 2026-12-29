@@ -268,6 +268,11 @@ const SCREENS = [
       await waitFor(visible('#placeDialog[open] #placeKindSeg input[value="hotel"]'), "окно нового места"); },
     see: "#placeDialog[open] .add-photo",
     after: async () => { await ev(`(function(){var d=document.getElementById("placeDialog");if(d&&d.open)d.close();var t=document.querySelector('#tabbar [data-page="map"]');if(t)t.click();return true})()`); } },
+  // «Помощник ULA»: окно, ответ с действием (откроет «Долги»), страница клиента
+  { id: "jv-open", name: "Помощник ULA: окно", go: async () => { await open("?scn=veteran"); await waitFor(visible("#jv-btn"), "кнопка помощника"); await click("#jv-btn"); await waitFor(visible("#modal-jarvis.open #jv-chips .jv-chip"), "окно помощника"); }, see: "#modal-jarvis" },
+  { id: "jv-view", name: "Помощник ULA: ответ с панелью цифр", go: async () => { await click('#jv-chips [data-jv-ask]:nth-child(3)'); await waitFor(visible("#jv-view .jvv-tiles"), "панель прибыли"); }, see: "#jv-view" },
+  { id: "jv-answer", name: "Помощник ULA: ответ и действие", go: async () => { await ev(`(function(){var i=document.getElementById("jv-input");i.value="Кто мне должен больше всех?";document.getElementById("jv-form").requestSubmit();return true})()`); await waitFor(visible("#jv-act .jv-act"), "ответ с действием"); }, see: "#modal-jarvis", after: async () => { await waitFor(visible("#tab-debts"), "помощник открыл «Долги»", 6000); } },
+  { id: "jv-client", name: "Помощник ULA: страница клиента", go: async () => { await open("?scn=cab&order=f" + "1".padStart(31, "0")); await waitFor(visible("#jv-fab"), "кнопка помощника у клиента"); await click("#jv-fab"); await waitFor(visible("#modal-jarvis.open #jv-chips .jv-chip"), "окно помощника у клиента"); }, see: "#modal-jarvis", after: closeModals },
   // Администратор платформы (сценарий admin): байеры, карточка байера, поддержка, аналитика, обмен, новости
   { id: "admin-buyers", name: "Админ: байеры", go: async () => { await open("?scn=admin"); await tab("buyers"); await waitFor(visible("#buyers .buyer-row2"), "список байеров"); }, see: "#tab-buyers" },
   { id: "admin-buyer-card", name: "Админ: карточка байера", go: async () => { await click("#buyers [data-bc-open]"); await waitFor(visible("#modal-buyer.open"), "карточка байера"); }, see: "#modal-buyer", after: closeModals },

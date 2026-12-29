@@ -24,6 +24,8 @@
   // Общая ссылка клиента (?c=токен): список всех его заказов, по нажатию — страница заказа
   var cab = { token: "", data: null, open: false, busy: false, lastOpened: null };
 
+  U.clientCab = function () { return cab.data; };   // «Помощник ULA» (js/jarvisviews.js): заказы кабинета клиента
+
   // Telegram-уведомления клиенту по этому заказу
   var tgc = { loaded: false, bot: null, subscribed: false, opened: false, busy: false, error: "" };
 
@@ -54,6 +56,7 @@
     }
     renderClient();
     if (state.clientState === "ok") tgLoad();
+    if (state.clientState === "ok" && U.jarvis) U.jarvis.client("order", token);   // «Помощник ULA» для клиента (js/jarvis.js)
   }
 
   async function initCabinet(token) {
@@ -72,6 +75,7 @@
       state.clientState = "error";
     }
     renderClient();
+    if (state.clientState === "ok" && U.jarvis) U.jarvis.client("cabinet", token);
   }
 
   // Открыть один заказ из списка / вернуться к списку
