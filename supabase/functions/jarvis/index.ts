@@ -199,18 +199,23 @@ function systemClient(lang: string, ctx: unknown) {
     "ДАННЫЕ ЗАКАЗА (JSON):\n" + JSON.stringify(ctx);
 }
 
+// настройки «обдумывания»: без него → минимальное → как задано у модели
+const THINK: (Record<string, unknown> | null)[] = [{ thinkingBudget: 0 }, { thinkingLevel: "minimal" }, { thinkingLevel: "low" }, null];
+const thinkV: Record<string, number> = {};   // какая настройка подошла каждой модели (живёт, пока жив экземпляр функции)
+
 async function askGemini(key: string, system: string, history: Turn[], userParts: unknown[], schema: unknown) {
   const models = [Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest", "gemini-flash-lite-latest"];
   // без «обдумывания»: для коротких ответов по заказам оно не нужно, а ответ приходит в разы быстрее
   // (если модель такую настройку не принимает — повторяем без неё)
-  const make = (think: boolean) => JSON.stringify({
+  // разные модели понимают разные настройки: пробуем по очереди и запоминаем ту, что подошла
+  const make = (v: number) => JSON.stringify({
     system_instruction: { parts: [{ text: system }] },
     contents: [...history.map((t) => ({ role: t.role, parts: [{ text: t.text }] })), { role: "user", parts: userParts }],
     generationConfig: { temperature: 0.3, maxOutputTokens: 1200, responseMimeType: "application/json", responseSchema: schema,
-      ...(think ? {} : { thinkingConfig: { thinkingBudget: 0 } }) },
+      ...(THINK[v] ? { thinkingConfig: THINK[v] } : {}) },
   });
   // каждый запрос — не дольше 20 с, всё вместе — не дольше 45 с (иначе Supabase обрывает функцию)
-  let last = 0, think = false, why = "";
+  let last = 0, why = "";
   const deadline = Date.now() + 45000;
   for (const model of models) {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -220,7 +225,7 @@ async function askGemini(key: string, system: string, history: Turn[], userParts
       let r: Response;
       try {
         r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-          { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: make(think), signal: ctl.signal });
+          { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: make(thinkV[model] ?? 0), signal: ctl.signal });
       } catch (_e) {   // не успела — сразу к следующей (быстрой) модели
         clearTimeout(timer); last = 504; why = model + ": timeout"; console.error("gemini timeout", model); break;
       }
@@ -233,7 +238,8 @@ async function askGemini(key: string, system: string, history: Turn[], userParts
       last = r.status;
       why = model + ": " + r.status + " " + String(data?.error?.message || "").slice(0, 160);
       console.error("gemini error", model, r.status, JSON.stringify(data).slice(0, 300));
-      if (r.status === 400 && !think && /thinking/i.test(JSON.stringify(data))) { think = true; continue; }
+      // 400 «неверный аргумент» — модель не понимает настройку «обдумывания»: берём следующую
+      if (r.status === 400 && (thinkV[model] ?? 0) < THINK.length - 1) { thinkV[model] = (thinkV[model] ?? 0) + 1; attempt--; continue; }
       if (r.status !== 503 && r.status !== 429 && r.status !== 500) break;
       await new Promise((res) => setTimeout(res, 800 * (attempt + 1)));
     }
