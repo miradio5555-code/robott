@@ -232,7 +232,7 @@
     J.log.push(msg);
     if (data.view) showView(data.view, data.view_status);
     render();
-    if (!msg.error && (J.speakNext || voiceOn())) { if (data.audio) playVoice(data.audio, msg.text); else speak(msg.text); }
+    if (!msg.error && (J.speakNext || voiceOn())) { if (data.audio) playVoice(data.audio, msg.text, data.audio_mime); else speak(msg.text); }
     else setState(wakeOn() ? "wake" : "idle");
     J.speakNext = false;
     if (msg.action) schedule(J.log.length - 1);
@@ -315,10 +315,10 @@
     if (p) { try { p.pause(); } catch (e) { /* ignore */ } }
     clearInterval(J.vIv);
   }
-  function playVoice(b64, text) {
+  function playVoice(b64, text, mime) {
     stopVoice();
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
-    var a = new Audio("data:audio/mpeg;base64," + b64);
+    var a = new Audio("data:" + (/^audio\/(mpeg|wav)$/.test(mime || "") ? mime : "audio/mpeg") + ";base64," + b64);
     J.player = a;
     var done = function () {
       clearInterval(J.vIv);

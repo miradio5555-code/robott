@@ -327,10 +327,12 @@ async function groqAsk(key: string, system: string, history: Turn[], question: s
 
 // ---------- ElevenLabs: живой голос ответа (mp3) ----------
 // Нужен секрет ELEVENLABS_API_KEY (голос — ELEVEN_VOICE_ID, по умолчанию «Maxim»); без ключа голос остаётся голосом браузера.
+let elevenWhy = "";   // почему не озвучил (для проверки): код ответа ElevenLabs и короткое сообщение
 async function speakEleven(text: string) {
+  elevenWhy = "";
   // голос по умолчанию — «Maxim» (мужской, разговорный, русский) из библиотеки ElevenLabs; свой — секрет ELEVEN_VOICE_ID
   const key = Deno.env.get("ELEVENLABS_API_KEY"), voice = Deno.env.get("ELEVEN_VOICE_ID") || "6YjFofyVXU1ASguf2hTJ";
-  if (!key || !voice || !text) return "";
+  if (!key || !voice || !text) { elevenWhy = key ? "no_text" : "no_key"; return ""; }
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
   try {
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_64`, {
@@ -338,12 +340,66 @@ async function speakEleven(text: string) {
       body: JSON.stringify({ text: text.replace(/\*\*/g, "").slice(0, 600), model_id: Deno.env.get("ELEVEN_MODEL") || "eleven_flash_v2_5",
         voice_settings: { stability: 0.45, similarity_boost: 0.8, speed: 1.05 } }),
     });
-    if (!r.ok) { console.error("eleven", r.status, (await r.text()).slice(0, 200)); return ""; }
+    if (!r.ok) {
+      const t = (await r.text()).slice(0, 300);
+      console.error("eleven", r.status, t);
+      let m = ""; try { const j = JSON.parse(t); m = String(j?.detail?.status || j?.detail?.message || j?.detail || "").slice(0, 120); } catch { m = t.slice(0, 120); }
+      elevenWhy = r.status + " " + m;
+      return "";
+    }
     const buf = new Uint8Array(await r.arrayBuffer());
     let bin = "";
     for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     return btoa(bin);
-  } catch (_e) { return ""; } finally { clearTimeout(timer); }
+  } catch (_e) { elevenWhy = "timeout"; return ""; } finally { clearTimeout(timer); }
+}
+
+// примеры для Llama (Groq): когда заполнять action — иначе она отвечает словами и ничего не открывает
+const EXAMPLES_BUYER = "\nПримеры (вопрос → JSON):\n" +
+  '«Покажи новые заказы» → {"answer":"Показываю новые заказы.","view":"orders","view_status":"new","action":{"type":"filter_orders","status":"new"}}\n' +
+  '«Открой долги» → {"answer":"Открываю долги.","view":"debts","view_status":null,"action":{"type":"open_tab","tab":"debts"}}\n' +
+  '«Создай заказ Айбеку: кроссовки 40 пар по 1500» → {"answer":"Открываю новый заказ для Айбека — проверьте и сохраните.","view":"none","view_status":null,' +
+  '"action":{"type":"new_order","client_name":"Айбек","product":"кроссовки","quantity":40,"client_price":1500}}\n' +
+  '«Напомни Нурлану о долге» → {"answer":"Открываю напоминание для Нурлана.","view":"none","view_status":null,"action":{"type":"remind_debt","client_name":"Нурлан"}}\n' +
+  '«Сколько заказов в пути?» → {"answer":"В пути 5 заказов.","view":"pipeline","view_status":null,"action":{"type":"none"}}\n' +
+  "Если просят открыть, показать, найти, создать или напомнить — action ОБЯЗАТЕЛЕН. Цифры бери только из данных.";
+// ---------- бесплатный живой голос: Google Gemini TTS (тот же GEMINI_API_KEY) ----------
+// Отдаёт PCM 24 кГц — заворачиваем в WAV, чтобы браузер сыграл сам. Не ответил за 12 с — голос браузера.
+let geminiVoiceWhy = "";
+async function speakGemini(key: string, text: string) {
+  geminiVoiceWhy = "";
+  if (!key || !text) return "";
+  const models = [Deno.env.get("GEMINI_TTS_MODEL") || "", "gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts"].filter(Boolean);
+  for (const model of models) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: ctl.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: "Скажи спокойно и дружелюбно: " + text.replace(/\*\*/g, "").slice(0, 500) }] }],
+          generationConfig: { responseModalities: ["AUDIO"],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: Deno.env.get("GEMINI_VOICE") || "Charon" } } } },
+        }),
+      });
+      const d = await r.json().catch(() => ({}));
+      const part = (d?.candidates?.[0]?.content?.parts ?? []).find((p: any) => p?.inlineData?.data || p?.inline_data?.data);
+      const b64 = part?.inlineData?.data || part?.inline_data?.data || "";
+      if (!r.ok || !b64) { geminiVoiceWhy = model + ": " + r.status + " " + String(d?.error?.message || "").slice(0, 100); continue; }
+      const mime = String(part?.inlineData?.mimeType || part?.inline_data?.mime_type || "");
+      const rate = Number(/rate=(\d+)/.exec(mime)?.[1] || 24000);
+      const pcm = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+      const wav = new Uint8Array(44 + pcm.length), dv = new DataView(wav.buffer);
+      const str = (o: number, x: string) => { for (let i = 0; i < x.length; i++) dv.setUint8(o + i, x.charCodeAt(i)); };
+      str(0, "RIFF"); dv.setUint32(4, 36 + pcm.length, true); str(8, "WAVE"); str(12, "fmt ");
+      dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, rate, true);
+      dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); str(36, "data"); dv.setUint32(40, pcm.length, true);
+      wav.set(pcm, 44);
+      let bin = "";
+      for (let i = 0; i < wav.length; i += 0x8000) bin += String.fromCharCode(...wav.subarray(i, i + 0x8000));
+      return btoa(bin);
+    } catch (_e) { geminiVoiceWhy = model + ": timeout"; } finally { clearTimeout(timer); }
+  }
+  return "";
 }
 
 const SHAPE_BUYER = '{"answer": "текст", "view": "none|overview|debts|pipeline|profit|clients|orders", "view_status": null или статус, ' +
@@ -405,8 +461,9 @@ Deno.serve(async (req) => {
         "(подходят похожие: Юла, Уля, Ulla, ULA, «помощник») — это посторонний разговор: верни ignore = true, answer пустой, action none. " +
         "Если обращаются — выполни просьбу после имени, ignore = false."
       : "Это голосовое сообщение пользователя. Распознай речь, запиши дословно в heard и ответь на него. Если речи не слышно — heard пустой и попроси повторить.";
-    let out: any, heard = "";
-    if (groq) {
+    let out: any, heard = "", engine = groq ? "groq" : "gemini";
+    // Groq не ответил (неверный ключ, лимит, сбой) — молча продолжаем на Gemini, если он есть
+    const viaGroq = async () => {
       // Groq: сначала слышим (Whisper), потом отвечаем (Llama) — обычно 1–2 секунды на всё
       let q = question;
       if (audio) {
@@ -418,22 +475,38 @@ Deno.serve(async (req) => {
         } else q = heard;
         if (!q) return json({ answer: lang === "ru" ? "Не расслышал. Повторите, пожалуйста." : "Sorry, I didn't catch that.", heard: "", action: null, view: null });
       }
-      out = await groqAsk(groq, system, history, q, mode === "client" ? SHAPE_CLIENT : SHAPE_BUYER);
-    } else {
+      out = await groqAsk(groq, system, history, q, mode === "client" ? SHAPE_CLIENT : SHAPE_BUYER + EXAMPLES_BUYER);
+      return null;
+    };
+    const viaGemini = async () => {
       const userParts = audio ? [{ inline_data: { mime_type: mime, data: audio } }, { text: voiceHint }] : [{ text: question }];
       out = await askGemini(key, system, history, userParts, schema);
       if (audio && out?.ignore === true) return json({ ignore: true, heard: String(out?.heard || "").slice(0, 500) });
       heard = String(out?.heard || "");
-    }
+      return null;
+    };
+    let early: Response | null = null;
+    if (groq) {
+      try { early = await viaGroq(); }
+      catch (e) {
+        if (!key) throw e;
+        console.error("groq failed, gemini fallback:", (e as { why?: string })?.why || (e as Error).message);
+        engine = "gemini"; heard = ""; early = await viaGemini();
+      }
+    } else early = await viaGemini();
+    if (early) return early;
     const VIEWS = mode === "client" ? ["order"] : ["overview", "debts", "pipeline", "profit", "clients", "orders"];
     const view = VIEWS.includes(out?.view) ? out.view : null;
     const vs = view === "orders" && [...STATUSES, "active"].includes(out?.view_status) ? out.view_status : null;
     const answer = String(out?.answer || "—").slice(0, 4000);
     // живой голос (ElevenLabs), если сайт просит озвучку и ключ есть; иначе сайт прочтёт голосом браузера
-    const voice = wantVoice ? await speakEleven(answer) : "";
+    // голос: ElevenLabs → бесплатный Gemini → (на сайте) голос браузера
+    let voice = wantVoice ? await speakEleven(answer) : "", voiceMime = "audio/mpeg";
+    if (wantVoice && !voice && key) { voice = await speakGemini(key, answer); voiceMime = "audio/wav"; }
     return json({ answer, heard: audio ? heard.slice(0, 500) : undefined,
       action: cleanAction(out?.action, mode), view: view === "orders" && !vs ? null : view, view_status: vs,
-      audio: voice || undefined, audio_mime: voice ? "audio/mpeg" : undefined, engine: groq ? "groq" : "gemini" });
+      audio: voice || undefined, audio_mime: voice ? voiceMime : undefined, engine,
+      voice_why: wantVoice ? [elevenWhy && "eleven " + elevenWhy, geminiVoiceWhy && "gemini " + geminiVoiceWhy].filter(Boolean).join("; ") || undefined : undefined });
   } catch (e) {
     const msg = String((e as Error)?.message || "");
     // why — короткая причина от Google (без ключей и данных), чтобы понимать, что случилось
