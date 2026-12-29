@@ -205,8 +205,8 @@ function systemClient(lang: string, ctx: unknown) {
 const THINK: (Record<string, unknown> | null)[] = [{ thinkingBudget: 0 }, { thinkingLevel: "minimal" }, { thinkingLevel: "low" }, null];
 const thinkV: Record<string, number> = {};   // какая настройка подошла каждой модели (живёт, пока жив экземпляр функции)
 
-async function askGemini(key: string, system: string, history: Turn[], userParts: unknown[], schema: unknown) {
-  const models = [Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest", "gemini-flash-lite-latest"];
+async function askGemini(key: string, system: string, history: Turn[], userParts: unknown[], schema: unknown,
+  models: string[] = [Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest", "gemini-flash-lite-latest"], budgetMs = 45000) {
   // без «обдумывания»: для коротких ответов по заказам оно не нужно, а ответ приходит в разы быстрее
   // (если модель такую настройку не принимает — повторяем без неё)
   // разные модели понимают разные настройки: пробуем по очереди и запоминаем ту, что подошла
@@ -218,7 +218,7 @@ async function askGemini(key: string, system: string, history: Turn[], userParts
   });
   // каждый запрос — не дольше 20 с, всё вместе — не дольше 45 с (иначе Supabase обрывает функцию)
   let last = 0, why = "";
-  const deadline = Date.now() + 45000;
+  const deadline = Date.now() + budgetMs;
   for (const model of models) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const left = deadline - Date.now();
@@ -235,6 +235,8 @@ async function askGemini(key: string, system: string, history: Turn[], userParts
       const data = await r.json().catch(() => ({}));
       if (r.ok) {
         const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
+        usedModel = model + (data?.modelVersion ? " (" + data.modelVersion + ")" : "");
+        usedTokens = { in: data?.usageMetadata?.promptTokenCount, out: data?.usageMetadata?.candidatesTokenCount };
         try { return JSON.parse(text); } catch { return { answer: text || "—", action: null }; }
       }
       last = r.status;
@@ -242,13 +244,44 @@ async function askGemini(key: string, system: string, history: Turn[], userParts
       console.error("gemini error", model, r.status, JSON.stringify(data).slice(0, 300));
       // 400 «неверный аргумент» — модель не понимает настройку «обдумывания»: берём следующую
       if (r.status === 400 && (thinkV[model] ?? 0) < THINK.length - 1) { thinkV[model] = (thinkV[model] ?? 0) + 1; attempt--; continue; }
-      if (r.status !== 503 && r.status !== 429 && r.status !== 500) break;
+      if (r.status !== 503 && r.status !== 500) break;   // 429 — дневной лимит модели: сразу к следующей
       await new Promise((res) => setTimeout(res, 800 * (attempt + 1)));
     }
   }
   const err = new Error(last === 429 ? "rate_limited" : "ai_failed") as Error & { why?: string };
   err.why = why;
   throw err;
+}
+
+// какая модель ответила и сколько токенов ушло (для расчёта лимитов; без данных и ключей)
+let usedModel = "", usedTokens: Record<string, unknown> = {};
+
+// Gemma 4 (бесплатно 14 400 вопросов в день): правила кладём в сам вопрос, JSON вытаскиваем из текста
+const GEMMA_MODELS = [Deno.env.get("GEMMA_MODEL") || "", "gemma-4-31b-it", "gemma-4-26b-a4b-it", "gemma-4-26b-it"].filter(Boolean);
+async function askGemma(key: string, system: string, history: Turn[], question: string, shape: string) {
+  const intro = system + "\nОтветь ТОЛЬКО одним объектом JSON такого вида, без пояснений и без ```: " + shape;
+  const contents = [{ role: "user", parts: [{ text: intro }] }, { role: "model", parts: [{ text: "{\"answer\": \"Понял.\"}" }] },
+    ...history.map((t) => ({ role: t.role, parts: [{ text: t.text }] })), { role: "user", parts: [{ text: question }] }];
+  let why = "";
+  for (const model of GEMMA_MODELS) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: ctl.signal,
+        body: JSON.stringify({ contents, generationConfig: { temperature: 0.3, maxOutputTokens: 900 } }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) {
+        const text = (d?.candidates?.[0]?.content?.parts ?? []).filter((p: { thought?: boolean }) => !p.thought)
+          .map((p: { text?: string }) => p.text ?? "").join("").trim();
+        usedModel = model; usedTokens = { in: d?.usageMetadata?.promptTokenCount, out: d?.usageMetadata?.candidatesTokenCount };
+        const m = /\{[\s\S]*\}/.exec(text);
+        try { return JSON.parse(m ? m[0] : text); } catch { return { answer: text.replace(/```(json)?/g, "").trim() || "—", action: null }; }
+      }
+      why = model + ": " + r.status + " " + String(d?.error?.message || "").slice(0, 120);
+      console.error("gemma", why);
+    } catch (_e) { why = model + ": timeout"; } finally { clearTimeout(timer); }
+  }
+  throw Object.assign(new Error("ai_failed"), { why });
 }
 
 // действие проверяем ещё раз: только из списка и только понятные поля
@@ -294,7 +327,8 @@ async function groqHear(key: string, b64: string, lang: string) {
 }
 
 // модели Groq по очереди: какая есть у вас в аккаунте — та и ответит (отключённые пропускаем)
-const GROQ_MODELS = [Deno.env.get("GROQ_MODEL") || "", "llama-3.3-70b-versatile", "openai/gpt-oss-120b", "meta-llama/llama-4-maverick-17b-128e-instruct"].filter(Boolean);
+// у каждой модели свой бесплатный лимит (около 100 вопросов в день): кончился у одной — берём следующую
+const GROQ_MODELS = [Deno.env.get("GROQ_MODEL") || "", "openai/gpt-oss-120b", "openai/gpt-oss-20b"].filter(Boolean);
 // сколько ушло на ответ и сколько осталось на день/минуту (заголовки Groq) — для расчёта лимитов, без данных и ключей
 let groqMeta: Record<string, unknown> = {};
 async function groqAsk(key: string, system: string, history: Turn[], question: string, shape: string) {
@@ -321,7 +355,7 @@ async function groqAsk(key: string, system: string, history: Turn[], question: s
       }
       why = model + ": " + r.status + " " + String(d?.error?.message || "").slice(0, 140);
       console.error("groq", why);
-      if (r.status === 429) throw Object.assign(new Error("rate_limited"), { why });
+      // 429 — лимит этой модели кончился: пробуем следующую модель Groq
     } catch (e) {
       if ((e as Error).message === "rate_limited") throw e;
       why = why || model + ": timeout";
@@ -333,6 +367,14 @@ async function groqAsk(key: string, system: string, history: Turn[], question: s
 // ---------- ElevenLabs: живой голос ответа (mp3) ----------
 // Нужен секрет ELEVENLABS_API_KEY (голос — ELEVEN_VOICE_ID, по умолчанию «Sergey»); без ключа голос остаётся голосом браузера.
 let elevenWhy = "", elevenOffUntil = 0;   // почему не озвучил (для проверки): код ответа ElevenLabs и короткое сообщение
+// голосом читаем не больше ~350 символов (до конца фразы) — экономит символы ElevenLabs; весь ответ виден на экране
+function speakPart(text: string) {
+  const t = text.replace(/\*\*/g, "").replace(/^\s*[-•*]\s+/gm, "").trim();
+  if (t.length <= 350) return t;
+  const cut = t.slice(0, 350), end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "), cut.lastIndexOf("\n"));
+  return (end > 120 ? cut.slice(0, end + 1) : cut.slice(0, cut.lastIndexOf(" ")) + "…").trim();
+}
+
 async function speakEleven(text: string) {
   elevenWhy = "";
   // голос по умолчанию — «Sergey» (низкий, спокойный, русский) из библиотеки ElevenLabs; свой — секрет ELEVEN_VOICE_ID
@@ -343,7 +385,7 @@ async function speakEleven(text: string) {
   try {
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_64`, {
       method: "POST", headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" }, signal: ctl.signal,
-      body: JSON.stringify({ text: text.replace(/\*\*/g, "").slice(0, 600), model_id: Deno.env.get("ELEVEN_MODEL") || "eleven_flash_v2_5",
+      body: JSON.stringify({ text: speakPart(text), model_id: Deno.env.get("ELEVEN_MODEL") || "eleven_flash_v2_5",
         voice_settings: { stability: 0.45, similarity_boost: 0.8, speed: 1.05 } }),
     });
     if (!r.ok) {
@@ -493,22 +535,28 @@ Deno.serve(async (req) => {
       out = await groqAsk(groq, system, history, q, mode === "client" ? SHAPE_CLIENT : SHAPE_BUYER + EXAMPLES_BUYER);
       return null;
     };
-    const viaGemini = async () => {
+    const viaGemini = async (models?: string[], budget?: number) => {
       const userParts = audio ? [{ inline_data: { mime_type: mime, data: audio } }, { text: voiceHint }] : [{ text: question }];
-      out = await askGemini(key, system, history, userParts, schema);
+      out = await askGemini(key, system, history, userParts, schema, models, budget);
       if (audio && out?.ignore === true) return json({ ignore: true, heard: String(out?.heard || "").slice(0, 500) });
       heard = String(out?.heard || "");
       return null;
     };
-    let early: Response | null = null;
-    if (groq) {
-      try { early = await viaGroq(); }
-      catch (e) {
-        if (!key) throw e;
-        console.error("groq failed, gemini fallback:", (e as { why?: string })?.why || (e as Error).message);
-        engine = "gemini"; heard = ""; early = await viaGemini();
-      }
-    } else early = await viaGemini();
+    // порядок: сначала самый быстрый, потом самые «вместительные» (бесплатно в день):
+    // Groq ~200 (2 модели, ~2 с) → Gemini Flash-Lite 500 (~6 с) → Gemma 4 14 400 (только текст) → Gemini Flash 20.
+    // Кончился лимит или сбой — молча берём следующую.
+    const LITE = Deno.env.get("GEMINI_LITE_MODEL") || "gemini-flash-lite-latest";
+    const steps: [string, () => Promise<Response | null>][] = [];
+    if (groq) steps.push(["groq", viaGroq]);
+    if (key) steps.push(["gemini", () => viaGemini([LITE], 15000)]);
+    if (key && !audio) steps.push(["gemma", async () => { out = await askGemma(key, system, history, question, mode === "client" ? SHAPE_CLIENT : SHAPE_BUYER + EXAMPLES_BUYER); return null; }]);
+    if (key) steps.push(["gemini", () => viaGemini([Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest"], 20000)]);
+    let early: Response | null = null, lastErr: unknown = null, done = false;
+    for (const [name, run] of steps) {
+      try { heard = ""; early = await run(); engine = name; done = true; break; }
+      catch (e) { lastErr = e; console.error(name + " failed:", (e as { why?: string })?.why || (e as Error).message); }
+    }
+    if (!done) throw lastErr ?? new Error("ai_failed");
     if (early) return early;
     const VIEWS = mode === "client" ? ["order"] : ["overview", "debts", "pipeline", "profit", "clients", "orders"];
     const view = VIEWS.includes(out?.view) ? out.view : null;
@@ -520,7 +568,7 @@ Deno.serve(async (req) => {
     if (wantVoice && !voice && key) { voice = await speakGemini(key, answer); voiceMime = "audio/wav"; }
     return json({ answer, heard: audio ? heard.slice(0, 500) : undefined,
       action: cleanAction(out?.action, mode), view: view === "orders" && !vs ? null : view, view_status: vs,
-      audio: voice || undefined, audio_mime: voice ? voiceMime : undefined, engine, meta: engine === "groq" ? { ...groqMeta, chars: answer.length } : undefined,
+      audio: voice || undefined, audio_mime: voice ? voiceMime : undefined, engine, meta: engine === "groq" ? { ...groqMeta, chars: answer.length } : { model: usedModel, ...usedTokens, chars: answer.length },
       voice_why: wantVoice ? [elevenWhy && "eleven " + elevenWhy, geminiVoiceWhy && "gemini " + geminiVoiceWhy].filter(Boolean).join("; ") || undefined : undefined });
   } catch (e) {
     const msg = String((e as Error)?.message || "");
