@@ -98,6 +98,11 @@ var photoMem = {};
       var q = String((opt && opt.body && opt.body.question) || "").toLowerCase();
       var out = /долг|долж/.test(q) ? { answer: "Больше всех должен **Клиент 35**: 5 050 KGS, просрочено 405 дн.\n- Клиент 27 — 4 970 KGS\n- Клиент 19 — 4 890 KGS", action: { type: "open_tab", tab: "debts" }, view: "debts" }
         : /пути/.test(q) ? { answer: "В пути **52** заказа. Показываю их.", action: { type: "filter_orders", status: "in_transit" }, view: "pipeline" }
+        : /принёс/.test(q) ? { answer: "Вписываю оплату — проверьте и сохраните.", action: { type: "fill_order", order_number: "CN-2", field: "payment", value: 500 } }
+        : /статус/.test(q) ? { answer: "Открываю статус заказа.", action: { type: "change_status", order_number: "CN-2", status: "arrived" } }
+        : /расход/.test(q) ? { answer: "Вписываю расход.", action: { type: "add_expense", category: "transport", value: 500, text: "такси" } }
+        : /напиши клиенту/.test(q) ? { answer: "Подготовил сообщение.", draft: "Здравствуйте! Ваш товар приехал.", action: { type: "message_client", client_name: "Клиент 1", text: "Здравствуйте! Ваш товар приехал." } }
+        : /китайском/.test(q) ? { answer: "Письмо поставщику готово.", draft: "您好！请问可以先寄一个样品吗？\n\nПеревод: Здравствуйте! Можно ли сначала прислать образец?", action: null }
         : /создай/.test(q) ? { answer: "Открываю новый заказ — проверьте и нажмите «Сохранить».", action: { type: "new_order", client_name: "Клиент 1", product: "Кроссовки", quantity: 40, client_price: null } }
         : /где/.test(q) ? { answer: "Ваш заказ **№ CAB-1** отправлен из Китая и едет к вам.", action: null, view: "order" }
         : { answer: "Прибыль за этот месяц — около 599 тысяч сомов. Это больше, чем в прошлом месяце.", action: null, view: "profit" };

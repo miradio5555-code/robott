@@ -69,6 +69,7 @@
 ## Серверные функции `supabase/functions/`
 | Функция | Что делает |
 |---|---|
+| `jarvis` | «Помощник ULA»: факты считает код (`buildFacts`), под вопрос берутся 1–3 скилла (`SKILLS`), действия проверяет `cleanAction`. Новый скилл — блок в `SKILLS`; новое действие — ещё `ACTIONS`, `cleanAction` и `doAction` в `js/jarvis.js`. Тест — `tests/jarvis_test.ts`. |
 | `telegram-notify` | Шлёт в Telegram: поддержку админу, заявки и события обмена байеру (`exchange_notify`, `exchange_paid`, `exchange_event`, в том числе сообщения чата), страницу заказа клиенту. |
 | `push-notify` | Web-push. Об обмене (`exchange`, `exchange_paid`, `exchange_msg`) — владельцу кабинета и сотрудникам с правом `orders.all`; также поддержка, проверка личности, заявки на товар. |
 | `order-notify-worker` | Очередь уведомлений клиентам о статусах заказов (файл 57). |

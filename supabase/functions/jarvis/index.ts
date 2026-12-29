@@ -9,7 +9,10 @@
 //   • client — клиент на своей странице заказа (?order=…) или в кабинете клиента (?c=…). Без входа: данные
 //              берутся теми же функциями, что и страница (get_client_order / get_client_cabinet), по токену из ссылки.
 //
-// В Google Gemini уходят имена клиентов и цифры заказов. Телефоны, адреса, Telegram и ссылки — НЕ уходят.
+// Как он устроен: ФАКТЫ (все суммы и рейтинги считает код) + СКИЛЛЫ (короткая инструкция под тему вопроса, см. SKILLS).
+// Проверка: tests/jarvis_test.ts.
+//
+// В ИИ (Groq, запасной — Google Gemini) уходят имена клиентов, товары и цифры заказов, суммы расходов. Телефоны, адреса, Telegram и ссылки — НЕ уходят.
 // Секрет GEMINI_API_KEY — тот же, что у ai-assistant (Supabase → Edge Functions → Secrets). В коде сайта ключа нет.
 // Мозг: Groq (Whisper — распознаёт речь, Llama — отвечает), если задан секрет GROQ_API_KEY; иначе Google Gemini.
 // Голос ответа: ElevenLabs (ELEVENLABS_API_KEY + ELEVEN_VOICE_ID), если сайт прислал tts = true; иначе голос браузера.
@@ -49,58 +52,22 @@ const short = (s: unknown, len = 48) => String(s ?? "").replace(/\s+/g, " ").tri
 const days = (iso: unknown) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(String(iso)).getTime()) / 86400000)) : null);
 
 // ---------- данные кабинета байера (без телефонов и адресов) ----------
-async function buyerContext(sb: any, ws: string, owner: boolean) {
-  const cols = "order_number, status, product_ru, quantity, client_name, client_currency, client_price, total_som, paid_amount, balance_som, " +
-    (owner ? "profit_som, " : "") + "order_date, updated_at, weight_kg, tracking_number, source";
-  const { data: rows, error } = await sb.from("orders").select(cols).eq("workspace_id", ws).order("order_date", { ascending: false }).limit(3000);
-  if (error) throw error;
-  const orders = rows || [];
-  const month = new Date().toISOString().slice(0, 7);
-  const byStatus: Record<string, number> = {};
-  const money: Record<string, { due: number; paid: number; debt: number; profit?: number; profit_month?: number }> = {};
-  const debtors: Record<string, { name: string; debt: Record<string, number>; orders: number; oldest: number }> = {};
-  for (const o of orders) {
-    byStatus[o.status] = (byStatus[o.status] || 0) + 1;
-    if (o.status === "cancelled") continue;
-    const c = o.client_currency || "KGS";
-    const m = (money[c] ??= owner ? { due: 0, paid: 0, debt: 0, profit: 0, profit_month: 0 } : { due: 0, paid: 0, debt: 0 });
-    if (o.client_price != null) m.due += n(o.total_som);
-    m.paid += n(o.paid_amount);
-    const bal = o.client_price != null ? Math.max(0, n(o.balance_som)) : 0;
-    m.debt += bal;
-    if (owner && o.profit_som != null) {
-      m.profit! += n(o.profit_som);
-      if (String(o.order_date).slice(0, 7) === month) m.profit_month! += n(o.profit_som);
-    }
-    if (bal > 0) {
-      const k = String(o.client_name || "—");
-      const d = (debtors[k] ??= { name: k, debt: {}, orders: 0, oldest: 0 });
-      d.debt[c] = (d.debt[c] || 0) + bal;
-      d.orders++;
-      d.oldest = Math.max(d.oldest, days(o.order_date) || 0);
-    }
+// Читаем от имени пользователя (RLS). База отдаёт не больше 1000 строк за раз — берём страницами.
+async function loadBuyer(sb: any, ws: string) {
+  const cols = "order_number, status, product_ru, quantity, client_name, client_currency, client_price, total_som, paid_amount, balance_som, profit_som, " +
+    "order_date, updated_at, weight_kg, tracking_number, delivery_eta_to";
+  const orders: Row[] = [];
+  const spent = sb.from("expenses").select("amount, currency, spent_on").eq("workspace_id", ws)
+    .gte("spent_on", new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10)).limit(1000);
+  for (let from = 0; from < 5000; from += 1000) {
+    const { data, error } = await sb.from("orders").select(cols).eq("workspace_id", ws)
+      .order("order_date", { ascending: false }).order("order_number", { ascending: false }).range(from, from + 999);
+    if (error) throw error;
+    orders.push(...(data || []));
+    if ((data || []).length < 1000) break;
   }
-  for (const m of Object.values(money)) for (const k of Object.keys(m)) (m as any)[k] = Math.round((m as any)[k]);
-  const row = (o: any) => [o.order_number, o.status, short(o.product_ru), n(o.quantity) || null, short(o.client_name, 32), o.client_currency,
-    o.client_price == null ? null : Math.round(n(o.total_som)), Math.round(n(o.paid_amount)), o.client_price == null ? null : Math.round(n(o.balance_som)),
-    String(o.order_date || "").slice(0, 10), days(o.updated_at), n(o.weight_kg) || null, o.tracking_number ? 1 : 0, o.source === "request" ? 1 : 0,
-    ...(owner ? [o.profit_som == null ? null : Math.round(n(o.profit_som))] : [])];
-  const active = orders.filter((o: any) => o.status !== "delivered" && o.status !== "cancelled");
-  const done = orders.filter((o: any) => o.status === "delivered").slice(0, 30);
-  return {
-    today: new Date().toISOString().slice(0, 10),
-    orders_total: orders.length,
-    no_client_price: active.filter((o: any) => o.client_price == null).length,
-    orders_by_status: byStatus,
-    money_by_currency: money,
-    debtors: Object.values(debtors).sort((a, b) => b.oldest - a.oldest || b.orders - a.orders).slice(0, 25)
-      .map((d) => ({ client: d.name, debt: Object.fromEntries(Object.entries(d.debt).map(([k, v]) => [k, Math.round(v)])), orders: d.orders, oldest_days: d.oldest })),
-    order_columns: ["number", "status", "product", "qty", "client", "currency", "client_total", "paid", "left_to_pay", "date", "days_since_change",
-      "weight_kg", "has_tracking", "from_client_request", ...(owner ? ["profit"] : [])],
-    active_orders: active.slice(0, 250).map(row),
-    active_orders_not_shown: Math.max(0, active.length - 250),
-    recent_delivered: done.map(row),
-  };
+  const e = await spent;   // расходы видит только владелец; ошибка или нет доступа — просто без расходов
+  return { orders, expenses: e.error ? null : (e.data as Row[]) };
 }
 
 // ---------- данные клиента по ссылке (без телефонов и адресов) ----------
@@ -109,7 +76,7 @@ function clientOrder(o: any) {
   return {
     number: o.order_number, product: short(o.product_ru, 80), qty: o.quantity, status: o.status, stage: o.track_stage || o.stage || null,
     currency: o.client_currency, total: o.price_set === false ? null : o.total_som, paid: o.paid_amount ?? o.paid_total, left_to_pay: o.price_set === false ? null : o.balance_som,
-    date: o.order_date, eta_from: o.delivery_eta_from || null, eta_to: o.delivery_eta_to || null, shipped_at: o.shipped_at || null,
+    date: o.order_date, expected_from: o.delivery_eta_from || null, expected_to: o.delivery_eta_to || null, shipped_at: o.shipped_at || null,
     weight_kg: o.weight_kg || null, has_tracking: !!o.tracking_number,
     transit_days: o.transit_days_min != null ? [o.transit_days_min, o.transit_days_max] : undefined,
     // история приходит новыми сверху — берём 8 последних событий
@@ -154,26 +121,31 @@ async function clientContext(sb: any, kind: string, token: string) {
 }
 
 // ---------- что вернуть: ответ и (необязательно) одно действие ----------
+const ACTIONS = ["none", "open_tab", "filter_orders", "find_orders", "open_order", "open_client", "new_order", "fill_order", "change_status", "order_tool", "remind_debt", "message_client", "add_expense"];
+const FIELDS = ["payment", "price", "weight", "track"];
+const TOOLS = ["invoice", "labels", "link", "repeat", "notify", "quote"];
+const CATS = ["rent", "salary", "ads", "transport", "packing", "phone", "fees", "other"];
+const S = { type: "STRING", nullable: true }, N = { type: "NUMBER", nullable: true };
 const SCHEMA_BUYER = {
   type: "OBJECT",
   properties: {
     heard: { type: "STRING", nullable: true },
     ignore: { type: "BOOLEAN", nullable: true },
     answer: { type: "STRING" },
+    draft: S,   // готовый текст (письмо, сообщение): показываем отдельно с кнопкой «Копировать», вслух не читаем
     // какую панель с цифрами показать рядом с ответом (цифры считает сам сайт по заказам)
     view: { type: "STRING", enum: ["none", "overview", "debts", "pipeline", "profit", "clients", "orders"], nullable: true },
     view_status: { type: "STRING", enum: [...STATUSES, "active"], nullable: true },
     action: {
       type: "OBJECT", nullable: true,
       properties: {
-        type: { type: "STRING", enum: ["none", "open_tab", "filter_orders", "open_order", "open_client", "new_order", "remind_debt"] },
+        type: { type: "STRING", enum: ACTIONS },
         tab: { type: "STRING", enum: TABS, nullable: true },
         status: { type: "STRING", enum: [...STATUSES, "active", "all"], nullable: true },
-        order_number: { type: "STRING", nullable: true },
-        client_name: { type: "STRING", nullable: true },
-        product: { type: "STRING", nullable: true },
-        quantity: { type: "NUMBER", nullable: true },
-        client_price: { type: "NUMBER", nullable: true },
+        order_number: S, client_name: S, product: S, quantity: N, unit_price: N, client_price: N,
+        field: { type: "STRING", enum: FIELDS, nullable: true }, value: S, text: S,
+        tool: { type: "STRING", enum: TOOLS, nullable: true },
+        category: { type: "STRING", enum: CATS, nullable: true }, currency: S,
       },
       required: ["type"],
     },
@@ -195,39 +167,298 @@ const SCHEMA_CLIENT = {
 const STATUS_RU = "new — новый, awaiting_payment — ждёт оплаты, purchasing — закупается, china_warehouse — на складе в Китае, " +
   "in_transit — в пути, arrived — прибыл, delivered — выдан клиенту, cancelled — отменён";
 
-function systemBuyer(lang: string, owner: boolean, ctx: unknown) {
-  return "Ты — «Помощник ULA», личный ассистент байера в программе ULA Factory (байер закупает товары в Китае для своих клиентов " +
-    "и отправляет карго в Центральную Азию). Отвечай коротко и по делу, на " + LANGS[lang] + " языке, простыми словами, без жаргона. " +
-    "Про заказы, клиентов, долги и деньги отвечай ТОЛЬКО по данным ниже; ничего не придумывай; если данных нет — так и скажи. " +
-    "Статусы: " + STATUS_RU + ". Суммы в разных валютах не складывай. left_to_pay = null — цена для клиента не указана. " +
-    "Говори словами, как люди: «вам должны», «долг», «никто вам не должен», «оплатил», «осталось заплатить»; " +
-    "не говори «дебиторы», «задолженность», «кредиторская», «KGS» (говори «сом»). Статусы заказов называй словами " +
-    "из списка выше, а не кодом (не «new», а «новый»). " +
-    "Если у заказов не указана цена для клиента (no_client_price > 0), долг и прибыль по ним не считаются: когда спрашивают " +
-    "про долги, оплату, прибыль или что делать — скажи об этом и посоветуй указать цену клиенту в этих заказах. " +
-    "На «что сделать» назови 1–3 самых важных дела по данным: кому напомнить о долге, где нет цены, какие заказы давно без движения. " +
-    (owner ? "" : "Прибыль этому пользователю не показывай. ") +
-    "Можешь писать тексты: сообщение клиенту, письмо поставщику на китайском, перевод. " +
-    "Если пользователь просит что-то открыть, показать, найти, создать заказ или напомнить о долге — заполни action: " +
-    "open_tab (tab), filter_orders (status; active — все в работе), open_order (order_number как в данных), open_client (client_name), " +
-    "new_order (client_name, product, quantity, client_price — что назвал пользователь), remind_debt (client_name из debtors). " +
-    "Сам ничего не записываешь: сайт откроет форму, и пользователь подтвердит. В answer коротко скажи, что сделаешь. " +
-    "Если действие не нужно — action.type = none. Номер заказа пиши как в данных. " +
-    "Ответ будет прочитан вслух: пиши разговорно, 1–3 коротких предложения, без таблиц; цифры округляй. " +
-    "Если вопрос про цифры — выбери панель view, сайт сам покажет плитки и графики: overview — общая картина по заказам, " +
-    "debts — долги клиентов, pipeline — где заказы по этапам, profit — прибыль, clients — клиенты, orders — список заказов " +
-    "в одном статусе (view_status). Иначе view = none.\n" +
-    "ДАННЫЕ КАБИНЕТА (JSON):\n" + JSON.stringify(ctx);
+// =====================================================
+// ФАКТЫ: всё, что нужно посчитать, считает код, а не ИИ. Модель только пересказывает готовые цифры —
+// поэтому суммы, рейтинги («кто больше всех») и периоды («в прошлом месяце») всегда верные.
+// =====================================================
+type Row = Record<string, any>;
+type Money = Record<string, number>;
+const closed = (o: Row) => o.status === "delivered" || o.status === "cancelled";
+const curOf = (o: Row) => String(o.client_currency || "KGS");
+const priced = (o: Row) => o.client_price != null;
+const owe = (o: Row) => (o.status !== "cancelled" && priced(o) ? Math.max(0, n(o.balance_som)) : 0);
+const add = (m: Money, k: string, v: number) => { m[k] = (m[k] || 0) + v; };
+const rnd = (m: Money) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Math.round(v)]));
+
+// «сегодня» — по часам пользователя (сайт присылает его пояс), а не по Гринвичу
+export function localDay(tz: string, at = new Date()) {
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(at); }
+  catch { return at.toISOString().slice(0, 10); }
 }
-function systemClient(lang: string, ctx: unknown) {
-  return "Ты — «Помощник ULA» на странице заказа клиента. Клиент купил товар в Китае через байера (продавца). " +
-    "Отвечай коротко, вежливо, на " + LANGS[lang] + " языке, простыми словами. Отвечай ТОЛЬКО по данным ниже: где сейчас товар, " +
-    "когда ожидать, сколько оплачено и сколько осталось оплатить. Ничего не придумывай и не обещай сроков, которых нет в данных. " +
-    "Статусы: " + STATUS_RU + ". total = null — продавец ещё не назвал цену. " +
-    "Если вопрос не про данные (обмен, скидка, изменить заказ, жалоба) — посоветуй написать продавцу и поставь action.type = open_chat. " +
-    "Иначе action.type = none. Ответ будет прочитан вслух: 1–3 коротких предложения. " +
-    "Если спрашивают, где заказ, сколько платить или когда привезут — view = order (сайт покажет путь заказа), иначе none.\n" +
+const shift = (day: string, d: number) => new Date(Date.parse(day + "T00:00:00Z") + d * 86400000).toISOString().slice(0, 10);
+const monthOf = (day: string, off: number) => { const d = new Date(day.slice(0, 7) + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + off); return d.toISOString().slice(0, 10); };
+export function periods(today: string): Record<string, [string, string]> {   // [с, до — не включая]
+  const wd = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7, mon = shift(today, -wd), next = shift(today, 1);
+  return { today: [today, next], yesterday: [shift(today, -1), today], this_week: [mon, next], last_week: [shift(mon, -7), mon],
+    this_month: [monthOf(today, 0), next], last_month: [monthOf(today, -1), monthOf(today, 0)],
+    this_year: [today.slice(0, 4) + "-01-01", next] };
+}
+
+export function buildFacts(orders: Row[], expenses: Row[] | null, owner: boolean, today: string) {
+  const ago = (iso: unknown) => (iso ? Math.max(0, Math.round((Date.parse(today) - Date.parse(String(iso).slice(0, 10))) / 86400000)) : null);
+  const P = periods(today), byStatus: Record<string, number> = {}, debt: Money = {}, curN: Money = {};
+  const per: Record<string, { orders: number; sum: Money; profit?: Money; expenses?: Money; net?: Money }> = {};
+  for (const k of Object.keys(P)) per[k] = { orders: 0, sum: {}, ...(owner ? { profit: {} } : {}) };
+  const cl: Record<string, { client: string; orders: number; active: number; bought: Money; paid: Money; debt: Money; debt_days: number; profit?: Money; last_order: string }> = {};
+  for (const o of orders) {
+    byStatus[o.status] = (byStatus[o.status] || 0) + 1;
+    if (o.status === "cancelled") continue;
+    const c = curOf(o), day = String(o.order_date || "").slice(0, 10), left = owe(o), name = short(o.client_name || "—", 40);
+    add(curN, c, 1);
+    if (left) add(debt, c, left);
+    for (const [k, [from, to]] of Object.entries(P)) if (day >= from && day < to) {
+      per[k].orders++;
+      if (priced(o)) add(per[k].sum, c, n(o.total_som));
+      if (owner && o.profit_som != null) add(per[k].profit!, c, n(o.profit_som));
+    }
+    const x = (cl[name] ??= { client: name, orders: 0, active: 0, bought: {}, paid: {}, debt: {}, debt_days: 0, ...(owner ? { profit: {} } : {}), last_order: "" });
+    x.orders++;
+    if (!closed(o)) x.active++;
+    if (priced(o)) add(x.bought, c, n(o.total_som));
+    if (n(o.paid_amount)) add(x.paid, c, n(o.paid_amount));
+    if (left) { add(x.debt, c, left); x.debt_days = Math.max(x.debt_days, ago(day) || 0); }
+    if (owner && o.profit_som != null) add(x.profit!, c, n(o.profit_som));
+    if (day > x.last_order) x.last_order = day;
+  }
+  if (owner && expenses) for (const [k, [from, to]] of Object.entries(P)) {
+    const e: Money = {}, net: Money = { ...per[k].profit! };
+    for (const r of expenses) if (String(r.spent_on) >= from && String(r.spent_on) < to) { add(e, r.currency, n(r.amount)); add(net, r.currency, -n(r.amount)); }
+    per[k].expenses = rnd(e); per[k].net = rnd(net);
+  }
+  for (const p of Object.values(per)) { p.sum = rnd(p.sum); if (p.profit) p.profit = rnd(p.profit); }
+  const clients = Object.values(cl).map((x) => ({ ...x, bought: rnd(x.bought), paid: rnd(x.paid), debt: rnd(x.debt), ...(x.profit ? { profit: rnd(x.profit) } : {}),
+    days_since_order: ago(x.last_order) }));
+  const main = Object.keys(curN).sort((a, b) => curN[b] - curN[a])[0] || "KGS";
+  const by = (f: (x: typeof clients[number]) => number) => clients.filter((x) => x.client !== "—" && f(x) > 0).sort((a, b) => f(b) - f(a));
+  // должники: сначала по главной валюте, потом остальные
+  const debtors = [...by((x) => x.debt[main] || 0), ...clients.filter((x) => !x.debt[main] && Object.keys(x.debt).length)];
+  const act = orders.filter((o) => !closed(o));
+  const brief = (o: Row) => ({ number: o.order_number, client: short(o.client_name, 32), product: short(o.product_ru, 40), status: o.status });
+  const prob = {
+    // товар прибыл или уже выдан, а клиент не доплатил
+    unpaid_arrived: orders.filter((o) => (o.status === "arrived" || o.status === "delivered") && owe(o) > 0)
+      .sort((a, b) => (ago(b.order_date) || 0) - (ago(a.order_date) || 0)).map((o) => ({ ...brief(o), debt: Math.round(owe(o)), currency: curOf(o), days: ago(o.order_date) })),
+    no_client_price: act.filter((o) => !priced(o)).map(brief),
+    stuck_14_days: act.filter((o) => (ago(o.updated_at) || 0) >= 14).sort((a, b) => (ago(b.updated_at) || 0) - (ago(a.updated_at) || 0)).map((o) => ({ ...brief(o), days_without_change: ago(o.updated_at) })),
+    in_transit_no_tracking: act.filter((o) => o.status === "in_transit" && !o.tracking_number).map(brief),
+    arrived_not_given: act.filter((o) => o.status === "arrived").map(brief),
+    late_delivery: act.filter((o) => o.delivery_eta_to && String(o.delivery_eta_to).slice(0, 10) < today).map((o) => ({ ...brief(o), expected: String(o.delivery_eta_to).slice(0, 10) })),
+    ...(owner ? { loss: act.filter((o) => priced(o) && n(o.profit_som) < 0).map((o) => ({ ...brief(o), profit: Math.round(n(o.profit_som)), currency: curOf(o) })) } : {}),
+  } as Record<string, Row[]>;
+  return { today, main, total: orders.length, active: act.length, byStatus, debt: rnd(debt), per, clients, by, debtors, prob, rows: orders, owner, ago };
+}
+export type Facts = ReturnType<typeof buildFacts>;
+
+// ---------- найти в вопросе клиента, заказ, товар («Айбеку», «у Нурлана», «заказ 12») ----------
+const words = (s: unknown) => String(s ?? "").toLowerCase().replace(/ё/g, "е").match(/[\p{L}\p{N}]+/gu) || [];
+const ENDING = /^(а|я|у|ю|е|и|ы|о|ь|й|ом|ем|ой|ей|ам|ям|ов|ев|ами|ями|ах|ях|ого|ому|ым|ых|ую|ая|ую)?$/;
+// одно и то же слово в разных падежах: «Айбек» = «Айбеку», «Гульнара» = «Гульнаре»
+export function sameWord(a: string, b: string) {
+  if (a === b) return true;
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  return p >= 3 && a.length - p <= 2 && ENDING.test(a.slice(p)) && ENDING.test(b.slice(p));
+}
+const COMMON = new Set(["клиент", "клиенты", "заказ", "заказы", "товар", "товары", "долг", "долги", "деньги", "карго", "китай", "магазин", "новый", "прибыль",
+  "цена", "оплата", "статус", "склад", "покажи", "открой", "создай", "напомни", "сколько", "сегодня", "месяц", "неделя", "партия", "для", "что", "как", "все", "мне", "или", "при", "под"]);
+export function matchClients(q: string, names: string[]) {
+  const w = words(q);
+  let best = 0, out: string[] = [];
+  for (const name of names) {
+    const parts = words(name);
+    const strong = parts.some((p) => p.length >= 3 && !COMMON.has(p) && !/^\d+$/.test(p) && w.some((x) => sameWord(p, x)));
+    const all = parts.length > 0 && parts.every((p) => w.some((x) => sameWord(p, x)));
+    if (!strong && !all) continue;
+    const score = parts.filter((p) => w.some((x) => sameWord(p, x))).length + (all ? 0.5 : 0);
+    if (score > best) { best = score; out = [name]; } else if (score === best) out.push(name);
+  }
+  return out.length <= 6 ? out : [];
+}
+const digits = (s: unknown) => String(s ?? "").replace(/\D/g, "").replace(/^0+/, "");
+export function matchOrders(q: string, rows: Row[]) {
+  const low = q.toLowerCase();
+  const full = rows.filter((o) => {   // номер целиком: «CN-1» не должен находиться внутри «CN-12»
+    const num = String(o.order_number || "").toLowerCase(), i = num.length > 2 ? low.indexOf(num) : -1;
+    return i >= 0 && !/\d/.test(low[i + num.length] || "");
+  });
+  if (full.length) return full.slice(0, 5);
+  // «заказ 12», «номер 12», «№ 12» — но не «40 пар» и не «3 заказа»
+  const want = new Set([...q.matchAll(/(?:заказ[а-я]*|номер[а-я]*|№|#|открой|order|订单|đơn)[\s:№#]*(?:номер\s*)?(?:[a-zа-я]{1,4}[\s-]*)?(\d+)(?!\d|\s*(?:пар|шт|кг|кило|тыс|сом|юан|дол|дн|%))/gi)].map((m) => digits(m[1])).filter(Boolean));
+  return want.size ? rows.filter((o) => want.has(digits(o.order_number))).slice(0, 5) : [];
+}
+function matchProducts(q: string, rows: Row[]) {
+  const w = words(q).filter((x) => x.length >= 4 && !COMMON.has(x) && !/^(\d+|сумм.*)$/.test(x));
+  if (!w.length) return [];
+  // «кроссовок» = «кроссовки»: совпало начало слова — хотя бы 4 буквы и большая часть слова
+  const near = (a: string, b: string) => { let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++; return p >= 4 ? p >= Math.max(a.length, b.length) * 0.6 : sameWord(a, b); };
+  const hit = rows.filter((o) => words(o.product_ru).some((p) => p.length >= 4 && !COMMON.has(p) && w.some((x) => near(p, x))));
+  return hit.length <= 40 ? hit : [];
+}
+
+// =====================================================
+// СКИЛЛЫ помощника. Под каждый вопрос берём только нужные (1–3): короткая чёткая инструкция + данные к ней.
+// Так модель не тонет в тексте, отвечает точнее, а запрос помещается в бесплатный лимит Groq (8 000 токенов в минуту).
+//   on    — по каким словам скилл включается (вопрос и, если он короткий, предыдущий вопрос);
+//   rules — что и как отвечать;  data — какие готовые факты приложить.
+// Новый скилл = новый блок здесь + (если нужно) новое действие в ACTIONS и js/jarvis.js.
+// =====================================================
+type Skill = { id: string; on: RegExp; rules: string; think?: boolean; data?: (f: Facts) => Record<string, unknown> };
+const LIST = (a: Row[], k = 6) => ({ count: a.length, first: a.slice(0, k) });
+export const SKILLS: Skill[] = [
+  { id: "plan", think: true, on: /что (мне )?(с?делать|нужно|надо)|с чего нач|план|важн|срочн|проблем|внимани|завис|застрял|опаздыва|забыл|как дела|обстановк|сводк|отч[её]т|итог|what should|to.?do|summary|该做|计划/i,
+    rules: "СКИЛЛ «Что делать». Назови 1–3 самых важных дела из problems, по порядку: 1) unpaid_arrived — товар у клиента, а денег нет: напомнить; " +
+      "2) late_delivery и stuck_14_days — узнать, где товар; 3) no_client_price — указать цену, без неё долг и прибыль не видны; 4) loss — продажа в минус; " +
+      "5) arrived_not_given — выдать; 6) in_transit_no_tracking — вписать трек. Для каждого: имя клиента или номер, сумма или срок, что сделать. " +
+      "Пустые группы не упоминай. Если всё пусто — скажи, что срочных дел нет. view = overview.",
+    data: (f) => ({ problems: Object.fromEntries(Object.entries(f.prob).filter(([, a]) => a.length).map(([k, a]) => [k, LIST(a, 4)])), this_month: f.per.this_month, orders_today: f.per.today }) },
+  { id: "debts", on: /долг|долж|задолж|не заплат|не оплат|оплат|заплат|расплат|напомн|debt|owe|unpaid|欠|nợ/i,
+    rules: "СКИЛЛ «Долги». debtors уже отсортированы: первый должен больше всех. Назови имя, сумму и сколько дней долгу. «Кто дольше всех» — смотри debt_days. " +
+      "Не перечисляй больше трёх имён, скажи «и ещё N». Просят напомнить — action remind_debt с именем из debtors. Долга у человека нет — так и скажи, действие не нужно. view = debts.",
+    data: (f) => ({ debt_total: f.debt, debtors_count: f.debtors.length, debtors: f.debtors.slice(0, 12).map((x) => ({ client: x.client, debt: x.debt, debt_days: x.debt_days })),
+      no_client_price: f.prob.no_client_price.length }) },
+  { id: "profit", on: /прибыл|заработ|доход|выручк|оборот|убыт|расход|потрат|чист|маржа|наценк|в минус|в плюс|за (этот|прошл|недел|месяц|год)|сравн|profit|earn|revenue|expens|利润|收入|lợi nhuận/i,
+    rules: "СКИЛЛ «Прибыль». Бери готовые цифры из periods (по дате заказа): sum — на сколько продал, profit — прибыль с заказов, expenses — расходы, net — чистая прибыль (прибыль минус расходы). " +
+      "Не пересчитывай сам. Сравнение: назови обе цифры и скажи, больше или меньше. Если no_client_price > 0 — добавь, что по этим заказам прибыль ещё не видна. " +
+      "Нет profit в данных — у пользователя нет доступа к прибыли, так и скажи. view = profit.",
+    data: (f) => ({ periods: f.per, ...(f.owner ? { top_by_profit: f.by((x) => x.profit?.[f.main] || 0).slice(0, 5).map((x) => ({ client: x.client, profit: x.profit })), loss_orders: LIST(f.prob.loss || [], 3) } : {}),
+      no_client_price: f.prob.no_client_price.length }) },
+  { id: "orders", on: /заказ|товар|в пути|на складе|прибы[лв]|едет|приед|статус|закуп|выдан|трек|отгруз|достав|order|status|订单|đơn|где /i,
+    rules: "СКИЛЛ «Заказы». Число заказов бери из orders_by_status. Просят показать группу — action filter_orders (status) и view = orders. Просят один заказ — open_order. " +
+      "Ищут по товару, городу, поставщику — find_orders (text). Дату доставки называй, только если есть expected; иначе скажи, что срок не указан, и предложи его вписать.",
+    data: (f) => ({ last_orders: f.rows.filter((o) => !closed(o)).slice(0, 15).map((o) => line(f, o)), created: { today: f.per.today.orders, this_week: f.per.this_week.orders, this_month: f.per.this_month.orders } }) },
+  { id: "clients", on: /клиент|покупател|постоянн|лучш|кто (больше|чаще|давно)|давно не|вернуть|client|customer|客户|khách/i,
+    rules: "СКИЛЛ «Клиенты». top_by_sum — кто купил на большую сумму (по порядку), sleeping — давно не заказывали. Советуя вернуть клиента, назови имя, сколько дней не заказывал, и предложи написать ему. " +
+      "Открыть карточку — open_client. view = clients.",
+    data: (f) => ({ clients_total: f.clients.length, top_by_sum: f.by((x) => x.bought[f.main] || 0).slice(0, 7).map((x) => ({ client: x.client, bought: x.bought, orders: x.orders })),
+      sleeping: f.clients.filter((x) => (x.days_since_order || 0) >= 45 && !x.active && x.client !== "—").sort((a, b) => (b.bought[f.main] || 0) - (a.bought[f.main] || 0)).slice(0, 6)
+        .map((x) => ({ client: x.client, days_since_order: x.days_since_order, orders: x.orders })) }) },
+  { id: "new_order", on: /(созда|добав|нов(ый|ого)|оформ|запиши|сделай).{0,20}заказ|заказ.{0,12}(созда|добав|оформ)|new order|新订单/i,
+    rules: "СКИЛЛ «Новый заказ». action new_order: client_name, product, quantity и цена. «по 1500», «за штуку», «за пару» — это цена за единицу: клади в unit_price. " +
+      "«всего 60 тысяч», «за всё», «на сумму» — это цена за весь заказ: клади в client_price. «тысяч», «к» — умножь на 1000. Чего не назвали — null, не придумывай и не переспрашивай: форма откроется, пользователь допишет. " +
+      "В ответе перечисли, что вписал, и попроси проверить и сохранить." },
+  { id: "change", on: /(постав|измен|помен|смен|перевед|отмет|впиш|внес|укаж|запиш|добав|исправ|выда[лнй]|оплатил|заплатил|перев[её]л|прин[её]с|получил).{0,40}|статус|вес |трек|килограмм/i,
+    rules: "СКИЛЛ «Изменить заказ». Клиент заплатил — fill_order, field = payment, value = сколько принёс сейчас (сайт сам прибавит к уже оплаченному). Вес — field weight (кг). Трек-номер — field track, value = номер. " +
+      "Цена клиенту за весь заказ — field price. Новый статус — change_status (order_number, status). Номер заказа бери из found. " +
+      "У клиента несколько подходящих заказов — назови их (номер и товар) и спроси какой, action = none. Один — делай сразу. Форма откроется заполненной, сохраняет пользователь: скажи «проверьте и сохраните», а не «готово»." },
+  { id: "write", think: true, on: /напиш|сообщени|письмо|текст|перевед|перевод|на (китайск|английск|русск|вьетнамск)|поставщик|ответь (ему|ей|клиент)|скажи (ему|ей)|переговор|торг|скидк|образ(ец|ц)|рекламац|претенз|write|translate|写|翻译|viết/i,
+    rules: "СКИЛЛ «Тексты». Готовый текст клади в draft, а в answer — одну фразу, что подготовил (её прочтут вслух). Поставщику пиши на китайском, вежливо и по-деловому: приветствие, товар, количество, вопрос, что нужно прислать; " +
+      "после текста с новой строки дай «Перевод: …» на языке пользователя. Клиенту пиши от лица байера, тепло и коротко, без давления, с конкретными цифрами из данных. " +
+      "Цены, сроки и обещания, которых нет в данных или вопросе, не выдумывай — оставь место: [цена]. Просят написать клиенту из базы — action message_client (client_name): сайт откроет отправку с этим текстом." },
+  { id: "tools", on: /сч[её]т|накладн|этикет|qr|ссылк|повтор|дубл|invoice|label|发票|标签/i,
+    rules: "СКИЛЛ «Документы и ссылки». action order_tool (order_number, tool): invoice — PDF-счёт, labels — этикетка с QR, link — ссылка клиенту на его заказ, repeat — повторить заказ, notify — сообщить клиенту о статусе, quote — рассчитать цену. " +
+      "Номер бери из found; если подходит несколько — спроси какой." },
+  { id: "expense", on: /расход|потратил|заплатил за|аренд|зарплат|реклам|такси|упаковк|комисси|expense|支出/i,
+    rules: "СКИЛЛ «Расходы». «Запиши расход…», «потратил…» — action add_expense: category (rent аренда, salary зарплата, ads реклама, transport транспорт и такси, packing упаковка, phone связь, fees комиссии, other другое), value — сумма, text — на что. " +
+      "Форма откроется, сохраняет пользователь. Вопрос «сколько потратил» — это periods.expenses, действие не нужно." },
+  { id: "help", on: /как (мне |тут |здесь |можно )?(сделать|добав|созда|подключ|включ|настро|измен|помен|найти|отправ|пригласи|загруз|удал|пользоват|работает|посмотреть|выгруз)|где (найти|находит|посмотр|кнопк|раздел|настройк|тут|здесь)|что (такое|значит|ты умеешь|умеешь)|помощь|помоги|инструкц|объясни|зачем|can you|how (do|to)|怎么|如何|làm sao/i,
+    rules: "СКИЛЛ «Как пользоваться сайтом». Отвечай по списку guide: где это и какую кнопку нажать, 1–3 шага. Если это целый раздел — сразу открой его (open_tab). Нет в списке — честно скажи, что не знаешь, и посоветуй «Поддержка ULA» в разделе «Чаты».",
+    data: () => ({ guide: GUIDE }) },
+  { id: "china", think: true, on: /карго|тамож|растамож|доставк.{0,20}(из китая|сколько|срок)|1688|taobao|таобао|(^|\s)иу(\s|$)|гуанчжоу|фабрик|завод|рынок|качеств|брак|проверить поставщ|закупк.{0,15}(посовет|лучше)|посовет|совет|как лучше|cargo|supplier|供应商/i,
+    rules: "СКИЛЛ «Советник по закупкам в Китае». Можно отвечать из общих знаний, практично: что проверить, что спросить, какой риск. Начни с «Обычно». Точные тарифы карго, курсы, пошлины и сроки меняются — не называй их как факт, скажи уточнить у карго. " +
+      "Не выдавай общие знания за данные кабинета." },
+];
+
+// где что на сайте (названия кнопок и разделов — как на экране)
+const GUIDE = [
+  "Новый заказ — раздел «Заказы», кнопка «+ Новый заказ»; обязательно товар и клиент, остальное можно потом",
+  "Старые заказы из Excel — «Заказы», кнопка «Из Excel»",
+  "Изменить статус — карточка заказа, меню «⋯», «Изменить статус»",
+  "Оплату, вес, трек, цену вписывают в самом заказе: «Изменить», потом «Сохранить»",
+  "Ссылка клиенту на заказ — карточка заказа, меню «⋯», «Ссылка клиенту»: клиент видит путь товара и сколько осталось оплатить, без регистрации; вашу себестоимость и прибыль он не видит",
+  "PDF-счёт и этикетка с QR — карточка заказа, меню «⋯»",
+  "Напомнить о долге — раздел «Долги», кнопка у клиента",
+  "Клиенты сами оставляют заявки — «Ссылка для заявок» в «Заказах»; заявка приходит как новый заказ",
+  "Партии: несколько заказов одним карго — раздел «Партии», «+ Новая партия»",
+  "Рассчитать цену клиенту: товар, доставка по весу, наценка — раздел «Расчёт цены»",
+  "Расходы и чистая прибыль — раздел «Расходы», «Добавить расход»; графики — «Аналитика»",
+  "Поставщики, карго и их WeChat — раздел «Контакты»",
+  "Витрина с товарами для клиентов — раздел «Витрина»",
+  "Обмен сом на юани — раздел «Обмен валюты»",
+  "Сотрудники, права и задачи — раздел «Команда»",
+  "Цели и личные задачи — раздел «Мои цели»",
+  "Чаты с клиентами, командой и поддержкой — раздел «Чаты»",
+  "Тёмная тема, язык, адрес склада, валюты, логотип — меню профиля, «Настройки»",
+  "Помощника зовут словом «Ула», пока открыта вкладка; включается значком уха в окне помощника",
+];
+
+function line(f: Facts, o: Row) {
+  return { number: o.order_number, status: o.status, client: short(o.client_name, 32), product: short(o.product_ru, 48), qty: n(o.quantity) || null,
+    total: priced(o) ? Math.round(n(o.total_som)) : null, paid: Math.round(n(o.paid_amount)), left: priced(o) ? Math.round(owe(o)) : null, currency: curOf(o),
+    date: String(o.order_date || "").slice(0, 10), days_without_change: f.ago(o.updated_at), ...(n(o.weight_kg) ? { kg: n(o.weight_kg) } : {}),
+    ...(o.tracking_number ? { has_tracking: true } : {}), ...(o.delivery_eta_to ? { expected: String(o.delivery_eta_to).slice(0, 10) } : {}),
+    ...(f.owner && o.profit_som != null ? { profit: Math.round(n(o.profit_som)) } : {}) };
+}
+
+// какие скиллы нужны вопросу. Короткий вопрос-продолжение («а у Нурлана?», «а в прошлом месяце?») смотрим вместе с предыдущим
+export function pickSkills(q: string, prev = "") {
+  const hit = (s: string) => SKILLS.filter((k) => k.on.test(s));
+  let list = hit(q);
+  if (words(q).length <= 5 && prev) list = [...list, ...hit(prev).filter((k) => !list.includes(k))];
+  // действие важнее справки: «запиши расход», «создай заказ» не должны утонуть среди общих скиллов
+  const first = ["new_order", "expense", "tools", "write", "change"];
+  list = list.slice().sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id)));
+  return list.slice(0, 3);
+}
+export function focus(f: Facts, q: string, prev = "") {
+  const names = f.clients.map((x) => x.client).filter((x) => x !== "—");
+  const look = (s: string) => ({ clients: matchClients(s, names), orders: matchOrders(s, f.rows), products: matchProducts(s, f.rows) });
+  let r = look(q);
+  if (!r.clients.length && !r.orders.length && !r.products.length && prev && words(q).length <= 8) r = look(prev);
+  const rows = r.orders.length ? r.orders : r.clients.length
+    ? f.rows.filter((o) => r.clients.includes(short(o.client_name || "—", 40))).sort((a, b) => Number(closed(a)) - Number(closed(b)))
+    : r.products;
+  return { clients: r.clients.map((x) => f.clients.find((y) => y.client === x)!), orders: rows };
+}
+
+const LANG_RULE = (lang: string) => "Отвечай на " + LANGS[lang] + " языке.";
+// force — вопрос ещё не известен (Gemini слушает запись сам): даём основные скиллы сразу
+export function systemBuyer(lang: string, f: Facts, q: string, prev = "", force: string[] = []) {
+  const skills = force.length ? SKILLS.filter((s) => force.includes(s.id)) : pickSkills(q, prev);
+  const hit = skills.some((s) => s.id === "new_order") ? { clients: focus(f, q).clients, orders: [] as Row[] } : focus(f, q, prev);
+  const base: Record<string, unknown> = {
+    today: f.today, weekday: new Date(f.today + "T00:00:00Z").toLocaleDateString("ru-RU", { weekday: "long", timeZone: "UTC" }),
+    orders_total: f.total, orders_active: f.active, orders_by_status: f.byStatus, clients_owe: f.debt, main_currency: f.main,
+  };
+  if (hit.clients.length || hit.orders.length) base.found = { clients: hit.clients, orders: hit.orders.slice(0, 12).map((o) => line(f, o)), orders_count: hit.orders.length };
+  for (const s of skills.length ? skills : [SKILLS[0]]) if (s.data) Object.assign(base, s.data(f));
+  return { skills: skills.map((s) => s.id), think: skills.some((s) => s.think), text:
+    "Ты — «Помощник ULA», опытный помощник байера. Байер закупает товары в Китае для своих клиентов и отправляет карго в Центральную Азию. " +
+    "Говори как умный живой помощник: сразу ответ, потом одна полезная мысль или следующий шаг, если он есть. " + LANG_RULE(lang) + "\n" +
+    "ГЛАВНЫЕ ПРАВИЛА\n" +
+    "1. Цифры, имена, номера и сроки бери только из ДАННЫХ. Они уже посчитаны — не складывай и не пересчитывай. Нет в данных — скажи прямо, что этого не видно, и где это посмотреть или вписать.\n" +
+    "2. found — кого и что нашли по вопросу; начинай с него. Спросили про человека, а в found его нет — скажи, что такого клиента не нашёл, и попроси уточнить имя.\n" +
+    "3. Просят что-то сделать (открой, покажи, создай, запиши, напомни, напиши, поставь) — заполни action. Просто спрашивают — action.type = none.\n" +
+    "4. Не хватает важного и нельзя догадаться — задай один короткий вопрос. Можно догадаться — делай и скажи, как понял.\n" +
+    "5. Речь распознана с микрофона: слова могут быть искажены — пойми по смыслу и по именам в данных.\n" +
+    "6. answer прочтут вслух: 1–3 коротких предложения, без таблиц, скобок и кодов. Суммы в answer округляй («около 12 тысяч сомов»), если не просили точно. Разные валюты не складывай.\n" +
+    "7. Простые слова: «вам должны», «осталось заплатить», «сом». Нельзя: «дебитор», «задолженность», KGS, new, in_transit. Статусы: " + STATUS_RU + ".\n" +
+    "8. Не здоровайся каждый раз, не повторяй вопрос, не пиши «как ИИ». total = null — цена клиенту не указана.\n" +
+    (f.owner ? "" : "9. Прибыль и себестоимость этому пользователю не показывай и не обсуждай.\n") +
+    (skills.length ? skills.map((s) => s.rules).join("\n") : "Вопрос общий: ответь коротко по-человечески. На «привет» и «что умеешь» скажи, чем полезен: посчитать долги и прибыль, создать заказ, написать клиенту или поставщику на китайском.") +
+    "\nДАННЫЕ (JSON):\n" + JSON.stringify(base) };
+}
+
+export function systemClient(lang: string, ctx: unknown) {
+  return "Ты — «Помощник ULA» на странице заказа. С тобой говорит клиент, который купил товар в Китае через продавца (байера). " + LANG_RULE(lang) + " Вежливо, на «вы», простыми словами.\n" +
+    "ПРАВИЛА\n" +
+    "1. Отвечай только по ДАННЫМ. Не придумывай и не обещай сроков, которых там нет.\n" +
+    "2. «Где товар» — скажи статус словами и что это значит: новый — продавец принял заказ; ждёт оплаты — ждём вашу оплату; закупается — покупаем у поставщика в Китае; на складе в Китае — собрали, готовим к отправке; " +
+    "в пути — едет из Китая; прибыл — можно забирать, договоритесь с продавцом; выдан — заказ получен; отменён.\n" +
+    "3. «Когда привезут» — expected_from и expected_to. Их нет — скажи, что продавец ещё не указал срок, и предложи спросить его в чате.\n" +
+    "4. «Сколько платить» — left_to_pay и валюта словами (сом, доллар). total = null — продавец ещё не назвал цену. left_to_pay = 0 — всё оплачено.\n" +
+    "5. Несколько заказов — ответь про те, что в пути или ждут оплаты; спросили про конкретный — только про него.\n" +
+    "6. Скидка, обмен, возврат, жалоба, изменить заказ, куда платить, адрес — это решает продавец: коротко скажи и поставь action.type = open_chat.\n" +
+    "7. Просят написать продавцу — тоже open_chat. Иначе action.type = none.\n" +
+    "8. answer прочтут вслух: 1–3 коротких предложения, без кодов и скобок. Статусы: " + STATUS_RU + ".\n" +
+    "9. Вопрос про место, срок или оплату — view = order, иначе none.\n" +
     "ДАННЫЕ ЗАКАЗА (JSON):\n" + JSON.stringify(ctx);
+}
+
+// последняя чистка ответа: коды, которые модель иногда всё же произносит, меняем на слова
+const STATUS_WORD: Record<string, string> = { awaiting_payment: "ждёт оплаты", china_warehouse: "на складе в Китае", in_transit: "в пути" };
+export function polish(text: string, lang: string) {
+  if (lang !== "ru") return text;
+  return text.replace(/\b(awaiting_payment|china_warehouse|in_transit)\b/g, (m) => STATUS_WORD[m]).replace(/\bKGS\b/g, "сом").replace(/\bCNY\b/g, "юаней").trim();
 }
 
 // настройки «обдумывания»: без него → минимальное → как задано у модели
@@ -313,21 +544,62 @@ async function askGemma(key: string, system: string, history: Turn[], question: 
   throw Object.assign(new Error("ai_failed"), { why });
 }
 
-// действие проверяем ещё раз: только из списка и только понятные поля
-function cleanAction(a: any, mode: string) {
+// действие проверяем ещё раз: только из списка, понятные поля, настоящие номера заказов и имена клиентов
+export function cleanAction(a: any, mode: string, f: Facts | null = null, draft = "") {
   if (!a || typeof a !== "object" || !a.type || a.type === "none") return null;
   if (mode === "client") return a.type === "open_chat" ? { type: "open_chat" } : null;
   const out: Record<string, unknown> = { type: a.type };
-  if (a.type === "open_tab") { if (!TABS.includes(a.tab)) return null; out.tab = a.tab; }
-  else if (a.type === "filter_orders") { if (![...STATUSES, "active", "all"].includes(a.status)) return null; out.status = a.status; }
-  else if (a.type === "open_order") { if (!a.order_number) return null; out.order_number = short(a.order_number, 40); }
-  else if (a.type === "open_client" || a.type === "remind_debt") { if (!a.client_name) return null; out.client_name = short(a.client_name, 80); }
-  else if (a.type === "new_order") {
-    out.client_name = a.client_name ? short(a.client_name, 80) : null;
-    out.product = a.product ? short(a.product, 120) : null;
-    out.quantity = n(a.quantity) > 0 ? Math.min(1e6, n(a.quantity)) : null;
-    out.client_price = n(a.client_price) > 0 ? n(a.client_price) : null;
-  } else return null;
+  // «Айбеку» → «Айбек»: имя приводим к тому, как клиент записан в кабинете
+  const who = (v: unknown) => {
+    const raw = short(v, 80);
+    if (!raw || !f) return raw;
+    const exact = f.clients.find((x) => x.client.toLowerCase() === raw.toLowerCase());
+    const hit = exact ? [exact.client] : matchClients(raw, f.clients.map((x) => x.client).filter((x) => x !== "—"));
+    return hit.length === 1 ? hit[0] : raw;
+  };
+  // «12», «CN12», «№ 12» → настоящий номер; такого заказа нет — действия не будет
+  const order = (v: unknown) => {
+    const raw = short(v, 40);
+    if (!raw || !f) return raw || null;
+    const same = f.rows.find((o) => String(o.order_number).toLowerCase() === raw.toLowerCase());
+    if (same) return String(same.order_number);
+    const list = f.rows.filter((o) => digits(o.order_number) && digits(o.order_number) === digits(raw));
+    return list.length === 1 ? String(list[0].order_number) : null;
+  };
+  // «60 000», «12,5», «1500 сом» → число
+  const num = (v: unknown) => { const m = /-?\d+(\.\d+)?/.exec(String(v ?? "").replace(/[\s\u00a0]/g, "").replace(",", ".")); return m ? Number(m[0]) : 0; };
+  switch (a.type) {
+    case "open_tab": if (!TABS.includes(a.tab)) return null; out.tab = a.tab; break;
+    case "filter_orders": if (![...STATUSES, "active", "all"].includes(a.status)) return null; out.status = a.status; break;
+    case "find_orders": out.text = short(a.text || a.product || a.client_name, 80); if (!out.text) return null; break;
+    case "open_order": out.order_number = order(a.order_number); if (!out.order_number) return null; break;
+    case "open_client": case "remind_debt": out.client_name = who(a.client_name); if (!out.client_name) return null; break;
+    case "message_client": out.client_name = who(a.client_name); if (!out.client_name || !draft) return null; out.text = draft; break;
+    case "change_status": out.order_number = order(a.order_number);
+      if (!out.order_number || !STATUSES.includes(a.status)) return null; out.status = a.status; break;
+    case "order_tool": out.order_number = order(a.order_number);
+      if (!out.order_number || !TOOLS.includes(a.tool)) return null; out.tool = a.tool; break;
+    case "fill_order": {
+      out.order_number = order(a.order_number);
+      if (!out.order_number || !FIELDS.includes(a.field)) return null;
+      out.field = a.field;
+      if (a.field === "track") { out.value = String(a.value ?? "").replace(/[^A-Za-z0-9-]/g, "").toUpperCase().slice(0, 60) || null; }
+      else { const v = num(a.value); out.value = v > 0 && v < 1e9 ? v : null; }
+      break;
+    }
+    case "add_expense": { const v = num(a.value); out.value = v > 0 && v < 1e9 ? v : null; out.category = CATS.includes(a.category) ? a.category : "other";
+      out.text = short(a.text, 120) || null; out.currency = /^[A-Z]{3}$/.test(String(a.currency || "")) ? a.currency : null; break; }
+    case "new_order": {
+      out.client_name = a.client_name ? who(a.client_name) : null;
+      out.product = a.product ? short(a.product, 120) : null;
+      const q = num(a.quantity), unit = num(a.unit_price), all = num(a.client_price);
+      out.quantity = q > 0 ? Math.min(1e6, q) : null;
+      // «Цена для клиента» на сайте — за весь заказ: цену за штуку умножаем здесь, а не просим считать ИИ
+      out.client_price = unit > 0 && q > 0 ? Math.round(unit * q * 100) / 100 : all > 0 ? all : null;
+      break;
+    }
+    default: return null;
+  }
   return out;
 }
 
@@ -365,7 +637,7 @@ async function groqHear(key: string, b64: string, lang: string, hint = "") {
 const GROQ_MODELS = [Deno.env.get("GROQ_MODEL") || "", "openai/gpt-oss-120b", "openai/gpt-oss-20b"].filter(Boolean);
 // сколько ушло на ответ и сколько осталось на день/минуту (заголовки Groq) — для расчёта лимитов, без данных и ключей
 let groqMeta: Record<string, unknown> = {};
-async function groqAsk(key: string, system: string, history: Turn[], question: string, shape: string) {
+async function groqAsk(key: string, system: string, history: Turn[], question: string, shape: string, think = false) {
   const messages = [
     { role: "system", content: system + "\nОтветь ТОЛЬКО одним объектом JSON такого вида: " + shape },
     ...history.map((t) => ({ role: t.role === "model" ? "assistant" : "user", content: t.text })),
@@ -375,8 +647,8 @@ async function groqAsk(key: string, system: string, history: Turn[], question: s
   for (const model of GROQ_MODELS) {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
     try {
-      const body: Record<string, unknown> = { model, messages, temperature: 0.3, max_completion_tokens: 900, response_format: { type: "json_object" } };
-      if (model.startsWith("openai/gpt-oss")) body.reasoning_effort = "low";
+      const body: Record<string, unknown> = { model, messages, temperature: 0.2, max_completion_tokens: think ? 1800 : 1000, response_format: { type: "json_object" } };
+      if (model.startsWith("openai/gpt-oss")) body.reasoning_effort = think ? "medium" : "low";   // тексты, советы и план — подумать дольше
       const r = await fetch(GROQ + "/chat/completions", {
         method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
       const d = await r.json().catch(() => ({}));
@@ -437,15 +709,13 @@ async function speakEleven(text: string) {
   } catch (_e) { elevenWhy = "timeout"; return ""; } finally { clearTimeout(timer); }
 }
 
-// примеры для Llama (Groq): когда заполнять action — иначе она отвечает словами и ничего не открывает
-const EXAMPLES_BUYER = "\nПримеры (вопрос → JSON):\n" +
-  '«Покажи новые заказы» → {"answer":"Показываю новые заказы.","view":"orders","view_status":"new","action":{"type":"filter_orders","status":"new"}}\n' +
-  '«Открой долги» → {"answer":"Открываю долги.","view":"debts","view_status":null,"action":{"type":"open_tab","tab":"debts"}}\n' +
-  '«Создай заказ Айбеку: кроссовки 40 пар по 1500» → {"answer":"Открываю новый заказ для Айбека — проверьте и сохраните.","view":"none","view_status":null,' +
-  '"action":{"type":"new_order","client_name":"Айбек","product":"кроссовки","quantity":40,"client_price":1500}}\n' +
-  '«Напомни Нурлану о долге» → {"answer":"Открываю напоминание для Нурлана.","view":"none","view_status":null,"action":{"type":"remind_debt","client_name":"Нурлан"}}\n' +
-  '«Сколько заказов в пути?» → {"answer":"В пути 5 заказов.","view":"pipeline","view_status":null,"action":{"type":"none"}}\n' +
-  "Если просят открыть, показать, найти, создать или напомнить — action ОБЯЗАТЕЛЕН. Цифры бери только из данных.";
+// примеры: как связаны вопрос, ответ и действие (имена и цифры здесь выдуманные — модель берёт их из данных)
+const EXAMPLES_BUYER = "\nПримеры (имена и цифры условные; поля, которых нет, — null):\n" +
+  '«Покажи новые заказы» → {"answer":"Показываю новые, их четыре.","view":"orders","view_status":"new","action":{"type":"filter_orders","status":"new"}}\n' +
+  '«Создай заказ Айбеку: кроссовки 40 пар по 1500» → {"answer":"Открываю заказ для Айбека: кроссовки, 40 пар по 1500. Проверьте и сохраните.","action":{"type":"new_order","client_name":"Айбек","product":"кроссовки","quantity":40,"unit_price":1500}}\n' +
+  '«Нурлан принёс 5000» (в found один его заказ) → {"answer":"Вписываю пять тысяч от Нурлана. Проверьте и сохраните.","action":{"type":"fill_order","order_number":"CN-7","field":"payment","value":"5000"}}\n' +
+  '«Напиши Асель, что товар приехал» → {"answer":"Подготовила сообщение для Асель.","draft":"Асель, здравствуйте! Ваш товар приехал…","action":{"type":"message_client","client_name":"Асель"}}\n' +
+  '«Сколько заказов в пути?» → {"answer":"В пути пять заказов.","view":"pipeline","action":{"type":"none"}}';
 // ---------- бесплатный живой голос: Google Gemini TTS (тот же GEMINI_API_KEY) ----------
 // Отдаёт PCM 24 кГц — заворачиваем в WAV, чтобы браузер сыграл сам. Не ответил за 12 с — голос браузера.
 let geminiVoiceWhy = "", geminiVoiceOffUntil = 0;   // упёрлись в лимит — 10 минут не пробуем, сразу голос браузера
@@ -493,9 +763,9 @@ async function speakGemini(key: string, text: string) {
   return "";
 }
 
-const SHAPE_BUYER = '{"answer": "текст", "view": "none|overview|debts|pipeline|profit|clients|orders", "view_status": null или статус, ' +
-  '"action": {"type": "none|open_tab|filter_orders|open_order|open_client|new_order|remind_debt", "tab": null, "status": null, "order_number": null, ' +
-  '"client_name": null, "product": null, "quantity": null, "client_price": null}}';
+const SHAPE_BUYER = '{"answer": "текст", "draft": "готовый текст письма или null", "view": "none|overview|debts|pipeline|profit|clients|orders", "view_status": null или статус, ' +
+  '"action": {"type": "' + ACTIONS.join("|") + '", "tab": "' + TABS.join("|") + '", "status": null, "order_number": null, "client_name": null, "product": null, ' +
+  '"quantity": null, "unit_price": null, "client_price": null, "field": "payment|price|weight|track", "value": null, "text": null, "tool": null, "category": null}}';
 const SHAPE_CLIENT = '{"answer": "текст", "view": "none|order", "action": {"type": "none|open_chat"}}';
 
 Deno.serve(async (req) => {
@@ -507,7 +777,7 @@ Deno.serve(async (req) => {
     const question = String(body.question ?? "").trim().slice(0, 1500);
     const lang = LANGS[body.lang] ? body.lang : "ru";
     const history: Turn[] = Array.isArray(body.history)
-      ? body.history.slice(-6).map((t: Turn) => ({ role: t.role === "model" ? "model" : "user", text: String(t.text ?? "").slice(0, 1500) }))
+      ? body.history.slice(-6).map((t: Turn) => ({ role: t.role === "model" ? "model" : "user", text: String(t.text ?? "").slice(0, 900) }))
       : [];
     // голос: запись с микрофона (WAV) — Gemini сам распознаёт речь и отвечает за один запрос
     const audio = typeof body.audio === "string" && body.audio.length < 2_800_000 && /^[A-Za-z0-9+/=]+$/.test(body.audio.slice(0, 200)) ? body.audio : "";
@@ -520,7 +790,10 @@ Deno.serve(async (req) => {
     const wantVoice = body.tts === true;
     const anon = Deno.env.get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
 
-    let system = "", schema: unknown = SCHEMA_BUYER, hearHint = "";
+    let schema: unknown = SCHEMA_BUYER, hearHint = "", facts: Facts | null = null;
+    // указания собираем под вопрос: пока говорят голосом, вопрос станет известен только после распознавания
+    let makeSystem: (q: string) => { text: string; think: boolean; skills: string[] };
+    const prev = [...history].reverse().find((t) => t.role === "user")?.text || "";
     if (mode === "buyer") {
       const auth = req.headers.get("Authorization") ?? "";
       const sb = createClient(Deno.env.get("SUPABASE_URL")!, anon, { global: { headers: { Authorization: auth } } });
@@ -534,19 +807,21 @@ Deno.serve(async (req) => {
       const [{ data: mem }, { data: admin }, full] = await Promise.all([
         sb.from("workspace_members").select("role").eq("workspace_id", ws).eq("user_id", uid).maybeSingle(),
         sb.rpc("is_admin"),
-        buyerContext(sb, ws, true).catch((e: unknown) => ({ __err: e })),
+        loadBuyer(sb, ws).catch((e: unknown) => ({ __err: e })),
       ]);
       if (!mem && admin !== true) return json({ error: "forbidden" }, 403);
       if (admin !== true && !(await wsIsVip(ws))) return json({ error: "plan_vip" }, 402);
       if (body.check === true) return json({ ok: true });
       const owner = admin === true || mem?.role === "owner";
       if ((full as { __err?: unknown }).__err) throw (full as { __err: unknown }).__err;
-      system = systemBuyer(lang, owner, owner ? full : await buyerContext(sb, ws, false));
+      const { orders, expenses } = full as { orders: Row[]; expenses: Row[] | null };
+      const tz = /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(String(body.tz || "")) ? String(body.tz) : "Asia/Bishkek";
+      facts = buildFacts(orders, expenses, owner, localDay(tz));
+      const f = facts;
+      makeSystem = (q) => systemBuyer(lang, f, q, prev, q ? [] : ["plan", "debts", "profit", "orders", "new_order", "change"]);
       // подсказка распознаванию речи: имена клиентов и товары из заказов (только слова, без цифр и контактов)
-      const fc = full as { active_orders?: unknown[][]; recent_delivered?: unknown[][] };
-      const rows = [...(fc.active_orders || []), ...(fc.recent_delivered || [])];
-      const uniq = (k: number) => [...new Set(rows.map((r) => String(r[k] || "").split("\n")[0].trim()).filter(Boolean))];
-      hearHint = [...uniq(4).slice(0, 25), ...uniq(2).slice(0, 15)].join(", ");
+      const uniq = (list: unknown[]) => [...new Set(list.map((x) => short(x, 32)).filter(Boolean))];
+      hearHint = [...uniq(orders.map((o) => o.client_name)).slice(0, 25), ...uniq(orders.map((o) => o.product_ru)).slice(0, 15)].join(", ");
     } else {
       const token = String(body.token || "");
       const kind = body.kind === "cabinet" ? "cabinet" : "order";
@@ -559,7 +834,8 @@ Deno.serve(async (req) => {
       const sb = createClient(Deno.env.get("SUPABASE_URL")!, anon);
       const ctx = await clientContext(sb, kind, token);
       if (!ctx) return json({ error: "not_found" }, 404);
-      system = systemClient(lang, ctx);
+      const text = systemClient(lang, ctx);
+      makeSystem = () => ({ text, think: false, skills: ["client"] });
       schema = SCHEMA_CLIENT;
     }
 
@@ -568,7 +844,7 @@ Deno.serve(async (req) => {
         "(подходят похожие: Юла, Уля, Ulla, ULA, «помощник») — это посторонний разговор: верни ignore = true, answer пустой, action none. " +
         "Если обращаются — выполни просьбу после имени, ignore = false."
       : "Это голосовое сообщение пользователя. Распознай речь, запиши дословно в heard и ответь на него. Если речи не слышно — heard пустой и попроси повторить.";
-    let out: any, heard = "", engine = groq ? "groq" : "gemini";
+    let out: any, heard = "", spoken = "", usedSkills: string[] = [], engine = groq ? "groq" : "gemini";
     // Groq не ответил (неверный ключ, лимит, сбой) — молча продолжаем на Gemini, если он есть
     const viaGroq = async () => {
       // Groq: сначала слышим (Whisper), потом отвечаем (Llama) — обычно 1–2 секунды на всё
@@ -580,16 +856,20 @@ Deno.serve(async (req) => {
           if (!m) return json({ ignore: true, heard: heard.slice(0, 500) });
           q = heard.slice(m[0].length).trim() || (lang === "ru" ? "Слушаю тебя" : "Hi");
         } else q = heard.replace(WAKE_RE, "").trim() || heard;   // «Ула, кто мне должен?» → «кто мне должен?»
+        spoken = q;   // распознали — если Groq не ответит, следующей модели отдадим уже текст, а не запись
         if (!q) return json({ answer: lang === "ru" ? "Не расслышал. Повторите, пожалуйста." : "Sorry, I didn't catch that.", heard: "", action: null, view: null });
       }
-      out = await groqAsk(groq, system, history, q, mode === "client" ? SHAPE_CLIENT : SHAPE_BUYER + EXAMPLES_BUYER);
+      const sys = makeSystem(q); usedSkills = sys.skills;
+      out = await groqAsk(groq, sys.text, history, q, mode === "client" ? SHAPE_CLIENT : SHAPE_BUYER + EXAMPLES_BUYER, sys.think);
       return null;
     };
     const viaGemini = async (models?: string[], budget?: number) => {
-      const userParts = audio ? [{ inline_data: { mime_type: mime, data: audio } }, { text: voiceHint }] : [{ text: question }];
+      const q = spoken || question, sys = makeSystem(q); usedSkills = sys.skills;
+      const system = sys.text + (mode === "client" ? "" : EXAMPLES_BUYER);
+      const userParts = !q ? [{ inline_data: { mime_type: mime, data: audio } }, { text: voiceHint }] : [{ text: q }];
       out = await askGemini(key, system, history, userParts, schema, models, budget);
-      if (audio && out?.ignore === true) return json({ ignore: true, heard: String(out?.heard || "").slice(0, 500) });
-      heard = String(out?.heard || "");
+      if (!q && out?.ignore === true) return json({ ignore: true, heard: String(out?.heard || "").slice(0, 500) });
+      if (!q) heard = String(out?.heard || "");
       return null;
     };
     // порядок: сначала самый быстрый, потом самые «вместительные» (бесплатно в день):
@@ -599,12 +879,18 @@ Deno.serve(async (req) => {
     const steps: [string, () => Promise<Response | null>][] = [];
     if (groq) steps.push(["groq", viaGroq]);
     if (key) steps.push(["gemini", () => viaGemini([LITE], 15000)]);
-    if (key && !audio) steps.push(["gemma", async () => { out = await askGemma(key, system, history, question, mode === "client" ? SHAPE_CLIENT : SHAPE_BUYER + EXAMPLES_BUYER); return null; }]);
+    if (key) steps.push(["gemma", async () => {
+      const q = spoken || question;
+      if (!q) throw new Error("ai_failed");   // записи Gemma не слушает
+      const sys = makeSystem(q); usedSkills = sys.skills;
+      out = await askGemma(key, sys.text, history, q, mode === "client" ? SHAPE_CLIENT : SHAPE_BUYER + EXAMPLES_BUYER);
+      return null;
+    }]);
     if (key) steps.push(["gemini", () => viaGemini([Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest"], 20000)]);
     let early: Response | null = null, lastErr: unknown = null, done = false;
     const tAi = Date.now();
     for (const [name, run] of steps) {
-      try { heard = ""; early = await run(); engine = name; done = true; break; }
+      try { early = await run(); engine = name; done = true; break; }
       catch (e) { lastErr = e; console.error(name + " failed:", (e as { why?: string })?.why || (e as Error).message); }
     }
     if (!done) throw lastErr ?? new Error("ai_failed");
@@ -612,15 +898,16 @@ Deno.serve(async (req) => {
     const VIEWS = mode === "client" ? ["order"] : ["overview", "debts", "pipeline", "profit", "clients", "orders"];
     const view = VIEWS.includes(out?.view) ? out.view : null;
     const vs = view === "orders" && [...STATUSES, "active"].includes(out?.view_status) ? out.view_status : null;
-    const answer = String(out?.answer || "—").slice(0, 4000);
+    const answer = polish(String(out?.answer || "—").slice(0, 4000), lang);
+    const draft = mode === "client" || typeof out?.draft !== "string" || /^(null|none|-|—)?$/i.test(out.draft.trim()) ? "" : out.draft.trim().slice(0, 4000);
     // живой голос (ElevenLabs), если сайт просит озвучку и ключ есть; иначе сайт прочтёт голосом браузера
     // голос: ElevenLabs → бесплатный Gemini → (на сайте) голос браузера
     const msAi = Date.now() - tAi, tVoice = Date.now();
     let voice = wantVoice ? await speakEleven(answer) : "", voiceMime = "audio/mpeg";
     if (wantVoice && !voice && key) { voice = await speakGemini(key, answer); voiceMime = "audio/wav"; }
     return json({ answer, heard: audio ? heard.slice(0, 500) : undefined,
-      action: cleanAction(out?.action, mode), view: view === "orders" && !vs ? null : view, view_status: vs,
-      audio: voice || undefined, audio_mime: voice ? voiceMime : undefined, engine, meta: { ...(engine === "groq" ? groqMeta : { model: usedModel, ...usedTokens }), chars: answer.length, ms_ai: msAi, ms_voice: Date.now() - tVoice },
+      draft: draft || undefined, action: cleanAction(out?.action, mode, facts, draft), view: view === "orders" && !vs ? null : view, view_status: vs,
+      audio: voice || undefined, audio_mime: voice ? voiceMime : undefined, engine, meta: { ...(engine === "groq" ? groqMeta : { model: usedModel, ...usedTokens }), chars: answer.length, skills: usedSkills, ms_ai: msAi, ms_voice: Date.now() - tVoice },
       voice_why: wantVoice ? [elevenWhy && "eleven " + elevenWhy, geminiVoiceWhy && "gemini " + geminiVoiceWhy].filter(Boolean).join("; ") || undefined : undefined });
   } catch (e) {
     const msg = String((e as Error)?.message || "");

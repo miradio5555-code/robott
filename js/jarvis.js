@@ -150,6 +150,12 @@
     if (a.type === "new_order") return t("jv_a_new", { x: [a.client_name, a.product].filter(Boolean).join(" · ") || "—" });
     if (a.type === "remind_debt") return t("jv_a_remind", { x: a.client_name });
     if (a.type === "open_chat") return t("jv_a_chat");
+    if (a.type === "find_orders") return t("jv_a_find", { x: a.text });
+    if (a.type === "fill_order") return t("jv_a_fill_" + a.field, { x: a.order_number, v: a.value == null ? "" : a.value });
+    if (a.type === "change_status") return t("jv_a_status", { x: a.order_number, s: t("status_" + a.status) });
+    if (a.type === "order_tool") return t("jv_a_t_" + a.tool, { x: a.order_number });
+    if (a.type === "message_client") return t("jv_a_msg", { x: a.client_name });
+    if (a.type === "add_expense") return t("jv_a_exp", { x: [t("ex_cat_" + a.category), a.value].filter(Boolean).join(" · ") });
     return "";
   }
   function actHtml(m, i) {
@@ -157,6 +163,13 @@
     return '<div class="jv-act' + (m.done ? " done" : m.cancel ? " off" : " run") + '"><span>' + esc(actLabel(m.action)) + "</span>" +
       (m.done || m.cancel ? '<button type="button" class="jv-act-btn" data-jv-run="' + i + '">' + esc(t("jv_again")) + "</button>"
         : '<button type="button" class="jv-act-btn" data-jv-stop="' + i + '">' + esc(t("jv_stop")) + "</button><i></i>") + "</div>";
+  }
+
+  // готовый текст (письмо поставщику, сообщение клиенту): отдельной карточкой с кнопкой «Копировать»
+  function draftHtml(m, i) {
+    if (!m.draft) return "";
+    return '<div class="jv-draft"><div>' + esc(m.draft).replace(/\n/g, "<br>") + "</div>" +
+      '<button type="button" class="jv-act-btn" data-jv-copy="' + i + '">' + esc(t("copy")) + "</button></div>";
   }
 
   // короткая сводка при открытии — считается здесь, без ИИ: в работе, в пути, сколько должны
@@ -188,10 +201,10 @@
       : lastA ? '<span class="' + (lastA.error ? "jv-err" : "") + '">' + md(lastA.text) + "</span>" +
         (lastA.error && lastA.retry ? ' <button type="button" class="jv-act-btn" data-jv-retry="' + li + '">' + esc(t("jv_retry")) + "</button>" : "")
       : esc(J.mode === "client" ? t("jv_hello_client") : brief() || t("jv_hello"));
-    $("#jv-act").innerHTML = lastA && !J.busy ? actHtml(lastA, li) : "";
+    $("#jv-act").innerHTML = lastA && !J.busy ? draftHtml(lastA, li) + actHtml(lastA, li) : "";
     // вся переписка (кнопка с облачком)
     $("#jv-log").innerHTML = J.log.map(function (m, k) {
-      return '<div class="jv-msg ' + (m.role === "user" ? "jv-me" : "jv-bot") + (m.error ? " jv-err" : "") + '">' + (m.role === "user" ? esc(m.text) : md(m.text)) + actHtml(m, k) + "</div>";
+      return '<div class="jv-msg ' + (m.role === "user" ? "jv-me" : "jv-bot") + (m.error ? " jv-err" : "") + '">' + (m.role === "user" ? esc(m.text) : md(m.text)) + draftHtml(m, k) + actHtml(m, k) + "</div>";
     }).join("");
     var asked = J.log.some(function (m) { return m.role === "user"; });
     var keys = J.mode === "client" ? ["jv_c1", "jv_c2", "jv_c3"] : ["jv_s1", "jv_s2", "jv_s3", "jv_s4", "jv_s5"];
@@ -216,7 +229,7 @@
     if (byVoice) J.speakNext = true;
     J.voiceTurn = !!audio;   // спросили голосом — после ответа сами послушаем следующий вопрос
     J.interim = "";
-    var history = J.log.filter(function (m) { return !m.error && !m.voice; }).slice(-6).map(function (m) { return { role: m.role, text: m.text }; });
+    var history = J.log.filter(function (m) { return !m.error && !m.voice; }).slice(-6).map(function (m) { return { role: m.role, text: m.text + (m.draft ? "\n" + m.draft : "") }; });
     var mine = { role: "user", text: text || t("jv_voice_msg"), voice: !!audio };
     if (!wake) J.log.push(mine);
     J.busy = true;
@@ -224,6 +237,7 @@
     setState("think");
     render();
     var body = { mode: J.mode, question: text, history: history, lang: lang() };
+    try { body.tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* сервер возьмёт Бишкек */ }
     if (audio) { body.audio = audio; body.mime = "audio/wav"; body.wake = !!wake; }
     body.tts = !!(J.speakNext || voiceOn());   // попросить живой голос (ElevenLabs), если он подключён на сервере
     if (J.mode === "client") { body.kind = J.kind; body.token = J.token; } else body.ws = state.ws && state.ws.id;
@@ -243,7 +257,7 @@
         mine.text = String(data.heard || "").trim() || t("jv_voice_msg"); mine.voice = false;
         if (wake) J.log.push(mine);
       }
-      msg = { role: "model", text: String(data.answer || "—"), action: data.action || null };
+      msg = { role: "model", text: String(data.answer || "—"), draft: J.mode === "client" ? "" : String(data.draft || ""), action: data.action || null };
     } catch (err) {
       var m = String(err && err.message || "");
       if (/plan_vip/.test(m)) { J.busy = false; J.log.pop(); render(); offerVip(); return; }
@@ -268,6 +282,13 @@
   function run(i) {
     var m = J.log[i];
     if (!m || !m.action || m.cancel) return;
+    // список клиентов сайт грузит только при входе в раздел — для этих действий он нужен сразу
+    if (/^(open_client|message_client|new_order)$/.test(m.action.type) && m.action.client_name && !(state.clients || []).length && !m.loaded && c.loadClients) {
+      m.loaded = true;
+      var again = function () { run(i); };
+      Promise.resolve(c.loadClients()).then(again, again);
+      return;
+    }
     var ok = doAction(m.action);
     m.done = ok !== false;
     if (!m.done) { m.cancel = true; J.log.push({ role: "model", text: t("jv_a_fail"), error: true }); }
@@ -282,6 +303,18 @@
     if (exact.length === 1) return exact[0];
     var part = list.filter(function (x) { var v = norm(get(x)); return v.indexOf(q) === 0 || (" " + v).indexOf(" " + q) !== -1; });
     return part.length === 1 ? part[0] : null;
+  }
+  // заказ по номеру: «CN-12» или просто «12», если такой один
+  function findOrder(num) {
+    var q = norm(num).replace(/\s/g, ""), qd = q.replace(/\D/g, ""), list = state.orders || [];
+    var same = list.filter(function (x) { return norm(x.order_number).replace(/\s/g, "") === q; });
+    if (same.length) return same[0];
+    var d = qd ? list.filter(function (x) { return String(x.order_number || "").replace(/\D/g, "") === qd; }) : [];
+    return d.length === 1 ? d[0] : null;
+  }
+  function put(id, v) {
+    var el = $("#f-" + id);
+    if (el && v != null && v !== "") { el.value = String(v); el.dispatchEvent(new Event("input", { bubbles: true })); }
   }
   function leave() { J.keepVoice = true; c.closeModal("modal-jarvis"); }
 
@@ -299,10 +332,7 @@
       return true;
     }
     if (a.type === "open_order") {
-      var q = norm(a.order_number).replace(/\s/g, ""), qd = q.replace(/\D/g, "");
-      var list = state.orders || [];
-      var o = list.filter(function (x) { return norm(x.order_number).replace(/\s/g, "") === q; })[0] ||
-        (qd ? list.filter(function (x) { return String(x.order_number || "").replace(/\D/g, "") === qd; })[0] : null);
+      var o = findOrder(a.order_number);
       if (!o) return false;
       leave(); c.openDetail(o.id); return true;
     }
@@ -321,9 +351,71 @@
       var who = a.client_name ? findByName(state.clients || [], a.client_name, function (x) { return x.name; }) : null;
       if (who) c.setPickedClient(who.id);
       else if (a.client_name) { var cn = $("#f-client_name"); if (cn) { cn.value = a.client_name; cn.dispatchEvent(new Event("input", { bubbles: true })); } }
-      var put = function (id, v) { var el = $("#f-" + id); if (el && v != null && v !== "") { el.value = String(v); el.dispatchEvent(new Event("input", { bubbles: true })); } };
       put("product_ru", a.product); put("quantity", a.quantity); put("client_price", a.client_price);
       c.toast(t("jv_new_check"), "ok");
+      return true;
+    }
+    if (a.type === "find_orders") {
+      leave(); c.switchTab("orders");
+      var se = $("#search");
+      if (!se) return false;
+      se.value = a.text; se.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    }
+    // ниже — то, что меняет данные: только открываем заполненную форму, сохраняет человек
+    if (a.type === "order_tool") {
+      var ot = findOrder(a.order_number);
+      if (!ot || (state.readOnly && a.tool !== "invoice" && a.tool !== "labels" && a.tool !== "link")) return false;
+      leave(); c.runAction(a.tool, ot); return true;
+    }
+    if (a.type === "change_status") {
+      var os = findOrder(a.order_number);
+      if (!os || state.readOnly) return false;
+      leave(); c.runAction("status", os);
+      var want = document.querySelector('#status-list [data-status="' + a.status + '"]');
+      if (want) {   // просят этот статус — подсвечиваем его, нажимает человек
+        Array.prototype.forEach.call(document.querySelectorAll("#status-list .suggested"), function (b) { b.classList.remove("suggested"); });
+        want.classList.add("suggested"); want.focus();
+      }
+      c.toast(t("jv_status_check", { s: t("status_" + a.status) }), "ok");
+      return true;
+    }
+    if (a.type === "fill_order") {
+      var of = findOrder(a.order_number);
+      if (!of || state.readOnly) return false;
+      leave();
+      if (a.field === "price") { c.openOrderForm(of); put("client_price", a.value); }
+      else {
+        c.runAction(a.field === "payment" ? "pay" : a.field, of);   // форма сразу на нужном поле
+        // «Оплачено» — сколько всего: прибавляем новый платёж к уже внесённому
+        if (a.value != null) put(a.field === "payment" ? "paid_amount" : a.field === "weight" ? "weight_kg" : "tracking_number",
+          a.field === "payment" ? c.numStr(c.num(of.paid_amount) + Number(a.value)) : a.field === "weight" ? c.numStr(a.value) : a.value);
+      }
+      c.toast(a.field === "payment" && a.value != null
+        ? t("jv_pay_check", { a: c.cur(a.value, of.client_currency), b: c.cur(c.num(of.paid_amount) + Number(a.value), of.client_currency) })
+        : t("jv_new_check"), "ok");
+      return true;
+    }
+    if (a.type === "message_client") {
+      var mc = findByName(state.clients || [], a.client_name, function (x) { return x.name; });
+      if (!mc) {   // клиента нет в базе клиентов — берём имя и телефон из его заказа
+        var mo = findByName((state.orders || []).filter(function (x, k, all) {
+          return x.client_name && all.findIndex(function (y) { return norm(y.client_name) === norm(x.client_name); }) === k;
+        }), a.client_name, function (x) { return x.client_name; });
+        if (mo) mc = { id: mo.client_id, name: mo.client_name, phone: mo.client_phone };
+      }
+      if (!mc || state.readOnly) return false;
+      var tgu = String(mc.telegram || "").replace(/^@/, ""), txt = a.text;
+      leave();
+      c.openNotifyText({ title: t("notify_title"), sub: mc.name, build: function () { return txt; },
+        phone: /^\+\d{9,15}$/.test(c.cleanPhone(mc.phone)) ? c.cleanPhone(mc.phone) : "", tg: /^[A-Za-z0-9_]{3,32}$/.test(tgu) ? tgu : "",
+        chat: mc.id && U.chat && U.chat.isOn() && U.chat.clientOn() ? function (x) { return U.chat.sendToClient(mc.id, x); } : null });
+      return true;
+    }
+    if (a.type === "add_expense") {
+      if (!U.expenses || !U.expenses.add || state.readOnly || state.myRole !== "owner") return false;
+      leave(); c.switchTab("expenses"); U.expenses.add(a);
+      c.toast(t("jv_exp_check"), "ok");
       return true;
     }
     if (a.type === "remind_debt") {
@@ -558,6 +650,8 @@
       if (st) { var m = J.log[Number(st.getAttribute("data-jv-stop"))]; clearTimeout(J.timer); if (m) m.cancel = true; render(); return; }
       var rn = e.target.closest("[data-jv-run]");
       if (rn) { var k = Number(rn.getAttribute("data-jv-run")), mm = J.log[k]; if (mm) { mm.cancel = false; mm.done = false; run(k); } return; }
+      var cp = e.target.closest("[data-jv-copy]");
+      if (cp) { var dm = J.log[Number(cp.getAttribute("data-jv-copy"))]; if (dm) c.copyText(dm.draft).then(function (ok) { if (ok) c.toast(t("copied"), "ok"); }); return; }
       var rt = e.target.closest("[data-jv-retry]");
       if (rt) { var em = J.log[Number(rt.getAttribute("data-jv-retry"))]; if (em) { J.log.splice(J.log.indexOf(em) - 1, 2); ask(em.q); } }
     });

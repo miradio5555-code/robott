@@ -205,6 +205,15 @@
     });
   }
 
-  U.expenses = { bind: bind, open: open, refresh: render, reload: async function () { await load(); render(); },
+  // «Помощник ULA»: форма нового расхода с заполненными полями (сохраняет владелец)
+  function addPrefill(a) {
+    openForm(null);
+    if (a.category && CATS.indexOf(a.category) !== -1) $("#ex-cat").value = a.category;
+    if (a.value) $("#ex-amount").value = c.numStr(a.value);
+    if (a.currency) { c.fillCurrencySelect($("#ex-cur"), a.currency); }
+    if (a.text) $("#ex-note").value = String(a.text).slice(0, 300);
+  }
+
+  U.expenses = { bind: bind, open: open, add: addPrefill, refresh: render, reload: async function () { await load(); render(); },
     ensure: ensure, sumFor: sumFor, ready: ready };
 })(window.ULA);
