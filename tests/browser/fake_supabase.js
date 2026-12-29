@@ -94,6 +94,7 @@ var photoMem = {};
     // «Помощник ULA» (supabase/functions/jarvis): на стенде отвечаем заготовкой, чтобы проверить окно и действия
     functions: { invoke: function (name, opt) {
       if (name !== "jarvis") return Promise.resolve({ data: null, error: null });
+      if (opt && opt.body && opt.body.check === true) return Promise.resolve({ data: { ok: true }, error: null });   // тариф VIP: на стенде есть
       var q = String((opt && opt.body && opt.body.question) || "").toLowerCase();
       var out = /долг|долж/.test(q) ? { answer: "Больше всех должен **Клиент 35**: 5 050 KGS, просрочено 405 дн.\n- Клиент 27 — 4 970 KGS\n- Клиент 19 — 4 890 KGS", action: { type: "open_tab", tab: "debts" }, view: "debts" }
         : /пути/.test(q) ? { answer: "В пути **52** заказа. Показываю их.", action: { type: "filter_orders", status: "in_transit" }, view: "pipeline" }

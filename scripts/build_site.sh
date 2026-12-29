@@ -21,6 +21,9 @@ cp "$SRC"/index.html "$SRC"/app.js "$SRC"/supabase.js "$SRC"/config.js "$SRC"/sw
    "$SRC"/i18n*.js "$SRC"/style.css "$SRC"/manifest.webmanifest \
    "$SRC"/privacy.html "$SRC"/terms.html "$SRC"/_headers "$DST"/
 cp -R "$SRC"/js "$SRC"/img "$SRC"/fonts "$SRC"/factory-map "$DST"/
+# распознавание «Ула» в браузере (50 МБ, в git не хранится): скачать, если ещё нет, и положить в сайт
+bash "$SRC"/scripts/fetch_voice.sh
+mkdir -p "$DST"/voice && cp "$SRC"/voice/vosk.js "$SRC"/voice/vosk-worker.js "$SRC"/voice/manifest.json "$SRC"/voice/ru-*.bin "$DST"/voice/
 # «Путь стратега» — личный трекер учёбы (ulafactory.com/academy/), отдельная страница без базы.
 cp -R "$SRC"/academy "$DST"/
 rm -f "$DST"/factory-map/setup.sql

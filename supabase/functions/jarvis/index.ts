@@ -116,6 +116,28 @@ function clientOrder(o: any) {
     history: Array.isArray(o.status_history) ? o.status_history.slice(0, 8).map((h: any) => ({ status: h.status || h.stage || h.event_type, at: String(h.created_at || h.at || "").slice(0, 10) })) : undefined,
   };
 }
+// ---------- тариф: помощник только на VIP (и у администратора платформы) ----------
+function svc() {
+  const k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  return k ? createClient(Deno.env.get("SUPABASE_URL")!, k, { auth: { persistSession: false } }) : null;
+}
+async function wsIsVip(ws: string) {
+  const db = svc();
+  if (!db || !ws) return true;   // без служебного ключа не закрываем (чтобы не сломать)
+  const { data, error } = await db.from("workspaces").select("plan, plan_until").eq("id", ws).maybeSingle();
+  if (error) { console.error("plan check", error.message); return true; }   // сбой базы или тарифов ещё нет (файл 87) — не закрываем
+  return data?.plan === "vip" && (!data.plan_until || new Date(data.plan_until).getTime() > Date.now());
+}
+async function tokenWs(kind: string, token: string) {
+  const db = svc();
+  if (!db) return "";
+  const q = kind === "cabinet"
+    ? db.from("client_cabinets").select("workspace_id").eq("token", token).maybeSingle()
+    : db.from("orders").select("workspace_id").eq("public_token", token).maybeSingle();
+  const { data } = await q;
+  return String(data?.workspace_id || "");
+}
+
 async function clientContext(sb: any, kind: string, token: string) {
   if (kind === "cabinet") {
     const { data, error } = await sb.rpc("get_client_cabinet", { p_token: token });
@@ -486,7 +508,7 @@ Deno.serve(async (req) => {
     const audio = typeof body.audio === "string" && body.audio.length < 2_800_000 && /^[A-Za-z0-9+/=]+$/.test(body.audio.slice(0, 200)) ? body.audio : "";
     const mime = ["audio/wav", "audio/mp3", "audio/aac", "audio/ogg", "audio/flac"].includes(body.mime) ? body.mime : "audio/wav";
     const wake = body.wake === true;
-    if (!question && !audio) return json({ error: "empty_question" }, 400);
+    if (!question && !audio && body.check !== true) return json({ error: "empty_question" }, 400);
     const key = Deno.env.get("GEMINI_API_KEY") || "";
     const groq = Deno.env.get("GROQ_API_KEY") || "";
     if (!key && !groq) return json({ error: "no_api_key" }, 500);
@@ -510,6 +532,8 @@ Deno.serve(async (req) => {
         buyerContext(sb, ws, true).catch((e: unknown) => ({ __err: e })),
       ]);
       if (!mem && admin !== true) return json({ error: "forbidden" }, 403);
+      if (admin !== true && !(await wsIsVip(ws))) return json({ error: "plan_vip" }, 402);
+      if (body.check === true) return json({ ok: true });
       const owner = admin === true || mem?.role === "owner";
       if ((full as { __err?: unknown }).__err) throw (full as { __err: unknown }).__err;
       system = systemBuyer(lang, owner, owner ? full : await buyerContext(sb, ws, false));
@@ -518,6 +542,10 @@ Deno.serve(async (req) => {
       const kind = body.kind === "cabinet" ? "cabinet" : "order";
       if (!/^[A-Za-z0-9_-]{16,80}$/.test(token)) return json({ error: "bad_token" }, 400);
       if (tooMany("t:" + token, 15, 10 * 60000)) return json({ error: "too_many" }, 429);
+      const tws = await tokenWs(kind, token);
+      if (!tws) return json({ error: "bad_token" }, 404);
+      if (!(await wsIsVip(tws))) return json({ error: "plan_vip" }, 402);
+      if (body.check === true) return json({ ok: true });
       const sb = createClient(Deno.env.get("SUPABASE_URL")!, anon);
       const ctx = await clientContext(sb, kind, token);
       if (!ctx) return json({ error: "not_found" }, 404);

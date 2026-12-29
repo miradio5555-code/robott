@@ -7630,3 +7630,19 @@ body.jv-on { overflow: hidden; }
   .jv-stage.has-view .jv-orb { width: auto; height: min(32vh, 60vw); }
 }
 .jv-modal.open .jv-stage { animation-duration: .2s; }
+
+/* =====================================================
+   «Ула» слушает (js/jarvisear.js): красная точка на кнопке помощника; при первой загрузке — проценты на кнопке с ухом
+   ===================================================== */
+#jv-btn { position: relative; }
+body.jv-ear-on #jv-btn::after {
+  content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%;
+  background: #ff2d46; box-shadow: 0 0 0 2px var(--bg, #fff); animation: jvEar 2s ease-in-out infinite;
+}
+@keyframes jvEar { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.8); } }
+#jv-wake.loading { position: relative; opacity: .8; }
+#jv-wake.loading::after {
+  content: attr(data-pct); position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%);
+  font-size: 10px; color: rgba(255, 255, 255, .8); white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) { body.jv-ear-on #jv-btn::after { animation: none; } }
