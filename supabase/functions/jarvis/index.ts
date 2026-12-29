@@ -372,14 +372,16 @@ async function speakGemini(key: string, text: string) {
   geminiVoiceWhy = "";
   if (!key || !text) return "";
   if (Date.now() < geminiVoiceOffUntil) { geminiVoiceWhy = "limit"; return ""; }
-  const models = [Deno.env.get("GEMINI_TTS_MODEL") || "gemini-2.5-flash-preview-tts"];
-  for (const model of models) {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 7000);
+  const m0 = Deno.env.get("GEMINI_TTS_MODEL") || "gemini-2.5-flash-preview-tts";
+  // вторая попытка — без вступления: модель иногда отвечает текстом вместо звука (200 без аудио)
+  const tries = [{ model: m0, lead: "Скажи спокойно и дружелюбно: " }, { model: m0, lead: "" }];
+  for (const { model, lead } of tries) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 9000);
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: ctl.signal,
         body: JSON.stringify({
-          contents: [{ parts: [{ text: "Скажи спокойно и дружелюбно: " + text.replace(/\*\*/g, "").slice(0, 500) }] }],
+          contents: [{ parts: [{ text: lead + text.replace(/\*\*/g, "").slice(0, 500) }] }],
           generationConfig: { responseModalities: ["AUDIO"],
             speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: Deno.env.get("GEMINI_VOICE") || "Charon" } } } },
         }),
@@ -388,8 +390,8 @@ async function speakGemini(key: string, text: string) {
       const part = (d?.candidates?.[0]?.content?.parts ?? []).find((p: any) => p?.inlineData?.data || p?.inline_data?.data);
       const b64 = part?.inlineData?.data || part?.inline_data?.data || "";
       if (!r.ok || !b64) {
-        geminiVoiceWhy = model + ": " + r.status + " " + String(d?.error?.message || "").slice(0, 100);
-        if (r.status === 429 || r.status === 404) geminiVoiceOffUntil = Date.now() + 10 * 60000;
+        geminiVoiceWhy = model + ": " + r.status + " " + String(d?.error?.message || d?.candidates?.[0]?.finishReason || d?.promptFeedback?.blockReason || "no_audio").slice(0, 100);
+        if (r.status === 429 || r.status === 404) { geminiVoiceOffUntil = Date.now() + 10 * 60000; break; }
         continue;
       }
       const mime = String(part?.inlineData?.mimeType || part?.inline_data?.mime_type || "");
@@ -404,7 +406,7 @@ async function speakGemini(key: string, text: string) {
       let bin = "";
       for (let i = 0; i < wav.length; i += 0x8000) bin += String.fromCharCode(...wav.subarray(i, i + 0x8000));
       return btoa(bin);
-    } catch (_e) { geminiVoiceWhy = model + ": timeout"; geminiVoiceOffUntil = Date.now() + 3 * 60000; } finally { clearTimeout(timer); }
+    } catch (_e) { geminiVoiceWhy = model + ": timeout"; geminiVoiceOffUntil = Date.now() + 3 * 60000; break; } finally { clearTimeout(timer); }
   }
   return "";
 }
