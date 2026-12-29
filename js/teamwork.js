@@ -72,6 +72,11 @@
     var p = String(n || "?").trim().split(/\s+/);
     return ((p[0] || "?").charAt(0) + (p[1] ? p[1].charAt(0) : "")).toUpperCase();
   }
+  // кружок с буквами; цвет постоянный для человека — его легко найти глазами
+  function ava(id, size) {
+    var m = id ? member(id) : null, i = m ? S.ov.members.indexOf(m) % 6 : -1;
+    return '<span class="tw-ava' + (m ? " tw-ava-" + i : " none") + '" style="--av:' + (size || 40) + 'px" aria-hidden="true">' + (m ? esc(initials(m.full_name)) : "–") + "</span>";
+  }
   // роли, которые я могу выдать: владелец — любые; с правом «команда» — без права «команда»
   function grantable() {
     return S.ov.roles.filter(function (r) { return isOwner() || r.permissions.indexOf("team.manage") === -1; });
@@ -163,24 +168,23 @@
     var mine = perms().filter(can).map(function (p) {
       return '<span class="tw-tag">' + esc(t("tw_perm_" + p.replace(".", "_"))) + "</span>";
     }).join("");
-    $("#tw-head").innerHTML =
-      '<div class="tw-me"><span class="tw-ava" aria-hidden="true">' + esc(initials(nm)) + "</span>" +
+    // владельцу карточка «это вы» не нужна — место отдано делам; сотруднику видно, кто он, кто руководитель и что ему можно
+    $("#tw-head").innerHTML = me.role === "owner" ? "" :
+      '<div class="tw-me">' + ava(me.user_id, 40) +
         '<div class="tw-me-txt"><b>' + esc(nm) + "</b>" +
-          '<span class="muted">' + esc(bits.join(" · ")) + "</span>" +
+          '<span class="muted">' + esc(bits.filter(function (x, i) { return bits.indexOf(x) === i; }).join(" · ")) + "</span>" +
           (me.manager_id ? '<span class="muted">' + esc(t("tw_reports_to", { n: nameOf(me.manager_id) })) + "</span>" : "") +
         "</div></div>" +
-      // права — одной строкой: у владельца «Полный доступ», у остальных список раскрывается по нажатию
-      (me.role === "owner"
-        ? '<span class="tw-access">' + esc(t("tw_full_access")) + "</span>"
-        : '<details class="tw-perms-box"><summary>' + esc(t("tw_my_rights")) + " " +
+        '<details class="tw-perms-box"><summary>' + esc(t("tw_my_rights")) + " " +
             '<b>' + perms().filter(can).length + "</b></summary>" +
-            '<div class="tw-perms">' + (mine || '<span class="muted">' + esc(t("tw_perm_none")) + "</span>") + "</div></details>");
+            '<div class="tw-perms">' + (mine || '<span class="muted">' + esc(t("tw_perm_none")) + "</span>") + "</div></details>";
     $("#tw-invite").classList.toggle("hidden", !can("team.manage"));
   }
 
   // Виды раздела по группам: [вид, ключ названия, число, группа]. Группы — первая строка, виды группы — вторая.
   // 5 вкладок: Обзор (сводка, уведомления, отчёты) · Задачи · Заказы · Операции · Люди
   var GROUPS = [["home", "tw_g_home"], ["tasks", "tw_g_tasks"], ["orders", "tw_g_orders"], ["ops", "tw_g_ops"], ["people", "tw_g_people"]];
+  var GICO = { home: "sun", tasks: "select", orders: "package", ops: "shield", people: "users" };
   function views() {
     var c = S.counts, v = [["mine", "tw_v_mine", c.mine, "tasks"], ["review", "tw_v_review", c.review, "tasks"], ["created", "tw_v_created", 0, "tasks"]];
     if (can("tasks.view_all") || can("tasks.manage")) v.push(["all", "tw_v_all", 0, "tasks"]);
@@ -216,18 +220,27 @@
     var groups = GROUPS.filter(function (g) { return list.some(function (v) { return v[3] === g[0]; }); });
     var sub = list.filter(function (v) { return v[3] === cur; });
     $("#tw-chips").innerHTML =
-      '<div class="chips tw-groups" role="tablist">' + groups.map(function (g) {
+      '<div class="gl-nav tw-groups" role="tablist" style="--n:' + groups.length + '">' + groups.map(function (g) {
         var n = list.filter(function (v) { return v[3] === g[0] && g[0] !== "people"; }).reduce(function (a, v) { return a + (v[2] || 0); }, 0);
-        return chip("data-tw-group", g[0], g[1], g[0] === "tasks" ? (S.counts.mine || 0) + (S.counts.review || 0) : g[0] === "home" ? (S.counts.unread || 0) : n, g[0] === cur);
+        n = g[0] === "tasks" ? (S.counts.mine || 0) + (S.counts.review || 0) : g[0] === "home" ? (S.counts.unread || 0) : n;
+        return '<button type="button" class="gl-tab" role="tab" aria-selected="' + (g[0] === cur) + '" data-tw-group="' + g[0] + '"><span class="tw-gi">' + U.icon(GICO[g[0]], 20) + (n ? "<b>" + (n > 99 ? "99+" : n) + "</b>" : "") + "</span><span>" + esc(t(g[1])) + "</span></button>";
       }).join("") + "</div>" +
       (sub.length > 1 ? '<div class="chips tw-sub" role="tablist">' + sub.map(function (v) { return chip("data-tw-view", v[0], v[1], v[2], v[0] === S.view); }).join("") + "</div>" : "");
+    // на узком экране открытая вкладка всегда видна целиком
+    var row = $("#tw-chips .tw-sub"), act = row && row.querySelector(".chip.active");
+    if (act) row.scrollLeft = Math.max(0, act.offsetLeft - row.offsetLeft - (row.clientWidth - act.offsetWidth) / 2);
     if (S.counts.overdue) {
-      $("#tw-alert").innerHTML = '<span>' + esc(t("tw_overdue_n", { n: S.counts.overdue })) + "</span>";
+      $("#tw-alert").innerHTML = '<button type="button" data-tw-view="mine">' + U.icon("alert", 18) + "<span>" + esc(t("tw_overdue_n", { n: S.counts.overdue })) + "</span></button>";
       $("#tw-alert").classList.remove("hidden");
     } else $("#tw-alert").classList.add("hidden");
   }
 
-  function firstOf(g) { return views().filter(function (v) { return v[3] === g; })[0][0]; }
+  function firstOf(g) {
+    var c = S.counts;
+    if (g === "orders" && c.full && !c.orders) return "attention";   // руководитель не в команде заказа — сразу то, что требует внимания
+    if (g === "tasks" && !c.mine) return c.review ? "review" : views().some(function (v) { return v[0] === "all"; }) ? "all" : "mine";
+    return views().filter(function (v) { return v[3] === g; })[0][0];
+  }
 
   function renderView() {
     var el = $("#tw-body"), v = S.view;
@@ -260,6 +273,7 @@
     var T = U.teamtasks, list = tasksOf(m.user_id);
     var over = list.filter(T.overdue).length, rev = list.filter(function (x) { return x.status === "submitted"; }).length;
     var open = PT.open === m.user_id;
+    if (!list.length) return '<div class="tw-pstats"><span class="tw-free">' + U.icon("check", 16) + esc(t("tw_p_free")) + "</span></div>";
     return '<div class="tw-pstats">' +
       '<button type="button" class="tw-pstat' + (open ? " on" : "") + '" data-tw-ptasks="' + esc(m.user_id) + '" aria-expanded="' + open + '"' + (list.length ? "" : " disabled") + ">" +
         esc(t("tw_p_tasks", { n: list.length })) + (list.length ? ' <i aria-hidden="true">' + (open ? "▴" : "▾") + "</i>" : "") + "</button>" +
@@ -267,7 +281,7 @@
       (rev ? '<span class="tw-pstat">' + esc(t("tw_p_review", { n: rev })) + "</span>" : "") +
       (over && m.phone && m.user_id !== meId() ? '<a class="tw-pstat wa" target="_blank" rel="noopener" href="' + esc(remindUrl(m, list.filter(T.overdue))) + '">' + esc(t("tw_p_remind")) + "</a>" : "") +
       "</div>" +
-      (open && list.length ? '<div class="tw-list tw-ptasks">' + list.map(T.card).join("") + "</div>" : "");
+      (open && list.length ? '<div class="tw-list tw-ptasks">' + list.map(function (x) { return T.card(x); }).join("") + "</div>" : "");
   }
   // напоминание сотруднику о просроченных задачах — в его WhatsApp (текст готов, байер только жмёт «Отправить»)
   function remindUrl(m, over) {
@@ -289,25 +303,31 @@
     } catch (e) { /* без цифр раздел работает как раньше */ }
   }
 
+  function menu(items) {
+    return '<details class="sq-more"><summary class="btn btn-sm" aria-label="' + esc(t("sq_more")) + '" title="' + esc(t("sq_more")) + '">' + U.icon("dots", 20) + '</summary><div class="sq-menu">' + items.join("") + "</div></details>";
+  }
   function personRow(m) {
     var manage = can("team.manage"), mine = m.user_id === meId();
     var editable = manage && m.active && (isOwner() || (!mine && !hasManage(m)));
-    var line = [m.title, roleName(m.role === "owner" ? null : m.role_key), deptName(m.department_id)].filter(Boolean).join(" · ");
-    var contacts = [m.phone ? c.fmtPhone(m.phone) : "", m.email || ""].filter(Boolean).join(" · ");
-    var off = !m.active;
-    return '<div class="tw-row' + (off ? " tw-off" : "") + '">' +
-      '<span class="tw-ava" aria-hidden="true">' + esc(initials(m.full_name)) + "</span>" +
-      '<div class="tw-row-txt"><b>' + esc(m.full_name || t("tw_no_name")) + (mine ? ' <span class="tw-tag">' + esc(t("tw_you")) + "</span>" : "") + "</b>" +
+    var bits = [m.title, roleName(m.role === "owner" ? null : m.role_key), deptName(m.department_id)].filter(Boolean);
+    var line = bits.filter(function (x, i) { return bits.indexOf(x) === i; }).join(" · ");
+    var off = !m.active, ph = String(m.phone || "").replace(/\D/g, ""), nm = m.full_name || t("tw_no_name");
+    var acts = [];
+    if (editable) acts.push('<button type="button" data-tw-edit="' + esc(m.user_id) + '">' + U.icon("edit", 18) + esc(t("tw_edit")) + "</button>");
+    if (editable && m.role === "staff" && !mine) acts.push('<button type="button" class="gl-danger" data-tw-off="' + esc(m.user_id) + '">' + U.icon("lock", 18) + esc(t("tw_deactivate")) + "</button>");
+    return '<div class="tw-row tw-person' + (off ? " tw-off" : "") + '">' + ava(m.user_id, 48) +
+      '<div class="tw-row-txt"><b>' + esc(nm) + (mine ? ' <span class="tw-tag">' + esc(t("tw_you")) + "</span>" : "") + "</b>" +
         '<span class="muted">' + esc(line) + "</span>" +
         (m.manager_id ? '<span class="muted">' + esc(t("tw_reports_to", { n: nameOf(m.manager_id) })) + "</span>" : "") +
-        (contacts ? '<span class="muted">' + esc(contacts) + "</span>" : "") +
-        statsHtml(m) +
         (off && m.deactivated_at ? '<span class="tw-warn">' + esc(t("tw_off_since", { d: c.fmtDate(m.deactivated_at) })) +
-          (m.deactivation_note ? " — " + esc(m.deactivation_note) : "") + "</span>" : "") +
-      "</div>" +
+          (m.deactivation_note ? " — " + esc(m.deactivation_note) : "") + "</span>" : "") + "</div>" +
+      (acts.length ? menu(acts) : "") +
+      '<div class="tw-person-in">' + statsHtml(m) + "</div>" +
       '<div class="tw-row-act">' +
-        (editable ? '<button type="button" class="btn btn-sm" data-tw-edit="' + esc(m.user_id) + '">' + esc(t("tw_edit")) + "</button>" : "") +
-        (editable && m.role === "staff" && !mine ? '<button type="button" class="btn btn-sm btn-danger" data-tw-off="' + esc(m.user_id) + '">' + esc(t("tw_deactivate")) + "</button>" : "") +
+        (!off && !mine && can("tasks.create") ? '<button type="button" class="btn btn-sm" data-tw-give="' + esc(m.user_id) + '">' + U.icon("plus", 18) + esc(t("tw_give")) + "</button>" : "") +
+        (!off && !mine && ph ? '<a class="btn btn-sm tw-ic" href="tel:+' + esc(ph) + '" aria-label="' + esc(t("tw_call", { n: nm })) + '" title="' + esc(c.fmtPhone(m.phone)) + '">' + U.icon("phone", 18) + "</a>" +
+          '<a class="btn btn-sm" target="_blank" rel="noopener" href="https://wa.me/' + esc(ph) + '">WhatsApp</a>' : "") +
+        (!off && !mine && m.email ? '<a class="btn btn-sm tw-ic" href="mailto:' + esc(m.email) + '" aria-label="' + esc(t("tw_mail", { n: nm })) + '" title="' + esc(m.email) + '">' + U.icon("inbox", 18) + "</a>" : "") +
         (off && manage ? '<button type="button" class="btn btn-sm" data-tw-on="' + esc(m.user_id) + '">' + esc(t("tw_reactivate")) + "</button>" : "") +
       "</div></div>";
   }
@@ -318,7 +338,7 @@
 
   function inviteRow(i) {
     var url = inviteUrl(i.code);
-    var who = [i.invitee_name, i.title, roleName(i.role_key), deptName(i.department_id)].filter(Boolean).join(" · ");
+    var who = [i.invitee_name, i.title, roleName(i.role_key), deptName(i.department_id)].filter(function (x, n, a) { return x && a.indexOf(x) === n; }).join(" · ");
     return '<div class="tw-row tw-invite"><div class="tw-row-txt"><b>' + esc(who) + "</b>" +
       '<span class="muted">' + esc(t("tm_invite_until", { d: c.fmtDate(i.expires_at) })) + "</span>" +
       '<input class="link-input" type="text" readonly value="' + esc(url) + '" aria-label="' + esc(t("tw_invite_link")) + '"></div>' +
@@ -335,10 +355,12 @@
     var on = S.ov.members.filter(function (m) { return m.active; });
     var off = S.ov.members.filter(function (m) { return !m.active; });
     var staff = on.filter(function (m) { return m.role === "staff"; }).length;
-    var h = '<div class="tw-list">' + on.map(personRow).join("") + "</div>";
+    var max = S.ov.limit || 5, h = "";
+    h += '<div class="tw-people">' + on.map(personRow).join("") +
+      (manage && staff < max ? '<button type="button" class="tw-addp" data-tw-invite>' + U.icon("plus", 22) + "<span>" + esc(t("tw_invite_title")) + "</span><small>" + esc(t("tw_limit", { n: staff, max: max })) + "</small></button>" : "") + "</div>";
     if (manage && S.ov.invites.length) h += '<h3 class="b-sub">' + esc(t("tm_invites")) + '</h3><div class="tw-list">' + S.ov.invites.map(inviteRow).join("") + "</div>";
     if (manage && off.length) h += '<h3 class="b-sub">' + esc(t("tw_inactive")) + '</h3><div class="tw-list">' + off.map(personRow).join("") + "</div>";
-    h += '<p class="fine-print">' + esc(t("tw_limit", { n: staff, max: S.ov.limit || 5 })) + "</p>";
+    if (!manage || staff >= max) h += '<p class="fine-print">' + esc(t("tw_limit", { n: staff, max: max })) + "</p>";
     el.innerHTML = h;
   }
 
@@ -524,16 +546,17 @@
     var owner = isOwner();
     el.innerHTML = (owner ? '<div class="tw-tools"><button type="button" class="btn btn-sm" data-tw-role="">' + esc("+ " + t("tw_role_add")) + "</button></div>" : "") +
       '<p class="muted">' + esc(t(owner ? "tw_roles_hint_owner" : "tw_roles_hint")) + "</p>" +
-      '<div class="tw-list">' + S.ov.roles.map(function (r) {
-        return '<div class="tw-row"><div class="tw-row-txt"><b>' + esc(roleName(r.key)) + "</b>" +
-          '<span class="muted">' + esc(t("tw_people_n", { n: r.members || 0 })) + (r.is_system ? " · " + esc(t("tw_role_system")) : "") + "</span>" +
-          '<ul class="tw-perm-list">' + perms().map(function (p) {
-            var on = r.permissions.indexOf(p) !== -1;
-            return '<li class="' + (on ? "on" : "off") + '">' + (on ? "✓ " : "— ") + esc(t("tw_perm_" + p.replace(".", "_"))) + "</li>";
-          }).join("") + "</ul></div>" +
+      '<div class="tw-list">' + S.ov.roles.map(function (r, i) {
+        var on = perms().filter(function (p) { return r.permissions.indexOf(p) !== -1; }), who = active().filter(function (m) { return m.role !== "owner" && m.role_key === r.key; });
+        var li = function (cls, ico) { return function (p) { return '<li class="' + cls + '">' + U.icon(ico, 16) + "<span>" + esc(t("tw_perm_" + p.replace(".", "_"))) + "</span></li>"; }; };
+        return '<details class="tw-role"' + (i === 0 ? " open" : "") + '><summary><span class="tw-row-txt"><b>' + esc(roleName(r.key)) + "</b>" +
+          '<span class="muted">' + esc(t("tw_people_n", { n: r.members || 0 })) + (r.is_system ? " · " + esc(t("tw_role_system")) : "") + "</span></span>" +
+          '<span class="tw-stack">' + who.slice(0, 4).map(function (m) { return ava(m.user_id, 28); }).join("") + "</span>" +
+          '<span class="tw-rn">' + esc(t("tw_role_n", { a: on.length, b: perms().length })) + '<span class="tw-bar"><i style="width:' + Math.round(100 * on.length / Math.max(1, perms().length)) + '%"></i></span></span></summary>' +
+          '<ul class="tw-perm-list">' + on.map(li("on", "check")).join("") + perms().filter(function (p) { return on.indexOf(p) === -1; }).map(li("off", "x")).join("") + "</ul>" +
           (owner ? '<div class="tw-row-act"><button type="button" class="btn btn-sm" data-tw-role="' + esc(r.key) + '">' + esc(t("tw_edit")) + "</button>" +
             (!r.is_system && !r.members ? '<button type="button" class="btn btn-sm btn-ghost" data-tw-role-del="' + esc(r.key) + '">' + esc(t("tw_delete")) + "</button>" : "") + "</div>" : "") +
-          "</div>";
+          "</details>";
       }).join("") + "</div>" +
       '<p class="fine-print">' + esc(t(perms().indexOf("orders.all") !== -1 ? "tw_roles_orders_note69" : "tw_roles_orders_note")) + "</p>";
   }
@@ -592,8 +615,9 @@
     var list = r.data || [];
     var unread = list.some(function (n) { return !n.read; });
     el.innerHTML = (unread ? '<div class="tw-tools"><button type="button" class="btn btn-sm" data-tw-read-all>' + esc(t("tw_read_all")) + "</button></div>" : "") +
-      (list.length ? '<div class="tw-list">' + list.map(function (n) {
-        return '<button type="button" class="tw-notif' + (n.read ? "" : " unread") + '" data-tw-notif="' + esc(n.id) + '" data-task="' + esc(n.task_id || "") + '" data-order="' + esc(n.order_id || "") + '" data-incident="' + esc(n.incident_id || "") + '" data-sop="' + esc(n.sop_id || "") + '">' +
+      (list.length ? '<div class="tw-list">' + list.map(function (n, i) {
+        var dayOf = function (x) { return new Date(x).toLocaleDateString(c.locale(), { day: "numeric", month: "long" }); }, day = dayOf(n.at), head = !i || dayOf(list[i - 1].at) !== day ? '<h3 class="tw-day">' + esc(day === dayOf(Date.now()) ? t("gl_v_today") : day) + "</h3>" : "";
+        return head + '<button type="button" class="tw-notif' + (n.read ? "" : " unread") + '" data-tw-notif="' + esc(n.id) + '" data-task="' + esc(n.task_id || "") + '" data-order="' + esc(n.order_id || "") + '" data-incident="' + esc(n.incident_id || "") + '" data-sop="' + esc(n.sop_id || "") + '">' +
           '<span class="tw-dot" aria-hidden="true"></span><span class="tw-row-txt"><span>' + esc(notifText(n)) + "</span>" +
           (n.note && !/^(incident_|sop_)/.test(n.kind) ? '<span class="muted tw-note">' + esc(n.note) + "</span>" : "") +
           '<span class="muted">' + esc(c.fmtTime(n.at)) + "</span></span></button>";
@@ -610,6 +634,11 @@
   function bind() {
     $("#tab-team").addEventListener("click", async function (e) {
       var b;
+      if ((b = e.target.closest("[data-tw-go]"))) return U.teamtasks.go(b);
+      if (e.target.closest("[data-tw-invite]")) return openInvite();
+      if ((b = e.target.closest("[data-go-tab]"))) return c.switchTab(b.getAttribute("data-go-tab"));
+      if ((b = e.target.closest("[data-tw-give]"))) return U.teamtasks.openForm(null, { assignee: b.getAttribute("data-tw-give") });
+      if ((b = e.target.closest("[data-tw-jump]"))) { U.teamtasks.show(b.getAttribute("data-tw-jump")); S.view = "all"; renderChips(); renderView(); return; }
       // «Загрузка команды» в «Обзоре»: имя → «Люди» с раскрытыми задачами этого человека
       if ((b = e.target.closest("[data-tw-person]"))) {
         PT.open = b.getAttribute("data-tw-person"); S.view = "people"; renderChips(); renderView();
@@ -620,7 +649,7 @@
       if ((b = e.target.closest("[data-tw-group]"))) { S.view = firstOf(b.getAttribute("data-tw-group")); renderChips(); renderView(); return; }
       if ((b = e.target.closest("[data-tw-view]"))) { S.view = b.getAttribute("data-tw-view"); renderChips(); renderView(); return; }
       if (e.target.closest("#tw-invite")) return openInvite();
-      if (e.target.closest("#tw-new-task")) return U.teamtasks.openForm(null);
+      if (e.target.closest("#tw-new-task")) return U.teamtasks.openForm(null, { title: U.teamtasks.draft().trim() });
       if ((b = e.target.closest("[data-tw-edit]"))) return openEdit(b.getAttribute("data-tw-edit"));
       if ((b = e.target.closest("[data-tw-off]"))) return openDeactivate(b.getAttribute("data-tw-off"));
       if ((b = e.target.closest("[data-tw-on]"))) return reactivate(b.getAttribute("data-tw-on"));
@@ -655,7 +684,7 @@
     bind: bind, start: start, stop: stop, open: open, refresh: refresh, refreshCounts: refreshCounts,
     isOn: function () { return S.on; }, ws: function () { return S.ws; }, ov: function () { return S.ov; }, counts: function () { return S.counts; },
     can: can, meId: meId, member: member, nameOf: nameOf, deptName: deptName, deptOpts: deptOpts, memberOpts: memberOpts,
-    active: active, fail: fail, field: field, select: select, openForm: openForm, formError: formError, ok: ok, emptyBox: emptyBox,
+    active: active, ava: ava, fail: fail, field: field, select: select, openForm: openForm, formError: formError, ok: ok, emptyBox: emptyBox,
     view: function () { return S.view; }, rerender: function () { if (state.tab === "team" && S.ov) renderView(); }
   };
 })(window.ULA);

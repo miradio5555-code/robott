@@ -4,7 +4,7 @@
 //   npm run smoke                         (то же: node tests/browser/smoke.mjs)
 //   node tests/browser/smoke.mjs --shots=папка      ещё и сохранить снимки экранов
 //   node tests/browser/smoke.mjs --only=375         только одна ширина (375, 390, 768, 1280)
-//   node tests/browser/smoke.mjs --screens=admin- только экраны, чьё имя начинается так (--full — снимок всей страницы)
+//   node tests/browser/smoke.mjs --screens=admin- только экраны, чьё имя начинается так, можно несколько через запятую (--full — снимок всей страницы)
 //   node tests/browser/smoke.mjs --verbose          показать мелкие кнопки по экранам
 //   node tests/browser/smoke.mjs --theme=light       светлая или тёмная тема (dark); по умолчанию — как у системы
 //   node tests/browser/smoke.mjs --audit=файл.json  ещё и разбор интерфейса: размеры шрифта, контраст, значки-эмодзи,
@@ -262,10 +262,17 @@ const SCREENS = [
   { id: "team", name: "Команда: задачи", go: async () => { await open("?scn=team"); await waitFor("document.body.classList.contains('tw-on')", "раздел «Команда» включился"); await tab("team"); await waitFor(visible('[data-tw-group="tasks"]'), "вкладки раздела «Команда»"); await click('[data-tw-group="tasks"]'); await waitFor(visible('[data-tw-view="all"]'), "подвкладки задач"); await click('[data-tw-view="all"]'); await waitFor(visible("#tw-body .tw-task"), "задачи команды"); }, see: "#tw-body .tw-task" },
   { id: "team-task", name: "Команда: карточка задачи", go: async () => { await click("#tw-body .tw-task"); await waitFor(visible("#modal-tw-task.open .tw-meta"), "карточка задачи"); }, see: "#modal-tw-task.open .tw-meta", after: closeModals },
   { id: "team-new", name: "Команда: новая задача", go: async () => { await click("#tw-new-task"); await waitFor(visible("#modal-tw-form.open #tw-form-fields input"), "форма задачи"); }, see: "#modal-tw-form.open #tw-form-fields", after: closeModals },
+  // доска по этапам и отбор по человеку; потом снова список
+  { id: "team-board", name: "Команда: доска задач", go: async () => { await click('#tw-body [data-tw-board="1"]'); await waitFor(visible("#tw-body .tw-board .tw-col"), "доска задач"); }, see: "#tw-body .tw-board .tw-task",
+    after: async () => { await click('#tw-body [data-tw-board="0"]'); await waitFor(visible("#tw-body .tw-group"), "снова список"); await click("#tw-body [data-tw-who]"); await waitFor(visible('#tw-body [data-tw-who][aria-pressed="true"]'), "отбор по человеку"); await click('#tw-body [data-tw-who][aria-pressed="true"]'); } },
+  // быстрая строка ставит задачу одним нажатием
+  { id: "team-quick", name: "Команда: быстрая задача", go: async () => {
+      await ev(`(function(){var i=document.getElementById("tw-quick-in");i.value="Проверить упаковку";i.dispatchEvent(new Event("input",{bubbles:true}));i.form.requestSubmit();return true})()`);
+      await waitFor(`Array.from(document.querySelectorAll("#tw-body .tw-task-title")).some(function(x){return x.textContent==="Проверить упаковку"})`, "новая задача в списке"); }, see: "#tw-body [data-tw-go]" },
   { id: "team-people", name: "Команда: сотрудники", go: async () => { await click('[data-tw-group="people"]'); await waitFor(visible("#tw-body .tw-row"), "сотрудники"); }, see: "#tw-body .tw-row" },
   { id: "team-roles", name: "Команда: роли", go: async () => { await click('[data-tw-view="roles"]'); await waitFor(visible("#tw-body .tw-perm-list"), "роли"); }, see: "#tw-body .tw-perm-list" },
   { id: "team-order", name: "Команда: заказ с задержкой", go: async () => { await click('[data-tw-group="orders"]'); await waitFor(visible('[data-tw-view="attention"]'), "вкладка «Требуют внимания»"); await click('[data-tw-view="attention"]'); await waitFor(visible("#tw-body .to-order"), "заказы с задержкой"); await click("#tw-body .to-order"); await waitFor(visible("#modal-tw-order.open .to-delay"), "карточка заказа для команды"); }, see: "#modal-tw-order.open .tw-meta", after: closeModals },
-  { id: "ops-dash", name: "Обзор: сводка", go: async () => { await click('[data-tw-group="home"]'); await waitFor(visible("#tw-body .op-tiles"), "сводка"); }, see: "#tw-body .op-table" },
+  { id: "ops-dash", name: "Обзор: сводка", go: async () => { await click('[data-tw-group="home"]'); await waitFor(visible("#tw-body .op-tiles"), "сводка"); }, see: "#tw-body .op-crew" },
   { id: "ops-incident", name: "Операции: инцидент", go: async () => { await click('[data-tw-group="ops"]'); await click('[data-tw-view="incidents"]'); await waitFor(visible("#tw-body [data-op-inc]"), "инциденты"); await click("#tw-body [data-op-inc]"); await waitFor(visible("#modal-tw-doc.open .tw-meta"), "карточка инцидента"); }, see: "#modal-tw-doc.open .op-events", after: closeModals },
   { id: "ops-calendar", name: "Операции: календарь", go: async () => { await click('[data-tw-view="calendar"]'); await waitFor(visible("#tw-body .op-cal"), "календарь"); }, see: "#tw-body .op-day" },
   { id: "ops-sop", name: "Операции: регламент", go: async () => { await click('[data-tw-view="sops"]'); await waitFor(visible("#tw-body [data-op-sop]"), "регламенты"); await click("#tw-body [data-op-sop]"); await waitFor(visible("#modal-tw-doc.open .op-sop-body"), "регламент"); }, see: "#modal-tw-doc.open .op-acks", after: closeModals },
@@ -344,7 +351,7 @@ for (const vp of VIEWPORTS) {
   let smallTotal = 0;
   for (const sc of SCREENS) {
     if (sc.phoneOnly && !vp.phone) continue;
-    if (SCR && !sc.id.startsWith(SCR)) continue;
+    if (SCR && !SCR.split(",").some((x) => sc.id.startsWith(x))) continue;
     const where = vp.name + " · " + sc.name;
     try {
       await sc.go();

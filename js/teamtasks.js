@@ -11,7 +11,8 @@
   var c = U.core;
   var $ = c.$, esc = c.esc, toast = c.toast;
   var OPEN = ["todo", "in_progress", "blocked", "submitted"];
-  var S = { list: [], scope: "mine", cur: null, pending: null, seq: 0 };
+  var S = { list: [], scope: "mine", cur: null, pending: null, seq: 0, who: "", kind: "", q: "", draft: "", board: false };
+  try { S.board = localStorage.getItem("ula_tw_board") === "1"; } catch (e) { /* режим инкогнито */ }
 
   function W() { return U.teamwork; }
   function db() { return c.db(); }
@@ -27,41 +28,125 @@
   }
 
   // ---------- Список ----------
-  function card(x) {
-    var meta = [
-      esc(x.assignee_id ? W().nameOf(x.assignee_id) : t("tw_unassigned")),
-      due(x),
-      x.items_total ? esc(t("tw_items_n", { a: x.items_done, b: x.items_total })) : "",
-      x.comments ? esc(t("tw_comments_n", { n: x.comments })) : ""
-    ].filter(Boolean).join(" · ");
-    return '<button type="button" class="tw-task' + (overdue(x) ? " is-overdue" : "") + '" data-task="' + esc(x.id) + '">' +
-      '<span class="tw-task-top"><span class="tw-num">' + esc(num(x)) + "</span>" + pill(x.status) + prio(x.priority) +
-        (x.order_number ? '<span class="tw-tag">' + esc(x.order_number) + "</span>" : "") + "</span>" +
-      '<span class="tw-task-title">' + esc(x.title) + "</span>" +
-      '<span class="tw-task-meta muted">' + meta + "</span></button>";
+  // одно нажатие прямо на карточке: следующий шаг моей задачи или «Принять» для проверяющего; остальное — в окне задачи.
+  // Право на шаг ещё раз проверяет база.
+  function step(x, scope) {
+    if (scope === "review") return x.status === "submitted" ? ["@approve", "tw_act_approve"] : null;
+    if (x.assignee_id !== W().meId()) return null;
+    if (x.status === "todo") return ["in_progress", "tw_act_start"];
+    if (x.status === "blocked") return ["in_progress", "tw_act_resume"];
+    if (x.status === "in_progress" && x.items_done >= x.items_total) return x.reviewer_id ? ["submitted", "tw_act_submit"] : ["done", "tw_act_done"];
+    return null;
+  }
+  function dueChip(x) {
+    if (!x.due_at) return "";
+    return '<span class="tw-duec' + (overdue(x) ? " late" : "") + '">' + U.icon("clock", 14) + esc(overdue(x) ? t("tw_due_over", { d: c.fmtTime(x.due_at) }) : c.fmtTime(x.due_at)) + "</span>";
+  }
+  function card(x, scope) {
+    var go = typeof scope === "string" ? step(x, scope) : null, who = x.assignee_id ? W().nameOf(x.assignee_id) : t("tw_unassigned");
+    var pct = x.items_total ? Math.round(100 * x.items_done / x.items_total) : 0;
+    return '<article class="tw-task' + (overdue(x) ? " is-overdue" : "") + (closed(x) ? " is-closed" : "") + '" data-task="' + esc(x.id) + '">' +
+      '<div class="tw-task-top"><span class="tw-num">' + esc(num(x)) + "</span>" + pill(x.status) + prio(x.priority) +
+        (x.order_number ? '<span class="tw-tag">' + esc(x.order_number) + "</span>" : "") + "</div>" +
+      '<button type="button" class="tw-task-title">' + esc(x.title) + "</button>" +
+      (x.items_total ? '<div class="tw-prog"><span class="tw-bar"><i style="width:' + pct + '%"></i></span><span>' + esc(t("tw_items_n", { a: x.items_done, b: x.items_total })) + "</span></div>" : "") +
+      '<div class="tw-task-foot"><span class="tw-who">' + W().ava(x.assignee_id, 26) + "<span>" + esc(who) + "</span></span>" + dueChip(x) +
+        (x.comments ? '<span class="tw-duec" title="' + esc(t("tw_comments_n", { n: x.comments })) + '">' + U.icon("message", 14) + '<span class="sr-only">' + esc(t("tw_comments_n", { n: "" })) + "</span>" + esc(x.comments) + "</span>" : "") +
+        (go ? '<button type="button" class="tw-go" data-tw-go="' + go[0] + '" data-id="' + esc(x.id) + '">' + esc(t(go[1])) + "</button>" : "") + "</div></article>";
   }
 
   var EMPTY = { mine: "tw_empty_mine", review: "tw_empty_review", created: "tw_empty_created", all: "tw_empty_all" };
+  // быстрые отборы из «Обзора»: просрочено, препятствие, без исполнителя
+  var KINDS = { overdue: ["tw_at_overdue", overdue], blocked: ["tw_at_blocked", function (x) { return x.status === "blocked"; }],
+    unassigned: ["tw_at_unassigned", function (x) { return !x.assignee_id && !closed(x); }] };
+
+  // список делится по срокам: сначала просроченное, потом сегодня, ближайшая неделя и остальное
+  function groups(list) {
+    var end = new Date(); end.setHours(23, 59, 59, 999);
+    var week = new Date(end.getTime() + 7 * 864e5), g = { late: [], today: [], week: [], later: [], none: [] };
+    list.forEach(function (x) {
+      var d = x.due_at && new Date(x.due_at);
+      g[!d ? "none" : overdue(x) ? "late" : d <= end ? "today" : d <= week ? "week" : "later"].push(x);
+    });
+    return ["late", "today", "week", "later", "none"].filter(function (k) { return g[k].length; }).map(function (k) { return [k, g[k]]; });
+  }
+  function visible() {
+    var q = S.q.trim().toLowerCase(), k = KINDS[S.kind];
+    return S.list.filter(function (x) {
+      return (!S.who || x.assignee_id === S.who) && (!k || k[1](x)) &&
+        (!q || (num(x) + " " + x.title + " " + (x.order_number || "") + " " + (x.assignee_id ? W().nameOf(x.assignee_id) : "")).toLowerCase().indexOf(q) !== -1);
+    });
+  }
+  function listHtml() {
+    var list = visible(), open = list.filter(function (x) { return !closed(x); }), done = list.filter(closed);
+    var one = function (x) { return card(x, S.scope); };
+    var html;
+    if (!open.length) html = S.q || S.who || S.kind ? '<div class="state-box"><p>' + esc(t("tw_none_found")) + '</p><button type="button" class="btn btn-sm" data-tw-clear>' + esc(t("tw_show_all")) + "</button></div>" : W().emptyBox(EMPTY[S.scope]);
+    else if (S.board && S.scope !== "review") html = '<div class="tw-board">' + OPEN.map(function (st) {
+      var col = open.filter(function (x) { return x.status === st; });
+      return '<section class="tw-col tw-col-' + st + '"><h3>' + esc(t("tw_st_" + st)) + " <b>" + col.length + "</b></h3>" + (col.length ? col.map(one).join("") : '<p class="tw-col-none">' + esc(t("tw_col_none")) + "</p>") + "</section>";
+    }).join("") + "</div>";
+    else html = groups(open).map(function (g) {
+      return '<section class="tw-group tw-group-' + g[0] + '"><h3>' + esc(t("tw_gr_" + g[0])) + " <b>" + g[1].length + '</b></h3><div class="tw-list">' + g[1].map(one).join("") + "</div></section>";
+    }).join("");
+    return html + (done.length ? '<details class="tw-closed"><summary>' + esc(t("tw_closed_n", { n: done.length })) + '</summary><div class="tw-list">' + done.map(one).join("") + "</div></details>" : "");
+  }
 
   function draw(el) {
-    var open = S.list.filter(function (x) { return !closed(x); });
-    var done = S.list.filter(closed);
-    var newBtn = '<div class="tw-tools"><button type="button" class="btn btn-sm btn-primary" id="tw-new-task" data-plus="bn_p_task">' + esc("+ " + t("tw_task_new")) + "</button></div>";
-    el.innerHTML = newBtn +
-      (open.length ? '<div class="tw-list">' + open.map(card).join("") + "</div>" : W().emptyBox(EMPTY[S.scope])) +
-      (done.length ? '<details class="tw-closed"><summary>' + esc(t("tw_closed_n", { n: done.length })) + '</summary><div class="tw-list">' +
-        done.map(card).join("") + "</div></details>" : "");
+    var w = W(), ae = document.activeElement, keep = ae && el.contains(ae) && ae.id ? ae.id : "";
+    var people = S.scope === "all" || S.scope === "created" ? w.active().filter(function (m) { return S.list.some(function (x) { return x.assignee_id === m.user_id && !closed(x); }); }) : [];
+    if (S.who && !people.some(function (m) { return m.user_id === S.who; })) S.who = "";
+    if (S.scope !== "all") S.kind = "";
+    var target = S.who && w.can("tasks.create") ? S.who : w.meId();
+    el.innerHTML =
+      (S.scope === "review" ? "" : '<form class="tw-quick" data-tw-quick><input id="tw-quick-in" type="text" maxlength="200" autocomplete="off" value="' + esc(S.draft) + '" placeholder="' + esc(target === w.meId() ? t("tw_quick_me") : t("tw_quick_for", { n: w.nameOf(target) })) + '" aria-label="' + esc(t("tw_f_task_title")) + '">' +
+        '<button type="submit" class="btn btn-sm">' + esc(t("tw_add")) + '</button><button type="button" class="btn btn-sm btn-primary" id="tw-new-task" data-plus="bn_p_task">' + esc("+ " + t("tw_task_new")) + "</button></form>") +
+      (S.list.length ? '<div class="tw-filter"><label class="tw-find">' + U.icon("search", 18) + '<input id="tw-find-in" type="search" value="' + esc(S.q) + '" placeholder="' + esc(t("tw_find")) + '" aria-label="' + esc(t("tw_find")) + '"></label>' +
+        (S.scope === "review" ? "" : '<div class="tw-seg" role="group" aria-label="' + esc(t("tw_layout")) + '">' +
+          '<button type="button" data-tw-board="0" aria-pressed="' + !S.board + '">' + U.icon("select", 18) + "<span>" + esc(t("tw_as_list")) + "</span></button>" +
+          '<button type="button" data-tw-board="1" aria-pressed="' + S.board + '">' + U.icon("board", 18) + "<span>" + esc(t("tw_as_board")) + "</span></button></div>") + "</div>" : "") +
+      (people.length > 1 ? '<div class="tw-whos">' + people.map(function (m) {
+        var mine = S.list.filter(function (x) { return x.assignee_id === m.user_id && !closed(x); }), late = mine.some(overdue);
+        return '<button type="button" class="tw-whob" data-tw-who="' + esc(m.user_id) + '" aria-pressed="' + (S.who === m.user_id) + '">' + w.ava(m.user_id, 28) + "<span>" + esc((m.full_name || t("tw_no_name")).split(" ")[0]) + '</span><b class="' + (late ? "late" : "") + '">' + mine.length + "</b></button>";
+      }).join("") + "</div>" : "") +
+      (S.kind ? '<div><button type="button" class="tw-kind" data-tw-clear>' + esc(t(KINDS[S.kind][0])) + U.icon("x", 16) + '<span class="sr-only">' + esc(t("tw_show_all")) + "</span></button></div>" : "") +
+      '<div id="tw-tlist" class="tw-tlist">' + listHtml() + "</div>";
+    if (keep) { var f = document.getElementById(keep); if (f) { f.focus(); if (f.setSelectionRange) { try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) { /* search */ } } } }
+  }
+  function redraw() { draw($("#tw-body")); }
+  function show(kind) { S.kind = KINDS[kind] ? kind : ""; S.who = ""; S.q = ""; }
+
+  async function quickAdd(form) {
+    var i = form.querySelector("input"), title = i.value.replace(/\s+/g, " ").trim(), w = W();
+    if (!title) { i.focus(); return; }
+    var b = form.querySelector('[type="submit"]'); if (b.disabled) return; b.disabled = true;
+    var r = await db().rpc("task_create", { p_ws: w.ws().id, p_title: title, p_description: null, p_assignee: S.who && w.can("tasks.create") ? S.who : w.meId(), p_reviewer: null,
+      p_due: null, p_priority: "normal", p_department: w.ov().me.department_id || null, p_items: [] });
+    b.disabled = false;
+    if (r.error) { w.fail(r.error); return; }
+    S.draft = ""; i.value = "";
+    toast(t("tw_task_created"), "ok");
+    w.refreshCounts(); w.rerender();
+  }
+  async function go(b) {
+    var what = b.getAttribute("data-tw-go"), id = b.getAttribute("data-id");
+    if (b.disabled) return; b.disabled = true;
+    var r = what === "@approve" ? await db().rpc("task_review", { p_id: id, p_approve: true, p_note: null }) : await db().rpc("task_set_status", { p_id: id, p_status: what, p_note: null });
+    if (r.error) { b.disabled = false; W().fail(r.error); return; }
+    toast(t("tw_saved_status"), "ok");
+    W().refreshCounts(); W().rerender();
   }
 
   async function renderList(scope, el) {
+    if (S.scope !== scope) { S.list = []; S.who = ""; S.q = ""; }   // другой список — чужих карточек на экране не оставляем
     S.scope = scope;
     var my = ++S.seq;
-    if (!S.list.length) el.innerHTML = '<p class="muted">' + esc(t("loading")) + "</p>";
+    if (!S.list.length && !el.querySelector("#tw-tlist")) el.innerHTML = '<p class="muted">' + esc(t("loading")) + "</p>";
     var r = await db().rpc("task_list", { p_ws: W().ws().id, p_scope: scope });
     if (my !== S.seq) return;   // пока ждали, открыли другой список
     if (r.error) { el.innerHTML = ""; W().fail(r.error); return; }
     S.list = r.data || [];
-    draw(el);
+    if (W().view() === scope) draw(el);
   }
 
   // ---------- Карточка задачи ----------
@@ -106,6 +191,18 @@
     }
     return a;
   }
+
+  // путь задачи: новая → в работе → на проверке (если есть проверяющий) → выполнена
+  function pathHtml(x) {
+    if (x.status === "cancelled") return "";
+    var way = ["todo", "in_progress"].concat(x.reviewer_id || x.status === "submitted" ? ["submitted"] : [], ["done"]);
+    var at = way.indexOf(x.status === "blocked" ? "in_progress" : x.status);
+    return '<ol class="tw-path">' + way.map(function (st, i) {
+      var me = i === at, name = me && x.status === "blocked" ? "blocked" : st;
+      return '<li class="' + (i < at || x.status === "done" ? "past" : me ? "now" + (name === "blocked" ? " stop" : "") : "") + '"' + (me ? ' aria-current="step"' : "") + "><i></i><span>" + esc(t("tw_st_" + name)) + "</span></li>";
+    }).join("") + "</ol>";
+  }
+  function person(id, none) { return id ? '<span class="tw-who">' + W().ava(id, 26) + "<span>" + esc(W().nameOf(id)) + "</span></span>" : esc(none); }
 
   function metaRow(label, value) {
     return '<div class="tw-meta-row"><dt>' + esc(label) + "</dt><dd>" + value + "</dd></div>";
@@ -154,10 +251,10 @@
     }).join("");
 
     $("#tw-task-body").innerHTML =
-      '<div class="tw-task-top">' + pill(x.status) + prio(x.priority) + "</div>" +
+      pathHtml(x) + (x.status === "cancelled" || prio(x.priority) ? '<div class="tw-task-top">' + (x.status === "cancelled" ? pill(x.status) : "") + prio(x.priority) + "</div>" : "") +
       '<dl class="tw-meta">' +
-        metaRow(t("tw_f_assignee"), esc(x.assignee_id ? W().nameOf(x.assignee_id) : t("tw_unassigned"))) +
-        metaRow(t("tw_f_reviewer"), esc(x.reviewer_id ? W().nameOf(x.reviewer_id) : t("tw_no_review"))) +
+        metaRow(t("tw_f_assignee"), person(x.assignee_id, t("tw_unassigned"))) +
+        metaRow(t("tw_f_reviewer"), person(x.reviewer_id, t("tw_no_review"))) +
         (x.due_at ? metaRow(t("tw_f_due"), '<span class="' + (overdue(x) ? "tw-overdue" : "") + '">' + esc(c.fmtTime(x.due_at)) + "</span>") : "") +
         (x.department_id ? metaRow(t("tw_f_dept"), esc(W().deptName(x.department_id))) : "") +
         metaRow(t("tw_f_author"), esc(W().nameOf(x.created_by) + " · " + c.fmtTime(x.created_at))) +
@@ -166,20 +263,21 @@
       (x.description ? '<p class="tw-desc">' + esc(x.description) + "</p>" : "") +
       ((x.items || []).length || editableItems ?
         '<h3 class="b-sub">' + esc(t("tw_checklist")) + (x.items_total ? " " + esc(t("tw_items_n", { a: x.items_done, b: x.items_total })) : "") + "</h3>" +
+        (x.items_total ? '<div class="tw-bar big"><i style="width:' + Math.round(100 * x.items_done / x.items_total) + '%"></i></div>' : "") +
         '<ul class="tw-items">' + items + "</ul>" +
-        (editableItems && (can.edit || can.work) ? '<div class="tw-add-row"><input id="tw-item-new" type="text" maxlength="300" placeholder="' + esc(t("tw_item_add")) + '" aria-label="' + esc(t("tw_item_add")) + '"><button type="button" class="btn btn-sm" data-tw-item-add>' + esc(t("tw_add")) + "</button></div>" : "") : "") +
-      (acts ? '<div class="tw-actions">' + acts + "</div>" : "") +
-      (blockedByItems ? '<p class="field-hint">' + esc(t("tw_items_first")) + "</p>" : "") +
+        (editableItems && (can.edit || can.work) ? '<div class="tw-add-row"><input id="tw-item-new" type="text" maxlength="300" placeholder="' + esc(t("tw_item_add")) + '" aria-label="' + esc(t("tw_item_add")) + '" data-skip-autofocus><button type="button" class="btn btn-sm" data-tw-item-add>' + esc(t("tw_add")) + "</button></div>" : "") : "") +
+      '<h3 class="b-sub">' + esc(t("tw_comments")) + "</h3>" +
+      '<div class="tw-comments">' + (comments || '<p class="muted">' + esc(t("tw_no_comments")) + "</p>") + "</div>" +
+      '<div class="tw-add-row tw-comment-new"><textarea id="tw-comment-text" rows="2" maxlength="4000" data-skip-autofocus placeholder="' + esc(t("tw_comment_ph")) + '" aria-label="' + esc(t("tw_comment_ph")) + '"></textarea>' +
+        '<button type="button" class="btn btn-sm" data-tw-comment>' + esc(t("tw_send")) + "</button></div>" +
+      '<p class="fine-print">' + esc(t("tw_internal_note")) + "</p>" +
+      (events ? '<details class="tw-history"><summary>' + esc(t("tw_history")) + '</summary><ul class="tw-events">' + events + "</ul></details>" : "") +
+      (acts ? '<div class="tw-dock">' +
       '<div id="tw-reason" class="tw-reason hidden"><label class="field"><span id="tw-reason-label"></span>' +
         '<textarea id="tw-reason-text" rows="2" maxlength="1000"></textarea></label>' +
         '<div class="tw-actions"><button type="button" class="btn btn-sm btn-ghost" data-tw-reason-cancel>' + esc(t("cancel")) + "</button>" +
         '<button type="button" class="btn btn-sm btn-primary" data-tw-reason-ok>' + esc(t("tw_confirm")) + "</button></div></div>" +
-      '<h3 class="b-sub">' + esc(t("tw_comments")) + "</h3>" +
-      '<div class="tw-comments">' + (comments || '<p class="muted">' + esc(t("tw_no_comments")) + "</p>") + "</div>" +
-      '<div class="tw-add-row tw-comment-new"><textarea id="tw-comment-text" rows="2" maxlength="4000" placeholder="' + esc(t("tw_comment_ph")) + '" aria-label="' + esc(t("tw_comment_ph")) + '"></textarea>' +
-        '<button type="button" class="btn btn-sm" data-tw-comment>' + esc(t("tw_send")) + "</button></div>" +
-      '<p class="fine-print">' + esc(t("tw_internal_note")) + "</p>" +
-      (events ? '<details class="tw-history"><summary>' + esc(t("tw_history")) + '</summary><ul class="tw-events">' + events + "</ul></details>" : "");
+        '<div id="tw-acts" class="tw-actions">' + acts + "</div>" + (blockedByItems ? '<p class="field-hint">' + esc(t("tw_items_first")) + "</p>" : "") + "</div>" : "");
   }
 
   // после действия: свежая карточка, список и значки
@@ -204,7 +302,7 @@
     S.pending = { what: what, need: need === "need" };
     $("#tw-reason-label").textContent = t(need === "need" ? "tw_reason" : "tw_reason_opt");
     $("#tw-reason-text").value = "";
-    $("#tw-reason").classList.remove("hidden");
+    $("#tw-reason").classList.remove("hidden"); $("#tw-acts").classList.add("hidden");
     $("#tw-reason-text").focus();
   }
 
@@ -215,25 +313,32 @@
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
   }
 
-  function openForm(x) {
+  // срок одним нажатием — к концу рабочего дня
+  function dueAt(n) { var d = new Date(); d.setDate(d.getDate() + n); d.setHours(18, 0, 0, 0); if (d < new Date()) d.setHours(23, 59, 0, 0); return localInput(d.toISOString()); }
+
+  // preset: { title, assignee } — из быстрой строки или с карточки сотрудника
+  function openForm(x, preset) {
+    preset = preset || {};
     var w = W(), me = w.meId();
     var others = x ? x.can && x.can.assign_others : w.can("tasks.create");
     var assignees = others ? w.memberOpts([], t("tw_unassigned")) : w.memberOpts([]).filter(function (o) { return o[0] === me; });
     if (x && x.assignee_id && !assignees.some(function (o) { return o[0] === x.assignee_id; })) assignees.push([x.assignee_id, w.nameOf(x.assignee_id)]);
     var prios = ["low", "normal", "high", "urgent"].map(function (p) { return [p, t("tw_pr_" + p)]; });
     w.openForm(t(x ? "tw_task_edit" : "tw_task_new"),
-      w.field(t("tw_f_task_title"), '<input name="title" type="text" maxlength="200" required value="' + esc(x ? x.title : "") + '">') +
-      w.field(t("tw_f_desc"), '<textarea name="desc" rows="3" maxlength="4000">' + esc(x ? x.description || "" : "") + "</textarea>") +
+      w.field(t("tw_f_task_title"), '<input name="title" type="text" maxlength="200" required value="' + esc(x ? x.title : preset.title || "") + '">') +
       '<div class="grid-2">' +
-        w.field(t("tw_f_assignee"), w.select("assignee", assignees, x ? x.assignee_id : me)) +
-        w.field(t("tw_f_reviewer"), w.select("reviewer", w.memberOpts([], t("tw_no_review")), x ? x.reviewer_id : "")) +
-      "</div>" +
-      '<div class="grid-2">' +
+        w.field(t("tw_f_assignee"), w.select("assignee", assignees, x ? x.assignee_id : preset.assignee || me)) +
         w.field(t("tw_f_due"), '<input name="due" type="datetime-local" value="' + esc(localInput(x && x.due_at)) + '">') +
-        w.field(t("tw_f_priority"), w.select("priority", prios, x ? x.priority : "normal")) +
       "</div>" +
+      '<div class="gl-chips gl-qd tw-qd">' + [["gl_v_today", dueAt(0)], ["gl_qd_tom", dueAt(1)], ["gl_in_week", dueAt(7)], ["gl_no_due", ""]].map(function (q) {
+        return '<button type="button" class="gl-qdb" data-tw-qd="' + q[1] + '" aria-pressed="' + ((x && x.due_at ? localInput(x.due_at) : "") === q[1]) + '">' + esc(t(q[0])) + "</button>"; }).join("") + "</div>" +
+      '<fieldset class="tw-prios"><legend>' + esc(t("tw_f_priority")) + "</legend>" + prios.map(function (o) {
+        return '<label><input type="radio" name="priority" value="' + o[0] + '"' + ((x ? x.priority : "normal") === o[0] ? " checked" : "") + "><span>" + esc(o[1]) + "</span></label>"; }).join("") + "</fieldset>" +
+      '<details class="gl-more"' + (x ? " open" : "") + "><summary>" + esc(t("tw_more_fields")) + '</summary><div class="gl-morein">' +
+      w.field(t("tw_f_desc"), '<textarea name="desc" rows="3" maxlength="4000">' + esc(x ? x.description || "" : "") + "</textarea>") +
+      w.field(t("tw_f_reviewer"), w.select("reviewer", w.memberOpts([], t("tw_no_review")), x ? x.reviewer_id : "")) +
       w.field(t("tw_f_dept"), w.select("dept", w.deptOpts([]), x ? x.department_id : (w.ov().me.department_id || ""))) +
-      (x ? "" : w.field(t("tw_checklist"), '<textarea name="items" rows="3" maxlength="6000"></textarea>', t("tw_f_items_hint"))) +
+      (x ? "" : w.field(t("tw_checklist"), '<textarea name="items" rows="3" maxlength="6000"></textarea>', t("tw_f_items_hint"))) + "</div></details>" +
       (others ? "" : '<p class="field-hint">' + esc(t("tw_only_self")) + "</p>"),
       async function (get) {
         var title = get("title");
@@ -248,6 +353,7 @@
             p_due: dueVal, p_priority: get("priority"), p_department: get("dept") || null, p_items: items });
           if (!w.ok(r)) return false;
           toast(t("tw_task_created"), "ok");
+          S.draft = "";
           W().refreshCounts();
           W().rerender();
           return true;
@@ -266,6 +372,21 @@
 
   // ---------- События карточки ----------
   function bind() {
+    var tab = $("#tab-team");
+    tab.addEventListener("submit", function (e) { var f = e.target.closest("[data-tw-quick]"); if (f) { e.preventDefault(); quickAdd(f); } });
+    tab.addEventListener("input", function (e) {
+      if (e.target.id === "tw-quick-in") S.draft = e.target.value;
+      else if (e.target.id === "tw-find-in") { S.q = e.target.value; $("#tw-tlist").innerHTML = listHtml(); }
+    });
+    tab.addEventListener("click", function (e) {
+      var b;
+      if ((b = e.target.closest("[data-tw-who]"))) { var u = b.getAttribute("data-tw-who"); S.who = S.who === u ? "" : u; redraw(); }
+      else if ((b = e.target.closest("[data-tw-board]"))) { S.board = b.getAttribute("data-tw-board") === "1"; try { localStorage.setItem("ula_tw_board", S.board ? "1" : "0"); } catch (er) { /* */ } redraw(); }
+      else if (e.target.closest("[data-tw-clear]")) { show(""); redraw(); }
+    });
+    var form = $("#tw-form"), paint = function () { var i = form.querySelector('[name="due"]'); if (i) form.querySelectorAll("[data-tw-qd]").forEach(function (q) { q.setAttribute("aria-pressed", String(q.getAttribute("data-tw-qd") === i.value)); }); };
+    form.addEventListener("click", function (e) { var q = e.target.closest("[data-tw-qd]"); if (q) { form.querySelector('[name="due"]').value = q.getAttribute("data-tw-qd"); paint(); } });
+    form.addEventListener("input", function (e) { if (e.target.name === "due") paint(); });
     $("#modal-tw-task").addEventListener("click", async function (e) {
       var b;
       if ((b = e.target.closest("[data-tw-act]"))) {
@@ -276,7 +397,7 @@
         await act(what, null);
         return;
       }
-      if (e.target.closest("[data-tw-reason-cancel]")) { S.pending = null; $("#tw-reason").classList.add("hidden"); return; }
+      if (e.target.closest("[data-tw-reason-cancel]")) { S.pending = null; $("#tw-reason").classList.add("hidden"); $("#tw-acts").classList.remove("hidden"); return; }
       if ((b = e.target.closest("[data-tw-reason-ok]"))) {
         var note = $("#tw-reason-text").value.trim();
         if (S.pending.need && note.length < 2) { toast(t("tw_e_note"), "error"); $("#tw-reason-text").focus(); return; }
@@ -326,5 +447,5 @@
     return r.data || [];
   }
   U.teamtasks = { bind: bind, renderList: renderList, openTask: openTask, openForm: openForm,
-    loadAll: loadAll, card: card, closed: closed, overdue: overdue };
+    draft: function () { return S.draft; }, go: go, show: show, loadAll: loadAll, card: card, closed: closed, overdue: overdue };
 })(window.ULA);

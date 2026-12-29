@@ -38,11 +38,6 @@
   }
 
   // ---------- Сводка ----------
-  function tile(n, key, view, tone) {
-    return '<button type="button" class="op-tile' + (tone && n ? " op-" + tone : "") + (!Number(n) ? " op-zero" : "") + '"' + (view ? ' data-tw-view="' + view + '"' : "") + ">" +
-      '<b>' + esc(String(n || 0)) + "</b><span>" + esc(t(key)) + "</span></button>";
-  }
-
   async function renderDashboard(el) {
     var my = ++S.seq;
     loading(el);
@@ -54,26 +49,32 @@
     var sevs = SEV.slice().reverse().filter(function (k) { return (inc.by_severity || {})[k]; })
       .map(function (k) { return sevPill(k) + " " + esc(inc.by_severity[k]); }).join(" ");
     var max = Math.max.apply(null, [1].concat((d.workload || []).map(function (w) { return w.open; })));
+    // сверху — только то, что требует решения (нули не показываем), самое срочное первым; спокойные цифры — ниже
+    var need = [
+      [o.delayed, "tw_at_delayed", "bad", "package", 'data-tw-view="attention"'], [m.overdue, "tw_at_ms", "bad", "clock", 'data-tw-view="attention"'],
+      [tk.overdue, "tw_at_overdue", "bad", "alert", 'data-tw-jump="overdue"'], [inc.open, "tw_at_inc", "bad", "shield", 'data-tw-view="incidents"', sevs],
+      [o.at_risk, "tw_at_risk", "warn", "package", 'data-tw-view="attention"'], [tk.blocked, "tw_at_blocked", "warn", "pause", 'data-tw-jump="blocked"'],
+      [tk.submitted, "tw_at_review", "ok", "check", 'data-tw-view="review"'], [tk.unassigned, "tw_at_unassigned", "warn", "users", 'data-tw-jump="unassigned"'],
+      [o.no_lead, "tw_at_nolead", "warn", "users", 'data-go-tab="orders"'], [(d.sops || {}).unread, "tw_at_sops", "warn", "file", 'data-tw-view="sops"']
+    ].filter(function (x) { return Number(x[0]); });
     el.innerHTML =
-      '<p class="muted">' + esc(t("op_dash_hint")) + "</p>" +
-      '<h3 class="b-sub">' + esc(t("op_dash_orders")) + '</h3><div class="op-tiles">' +
-        tile(o.open, "op_d_open") + tile(o.on_track, "to_state_on_track") + tile(o.at_risk, "to_state_at_risk", "attention", "warn") +
-        tile(o.delayed, "to_state_delayed", "attention", "bad") + tile(o.no_lead, "op_d_no_lead", null, "warn") +
-        tile(m.overdue, "op_d_ms_overdue", "attention", "bad") + tile(m.due_7d, "op_d_ms_week") + "</div>" +
-      (cats ? '<p class="op-line"><span class="muted">' + esc(t("op_d_delays_by", { n: dl.open || 0 })) + "</span> " + cats + "</p>" : "") +
-      '<h3 class="b-sub">' + esc(t("op_dash_tasks")) + '</h3><div class="op-tiles">' +
-        tile(tk.open, "op_d_open", "all") + tile(tk.overdue, "op_d_overdue", "all", "bad") + tile(tk.blocked, "tw_st_blocked", "all", "warn") +
-        tile(tk.submitted, "tw_st_submitted", "review") + tile(tk.unassigned, "tw_unassigned", "all", "warn") + tile(tk.done_7d, "op_d_done_week") + "</div>" +
-      '<h3 class="b-sub">' + esc(t("op_dash_incidents")) + '</h3><div class="op-tiles">' +
-        tile(inc.open, "op_d_inc_open", "incidents", "bad") + tile((d.sops || {}).published, "op_d_sops") + tile((d.sops || {}).unread, "op_d_sops_unread", "sops", "warn") + "</div>" +
-      (sevs ? '<p class="op-line">' + sevs + "</p>" : "") +
-      '<h3 class="b-sub">' + esc(t("op_dash_workload")) + "</h3>" +
-      '<div class="op-table-wrap"><table class="op-table"><thead><tr><th>' + esc(t("to_f_person")) + "</th><th>" + esc(t("op_w_open")) + "</th><th>" + esc(t("op_d_overdue")) +
-        "</th><th>" + esc(t("tw_v_review")) + "</th><th>" + esc(t("to_v_orders")) + "</th><th>" + esc(t("op_v_incidents")) + "</th></tr></thead><tbody>" +
-        (d.workload || []).map(function (w) {
-          return "<tr><td>" + (w.user_id ? '<button type="button" class="op-person" data-tw-person="' + esc(w.user_id) + '">' + esc(w.name || t("tw_no_name")) + "</button>" : esc(w.name || t("tw_no_name"))) + '<span class="op-bar" aria-hidden="true"><i style="width:' + Math.round(100 * w.open / max) + '%"></i></span></td>' +
-            "<td>" + esc(w.open) + '</td><td class="' + (w.overdue ? "tw-overdue" : "") + '">' + esc(w.overdue) + "</td><td>" + esc(w.review) + "</td><td>" + esc(w.orders) + "</td><td>" + esc(w.incidents) + "</td></tr>";
-        }).join("") + "</tbody></table></div>";
+      '<section class="op-need"><h2>' + esc(t("tw_need")) + "</h2>" + (need.length ? '<div class="op-nlist">' + need.map(function (x) {
+        var tag = x[4] ? "button" : "div";
+        return "<" + tag + (x[4] ? ' type="button" ' + x[4] : "") + ' class="op-needr ' + x[2] + '"><span class="op-ni">' + U.icon(x[3], 20) + '</span><span class="op-nt">' + esc(t(x[1])) + (x[5] ? '<span class="op-line">' + x[5] + "</span>" : "") + "</span><b>" + esc(x[0]) + "</b>" + (x[4] ? U.icon("chevron", 18) : "") + "</" + tag + ">";
+      }).join("") + "</div>" : '<p class="op-calm">' + U.icon("check", 22) + esc(t("tw_calm")) + "</p>") +
+      (cats ? '<p class="op-line"><span class="muted">' + esc(t("op_d_delays_by", { n: dl.open || 0 })) + "</span> " + cats + "</p>" : "") + "</section>" +
+      '<section><h2 class="op-h">' + esc(t("op_dash_workload")) + '</h2><div class="op-crew">' + (d.workload || []).map(function (w) {
+        var chips = [w.overdue ? '<span class="tw-duec late">' + esc(t("tw_p_over", { n: w.overdue })) + "</span>" : "", w.review ? '<span class="tw-duec">' + esc(t("tw_p_review", { n: w.review })) + "</span>" : "",
+          w.orders ? '<span class="tw-duec">' + esc(t("tw_g_orders") + ": " + w.orders) + "</span>" : "", w.incidents ? '<span class="tw-duec">' + esc(t("op_v_incidents") + ": " + w.incidents) + "</span>" : ""].join("");
+        return '<button type="button" class="op-man" data-tw-person="' + esc(w.user_id || "") + '"' + (w.user_id ? "" : " disabled") + ">" + W().ava(w.user_id, 40) + '<span class="op-man-t"><b>' + esc(w.name || t("tw_no_name")) + "</b>" +
+          '<span class="tw-bar"><i class="' + (w.overdue ? "late" : "") + '" style="width:' + Math.round(100 * w.open / max) + '%"></i></span>' + (chips ? '<span class="op-man-c">' + chips + "</span>" : "") + '</span><span class="op-man-n"><b>' + esc(w.open) + "</b> " + esc(t("op_w_open")) + "</span></button>";
+      }).join("") + "</div></section>" +
+      '<section><h2 class="op-h">' + esc(t("tw_calm_h")) + '</h2><div class="op-tiles">' +
+        num(o.open, "tw_c_orders") + num(o.on_track, "tw_c_track") + num(m.due_7d, "op_d_ms_week") + num(tk.open, "tw_c_tasks", "all") + num(tk.done_7d, "tw_c_done") + num((d.sops || {}).published, "op_d_sops", "sops") + "</div></section>";
+  }
+  function num(n, key, view) {
+    var tag = view ? "button" : "div";
+    return "<" + tag + (view ? ' type="button" data-tw-view="' + view + '"' : "") + ' class="op-tile' + (view ? "" : " op-static") + '"><b>' + esc(String(n || 0)) + "</b><span>" + esc(t(key)) + "</span></" + tag + ">";
   }
 
   // ---------- Инциденты ----------
@@ -251,10 +252,11 @@
     var days = [];
     for (var i = 0; i < 14; i++) days.push(new Date(from.getTime() + i * 864e5));
     var today = new Date().toDateString();
+    var short = function (d) { return d.toLocaleDateString(c.locale(), { day: "numeric", month: "short" }); };   // местный день, а не UTC
     var head = '<div class="tw-tools op-cal-tools">' +
-      '<button type="button" class="btn btn-sm" data-op-cal="-14" aria-label="' + esc(t("op_cal_prev")) + '">←</button>' +
-      '<span class="op-cal-range">' + esc(c.fmtDate(from.toISOString()) + " – " + c.fmtDate(new Date(to.getTime() - 864e5).toISOString())) + "</span>" +
-      '<button type="button" class="btn btn-sm" data-op-cal="14" aria-label="' + esc(t("op_cal_next")) + '">→</button>' +
+      '<button type="button" class="btn btn-sm" data-op-cal="-14" aria-label="' + esc(t("op_cal_prev")) + '">' + U.icon("back", 18) + "</button>" +
+      '<span class="op-cal-range">' + esc(short(from) + " – " + short(new Date(to.getTime() - 864e5))) + "</span>" +
+      '<button type="button" class="btn btn-sm" data-op-cal="14" aria-label="' + esc(t("op_cal_next")) + '">' + U.icon("chevron", 18) + "</button>" +
       '<button type="button" class="btn btn-sm" data-op-cal="0">' + esc(t("op_cal_today")) + "</button>" +
       '<label class="check op-cal-mine"><input type="checkbox" data-op-cal-mine' + (S.calMine ? " checked" : "") + "><span>" + esc(t("op_cal_mine")) + "</span></label>" +
       '<button type="button" class="btn btn-sm btn-primary" data-op-event="">' + esc("+ " + t("op_event_new")) + "</button></div>";
@@ -262,7 +264,7 @@
       var key = d.toDateString();
       var list = items.filter(function (x) { return new Date(x.at).toDateString() === key; });
       return '<div class="op-day' + (key === today ? " today" : "") + (list.length ? "" : " empty") + '"><div class="op-day-h">' +
-        esc(d.toLocaleDateString(c.locale(), { weekday: "short", day: "numeric", month: "short" })) + "</div>" +
+        esc(d.toLocaleDateString(c.locale(), { weekday: "short", day: "numeric", month: "short" })) + '</div><div class="op-day-l">' +
         (list.length ? list.map(function (x) {
           var attr = x.kind === "task" ? 'data-task="' + esc(x.id) + '"' : x.kind === "milestone" ? 'data-tw-order="' + esc(x.order_id) + '"'
             : x.kind === "incident" ? 'data-op-inc="' + esc(x.id) + '"' : 'data-op-event="' + esc(x.id) + '" data-mine="' + (x.mine ? 1 : 0) + '"';
@@ -270,8 +272,8 @@
           return '<button type="button" class="op-item op-k-' + x.kind + (x.mine ? " mine" : "") + (late ? " late" : "") + '" ' + attr + ">" +
             '<span class="op-time">' + esc(new Date(x.at).toLocaleTimeString(c.locale(), { hour: "2-digit", minute: "2-digit" })) + "</span>" +
             '<span class="tw-tag">' + esc(t(KIND_ICO[x.kind])) + "</span> " +
-            esc((x.order_number ? x.order_number + " · " : x.number ? (x.kind === "incident" ? t("op_inc_no", { n: x.number }) : t("tw_task_no", { n: x.number })) + " · " : "") + x.title) + "</button>";
-        }).join("") : '<span class="muted">—</span>') + "</div>";
+            '<span class="op-it">' + esc((x.order_number ? x.order_number + " · " : x.number ? (x.kind === "incident" ? t("op_inc_no", { n: x.number }) : t("tw_task_no", { n: x.number })) + " · " : "") + x.title) + "</span></button>";
+        }).join("") : '<span class="muted">—</span>') + "</div></div>";
     }).join("");
     el.innerHTML = head + '<div class="op-cal">' + body + "</div>";
     S.calItems = r.data || [];
