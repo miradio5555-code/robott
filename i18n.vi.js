@@ -3912,3 +3912,7 @@ I18N.vi.jvv_l_stuck = "không đổi {d} ngày";
 I18N.vi.jv_brief = "Đang xử lý {a} đơn, đang vận chuyển {w}.";
 I18N.vi.jv_brief_debt = "Khách nợ bạn {d}.";
 I18N.vi.jv_brief_ask = "Tôi làm gì cho bạn?";
+I18N.vi.jv_voice_msg = "Tin nhắn thoại…";
+I18N.vi.jv_mic_none = "Không tìm thấy micro hoặc micro đang bận.";
+I18N.vi.jv_noheard = "Không nghe rõ — hãy nói to hơn hoặc gần micro hơn.";
+I18N.vi.jv_mic_hang = "Micro không phản hồi. Trên Mac: Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Micro → bật Google Chrome rồi khởi động lại.";

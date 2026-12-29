@@ -3940,3 +3940,7 @@ I18N.en.jvv_l_stuck = "no movement {d} d";
 I18N.en.jv_brief = "{a} orders in progress, {w} in transit.";
 I18N.en.jv_brief_debt = "Clients owe you {d}.";
 I18N.en.jv_brief_ask = "What should I do?";
+I18N.en.jv_voice_msg = "Voice message…";
+I18N.en.jv_mic_none = "No microphone found, or it's busy in another app.";
+I18N.en.jv_noheard = "I can't hear you — speak a bit louder or closer to the mic.";
+I18N.en.jv_mic_hang = "The microphone isn't responding. On Mac: System Settings → Privacy & Security → Microphone → turn on Google Chrome and restart it.";
