@@ -326,12 +326,12 @@ async function groqAsk(key: string, system: string, history: Turn[], question: s
 }
 
 // ---------- ElevenLabs: живой голос ответа (mp3) ----------
-// Нужен секрет ELEVENLABS_API_KEY (голос — ELEVEN_VOICE_ID, по умолчанию «Maxim»); без ключа голос остаётся голосом браузера.
+// Нужен секрет ELEVENLABS_API_KEY (голос — ELEVEN_VOICE_ID, по умолчанию «Sergey»); без ключа голос остаётся голосом браузера.
 let elevenWhy = "", elevenOffUntil = 0;   // почему не озвучил (для проверки): код ответа ElevenLabs и короткое сообщение
 async function speakEleven(text: string) {
   elevenWhy = "";
-  // голос по умолчанию — «Maxim» (мужской, разговорный, русский) из библиотеки ElevenLabs; свой — секрет ELEVEN_VOICE_ID
-  const key = Deno.env.get("ELEVENLABS_API_KEY"), voice = Deno.env.get("ELEVEN_VOICE_ID") || "6YjFofyVXU1ASguf2hTJ";
+  // голос по умолчанию — «Sergey» (низкий, спокойный, русский) из библиотеки ElevenLabs; свой — секрет ELEVEN_VOICE_ID
+  const key = Deno.env.get("ELEVENLABS_API_KEY"), voice = Deno.env.get("ELEVEN_VOICE_ID") || "XuEV9VY3VUASYgJVNBh0";
   if (!key || !voice || !text) { elevenWhy = key ? "no_text" : "no_key"; return ""; }
   if (Date.now() < elevenOffUntil) { elevenWhy = "401 invalid_api_key (не проверяю 5 минут)"; return ""; }
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
