@@ -21,13 +21,12 @@
 
   var J = {
     mode: "", kind: "", token: "", log: [], busy: false, bound: false, timer: null,
-    rec: null, recOn: false, ptt: false, armed: false, armT: null, speaking: false, speakNext: false, interim: "",
-    audio: null, view: "", viewStatus: ""
+    speaking: false, speakNext: false, interim: "", view: "", viewStatus: ""
   };
   var VOICE_KEY = "ula_jv_voice", WAKE_KEY = "ula_jv_wake";
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-  var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  var WAKE_RE = /^\s*(ула|ulа|ula|юла|улла|uła|оула|乌拉|ula\s*factory)[\s,.!?:-]*/i;
+  // голос пишем сами (микрофон → WAV) и отправляем в Gemini: встроенное распознавание речи браузера работает не везде
+  var AC = window.AudioContext || window.webkitAudioContext || null;
+  var CAN = !!(AC && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 
   function lang() { return typeof getLang === "function" ? getLang() : "ru"; }
   function speechLang() { return { ru: "ru-RU", en: "en-US", zh: "zh-CN", vi: "vi-VN" }[lang()] || "ru-RU"; }
@@ -35,7 +34,7 @@
   function setFlag(k, on) { try { localStorage.setItem(k, on ? "1" : "0"); } catch (e) { /* ignore */ } }
   function voiceOn() { return flag(VOICE_KEY, false); }
   // слово «Ула»: сами микрофон не просим — включается после первого нажатия на микрофон (на iPhone — только по кнопке с ухом)
-  function wakeOn() { return !!SR && flag(WAKE_KEY, false); }
+  function wakeOn() { return CAN && flag(WAKE_KEY, false); }
   function isOpen() { var m = $("#modal-jarvis"); return !!m && m.classList.contains("open"); }
 
   // ---------- когда показывать кнопку ----------
@@ -78,10 +77,10 @@
   function paintToggles() {
     var v = $("#jv-voice"), w = $("#jv-wake"), h = $("#jv-hint");
     if (v) { v.classList.toggle("on", voiceOn()); v.setAttribute("aria-pressed", String(voiceOn())); v.classList.toggle("hidden", !window.speechSynthesis); }
-    if (w) { w.classList.toggle("on", wakeOn()); w.setAttribute("aria-pressed", String(wakeOn())); w.classList.toggle("hidden", !SR); }
-    if (h) h.textContent = t(wakeOn() ? "jv_hint_wake" : SR ? "jv_hint_mic" : "jv_hint_type");
+    if (w) { w.classList.toggle("on", wakeOn()); w.setAttribute("aria-pressed", String(wakeOn())); w.classList.toggle("hidden", !CAN); }
+    if (h) h.textContent = t(wakeOn() ? "jv_hint_wake" : CAN ? "jv_hint_mic" : "jv_hint_type");
     var mic = $("#jv-mic");
-    if (mic) mic.classList.toggle("hidden", !SR);
+    if (mic) mic.classList.toggle("hidden", !CAN);
   }
 
   // ---------- окно ----------
@@ -96,14 +95,13 @@
     if (U.orb) U.orb.mount($("#jv-orb-cv"));
     render();
     setState("idle");
-    if (wakeOn()) startRec();
+    if (wakeOn()) recStart("wake");
     setTimeout(function () { if (U.orb) U.orb.resize(); var i = $("#jv-input"); if (i && window.matchMedia("(pointer: fine)").matches) i.focus(); }, 80);
   }
   function onClosed() {
     document.body.classList.remove("jv-on");
-    stopRec(); stopAudio();
-    clearTimeout(J.timer); clearTimeout(J.armT);
-    J.ptt = false; J.armed = false;
+    recStop();
+    clearTimeout(J.timer);
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
     if (U.orb) U.orb.stop();
   }
@@ -188,18 +186,21 @@
   }
 
   // ---------- вопрос ----------
-  async function ask(text, byVoice) {
+  // audio — запись голоса (base64 WAV); wake — услышали без кнопки (сервер проверит, звали ли «Ула»)
+  async function ask(text, byVoice, audio, wake) {
     text = String(text || "").trim();
-    if (!text || J.busy) return;
+    if ((!text && !audio) || J.busy) return;
     if (byVoice) J.speakNext = true;
-    J.interim = ""; J.ptt = false; J.armed = false;
-    var history = J.log.filter(function (m) { return !m.error; }).slice(-6).map(function (m) { return { role: m.role, text: m.text }; });
-    J.log.push({ role: "user", text: text });
+    J.interim = "";
+    var history = J.log.filter(function (m) { return !m.error && !m.voice; }).slice(-6).map(function (m) { return { role: m.role, text: m.text }; });
+    var mine = { role: "user", text: text || t("jv_voice_msg"), voice: !!audio };
+    if (!wake) J.log.push(mine);
     J.busy = true;
-    $("#jv-input").value = ""; grow();
+    if (!audio) { $("#jv-input").value = ""; grow(); }
     setState("think");
     render();
     var body = { mode: J.mode, question: text, history: history, lang: lang() };
+    if (audio) { body.audio = audio; body.mime = "audio/wav"; body.wake = !!wake; }
     if (J.mode === "client") { body.kind = J.kind; body.token = J.token; } else body.ws = state.ws && state.ws.id;
     var msg, data = {};
     try {
@@ -210,12 +211,20 @@
         try { if (res.error && res.error.context) code = (await res.error.context.json()).error || code; } catch (e) { /* ответ не JSON */ }
         throw new Error(code || (res.error && res.error.message) || "ai_failed");
       }
+      if (data.ignore) {   // говорили не с помощником — молча слушаем дальше
+        J.busy = false; render(); setState(wakeOn() ? "wake" : "idle"); return;
+      }
+      if (audio) {
+        mine.text = String(data.heard || "").trim() || t("jv_voice_msg"); mine.voice = false;
+        if (wake) J.log.push(mine);
+      }
       msg = { role: "model", text: String(data.answer || "—"), action: data.action || null };
     } catch (err) {
       var m = String(err && err.message || "");
       var key = /too_many/.test(m) ? "jv_e_many" : /rate_limited/.test(m) ? "jv_e_busy" : /login/.test(m) ? "jv_e_login"
         : /no_api_key|not found|404|Failed to send|FunctionsRelayError|FunctionsFetchError/i.test(m) ? "jv_e_off" : "jv_e";
-      msg = { role: "model", text: t(key), error: true, retry: key !== "jv_e_off" && key !== "jv_e_login", q: text };
+      if (wake) { J.busy = false; render(); setState("wake"); return; }   // без кнопки ошибки не показываем — просто слушаем дальше
+      msg = { role: "model", text: t(key), error: true, retry: !audio && key !== "jv_e_off" && key !== "jv_e_login", q: text };
       data = {};
     }
     J.busy = false;
@@ -311,96 +320,121 @@
       var u = new SpeechSynthesisUtterance(String(text).replace(/\*\*/g, "").replace(/^\s*[-•*]\s+/gm, "").slice(0, 900));
       u.lang = speechLang(); u.rate = 1.03;
       var v = pickVoice(); if (v) u.voice = v;
-      u.onstart = function () { J.speaking = true; pauseRec(); setState("speak"); };
+      u.onstart = function () { J.speaking = true; setState("speak"); };
       u.onboundary = function () { if (U.orb) U.orb.pulse(); };
-      u.onend = u.onerror = function () { J.speaking = false; if (isOpen()) { setState(wakeOn() ? "wake" : "idle"); if (wakeOn()) startRec(); } };
+      // пока говорит — не слушаем (иначе услышит сам себя); после — короткая пауза
+      u.onend = u.onerror = function () { setTimeout(function () { J.speaking = false; }, 450); if (isOpen()) setState(wakeOn() ? "wake" : "idle"); };
       window.speechSynthesis.speak(u);
     } catch (e) { J.speaking = false; setState("idle"); }
   }
 
-  // ---------- голос: слушаем ----------
-  // одно распознавание на всё: «Ула, …» (если включено), кнопка микрофона, «Да?» после «Ула»
-  function startRec() {
-    if (!SR || J.recOn || J.speaking || !isOpen()) return;
-    var r = new SR();
-    r.lang = speechLang(); r.interimResults = true; r.continuous = !IOS; r.maxAlternatives = 1;
-    r.onresult = function (e) {
-      // микрофон разрешили и он работает — с этого раза можно звать словом «Ула» (один раз, если вы его не выключали)
-      if (J.ptt && !IOS) { try { if (localStorage.getItem(WAKE_KEY) == null) { setFlag(WAKE_KEY, true); paintToggles(); c.toast(t("jv_wake_on"), "ok"); } } catch (x) { /* ignore */ } }
-      for (var i = e.resultIndex; i < e.results.length; i++) {
-        var txt = e.results[i][0].transcript, fin = e.results[i].isFinal;
-        var cmd = J.ptt || J.armed;
-        var m = WAKE_RE.exec(txt);
-        if (!cmd && m) {   // «Ула …» — дальше команда
-          var rest = txt.slice(m[0].length).trim();
-          if (!fin) { J.interim = rest || txt; render(); setState("listen"); continue; }
-          if (rest.length > 1) { J.interim = ""; ask(rest, true); }
-          else arm();
-          continue;
-        }
-        if (cmd) {
-          J.interim = txt; render();
-          if (fin && txt.trim()) { J.interim = ""; ask(txt.trim(), true); }
-        }
-      }
-    };
-    r.onerror = function (e) {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") { setFlag(WAKE_KEY, false); paintToggles(); c.toast(t("jv_mic_denied"), "error"); J.ptt = false; setState("idle"); }
-    };
-    r.onend = function () {
-      J.recOn = false; J.rec = null;
-      if (!isOpen() || J.speaking || J.busy) return;
-      if (wakeOn() || J.ptt || J.armed) setTimeout(startRec, 250);
-      else setState("idle");
-    };
-    J.rec = r;
-    try { r.start(); J.recOn = true; startAudio(); } catch (e) { J.recOn = false; J.rec = null; }
-    if (!J.ptt && !J.armed) setState(wakeOn() ? "wake" : "idle");
+  // ---------- голос: слушаем (свой микрофон, без распознавания браузера) ----------
+  // Определяем начало и конец фразы по громкости, записываем её в WAV 16 кГц и отправляем в Gemini.
+  // ptt — нажали микрофон (одна фраза); wake — слушаем без кнопки, сервер ответит только если звали «Ула».
+  var R = { ctx: null, stream: null, proc: null, src: null, mode: "", pre: [], seg: null, segMs: 0, speechMs: 0, silenceMs: 0, floor: 0, waitMs: 0, starting: false };
+  function recStart(mode) {
+    if (!CAN) return;
+    R.mode = mode;
+    R.seg = null; R.speechMs = 0; R.silenceMs = 0; R.waitMs = 0;
+    if (mode === "ptt") setState("listen"); else if (!J.busy && !J.speaking) setState("wake");
+    if (R.ctx) { try { R.ctx.resume(); } catch (e) { /* ignore */ } return; }
+    if (R.starting) return;
+    R.starting = true;
+    // контекст создаём сразу (внутри нажатия) — иначе iPhone не даст включить звук
+    try { R.ctx = new AC(); R.ctx.resume(); } catch (e) { R.ctx = null; R.starting = false; return; }
+    // микрофон не отвечает 8 секунд — обычно в настройках Mac/Windows браузеру не разрешён микрофон: говорим, где включить
+    var hang = setTimeout(function () {
+      if (!R.starting) return;
+      R.starting = false; recStop(); setState("idle");
+      c.toast(t("jv_mic_hang"), "error");
+    }, 8000);
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (st) {
+      clearTimeout(hang);
+      if (!R.starting && !R.ctx) { st.getTracks().forEach(function (x) { x.stop(); }); return; }
+      R.starting = false;
+      if (!isOpen() || !R.ctx) { st.getTracks().forEach(function (x) { x.stop(); }); return; }
+      R.stream = st;
+      R.src = R.ctx.createMediaStreamSource(st);
+      R.proc = R.ctx.createScriptProcessor(4096, 1, 1);
+      R.proc.onaudioprocess = onChunk;
+      R.src.connect(R.proc); R.proc.connect(R.ctx.destination);
+      // микрофон разрешили — с этого раза можно звать «Ула» без кнопки (один раз, если вы это не выключали)
+      try { if (localStorage.getItem(WAKE_KEY) == null) { setFlag(WAKE_KEY, true); paintToggles(); c.toast(t("jv_wake_on"), "ok"); } } catch (x) { /* ignore */ }
+    }).catch(function (err) {
+      clearTimeout(hang);
+      R.starting = false; recStop();
+      setFlag(WAKE_KEY, false); paintToggles();
+      c.toast(t(err && err.name === "NotAllowedError" ? "jv_mic_denied" : err && err.name === "NotReadableError" ? "jv_mic_hang" : "jv_mic_none"), "error");
+      setState("idle");
+    });
   }
-  function stopRec() { if (J.rec) { try { J.rec.onend = null; J.rec.stop(); } catch (e) { /* уже остановлено */ } } J.rec = null; J.recOn = false; }
-  function pauseRec() { stopRec(); }
-  function arm() {   // сказали только «Ула» — отвечаем «Да?» и ждём команду
-    J.armed = true; setState("listen");
-    J.log.push({ role: "model", text: t("jv_yes"), hello: true }); render();
-    if (window.speechSynthesis) speakShort(t("jv_yes"));
-    clearTimeout(J.armT);
-    J.armT = setTimeout(function () { J.armed = false; if (!J.busy) setState(wakeOn() ? "wake" : "idle"); }, 9000);
+  function recStop() {
+    try { if (R.proc) { R.proc.onaudioprocess = null; R.proc.disconnect(); } if (R.src) R.src.disconnect(); } catch (e) { /* ignore */ }
+    if (R.stream) R.stream.getTracks().forEach(function (x) { x.stop(); });
+    if (R.ctx) { try { R.ctx.close(); } catch (e) { /* ignore */ } }
+    R.ctx = R.stream = R.proc = R.src = null; R.mode = ""; R.seg = null; R.pre = []; R.floor = 0;
   }
-  function speakShort(s) {
-    try { var u = new SpeechSynthesisUtterance(s); u.lang = speechLang(); var v = pickVoice(); if (v) u.voice = v;
-      u.onstart = function () { J.speaking = true; pauseRec(); }; u.onend = function () { J.speaking = false; startRec(); }; window.speechSynthesis.speak(u); } catch (e) { /* ignore */ }
+  function onChunk(e) {
+    var data = e.inputBuffer.getChannelData(0), ms = data.length / R.ctx.sampleRate * 1000;
+    var sum = 0;
+    for (var i = 0; i < data.length; i++) sum += data[i] * data[i];
+    var rms = Math.sqrt(sum / data.length);
+    var listening = R.mode === "ptt" || R.mode === "wake";
+    if (!listening || J.busy || J.speaking) { R.seg = null; R.speechMs = 0; if (U.orb) U.orb.level(0); return; }
+    if (U.orb) U.orb.level(Math.min(1, rms * (R.mode === "ptt" ? 9 : 4)));
+    var thr = Math.max(0.012, R.floor * 2.6);
+    var loud = rms > thr;
+    if (!R.seg) {
+      if (!loud) R.floor = R.floor ? R.floor * 0.92 + rms * 0.08 : rms;   // привыкаем к тишине комнаты
+      R.pre.push(new Float32Array(data)); if (R.pre.length > 4) R.pre.shift();
+      R.speechMs = loud ? R.speechMs + ms : 0;
+      if (R.speechMs >= 160) { R.seg = R.pre.slice(); R.pre = []; R.segMs = R.seg.length * ms; R.silenceMs = 0; if (R.mode === "wake") setState("listen"); }
+      else if (R.mode === "ptt" && (R.waitMs += ms) > 8000) { R.mode = wakeOn() ? "wake" : ""; c.toast(t("jv_noheard"), "error"); setState(wakeOn() ? "wake" : "idle"); if (!wakeOn()) recStop(); }
+      return;
+    }
+    R.seg.push(new Float32Array(data)); R.segMs += ms;
+    R.silenceMs = loud ? 0 : R.silenceMs + ms;
+    if (R.silenceMs >= 900 || R.segMs >= 15000) finish();
+  }
+  function finish() {
+    var seg = R.seg, mode = R.mode;
+    R.seg = null; R.speechMs = 0;
+    if (!seg || R.segMs < 500) { if (mode === "wake") setState("wake"); return; }
+    var wav = toWav(seg, R.ctx.sampleRate);
+    if (mode === "ptt") { R.mode = wakeOn() ? "wake" : ""; if (!wakeOn()) recStop(); }
+    ask("", true, wav, mode === "wake");
+  }
+  // Float32 → WAV 16 кГц моно 16 бит → base64
+  function toWav(chunks, rate) {
+    var n = 0; chunks.forEach(function (c2) { n += c2.length; });
+    var all = new Float32Array(n), o = 0;
+    chunks.forEach(function (c2) { all.set(c2, o); o += c2.length; });
+    var ratio = rate / 16000, len = Math.floor(all.length / ratio), pcm = new Int16Array(len);
+    for (var i = 0; i < len; i++) {
+      var a = Math.floor(i * ratio), b = Math.min(all.length, Math.floor((i + 1) * ratio)), s = 0;
+      for (var j = a; j < b; j++) s += all[j];
+      var v = Math.max(-1, Math.min(1, s / Math.max(1, b - a)));
+      pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+    }
+    var buf = new ArrayBuffer(44 + pcm.length * 2), dv = new DataView(buf);
+    var str = function (off, x) { for (var k = 0; k < x.length; k++) dv.setUint8(off + k, x.charCodeAt(k)); };
+    str(0, "RIFF"); dv.setUint32(4, 36 + pcm.length * 2, true); str(8, "WAVE"); str(12, "fmt ");
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 16000, true);
+    dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); str(36, "data"); dv.setUint32(40, pcm.length * 2, true);
+    new Int16Array(buf, 44).set(pcm);
+    var bytes = new Uint8Array(buf), bin = "";
+    for (var p = 0; p < bytes.length; p += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(p, p + 0x8000));
+    return btoa(bin);
   }
   function micTap() {
-    if (!SR) return;
-    if (J.ptt) { J.ptt = false; if (!wakeOn()) stopRec(); setState(wakeOn() ? "wake" : "idle"); return; }
+    if (!CAN) return;
+    if (R.mode === "ptt") {   // второе нажатие — отправить то, что уже сказали
+      if (R.seg) finish(); else { R.mode = wakeOn() ? "wake" : ""; if (!wakeOn()) recStop(); setState(wakeOn() ? "wake" : "idle"); }
+      return;
+    }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
-    J.speaking = false; J.ptt = true;
-    setState("listen");
-    if (!J.recOn) startRec();
-  }
-
-  // громкость микрофона — чтобы шар «слышал» (не на iPhone: там микрофон занимает распознавание)
-  function startAudio() {
-    if (J.audio || IOS || !navigator.mediaDevices || !window.AudioContext) return;
-    J.audio = { pending: true };
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
-      if (!isOpen()) { st.getTracks().forEach(function (x) { x.stop(); }); J.audio = null; return; }
-      var ac = new AudioContext(), an = ac.createAnalyser(); an.fftSize = 512;
-      ac.createMediaStreamSource(st).connect(an);
-      var buf = new Uint8Array(an.fftSize);
-      J.audio = { st: st, ac: ac, an: an, iv: setInterval(function () {
-        an.getByteTimeDomainData(buf);
-        var s = 0; for (var i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; s += v * v; }
-        var lvl = Math.min(1, Math.sqrt(s / buf.length) * 6);
-        if (U.orb && (J.st === "listen" || J.st === "wake")) U.orb.level(J.st === "listen" ? lvl : lvl * 0.4);
-      }, 60) };
-    }).catch(function () { J.audio = null; });
-  }
-  function stopAudio() {
-    var a = J.audio; J.audio = null;
-    if (!a || a.pending) return;
-    clearInterval(a.iv);
-    try { a.st.getTracks().forEach(function (x) { x.stop(); }); a.ac.close(); } catch (e) { /* ignore */ }
+    J.speaking = false;
+    recStart("ptt");
   }
 
   function grow() {
@@ -427,7 +461,7 @@
     });
     $("#jv-wake").addEventListener("click", function () {
       var on = !wakeOn(); setFlag(WAKE_KEY, on); paintToggles();
-      if (on) startRec(); else { stopRec(); J.ptt = false; J.armed = false; setState("idle"); }
+      if (on) recStart("wake"); else { recStop(); setState("idle"); }
       c.toast(t(on ? "jv_wake_on" : "jv_wake_off"), "ok");
     });
     $("#jv-hist").addEventListener("click", function () {

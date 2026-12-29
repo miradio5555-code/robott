@@ -3940,3 +3940,7 @@ I18N.zh.jvv_l_stuck = "{d} 天无变化";
 I18N.zh.jv_brief = "目前进行中 {a} 单，运输中 {w} 单。";
 I18N.zh.jv_brief_debt = "客户欠您 {d}。";
 I18N.zh.jv_brief_ask = "需要我做什么？";
+I18N.zh.jv_voice_msg = "语音消息…";
+I18N.zh.jv_mic_none = "未找到麦克风，或被其他程序占用。";
+I18N.zh.jv_noheard = "听不到您——请大声一点或靠近麦克风。";
+I18N.zh.jv_mic_hang = "麦克风无响应。在 Mac 上：系统设置 → 隐私与安全性 → 麦克风 → 打开 Google Chrome 并重新启动。";

@@ -11,7 +11,9 @@
 //
 // В Google Gemini уходят имена клиентов и цифры заказов. Телефоны, адреса, Telegram и ссылки — НЕ уходят.
 // Секрет GEMINI_API_KEY — тот же, что у ai-assistant (Supabase → Edge Functions → Secrets). В коде сайта ключа нет.
-// Ответ: { answer, action } — action: { type, … } или null.
+// Голос: сайт присылает запись (audio, WAV 16 кГц) — Gemini распознаёт и отвечает; heard — что услышал.
+// wake = true — слушаем без кнопки: если к помощнику не обратились по имени «Ула», ответ { ignore: true }.
+// Ответ: { answer, heard, action, view } — action: { type, … } или null.
 // =====================================================
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -130,6 +132,8 @@ async function clientContext(sb: any, kind: string, token: string) {
 const SCHEMA_BUYER = {
   type: "OBJECT",
   properties: {
+    heard: { type: "STRING", nullable: true },
+    ignore: { type: "BOOLEAN", nullable: true },
     answer: { type: "STRING" },
     // какую панель с цифрами показать рядом с ответом (цифры считает сам сайт по заказам)
     view: { type: "STRING", enum: ["none", "overview", "debts", "pipeline", "profit", "clients", "orders"], nullable: true },
@@ -154,6 +158,8 @@ const SCHEMA_BUYER = {
 const SCHEMA_CLIENT = {
   type: "OBJECT",
   properties: {
+    heard: { type: "STRING", nullable: true },
+    ignore: { type: "BOOLEAN", nullable: true },
     answer: { type: "STRING" },
     view: { type: "STRING", enum: ["none", "order"], nullable: true },
     action: { type: "OBJECT", nullable: true, properties: { type: { type: "STRING", enum: ["none", "open_chat"] } }, required: ["type"] },
@@ -193,11 +199,11 @@ function systemClient(lang: string, ctx: unknown) {
     "ДАННЫЕ ЗАКАЗА (JSON):\n" + JSON.stringify(ctx);
 }
 
-async function askGemini(key: string, system: string, history: Turn[], question: string, schema: unknown) {
+async function askGemini(key: string, system: string, history: Turn[], userParts: unknown[], schema: unknown) {
   const models = [Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest", "gemini-flash-lite-latest"];
   const payload = JSON.stringify({
     system_instruction: { parts: [{ text: system }] },
-    contents: [...history.map((t) => ({ role: t.role, parts: [{ text: t.text }] })), { role: "user", parts: [{ text: question }] }],
+    contents: [...history.map((t) => ({ role: t.role, parts: [{ text: t.text }] })), { role: "user", parts: userParts }],
     generationConfig: { temperature: 0.3, maxOutputTokens: 1200, responseMimeType: "application/json", responseSchema: schema },
   });
   let last = 0;
@@ -248,7 +254,11 @@ Deno.serve(async (req) => {
     const history: Turn[] = Array.isArray(body.history)
       ? body.history.slice(-6).map((t: Turn) => ({ role: t.role === "model" ? "model" : "user", text: String(t.text ?? "").slice(0, 1500) }))
       : [];
-    if (!question) return json({ error: "empty_question" }, 400);
+    // голос: запись с микрофона (WAV) — Gemini сам распознаёт речь и отвечает за один запрос
+    const audio = typeof body.audio === "string" && body.audio.length < 2_800_000 && /^[A-Za-z0-9+/=]+$/.test(body.audio.slice(0, 200)) ? body.audio : "";
+    const mime = ["audio/wav", "audio/mp3", "audio/aac", "audio/ogg", "audio/flac"].includes(body.mime) ? body.mime : "audio/wav";
+    const wake = body.wake === true;
+    if (!question && !audio) return json({ error: "empty_question" }, 400);
     const key = Deno.env.get("GEMINI_API_KEY");
     if (!key) return json({ error: "no_api_key" }, 500);
     const anon = Deno.env.get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
@@ -260,7 +270,7 @@ Deno.serve(async (req) => {
       const { data: u } = await sb.auth.getUser();
       const uid = u?.user?.id;
       if (!uid) return json({ error: "login" }, 401);
-      if (tooMany("u:" + uid, 30, 10 * 60000)) return json({ error: "too_many" }, 429);
+      if (tooMany("u:" + uid, 60, 10 * 60000)) return json({ error: "too_many" }, 429);
       const ws = String(body.ws || "");
       if (!/^[0-9a-f-]{36}$/i.test(ws)) return json({ error: "no_workspace" }, 400);
       const { data: mem } = await sb.from("workspace_members").select("role").eq("workspace_id", ws).eq("user_id", uid).maybeSingle();
@@ -280,11 +290,19 @@ Deno.serve(async (req) => {
       schema = SCHEMA_CLIENT;
     }
 
-    const out = await askGemini(key, system, history, question, schema);
+    const voiceHint = wake
+      ? "Это запись с микрофона, помощник слушает без кнопки. Распознай речь и запиши дословно в heard. Если к помощнику НЕ обращаются по имени «Ула» " +
+        "(подходят похожие: Юла, Уля, Ulla, ULA, «помощник») — это посторонний разговор: верни ignore = true, answer пустой, action none. " +
+        "Если обращаются — выполни просьбу после имени, ignore = false."
+      : "Это голосовое сообщение пользователя. Распознай речь, запиши дословно в heard и ответь на него. Если речи не слышно — heard пустой и попроси повторить.";
+    const userParts = audio ? [{ inline_data: { mime_type: mime, data: audio } }, { text: voiceHint }] : [{ text: question }];
+    const out = await askGemini(key, system, history, userParts, schema);
+    if (audio && out?.ignore === true) return json({ ignore: true, heard: String(out?.heard || "").slice(0, 500) });
     const VIEWS = mode === "client" ? ["order"] : ["overview", "debts", "pipeline", "profit", "clients", "orders"];
     const view = VIEWS.includes(out?.view) ? out.view : null;
     const vs = view === "orders" && [...STATUSES, "active"].includes(out?.view_status) ? out.view_status : null;
-    return json({ answer: String(out?.answer || "—").slice(0, 4000), action: cleanAction(out?.action, mode), view: view === "orders" && !vs ? null : view, view_status: vs });
+    return json({ answer: String(out?.answer || "—").slice(0, 4000), heard: audio ? String(out?.heard || "").slice(0, 500) : undefined,
+      action: cleanAction(out?.action, mode), view: view === "orders" && !vs ? null : view, view_status: vs });
   } catch (e) {
     const msg = String((e as Error)?.message || "");
     if (msg === "rate_limited" || msg === "ai_failed") return json({ error: msg }, 502);
