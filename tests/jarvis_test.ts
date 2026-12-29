@@ -112,5 +112,15 @@ fake.plan = "vip"; groqOk = true; fake.orders = many.slice(0, 2500); seen.length
 await post({ question: "Сколько заказов в пути?" });
 ok("больше 1000 заказов читаем страницами", /"orders_total":2500/.test(seen[0].b.messages[0].content));
 
+// ответ частями: услышал → текст → голос; ошибка до ответа приходит последней частью
+const streamed = async (body: any) => {
+  const res = await handler(new Request("http://x", { method: "POST", headers: { Authorization: "Bearer t" }, body: JSON.stringify({ mode: "buyer", ws: "11111111-1111-1111-1111-111111111111", stream: true, ...body }) }));
+  const txt = await res.text();
+  return { type: res.headers.get("content-type"), parts: txt.trim().split("\n\n").map((x) => JSON.parse(x.replace(/^data: /, ""))) };
+};
+let sr = await streamed({ audio: "AAAA" });
+eq("ответ частями: порядок", [sr.type?.split(";")[0], sr.parts.map((x: any) => x.t)], ["text/event-stream", ["heard", "answer", "done"]]);
+ok("ответ частями: текст и действие есть уже во второй части", !!sr.parts[1].answer && sr.parts[1].skills.length > 0 && sr.parts[1].answer === sr.parts[2].answer);
+
 if (bad) { console.error("❌ Помощник ULA: ошибок " + bad); Deno.exit(1); }
 console.log("✅ Помощник ULA: " + good + " проверок");

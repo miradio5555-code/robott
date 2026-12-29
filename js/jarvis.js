@@ -21,7 +21,8 @@
 
   var J = {
     mode: "", kind: "", token: "", log: [], busy: false, bound: false, timer: null,
-    speaking: false, speakNext: false, interim: "", view: "", viewStatus: ""
+    speaking: false, speakNext: false, interim: "", view: "", viewStatus: "",
+    turn: 0, waitVoice: false, ctl: null, follow: []   // turn — номер вопроса: ответ на отменённый вопрос не показываем
   };
   var VOICE_KEY = "ula_jv_voice", WAKE_KEY = "ula_jv_wake";
   // голос пишем сами (микрофон → WAV) и отправляем в Gemini: встроенное распознавание речи браузера работает не везде
@@ -85,19 +86,41 @@
 
   // ---------- состояние: шар, подпись, подсказка ----------
   function setState(s) {
+    var was = J.st;
     J.st = s;
-    if (U.orb) U.orb.state(s === "wake" ? "idle" : s);
-    var key = { idle: "jv_st_idle", wake: "jv_st_wake", listen: "jv_st_listen", think: "jv_st_think", speak: "jv_st_speak" }[s] || "jv_st_idle";
+    if (U.orb) U.orb.state(s === "wake" || s === "mic" ? "idle" : s);
+    var key = { idle: "jv_st_idle", wake: "jv_st_wake", mic: "jv_st_mic", listen: "jv_st_listen", think: "jv_st_think", speak: "jv_st_speak" }[s] || "jv_st_idle";
     var el = $("#jv-state");
     if (el) { el.textContent = t(key); el.className = "jv-st-" + s; }
-    var mic = $("#jv-mic");
-    if (mic) { var on = s === "listen"; mic.classList.toggle("on", on); mic.setAttribute("aria-pressed", String(on)); }
+    var hear = s === "listen" || s === "mic", mic = $("#jv-mic"), stage = $("#jv-stage");
+    if (mic) { mic.classList.toggle("on", hear); mic.setAttribute("aria-pressed", String(hear)); }
+    if (stage) stage.setAttribute("data-st", s);
+    paintHint(); paintSend();
+    if (was !== s && (hear || was === "listen" || was === "mic")) render();   // пока слушаем, вместо прошлого ответа — ваши слова
+  }
+  // что сделает нажатие на шар или микрофон прямо сейчас
+  function paintHint() {
+    var h = $("#jv-hint"), s = J.st, orb = $("#jv-orb"), k;
+    if (!CAN) k = "jv_hint_type";
+    else k = s === "listen" ? "jv_hint_send" : s === "mic" ? "jv_hint_wait" : s === "speak" || s === "think" ? "jv_hint_cut" : wakeOn() ? "jv_hint_wake" : "jv_hint_mic";
+    if (h) h.textContent = t(k);
+    if (orb) { orb.disabled = !CAN; orb.setAttribute("aria-label", t(CAN ? "jv_mic_t" : "jv_title") + ". " + t(k)); }
+  }
+  // правая кнопка: есть текст — «Отправить»; думает или говорит — «Стоп»; иначе её нет, остаётся микрофон
+  function canStop() { return J.busy || J.speaking || J.waitVoice; }
+  function paintSend() {
+    var b = $("#jv-send"), i = $("#jv-input");
+    if (!b || !i) return;
+    var typed = !!i.value.trim(), stop = !typed && canStop(), name = t(stop ? "jv_stop_t" : "jv_send");
+    b.classList.toggle("stop", stop);
+    b.classList.toggle("hidden", !typed && !stop && CAN);
+    b.title = name; b.querySelector(".sr-only").textContent = name;
   }
   function paintToggles() {
-    var v = $("#jv-voice"), w = $("#jv-wake"), h = $("#jv-hint");
+    var v = $("#jv-voice"), w = $("#jv-wake");
     if (v) { v.classList.toggle("on", voiceOn()); v.setAttribute("aria-pressed", String(voiceOn())); v.classList.toggle("hidden", !window.speechSynthesis); }
     if (w) { w.classList.toggle("on", wakeOn()); w.setAttribute("aria-pressed", String(wakeOn())); w.classList.toggle("hidden", !CAN); }
-    if (h) h.textContent = t(wakeOn() ? "jv_hint_wake" : CAN ? "jv_hint_mic" : "jv_hint_type");
+    paintHint();
     var mic = $("#jv-mic");
     if (mic) mic.classList.toggle("hidden", !CAN);
   }
@@ -110,6 +133,7 @@
     $("#jv-title").textContent = t(J.mode === "client" ? "jv_title_client" : "jv_title");
     greet();
     paintToggles();
+    fit();
     c.openModal("modal-jarvis");
     document.body.classList.add("jv-on");
     if (U.orb) U.orb.mount($("#jv-orb-cv"));
@@ -121,10 +145,8 @@
     document.body.classList.remove("jv-on");
     recStop();
     // окно закрыла сама команда («открой…») — ответ договариваем поверх нового экрана; закрыли вы — молчим
-    if (!J.keepVoice) {
-      stopVoice(); clearTimeout(J.timer);
-      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
-    }
+    if (!J.keepVoice) { drop(); clearTimeout(J.timer); }
+    if (U.ear) U.ear.cancel();
     J.keepVoice = false;
     if (U.orb) U.orb.stop();
   }
@@ -196,20 +218,29 @@
       if (!lastQ && J.log[i].role === "user") lastQ = J.log[i];
       if (lastA && lastQ) break;
     }
-    $("#jv-said").textContent = J.interim || (lastQ ? lastQ.text : "");
-    $("#jv-cap").innerHTML = J.busy ? '<span class="jv-dots"><i></i><i></i><i></i></span>'
+    var hear = J.st === "listen" || J.st === "mic";
+    var asked = J.log.some(function (m) { return m.role === "user"; });
+    var long = !hear && !J.busy && !!lastA && (lastA.text.length > 200 || lastA.text.split("\n").length > 3 || !!lastA.draft);
+    $("#jv-stage").classList.toggle("talked", asked || hear);
+    $("#jv-stage").classList.toggle("long", long);
+    $("#jv-said").textContent = hear ? "" : lastQ ? lastQ.text : "";
+    $("#jv-cap").classList.toggle("live", hear);
+    $("#jv-cap").innerHTML = hear ? esc(J.interim || t(J.st === "mic" ? "jv_st_mic" : "jv_listening"))
+      : J.busy ? '<span class="jv-dots"><i></i><i></i><i></i></span>'
       : lastA ? '<span class="' + (lastA.error ? "jv-err" : "") + '">' + md(lastA.text) + "</span>" +
         (lastA.error && lastA.retry ? ' <button type="button" class="jv-act-btn" data-jv-retry="' + li + '">' + esc(t("jv_retry")) + "</button>" : "")
       : esc(J.mode === "client" ? t("jv_hello_client") : brief() || t("jv_hello"));
-    $("#jv-act").innerHTML = lastA && !J.busy ? draftHtml(lastA, li) + actHtml(lastA, li) : "";
+    $("#jv-act").innerHTML = lastA && !J.busy && !hear ? draftHtml(lastA, li) + actHtml(lastA, li) : "";
     // вся переписка (кнопка с облачком)
     $("#jv-log").innerHTML = J.log.map(function (m, k) {
       return '<div class="jv-msg ' + (m.role === "user" ? "jv-me" : "jv-bot") + (m.error ? " jv-err" : "") + '">' + (m.role === "user" ? esc(m.text) : md(m.text)) + draftHtml(m, k) + actHtml(m, k) + "</div>";
     }).join("");
-    var asked = J.log.some(function (m) { return m.role === "user"; });
-    var keys = J.mode === "client" ? ["jv_c1", "jv_c2", "jv_c3"] : ["jv_s1", "jv_s2", "jv_s3", "jv_s4", "jv_s5"];
-    $("#jv-chips").innerHTML = asked || J.busy ? "" : keys.map(function (k) { return '<button type="button" class="jv-chip" data-jv-ask="' + esc(t(k)) + '">' + esc(t(k)) + "</button>"; }).join("");
-    $("#jv-send").disabled = J.busy;
+    // подсказки: сначала — с чего начать, после ответа — что обычно спрашивают дальше; уже спрошенное не повторяем
+    var keys = J.mode === "client" ? ["jv_c1", "jv_c2", "jv_c3"] : asked ? J.follow.concat(["jv_s2", "jv_s1", "jv_s3"]) : ["jv_s1", "jv_s2", "jv_s3", "jv_s4", "jv_s5"];
+    var used = J.log.filter(function (m) { return m.role === "user"; }).map(function (m) { return norm(m.text); });
+    keys = keys.filter(function (k, i) { return keys.indexOf(k) === i && used.indexOf(norm(t(k))) === -1; }).slice(0, asked ? 3 : 5);
+    $("#jv-chips").innerHTML = J.busy || hear ? "" : keys.map(function (k) { return '<button type="button" class="jv-chip" data-jv-ask="' + esc(t(k)) + '">' + esc(t(k)) + "</button>"; }).join("");
+    paintSend();
   }
 
   function showView(view, status) {
@@ -222,11 +253,61 @@
   }
 
   // ---------- вопрос ----------
+  // Что спросить дальше — по теме ответа (тему присылает сервер: какой скилл сработал).
+  var NEXT = { debts: ["jv_f_debt", "jv_s4"], profit: ["jv_f_prev", "jv_f_best"], expense: ["jv_s3"], orders: ["jv_f_stuck", "jv_s4"], plan: ["jv_f_stuck", "jv_f_debt"], clients: ["jv_f_best", "jv_s1"],
+    pipeline: ["jv_f_stuck"], overview: ["jv_f_stuck"] };
+  // Запрос к серверу. Новый сервер отвечает частями (услышал → текст → голос), старый — одним ответом: понимаем оба.
+  async function call(body, onPart, sig) {
+    var res = await c.db().functions.invoke("jarvis", { body: body, signal: sig });
+    var d = res.data || {};
+    if (res.error || d.error) {
+      var code = d.error || "";
+      try { if (res.error && res.error.context && res.error.context.json) code = (await res.error.context.json()).error || code; } catch (e) { /* ответ не JSON */ }
+      throw new Error(code || (res.error && res.error.message) || "ai_failed");
+    }
+    if (!d.body || typeof d.body.getReader !== "function") return d;
+    var rd = d.body.getReader(), dec = new TextDecoder(), buf = "", last = null;
+    for (;;) {
+      var x;
+      try { x = await rd.read(); } catch (e) { if (last) return last; throw new Error("Failed to send"); }   // связь оборвалась: текст уже есть — хватит и его
+      if (x.done) break;
+      buf += dec.decode(x.value, { stream: true });
+      var parts = buf.split("\n\n"); buf = parts.pop();
+      for (var i = 0; i < parts.length; i++) {
+        var o; try { o = JSON.parse(parts[i].replace(/^data: ?/, "")); } catch (e) { continue; }
+        if (o.t === "done") { if (o.error && !last) throw new Error(o.error); return o.error ? last : o; }
+        if (o.t === "answer") last = o;
+        onPart(o);
+      }
+    }
+    if (last) return last;
+    throw new Error("Failed to send");
+  }
+  var NET = /Failed to send|FunctionsFetchError|FunctionsRelayError|NetworkError|Load failed/i;
+
+  // замолчать: голос сервера и голос браузера
+  function hush() {
+    stopVoice(); J.speaking = false; J.waitVoice = false;
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  // отменить вопрос, на который ещё нет ответа, и замолчать
+  function drop() {
+    J.turn++;
+    if (J.ctl) { try { J.ctl.abort(); } catch (e) { /* ignore */ } J.ctl = null; }
+    if (J.busy) { J.busy = false; var l = J.log[J.log.length - 1]; if (l && l.role === "user") J.log.pop(); }
+    hush();
+  }
+  function stopAll() { drop(); J.voiceTurn = false; setState(rest()); render(); }
+  function rest() { return wakeOn() && U.ear && U.ear.on() ? "wake" : "idle"; }
+
   // audio — запись голоса (base64 WAV); wake — услышали без кнопки (сервер проверит, звали ли «Ула»)
   async function ask(text, byVoice, audio, wake) {
     text = String(text || "").trim();
     if ((!text && !audio) || J.busy) return;
-    if (byVoice) J.speakNext = true;
+    hush();
+    var turn = ++J.turn, mode = J.mode;
+    var loud = !!byVoice || J.speakNext || voiceOn();
+    J.speakNext = false;
     J.voiceTurn = !!audio;   // спросили голосом — после ответа сами послушаем следующий вопрос
     J.interim = "";
     var history = J.log.filter(function (m) { return !m.error && !m.voice; }).slice(-6).map(function (m) { return { role: m.role, text: m.text + (m.draft ? "\n" + m.draft : "") }; });
@@ -236,45 +317,80 @@
     if (!audio) { $("#jv-input").value = ""; grow(); }
     setState("think");
     render();
-    var body = { mode: J.mode, question: text, history: history, lang: lang() };
+    var body = { mode: mode, question: text, history: history, lang: lang(), stream: true };
     try { body.tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* сервер возьмёт Бишкек */ }
     if (audio) { body.audio = audio; body.mime = "audio/wav"; body.wake = !!wake; }
-    body.tts = !!(J.speakNext || voiceOn());   // попросить живой голос (ElevenLabs), если он подключён на сервере
-    if (J.mode === "client") { body.kind = J.kind; body.token = J.token; } else body.ws = state.ws && state.ws.id;
-    var msg, data = {};
-    try {
-      var res = await c.db().functions.invoke("jarvis", { body: body });
-      data = res.data || {};
-      if (res.error || data.error) {
-        var code = data.error || "";
-        try { if (res.error && res.error.context) code = (await res.error.context.json()).error || code; } catch (e) { /* ответ не JSON */ }
-        throw new Error(code || (res.error && res.error.message) || "ai_failed");
-      }
-      if (data.ignore) {   // говорили не с помощником — молча слушаем дальше
-        J.busy = false; render(); setState(wakeOn() ? "wake" : "idle"); return;
-      }
-      if (audio) {
-        mine.text = String(data.heard || "").trim() || t("jv_voice_msg"); mine.voice = false;
-        if (wake) J.log.push(mine);
-      }
-      msg = { role: "model", text: String(data.answer || "—"), draft: J.mode === "client" ? "" : String(data.draft || ""), action: data.action || null };
-    } catch (err) {
-      var m = String(err && err.message || "");
-      if (/plan_vip/.test(m)) { J.busy = false; J.log.pop(); render(); offerVip(); return; }
-      var key = /too_many/.test(m) ? "jv_e_many" : /rate_limited/.test(m) ? "jv_e_busy" : /login/.test(m) ? "jv_e_login"
-        : /no_api_key|not found|404|Failed to send|FunctionsRelayError|FunctionsFetchError/i.test(m) ? "jv_e_off" : "jv_e";
-      if (wake) { J.busy = false; render(); setState("wake"); return; }   // без кнопки ошибки не показываем — просто слушаем дальше
-      msg = { role: "model", text: t(key), error: true, retry: !audio && key !== "jv_e_off" && key !== "jv_e_login", q: text };
-      data = {};
+    body.tts = loud;   // попросить живой голос (ElevenLabs), если он подключён на сервере
+    if (mode === "client") { body.kind = J.kind; body.token = J.token; } else body.ws = state.ws && state.ws.id;
+
+    var shown = false, ctl = J.ctl = typeof AbortController === "function" ? new AbortController() : null;
+    function heard(h) {
+      h = String(h || "").trim();
+      if (!audio || !h) return;
+      mine.text = h; mine.voice = false;
+      if (wake && J.log.indexOf(mine) === -1) J.log.push(mine);
     }
-    J.busy = false;
-    J.log.push(msg);
-    if (data.view) showView(data.view, data.view_status);
-    render();
-    if (!msg.error && (J.speakNext || voiceOn())) { if (data.audio) playVoice(data.audio, msg.text, data.audio_mime); else speak(msg.text); }
-    else setState(wakeOn() ? "wake" : "idle");
-    J.speakNext = false;
-    if (msg.action) schedule(J.log.length - 1);
+    // текст готов: показываем сразу, голос догонит
+    function show(d) {
+      if (shown) return;
+      shown = true; heard(d.heard);
+      J.busy = false;
+      J.follow = [].concat(NEXT[(d.skills || [])[0]] || [], NEXT[d.view] || []);
+      J.log.push({ role: "model", text: String(d.answer || "—"), draft: mode === "client" ? "" : String(d.draft || ""), action: d.action || null });
+      var i = J.log.length - 1;
+      if (d.view) showView(d.view, d.view_status);
+      J.waitVoice = loud;
+      setState(loud ? "speak" : rest());
+      render();
+      if (J.log[i].action) schedule(i);
+    }
+    // сервер молчит: ответа нет 45 секунд — говорим об этом, а не «думаем» вечно; голос ждём не дольше 14 секунд
+    var bell = null;
+    function within(ms, p) {
+      return Promise.race([p, new Promise(function (_, bad) { clearTimeout(bell); bell = setTimeout(function () { bad(new Error("jv_slow")); }, ms); })]);
+    }
+    var data = null;
+    try {
+      var late = null, voiceLate = new Promise(function (ok) { late = ok; });
+      var go = function () {
+        return call(body, function (o) {
+          if (turn !== J.turn) return;
+          if (o.t === "heard") { heard(o.heard); render(); }
+          if (o.t === "answer") { show(o); setTimeout(function () { late(o); }, 14000); }
+        }, ctl && ctl.signal);
+      };
+      try { data = await within(45000, Promise.race([go(), voiceLate])); }
+      catch (e1) {   // связь моргнула — один раз пробуем сами
+        if (turn !== J.turn || shown || !NET.test(String(e1 && e1.message)) || navigator.onLine === false) throw e1;
+        await new Promise(function (ok) { setTimeout(ok, 900); });
+        if (turn !== J.turn) return;
+        data = await within(45000, Promise.race([go(), voiceLate]));
+      }
+      clearTimeout(bell);
+      if (turn !== J.turn) return;   // пока ждали, вопрос отменили или задали новый
+      if (data.ignore) { J.busy = false; render(); setState(rest()); return; }   // говорили не с помощником — молча слушаем дальше
+      show(data);
+    } catch (err) {
+      clearTimeout(bell);
+      if (turn !== J.turn) return;
+      var m = String(err && err.message || "");
+      if (shown) data = {};   // текст уже на экране, не пришёл только голос
+      else {
+        J.busy = false;
+        if (/plan_vip/.test(m)) { J.log.pop(); render(); offerVip(); return; }
+        if (wake) { render(); setState(rest()); return; }   // без кнопки ошибки не показываем — просто слушаем дальше
+        var key = /too_many/.test(m) ? "jv_e_many" : /rate_limited/.test(m) ? "jv_e_busy" : /login/.test(m) ? "jv_e_login"
+          : /jv_slow/.test(m) ? "jv_e_slow" : NET.test(m) || navigator.onLine === false ? "jv_e_net" : /no_api_key|not found|404/i.test(m) ? "jv_e_off" : "jv_e";
+        J.voiceTurn = false;
+        J.log.push({ role: "model", text: t(key), error: true, retry: key !== "jv_e_off" && key !== "jv_e_login", q: text, audio: audio || "", byVoice: !!byVoice });
+        setState(rest()); render();
+        return;
+      }
+    }
+    J.waitVoice = false;
+    if (!loud) { setState(rest()); return; }
+    var said = J.log.filter(function (x) { return x.role === "model" && !x.error; }).pop();
+    if (data.audio) playVoice(data.audio, said ? said.text : "", data.audio_mime); else speak(said ? said.text : "");
   }
 
   // ---------- действие: почти сразу (0,7 с — успеть нажать «Отмена»), голос при этом продолжает говорить ----------
@@ -427,41 +543,72 @@
   }
 
   // ---------- голос: ответ живым голосом (mp3 с сервера, ElevenLabs) — шар двигается в такт голосу ----------
-  function stopVoice() {
-    var p = J.player; J.player = null;
-    if (p) { try { p.pause(); } catch (e) { /* ignore */ } }
-    clearInterval(J.vIv);
+  // Один проигрыватель на всё время: iPhone разрешает звук только тому, который запустили нажатием (см. unlock).
+  function player() {
+    if (!J.el) { J.el = new Audio(); J.el.preload = "auto"; }
+    if (!J.vctx && AC) { try { J.vctx = new AC(); } catch (e) { J.vctx = null; } }
+    return J.el;
   }
-  function playVoice(b64, text, mime) {
-    stopVoice();
-    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
-    var a = new Audio("data:" + (/^audio\/(mpeg|wav)$/.test(mime || "") ? mime : "audio/mpeg") + ";base64," + b64);
-    J.player = a;
-    var done = function () {
-      clearInterval(J.vIv);
-      if (J.player === a) J.player = null;
-      setTimeout(function () { J.speaking = false; followUp(); }, 350);
-      if (U.orb) U.orb.level(0);
-      if (isOpen()) setState(wakeOn() ? "wake" : "idle");
-    };
-    a.onplay = function () { J.speaking = true; setState("speak"); };
-    a.onended = done; a.onerror = done;
+  // первое нажатие (микрофон, шар, «Отправить»): тихо запускаем звук, чтобы потом браузер дал говорить
+  function unlock() {
+    var a = player();
+    try { if (J.vctx) J.vctx.resume(); } catch (e) { /* ignore */ }
+    if (J.unlocked || J.player) return;
+    J.unlocked = true;
+    a.src = "data:audio/wav;base64," + toWav([new Float32Array(1600)], 16000);
+    var p = a.play(); if (p && p.catch) p.catch(function () { J.unlocked = false; });
+  }
+  // громкость голоса — для шара; подключаем только к работающему звуку, иначе голос пропадёт
+  function meter(a) {
     try {
-      if (AC) {
-        J.vctx = J.vctx || new AC();
-        var src = J.vctx.createMediaElementSource(a), an = J.vctx.createAnalyser();
-        an.fftSize = 256; src.connect(an); an.connect(J.vctx.destination);
-        var buf = new Uint8Array(an.fftSize);
-        J.vIv = setInterval(function () {
-          an.getByteTimeDomainData(buf);
-          var sum = 0; for (var i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
-          if (U.orb) U.orb.level(Math.min(1, Math.sqrt(sum / buf.length) * 5));
-        }, 50);
-        J.vctx.resume();
+      if (!J.vctx || J.vctx.state !== "running") return;
+      if (!J.an) {
+        J.an = J.vctx.createAnalyser(); J.an.fftSize = 256;
+        J.vctx.createMediaElementSource(a).connect(J.an); J.an.connect(J.vctx.destination);
       }
     } catch (e) { /* без анализа — просто играем */ }
+    if (!J.an) return;
+    var buf = new Uint8Array(J.an.fftSize);
+    clearInterval(J.vIv);
+    J.vIv = setInterval(function () {
+      J.an.getByteTimeDomainData(buf);
+      var sum = 0; for (var i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
+      if (U.orb) U.orb.level(Math.min(1, Math.sqrt(sum / buf.length) * 5));
+    }, 50);
+  }
+  function playVoice(b64, text, mime) {
+    hush();
+    var a = player(), turn = J.turn, over = false;
+    J.player = a;
+    var done = function () {
+      if (over) return;
+      over = true; clearInterval(J.vIv);
+      if (J.player === a && turn === J.turn) J.player = null;
+      if (U.orb) U.orb.level(0);
+      spoken(turn);
+    };
+    a.onplay = function () { if (turn !== J.turn) return; J.speaking = true; setState("speak"); };
+    a.onended = done; a.onerror = done;
+    a.src = "data:" + (/^audio\/(mpeg|wav)$/.test(mime || "") ? mime : "audio/mpeg") + ";base64," + b64;
+    if (J.vctx && J.an) { try { J.vctx.resume(); } catch (e) { /* ignore */ } }
+    meter(a);
     var p = a.play();
-    if (p && p.catch) p.catch(function () { done(); speak(text); });   // браузер не дал играть — голос браузера
+    if (p && p.catch) p.catch(function () { if (over || turn !== J.turn) return; over = true; J.player = null; speak(text); });   // браузер не дал играть — голос браузера
+  }
+  function stopVoice() {
+    clearInterval(J.vIv);
+    if (J.player) { J.player.onended = J.player.onerror = J.player.onplay = null; try { J.player.pause(); } catch (e) { /* ignore */ } J.player = null; }
+    if (U.orb) U.orb.level(0);
+  }
+  // договорил (или не смог): короткая пауза, чтобы не услышать самого себя, и слушаем продолжение
+  function spoken(turn) {
+    if (turn !== J.turn) return;
+    setTimeout(function () {
+      if (turn !== J.turn) return;
+      J.speaking = false;
+      if (isOpen() && !J.busy && J.st === "speak") setState(rest());
+      followUp();
+    }, 350);
   }
 
   // ---------- голос: ответ ----------
@@ -471,35 +618,46 @@
     return mine.filter(function (v) { return /google|milena|yuri|premium|enhanced|natural/i.test(v.name); })[0] || mine[0] || null;
   }
   function speak(text) {
-    if (!window.speechSynthesis) { setState(wakeOn() ? "wake" : "idle"); return; }
+    var turn = J.turn;
+    if (!window.speechSynthesis || !text) { spoken(turn); return; }
     try {
       window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(String(text).replace(/\*\*/g, "").replace(/^\s*[-•*]\s+/gm, "").slice(0, 900));
+      var u = new SpeechSynthesisUtterance(String(text).replace(/\*\*/g, "").replace(/^\s*[-•*]\s+/gm, "").slice(0, 900)), began = false, over = false;
       u.lang = speechLang(); u.rate = 1.03;
       var v = pickVoice(); if (v) u.voice = v;
-      u.onstart = function () { J.speaking = true; setState("speak"); };
+      var done = function () { if (over) return; over = true; spoken(turn); };
+      u.onstart = function () { began = true; if (turn !== J.turn) return; J.speaking = true; setState("speak"); };
       u.onboundary = function () { if (U.orb) U.orb.pulse(); };
-      // пока говорит — не слушаем (иначе услышит сам себя); после — короткая пауза
-      u.onend = u.onerror = function () { setTimeout(function () { J.speaking = false; followUp(); }, 450); if (isOpen()) setState(wakeOn() ? "wake" : "idle"); };
+      u.onend = u.onerror = done;
+      J.utter = u;   // держим ссылку: иначе Chrome может выбросить фразу и не сообщить, что договорил
       window.speechSynthesis.speak(u);
-    } catch (e) { J.speaking = false; setState("idle"); }
+      setTimeout(function () { if (!began) done(); }, 4000);   // голоса на устройстве нет — не висим в «Говорю»
+    } catch (e) { spoken(turn); }
   }
 
   // ---------- голос: слушаем (свой микрофон, без распознавания браузера) ----------
   // Определяем начало и конец фразы по громкости, записываем её в WAV 16 кГц и отправляем в Gemini.
   // ptt — нажали микрофон (одна фраза); wake — слушаем без кнопки, сервер ответит только если звали «Ула».
-  var R = { ctx: null, stream: null, proc: null, src: null, mode: "", pre: [], seg: null, segMs: 0, speechMs: 0, silenceMs: 0, floor: 0, waitMs: 0, starting: false };
+  var R = { ctx: null, stream: null, proc: null, src: null, mode: "", pre: [], seg: null, segMs: 0, speechMs: 0, silenceMs: 0, waitMs: 0, starting: false, vad: null, warm: null };
+  // iPhone с включённым микрофоном играет голос тихо — там микрофон выключаем сразу; на остальных держим 25 секунд, чтобы следующий вопрос слышать без задержки
+  var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1);
   // разговор: ответили голосом на голосовой вопрос — 7 секунд слушаем следующий вопрос без «Ула» и без кнопки
   function followUp() {
-    if (!J.voiceTurn || !isOpen() || J.busy || J.speaking || R.mode === "ptt" || R.starting) return;
+    if (!J.voiceTurn || !isOpen() || J.busy || J.speaking || listening() || R.starting) return;
     J.voiceTurn = false;
     recStart("ptt", true);
   }
+  function listening() { return R.mode === "ptt" || !!(U.ear && U.ear.capturing()); }
   function recStart(mode, follow) {
     if (!CAN) return;
+    J.interim = "";
+    // «Ула» включена — её микрофон уже слушает: берём звук оттуда, начинаем мгновенно и сразу видим слова
+    if (mode === "ptt" && U.ear && U.ear.on()) { if (U.ear.listen(follow)) setState("listen"); return; }
+    clearTimeout(R.warm);
     R.mode = mode; R.follow = !!follow;
-    R.seg = null; R.speechMs = 0; R.silenceMs = 0; R.waitMs = 0;
-    if (mode === "ptt") setState("listen"); else if (!J.busy && !J.speaking) setState("wake");
+    R.seg = null; R.pre = []; R.speechMs = 0; R.silenceMs = 0; R.waitMs = 0;
+    if (R.vad) R.vad.reset();
+    if (mode === "ptt") setState(R.proc ? "listen" : "mic"); else if (!J.busy && !J.speaking) setState("wake");   // пока микрофон включается — так и пишем, чтобы первое слово не пропало
     if (R.ctx) { try { R.ctx.resume(); } catch (e) { /* ignore */ } return; }
     if (R.starting) return;
     R.starting = true;
@@ -517,10 +675,14 @@
       R.starting = false;
       if (!isOpen() || !R.ctx) { st.getTracks().forEach(function (x) { x.stop(); }); return; }
       R.stream = st;
+      // микрофон отключили или его забрала другая программа — не висим в «Слушаю»
+      st.getTracks().forEach(function (x) { x.onended = function () { if (R.stream !== st) return; var on = R.mode; recStop(); if (on) { setState(rest()); c.toast(t("jv_mic_none"), "error"); } }; });
+      R.vad = U.vad.make();
       R.src = R.ctx.createMediaStreamSource(st);
-      R.proc = R.ctx.createScriptProcessor(4096, 1, 1);
+      R.proc = R.ctx.createScriptProcessor(2048, 1, 1);
       R.proc.onaudioprocess = onChunk;
       R.src.connect(R.proc); R.proc.connect(R.ctx.destination);
+      if (R.mode === "ptt") setState("listen");
     }).catch(function (err) {
       clearTimeout(hang);
       R.starting = false; recStop();
@@ -529,49 +691,50 @@
     });
   }
   function recStop() {
+    clearTimeout(R.warm); R.starting = false;
     try { if (R.proc) { R.proc.onaudioprocess = null; R.proc.disconnect(); } if (R.src) R.src.disconnect(); } catch (e) { /* ignore */ }
     if (R.stream) R.stream.getTracks().forEach(function (x) { x.stop(); });
     if (R.ctx) { try { R.ctx.close(); } catch (e) { /* ignore */ } }
-    R.ctx = R.stream = R.proc = R.src = null; R.mode = ""; R.follow = false; R.seg = null; R.pre = []; R.floor = 0;
+    R.ctx = R.stream = R.proc = R.src = null; R.mode = ""; R.follow = false; R.seg = null; R.pre = []; R.vad = null;
   }
-  // Когда фраза началась и закончилась — по громкости, с запасом, как в голосовом режиме ChatGPT:
+  // Когда фраза началась и закончилась (js/jarvisvad.js), с запасом, как в голосовом режиме ChatGPT:
   //   • начало — 0,1 с речи громче фона; из памяти берём ещё ~0,9 с ДО неё (первое слово не теряется);
-  //   • тихая речь тоже считается: порог от шума комнаты, а продолжение фразы — с порогом ниже (гистерезис);
-  //   • конец — 1,4 с тишины (1,7 с, если говорите дольше 4 с: на вдохе посреди мысли не обрываем); не больше 30 с.
-  var PRE_S = 0.9, END_MS = 1400, END_LONG_MS = 1700, MAX_MS = 30000;
+  //   • порог сам подстраивается под шум комнаты: слышит тихий голос и не «залипает» рядом с вентилятором;
+  //   • конец — 1,4 с тишины (1,7 с после длинной речи, 2,3 с, если фраза оборвалась на «и», «для», «на»…); не больше 30 с.
+  var PRE_S = 0.9, MAX_MS = 30000;
   function onChunk(e) {
     var data = e.inputBuffer.getChannelData(0), ms = data.length / R.ctx.sampleRate * 1000;
-    var sum = 0;
-    for (var i = 0; i < data.length; i++) sum += data[i] * data[i];
-    var rms = Math.sqrt(sum / data.length);
-    var listening = R.mode === "ptt" || R.mode === "wake";
-    if (!listening || J.busy || J.speaking) { R.seg = null; R.speechMs = 0; if (U.orb) U.orb.level(0); return; }
-    if (U.orb) U.orb.level(Math.min(1, rms * (R.mode === "ptt" ? 9 : 4)));
-    var thr = Math.max(0.006, R.floor * 2.2);
+    var rms = U.vad.rms(data), f = R.vad.feed(rms, ms);   // к шуму привыкаем всегда, даже когда не слушаем
+    if (R.mode !== "ptt" || J.busy) { R.seg = null; R.speechMs = 0; return; }
+    if (U.orb) U.orb.level(Math.min(1, rms * 9));
     if (!R.seg) {
-      var loud = rms > thr;
-      if (!loud) R.floor = R.floor ? R.floor * 0.92 + rms * 0.08 : rms;   // привыкаем к тишине комнаты
       R.pre.push(new Float32Array(data));
       while (R.pre.length * ms > PRE_S * 1000 + ms) R.pre.shift();
-      R.speechMs = loud ? R.speechMs + ms : 0;
-      if (R.speechMs >= 100) { R.seg = R.pre.slice(); R.pre = []; R.segMs = R.seg.length * ms; R.silenceMs = 0; R.talkMs = 0; if (R.mode === "wake") setState("listen"); }
-      else if (R.mode === "ptt" && (R.waitMs += ms) > (R.follow ? 7000 : 8000)) { var fw = R.follow; recStop(); if (!fw) c.toast(t("jv_noheard"), "error"); setState(wakeOn() ? "wake" : "idle"); }
+      R.speechMs = f.start ? R.speechMs + ms : 0;
+      if (R.speechMs >= 100) { R.seg = R.pre.slice(); R.pre = []; R.segMs = R.seg.length * ms; R.silenceMs = 0; R.talkMs = R.speechMs; }
+      else if ((R.waitMs += ms) > (R.follow ? 7000 : 8000)) { var fw = R.follow; recStop(); noSpeech(fw); }
       return;
     }
     R.seg.push(new Float32Array(data)); R.segMs += ms;
-    var still = rms > thr * 0.6;   // фраза продолжается и на тихих слогах
-    R.silenceMs = still ? 0 : R.silenceMs + ms;
-    if (still) R.talkMs = (R.talkMs || 0) + ms;
-    if (R.silenceMs >= (R.talkMs > 4000 ? END_LONG_MS : END_MS) || R.segMs >= MAX_MS) finish();
+    R.silenceMs = f.talk ? 0 : R.silenceMs + ms;
+    if (f.talk) R.talkMs += ms;
+    if (R.silenceMs >= U.vad.endMs(J.interim, R.talkMs) || R.segMs >= MAX_MS) finish();
+  }
+  // ничего не сказали: после кнопки подскажем, а если просто ждали продолжения разговора — молча перестаём слушать
+  function noSpeech(follow) {
+    J.voiceTurn = false;
+    setState(rest());
+    if (!follow) c.toast(t("jv_noheard"), "error");
   }
   function finish() {
-    var seg = R.seg, mode = R.mode;
+    var seg = R.seg;
     R.seg = null; R.speechMs = 0;
     // был только щелчок или стук (меньше четверти секунды речи) — не отправляем, слушаем дальше
-    if (!seg || (R.talkMs || 0) < 250) { if (mode === "wake") setState("wake"); return; }
+    if (!seg || (R.talkMs || 0) < 250) return;
     var wav = toWav(seg, R.ctx.sampleRate);
-    if (mode === "ptt") { R.mode = ""; recStop(); }
-    ask("", true, wav, mode === "wake");
+    R.mode = "";
+    if (IOS) recStop(); else { clearTimeout(R.warm); R.warm = setTimeout(recStop, 25000); }
+    ask("", true, wav);
   }
   // Float32 → WAV 16 кГц моно 16 бит → base64
   function toWav(chunks, rate) {
@@ -595,15 +758,17 @@
     for (var p = 0; p < bytes.length; p += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(p, p + 0x8000));
     return btoa(bin);
   }
+  // микрофон и шар: «моя очередь говорить» — начать, отправить сразу (не ждать паузы) или перебить
   function micTap() {
     if (!CAN) return;
-    if (R.mode === "ptt") {   // второе нажатие — отправить то, что уже сказали
-      if (R.seg) finish(); else { R.mode = ""; recStop(); setState(wakeOn() ? "wake" : "idle"); }
+    unlock();
+    if (U.ear && U.ear.capturing()) { if (U.ear.heard()) U.ear.send(); else { U.ear.cancel(); setState(rest()); } return; }
+    if (R.mode === "ptt") {
+      if (R.seg && R.talkMs >= 250) finish(); else { recStop(); setState(rest()); }
       return;
     }
-    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
-    stopVoice();   // перебили помощника — замолкает и слушает
-    J.speaking = false;
+    clearTimeout(J.timer);
+    drop();
     recStart("ptt");
   }
 
@@ -612,21 +777,46 @@
     if (!ta) return;
     ta.style.height = "auto";
     ta.style.height = Math.min(120, ta.scrollHeight) + "px";
+    paintSend();
+  }
+
+  // «Отправить»: текст есть — спрашиваем (прошлый вопрос отменяем), пусто — это «Стоп»
+  function send() {
+    var v = $("#jv-input").value.trim();
+    unlock();
+    if (!v) { if (canStop()) stopAll(); return; }
+    if (J.busy) drop();
+    if (U.ear) U.ear.cancel();
+    if (R.mode === "ptt") recStop();
+    J.voiceTurn = false;
+    ask(v);
+  }
+  // клавиатура телефона не должна закрывать строку ввода
+  function fit() {
+    var vv = window.visualViewport, st = $("#jv-stage");
+    if (!vv || !st) return;
+    var hid = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    st.style.bottom = hid > 60 ? hid + "px" : "";
+    st.classList.toggle("kb", hid > 60);
+    if (U.orb) U.orb.resize();
   }
 
   function bind() {
     if (J.bound) return;
     J.bound = true;
-    $("#jv-form").addEventListener("submit", function (e) { e.preventDefault(); J.voiceTurn = false; ask($("#jv-input").value); });
+    $("#jv-form").addEventListener("submit", function (e) { e.preventDefault(); send(); });
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", function () { if (isOpen()) fit(); });
+    window.addEventListener("offline", function () { if (isOpen()) c.toast(t("jv_e_net"), "error"); });
     var ta = $("#jv-input");
     ta.addEventListener("input", grow);
     ta.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); ask(ta.value); }
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); send(); }
     });
     $("#jv-mic").addEventListener("click", micTap);
+    $("#jv-orb").addEventListener("click", micTap);
     $("#jv-voice").addEventListener("click", function () {
       var on = !voiceOn(); setFlag(VOICE_KEY, on);
-      if (!on && window.speechSynthesis) window.speechSynthesis.cancel();
+      if (!on && canStop() && !J.busy) stopAll();
       paintToggles(); c.toast(t(on ? "jv_voice_on" : "jv_voice_off"), "ok");
     });
     $("#jv-wake").addEventListener("click", function () {
@@ -642,7 +832,7 @@
     });
     $("#modal-jarvis").addEventListener("click", function (e) {
       var q = e.target.closest("[data-jv-ask]");
-      if (q) { ask(q.getAttribute("data-jv-ask")); return; }
+      if (q) { unlock(); J.voiceTurn = false; ask(q.getAttribute("data-jv-ask")); return; }
       if (e.target.closest("[data-jv-viewclose]")) { showView(""); return; }
       var od = e.target.closest("[data-jv-order]");
       if (od) { leave(); c.openDetail(od.getAttribute("data-jv-order")); return; }
@@ -653,7 +843,7 @@
       var cp = e.target.closest("[data-jv-copy]");
       if (cp) { var dm = J.log[Number(cp.getAttribute("data-jv-copy"))]; if (dm) c.copyText(dm.draft).then(function (ok) { if (ok) c.toast(t("copied"), "ok"); }); return; }
       var rt = e.target.closest("[data-jv-retry]");
-      if (rt) { var em = J.log[Number(rt.getAttribute("data-jv-retry"))]; if (em) { J.log.splice(J.log.indexOf(em) - 1, 2); ask(em.q); } }
+      if (rt) { var em = J.log[Number(rt.getAttribute("data-jv-retry"))]; if (em) { var at = J.log.indexOf(em), hasQ = at > 0 && J.log[at - 1].role === "user"; J.log.splice(hasQ ? at - 1 : at, hasQ ? 2 : 1); ask(em.q, em.byVoice, em.audio); } }
     });
     new MutationObserver(function () { if (!isOpen()) onClosed(); })
       .observe($("#modal-jarvis"), { attributes: true, attributeFilter: ["class"] });
@@ -665,33 +855,20 @@
     else if (e.target.closest("#jv-fab")) { J.mode = "client"; open(); }
   });
 
-  // услышали «Ула» (js/jarvisear.js): открыть окно (если закрыто), коротко пискнуть и слушать вопрос
-  function wakeUp() {
-    if (J.mode !== "client") J.mode = "buyer";
-    if (!allowed() || J.busy || R.mode === "ptt") return false;
-    if (!isOpen()) open();
-    if (!isOpen()) return false;
-    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
-    stopVoice(); J.speaking = false;
-    recStart("ptt");
-    return true;
-  }
-  // человек ещё говорит «Ула, …» — сразу показываем, что слушаем
+  // услышали «Ула» (js/jarvisear.js): открыть окно, если закрыто, замолчать и показать, что слушаем
   function wakeHint() {
     if (J.mode !== "client") J.mode = "buyer";
     if (!allowed() || busy()) return false;
     clearTimeout(J.timer);
     if (!isOpen()) open();
     if (!isOpen()) return false;
-    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
-    stopVoice(); J.speaking = false; J.earHint = true;
+    J.turn++; hush();
+    J.interim = "";
     setState("listen");
     return true;
   }
-  // это было не «Ула» — просто перестаём показывать «слушаю»
-  function wakeCancel() { if (J.earHint && !J.busy && R.mode !== "ptt") setState("wake"); J.earHint = false; }
-  // сказали только «Ула» — слушаем вопрос отдельно (своим микрофоном, как по кнопке)
-  function wakeListen() { J.earHint = false; if (!J.busy && R.mode !== "ptt" && isOpen()) recStart("ptt"); }
+  // это было не «Ула» или вопроса не сказали — просто перестаём показывать «слушаю»
+  function wakeCancel() { if (!J.busy && R.mode !== "ptt" && J.st === "listen") setState(rest()); }
   // «Ула, кто мне должен?» — вопрос из той же фразы: вырезанный звук сразу на сервер (без паузы и второго микрофона)
   function wakeAsk(seg, rate, text) {
     if (J.mode !== "client") J.mode = "buyer";
@@ -700,18 +877,17 @@
     if (n < rate * 0.4) return false;
     if (!isOpen()) open();
     if (!isOpen()) return false;
-    J.earHint = false; clearTimeout(J.timer);
-    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
-    stopVoice(); J.speaking = false;   // перебили ответ — замолкаем
-    ask("", true, toWav(seg, rate), false);
+    clearTimeout(J.timer);
+    ask("", true, toWav(seg, rate));
     return true;
   }
   // помощник думает или уже слушает вопрос — «Ула» не нужна. Пока он говорит, «Ула» перебивает его
   // (браузер вычитает из микрофона его собственный голос — echoCancellation)
   function busy() { return J.busy || R.mode === "ptt" || !!R.starting; }
 
-  U.jarvis = { sync: sync, client: client, open: open, wakeUp: wakeUp, busy: busy, allowed: allowed, offerVip: offerVip,
-    wakeHint: wakeHint, wakeCancel: wakeCancel, wakeListen: wakeListen, wakeAsk: wakeAsk,
+  U.jarvis = { sync: sync, client: client, open: open, busy: busy, allowed: allowed, offerVip: offerVip,
+    wakeHint: wakeHint, wakeCancel: wakeCancel, wakeAsk: wakeAsk, noSpeech: noSpeech,
+    level: function (rms) { if (U.orb && J.st === "listen") U.orb.level(Math.min(1, rms * 9)); },
     speaking: function () { return !!J.speaking; },
     thinking: function () { return J.busy || !!R.starting; },
     recording: function () { return R.mode === "ptt"; },
@@ -719,7 +895,7 @@
     livePartial: function (text) {
       if (!isOpen() || J.busy) return;
       J.interim = String(text || "").trim();
-      var el = $("#jv-said"); if (el) el.textContent = J.interim;
+      var el = $("#jv-cap"); if (el && J.st === "listen") el.textContent = J.interim || t("jv_listening");
     },
     wakeFlag: function () { return wakeOn(); }, setWakeFlag: function (on) { setFlag(WAKE_KEY, on); paintToggles(); },
     state: function (s) { if (isOpen() && !J.busy && !J.speaking && R.mode !== "ptt") setState(s); } };

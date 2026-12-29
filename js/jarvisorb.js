@@ -44,7 +44,7 @@
     var dt = Math.min(0.05, ((now || 0) - (O.last || now || 0)) / 1000); O.last = now || 0;
     var speed = O.st === "think" ? 2.4 : O.st === "listen" ? 1.4 : O.st === "speak" ? 1.2 : 0.6;
     O.t += dt * speed;
-    O.lv += (O.target - O.lv) * 0.18;
+    O.lv += (O.target - O.lv) * (O.target > O.lv ? 0.45 : 0.14);   // на голос отзывается сразу, затихает плавно
     O.kick *= 0.9;
     var ctx = O.ctx, w = O.w, h = O.h, cx = w / 2, cy = h / 2;
     var base = Math.min(w, h) * 0.34;
@@ -109,6 +109,11 @@
       }
       ctx.strokeStyle = "rgba(255,160,170," + (0.22 + energy * 0.3) + ")";
       ctx.stroke();
+    }
+    // слушает: вокруг шара кольцо, которое растёт от вашего голоса, — видно, что он вас слышит
+    if (O.st === "listen") {
+      ctx.beginPath(); ctx.arc(cx, cy, Math.min(lim - 2, R * (1.14 + O.lv * 0.22)), 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,255,255," + (0.35 + O.lv * 0.6) + ")"; ctx.lineWidth = 1.5 + O.lv * 5; ctx.stroke();
     }
     // тонкая орбита
     ctx.beginPath();

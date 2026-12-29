@@ -768,6 +768,33 @@ const SHAPE_BUYER = '{"answer": "текст", "draft": "готовый текс�
   '"quantity": null, "unit_price": null, "client_price": null, "field": "payment|price|weight|track", "value": null, "text": null, "tool": null, "category": null}}';
 const SHAPE_CLIENT = '{"answer": "текст", "view": "none|order", "action": {"type": "none|open_chat"}}';
 
+function failed(e: unknown): Response {
+  const msg = String((e as Error)?.message || "");
+  // why — короткая причина от Google (без ключей и данных), чтобы понимать, что случилось
+  if (msg === "rate_limited" || msg === "ai_failed") return json({ error: msg, why: String((e as { why?: string })?.why || "").slice(0, 200) }, 502);
+  console.error(e);
+  return json({ error: "server_error" }, 500);
+}
+// Ответ частями (text/event-stream): {t:"heard"} → {t:"answer"} → {t:"done"} с голосом или ошибкой.
+export function streamed(work: (emit: (part: Record<string, unknown>) => void) => Promise<Response>): Response {
+  const enc = new TextEncoder();
+  let gone = false;
+  const rs = new ReadableStream({
+    async start(ctl) {
+      const emit = (part: Record<string, unknown>) => {
+        if (gone) return;
+        try { ctl.enqueue(enc.encode("data: " + JSON.stringify(part) + "\n\n")); } catch { gone = true; }
+      };
+      let res: Response;
+      try { res = await work(emit); } catch (e) { res = failed(e); }
+      emit({ ...(await res.json()), t: "done" });
+      try { ctl.close(); } catch { /* человек уже закрыл окно */ }
+    },
+    cancel() { gone = true; },
+  });
+  return new Response(rs, { headers: { ...CORS, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache" } });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -788,6 +815,7 @@ Deno.serve(async (req) => {
     const groq = Deno.env.get("GROQ_API_KEY") || "";
     if (!key && !groq) return json({ error: "no_api_key" }, 500);
     const wantVoice = body.tts === true;
+    const stream = body.stream === true;   // отдавать частями: услышал → текст → голос (старый сайт просит одним ответом)
     const anon = Deno.env.get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
 
     let schema: unknown = SCHEMA_BUYER, hearHint = "", facts: Facts | null = null;
@@ -844,6 +872,8 @@ Deno.serve(async (req) => {
         "(подходят похожие: Юла, Уля, Ulla, ULA, «помощник») — это посторонний разговор: верни ignore = true, answer пустой, action none. " +
         "Если обращаются — выполни просьбу после имени, ignore = false."
       : "Это голосовое сообщение пользователя. Распознай речь, запиши дословно в heard и ответь на него. Если речи не слышно — heard пустой и попроси повторить.";
+    // вся работа с ИИ; emit — отправить готовую часть сразу, не дожидаясь остального
+    const work = async (emit: (part: Record<string, unknown>) => void): Promise<Response> => {
     let out: any, heard = "", spoken = "", usedSkills: string[] = [], engine = groq ? "groq" : "gemini";
     // Groq не ответил (неверный ключ, лимит, сбой) — молча продолжаем на Gemini, если он есть
     const viaGroq = async () => {
@@ -856,6 +886,7 @@ Deno.serve(async (req) => {
           if (!m) return json({ ignore: true, heard: heard.slice(0, 500) });
           q = heard.slice(m[0].length).trim() || (lang === "ru" ? "Слушаю тебя" : "Hi");
         } else q = heard.replace(WAKE_RE, "").trim() || heard;   // «Ула, кто мне должен?» → «кто мне должен?»
+        if (q) emit({ t: "heard", heard: heard.slice(0, 500) });
         spoken = q;   // распознали — если Groq не ответит, следующей модели отдадим уже текст, а не запись
         if (!q) return json({ answer: lang === "ru" ? "Не расслышал. Повторите, пожалуйста." : "Sorry, I didn't catch that.", heard: "", action: null, view: null });
       }
@@ -903,17 +934,18 @@ Deno.serve(async (req) => {
     // живой голос (ElevenLabs), если сайт просит озвучку и ключ есть; иначе сайт прочтёт голосом браузера
     // голос: ElevenLabs → бесплатный Gemini → (на сайте) голос браузера
     const msAi = Date.now() - tAi, tVoice = Date.now();
+    const text = { answer, heard: audio ? heard.slice(0, 500) : undefined, draft: draft || undefined,
+      action: cleanAction(out?.action, mode, facts, draft), view: view === "orders" && !vs ? null : view, view_status: vs, skills: usedSkills };
+    emit({ t: "answer", ...text });   // текст человек читает сразу, голос догонит
     let voice = wantVoice ? await speakEleven(answer) : "", voiceMime = "audio/mpeg";
     if (wantVoice && !voice && key) { voice = await speakGemini(key, answer); voiceMime = "audio/wav"; }
-    return json({ answer, heard: audio ? heard.slice(0, 500) : undefined,
-      draft: draft || undefined, action: cleanAction(out?.action, mode, facts, draft), view: view === "orders" && !vs ? null : view, view_status: vs,
+    return json({ ...text,
       audio: voice || undefined, audio_mime: voice ? voiceMime : undefined, engine, meta: { ...(engine === "groq" ? groqMeta : { model: usedModel, ...usedTokens }), chars: answer.length, skills: usedSkills, ms_ai: msAi, ms_voice: Date.now() - tVoice },
       voice_why: wantVoice ? [elevenWhy && "eleven " + elevenWhy, geminiVoiceWhy && "gemini " + geminiVoiceWhy].filter(Boolean).join("; ") || undefined : undefined });
+    };
+    if (!stream) return await work(() => { /* одним ответом */ });
+    return streamed(work);
   } catch (e) {
-    const msg = String((e as Error)?.message || "");
-    // why — короткая причина от Google (без ключей и данных), чтобы понимать, что случилось
-    if (msg === "rate_limited" || msg === "ai_failed") return json({ error: msg, why: String((e as { why?: string })?.why || "").slice(0, 200) }, 502);
-    console.error(e);
-    return json({ error: "server_error" }, 500);
+    return failed(e);
   }
 });

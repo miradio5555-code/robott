@@ -7633,6 +7633,44 @@ body.jv-on { overflow: hidden; }
   .jv-stage.has-view .jv-orb { width: auto; height: min(32vh, 60vw); }
 }
 .jv-modal.open .jv-stage { animation-duration: .2s; }
+/* шар — это кнопка «говорить»: нажали — слушает, ещё раз — отправить, во время ответа — перебить */
+button.jv-orb { padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button.jv-orb:disabled { cursor: default; opacity: 1; }
+button.jv-orb canvas { transition: transform .16s ease-out; }
+button.jv-orb:not(:disabled):active canvas { transform: scale(.96); }
+button.jv-orb:focus-visible { outline: 2px solid var(--jv-red); outline-offset: -6px; }
+.jv-cap p.live { color: #fff; font-size: clamp(18px, 2.4vw, 24px); }
+.jv-st-mic::before { background: #FFB020 !important; }
+/* правая кнопка: «Отправить» или «Стоп» */
+.jv-send .jv-i-stop { display: none; }
+.jv-send.stop { background: #fff; color: #111317; }
+.jv-send.stop .jv-i-stop { display: block; }
+.jv-send.stop .jv-i-send { display: none; }
+/* длинный ответ и список читают слева направо, шар уступает место тексту */
+.jv-stage.long .jv-cap p { max-height: 42vh; text-align: left; text-wrap: pretty; font-size: 16px; font-weight: 500; }
+.jv-stage.long .jv-orb { height: min(100%, 30vh); }
+.jv-stage.long .jv-left { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.jv-chips { min-height: 52px; }
+.jv-hello { grid-row: 1; } button.jv-orb { grid-row: 2; } .jv-cap { grid-row: 3; } .jv-chips { grid-row: 4; }
+@media (max-width: 979px) {
+  .jv-top-act .jv-ico { width: 44px; height: 44px; }
+  /* разговор начался — приветствие больше не нужно, место отдаём ответу */
+  .jv-stage.talked .jv-hello { display: none; }
+  .jv-stage.has-view .jv-chips { display: flex; }
+  .jv-stage.has-view .jv-orb { height: min(24vh, 46vw); }
+  .jv-stage.long .jv-orb { height: min(100%, 24vh, 50vw); }
+  .jv-stage.kb .jv-hello, .jv-stage.kb .jv-note { display: none; }
+}
+@media (max-width: 520px) {
+  .jv-top { padding-left: 16px; padding-right: 12px; gap: 8px; }
+  .jv-top .jv-mark { display: none; }
+  .jv-top-t h2 { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .jv-top-act { gap: 4px; }
+  /* пояснение про ИИ — до первого вопроса; дальше остаётся подсказка, что нажать */
+  .jv-stage.talked .jv-note > :not(#jv-hint) { display: none; }
+  .jv-stage.talked .jv-note { font-size: 0; }
+  .jv-stage.talked #jv-hint { font-size: 12.5px; }
+}
 
 /* =====================================================
    «Ула» слушает (js/jarvisear.js): красная точка на кнопке помощника; при первой загрузке — проценты на кнопке с ухом
