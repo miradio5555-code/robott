@@ -8,7 +8,8 @@
 // раздел не трогает. Без файла 72 в базе раздел показывает понятное сообщение, остальной сайт работает как раньше.
 // Минуты в фокусе прибавляет только функция базы my_focus_add() — сайт их не пишет напрямую.
 // Удаление карточки, цели или доски можно отменить 8 секунд («Вернуть»); доска сначала уходит в архив.
-// Подключается после app.js. ULA.goals: open(), home()
+// «Квадрат» (главная цель → 8 направлений → 64 действия) — в js/goalsquare.js: лежит в тех же досках, списках и задачах.
+// Подключается после app.js и goalsquare.js. ULA.goals: open(), home()
 // =====================================================
 (function (U) {
   "use strict";
@@ -23,10 +24,12 @@
   var TPL = [["goal", "green"], ["kanban", "blue"], ["day", "orange"], ["study", "purple"], ["kaizen", "teal"], ["year", "red"]];
   var FOCUS_MAX = 3, UNDO_MS = 8000;
   var S = { goals: [], tasks: [], boards: [], lists: [], days: {}, loaded: false, loading: false, missing: false, view: "today", board: null, q: "", compose: null,
-    boardCol: "plan", goalFilter: "", calMonth: null, calSel: null, dlg: null, uid: null, bound: false, ext: false };
+    boardCol: "plan", goalFilter: "", calMonth: null, calSel: null, calDir: "", dlg: null, uid: null, bound: false, ext: false };
   // S.ext — в базе запущен файл 79: у карточек есть метки, начало и свой порядок. Без него доска работает как раньше.
 
   function db() { return c.db(); }
+  var SQ = U.goalSquare({ S: S, esc: esc, toast: toast, db: db, t: function (k, v) { return t(k, v); }, today: today, touch: touch, byPos: byPos, saveRow: saveRow, saveTask: saveTask, deleteTask: deleteTask, deleteBoard: deleteBoard,
+    fail: fail, render: function () { render(); }, checkBtn: function (x) { return checkBtn(x); }, dueChip: dueChip, toggleDone: toggleDone, setFocus: setFocus, openTask: openTask });
   function pad(n) { return String(n).padStart(2, "0"); }
   function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function parseYmd(s) { var p = String(s).split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
@@ -86,6 +89,13 @@
       if (err) { if (isMissing(err)) S.missing = true; else c.handleError(err); }
       else {
         S.missing = false;
+        // у квадрата сделанные действия нужны все, а не только за последние 90 дней
+        var sq = (r[4].data || []).filter(function (l) { return l.pos > SQ.BASE && l.pos <= SQ.BASE + 8; }).map(function (l) { return l.board_id; }).filter(function (k, i, a) { return a.indexOf(k) === i; });
+        if (sq.length) {
+          var old = await db().from("my_tasks").select("*").in("board_id", sq).eq("col", "done").limit(3000);
+          if (old.error) c.handleError(old.error);
+          (old.data || []).forEach(function (x) { if (!byId(r[1].data, x.id)) r[1].data.push(x); });
+        }
         S.goals = r[0].data || []; S.tasks = r[1].data || []; S.boards = r[3].data || []; S.lists = r[4].data || []; S.days = {};
         (r[2].data || []).forEach(function (d) { S.days[d.day] = d.minutes; });
         if (S.board && S.board !== "main" && !brd(S.board)) S.board = null;
@@ -216,6 +226,7 @@
     return b;
   }
   function openBoard(id) {
+    if (SQ.is(id)) { S.board = null; SQ.show(id); return; }
     S.view = "boards"; S.board = id; S.q = "";
     var b = brd(id);
     if (b) { b.viewed_at = new Date().toISOString(); db().from("my_boards").update({ viewed_at: b.viewed_at }).eq("id", id).then(function () {}); }
@@ -285,8 +296,9 @@
     var out = [], g = goal(goalId), guard = 0;
     while (g && guard++ < 6) { out.push(g); g = goal(g.parent_id); }
     if (!out.length) return "";
-    return '<span class="gl-chain">' + out.map(function (x) { return "<span><b>" + esc(hz(x.horizon)) + "</b> " + esc(x.title) + "</span>"; }).join("<i>→</i>") + "</span>";
+    return '<span class="gl-chain" title="' + esc(out.map(function (x) { return hz(x.horizon) + ": " + x.title; }).join(" → ")) + '"><span><b>' + esc(hz(out[0].horizon)) + "</b> " + esc(out[0].title) + "</span></span>";
   }
+  function way(x) { return SQ.trail(x) || chain(x.goal_id); }
   // срок карточки; с началом (файл 79) — «1 сент. — 25 июня», как в Trello
   function dueChip(x) {
     var d = today(), st = x.start_date;
@@ -302,9 +314,9 @@
   function boardChip(x) { var b = x.board_id && brd(x.board_id); return b ? '<span class="gl-chip brd"><i class="gl-sw gl-c-' + esc(b.color) + '"></i>' + esc(b.title) + "</span>" : ""; }
   function scale(h) { var lv = LEVEL[h] || 0; return '<span class="gl-scale" aria-hidden="true">' + [1, 2, 3, 4].map(function (i) { return '<i class="' + (i <= lv ? "on" : "") + '"></i>'; }).join("") + "</span>"; }
   function checkBtn(x, sm) { return '<button type="button" class="gl-check' + (sm ? " sm" : "") + (x.col === "done" ? " on" : "") + '" data-gl="done" data-id="' + x.id + '" aria-label="' + esc(t("gl_mark_done")) + '" aria-pressed="' + (x.col === "done") + '">' + (x.col === "done" ? CHECK : "") + "</button>"; }
-  function row(x, withFocus) {
+  function row(x, withFocus, inGoal) {
     var d = today();
-    return "<li>" + checkBtn(x) + '<div class="gl-row-main"><button type="button" class="gl-t" data-gl="edit-task" data-id="' + x.id + '">' + esc(x.title) + '</button><div class="gl-chips">' + dueChip(x) + boardChip(x) + goalChip(x) + "</div></div>" +
+    return "<li>" + checkBtn(x) + '<div class="gl-row-main"><button type="button" class="gl-t" data-gl="edit-task" data-id="' + x.id + '">' + esc(x.title) + '</button><div class="gl-chips">' + dueChip(x) + (SQ.is(x.board_id) ? SQ.chip(x) : boardChip(x)) + (inGoal ? "" : goalChip(x)) + "</div></div>" +
       (withFocus && x.focus_date !== d && x.col !== "done" ? '<button type="button" class="gl-ibtn" data-gl="focus" data-id="' + x.id + '" title="' + esc(t("gl_to_focus")) + '" aria-label="' + esc(t("gl_to_focus")) + '">★</button>' : "<span></span>") + "</li>";
   }
   function listBlock(title, arr, empty) {
@@ -361,27 +373,38 @@
       var x = focus[i];
       if (!x) { slots += '<li class="gl-slot empty"><span class="gl-n">' + (i + 1) + '</span><button type="button" class="gl-add-slot" data-gl="pick">' + esc(t("gl_pick_slot")) + "</button></li>"; continue; }
       slots += '<li class="gl-slot' + (x.col === "done" ? " is-done" : "") + '">' + checkBtn(x) +
-        '<div class="gl-row-main"><button type="button" class="gl-st" data-gl="edit-task" data-id="' + x.id + '">' + esc(x.title) + "</button>" + (chain(x.goal_id) || '<span class="gl-meta">' + esc(t("gl_no_goal")) + "</span>") +
-        (boardChip(x) || x.focus_min ? '<div class="gl-chips">' + boardChip(x) + (x.focus_min ? '<span class="gl-chip">' + esc(t("gl_in_focus_min", { n: x.focus_min })) + "</span>" : "") + "</div>" : "") + "</div>" +
+        '<div class="gl-row-main"><button type="button" class="gl-st" data-gl="edit-task" data-id="' + x.id + '">' + esc(x.title) + "</button>" + (way(x) || '<span class="gl-meta">' + esc(t("gl_no_goal")) + "</span>") +
+        ((boardChip(x) && !SQ.is(x.board_id)) || x.focus_min ? '<div class="gl-chips">' + (SQ.is(x.board_id) ? "" : boardChip(x)) + (x.focus_min ? '<span class="gl-chip">' + esc(t("gl_in_focus_min", { n: x.focus_min })) + "</span>" : "") + "</div>" : "") + "</div>" +
         '<div class="gl-acts">' + (x.col !== "done" ? '<button type="button" class="gl-ibtn play" data-gl="timer-task" data-id="' + x.id + '" title="' + esc(t("gl_timer_task")) + '" aria-label="' + esc(t("gl_timer_task")) + '">▶</button>' : "") +
         '<button type="button" class="gl-ibtn" data-gl="unfocus" data-id="' + x.id + '" title="' + esc(t("gl_unfocus")) + '" aria-label="' + esc(t("gl_unfocus")) + '">✕</button></div></li>';
     }
     var st = streak();
-    return '<section class="gl-today"><div class="gl-panel"><div class="gl-ph"><h2>' + esc(t("gl_focus")) + '</h2><span class="gl-meta">' + esc(t("gl_focus_done", { n: focus.filter(function (y) { return y.col === "done"; }).length, m: Math.max(focus.length, FOCUS_MAX) })) + "</span></div>" +
+    // пустые блоки не показываем: на экране только то, что требует внимания
+    var lists = [["gl_l_overdue", overdue], ["gl_l_today", dueToday], ["gl_l_doing", doing]].map(function (g) { return g[1].length ? listBlock(t(g[0]), g[1], "") : ""; }).join("");
+    return SQ.strip() + '<section class="gl-today"><div class="gl-panel"><div class="gl-ph"><h2>' + esc(t("gl_focus")) + '</h2><span class="gl-meta">' + esc(t("gl_focus_done", { n: focus.filter(function (y) { return y.col === "done"; }).length, m: Math.max(focus.length, FOCUS_MAX) })) + "</span></div>" +
       '<p class="gl-lede">' + esc(t("gl_focus_hint")) + '</p><ol class="gl-slots">' + slots + "</ol>" +
       (focus.length > FOCUS_MAX ? '<p class="gl-meta">' + esc(t("gl_more_focus", { list: focus.slice(FOCUS_MAX).map(function (y) { return y.title; }).join(", ") })) + "</p>" : "") +
-      '</div><div class="gl-panel">' + timerHtml() + "</div></section>" +
-      '<section class="gl-stats"><div class="gl-stat"><b>' + dayMin(d) + "</b><span>" + esc(t("gl_s_min")) + '</span></div><div class="gl-stat"><b>' + doneToday + "</b><span>" + esc(t("gl_s_done")) + '</span></div><div class="gl-stat"><b>' + st + "</b><span>" + esc(t("gl_s_streak")) + "</span></div></section>" +
+      '</div><div class="gl-panel gl-tpanel">' + timerHtml() + "</div></section>" +
       '<form class="gl-panel gl-quick" data-gl-form="quick"><div class="gl-ph"><h3>' + esc(t("gl_quick")) + '</h3><span class="gl-meta">' + esc(t("gl_quick_hint")) + '</span></div><div class="gl-rowf"><input id="gl-quick" class="input" maxlength="200" autocomplete="off" placeholder="' + esc(t("gl_quick_ph")) + '"><button class="btn btn-primary" type="submit">' + esc(t("gl_quick_btn")) + "</button></div></form>" +
-      '<section class="gl-lists">' + listBlock(t("gl_l_overdue"), overdue, t("gl_e_overdue")) + listBlock(t("gl_l_today"), dueToday, t("gl_e_today")) + listBlock(t("gl_l_doing"), doing, t("gl_e_doing")) + "</section>" +
+      (lists ? '<section class="gl-lists">' + lists + "</section>" : "") +
+      '<section class="gl-stats"><div class="gl-stat"><b>' + dayMin(d) + "</b><span>" + esc(t("gl_s_min")) + '</span></div><div class="gl-stat"><b>' + doneToday + "</b><span>" + esc(t("gl_s_done")) + '</span></div><div class="gl-stat"><b>' + st + "</b><span>" + esc(t("gl_s_streak")) + "</span></div></section>" +
       weekHtml();
   }
 
   // ---------- Доски: главная страница досок ----------
   function mainBoard() { return { id: "main", title: t("gl_main_board"), color: "gray", main: true }; }
+  // обложка — миниатюра самой доски: столбик на список, полоска на карточку (сделанные бледнее)
+  function cover(color, cols) {
+    return '<span class="gl-cover gl-c-' + esc(color) + '" aria-hidden="true">' + cols.slice(0, 5).map(function (cs) {
+      return '<span class="gl-cvc">' + cs.slice(0, 4).map(function (dn) { return '<i' + (dn ? ' class="d"' : "") + "></i>"; }).join("") + "</span>"; }).join("") + "</span>";
+  }
+  function boardCover(b) {
+    var isD = function (x) { return x.col === "done"; }, cs = boardCards(b.id);
+    return cover(b.color, b.main ? COLS.map(function (k) { return cs.filter(function (x) { return x.col === k; }).map(isD); }) : boardLists(b.id).map(function (l) { return cs.filter(function (x) { return x.list_id === l.id; }).sort(byPos).map(isD); }));
+  }
   function tile(b) {
     var cards = boardCards(b.id), open = cards.filter(function (x) { return x.col !== "done"; }).length, g = goal(b.goal_id), p = g ? progress(g) : null;
-    return '<article class="gl-btile"><button type="button" class="gl-bopen" data-gl="open-board" data-id="' + b.id + '"><span class="gl-cover gl-c-' + esc(b.color) + '"></span>' +
+    return '<article class="gl-btile"><button type="button" class="gl-bopen" data-gl="open-board" data-id="' + b.id + '">' + boardCover(b) +
       '<span class="gl-btitle">' + esc(b.title) + '</span><span class="gl-meta">' + esc(t("gl_b_count", { n: open, d: cards.length - open })) + "</span>" +
       (g ? '<span class="gl-bgoal"><span class="gl-chip goal">' + esc(g.title) + '</span><span class="gl-bar"><span style="width:' + p.pct + '%"></span></span></span>' : "") + "</button>" +
       (b.main ? "" : '<button type="button" class="gl-bstar' + (b.starred ? " on" : "") + '" data-gl="star" data-id="' + b.id + '" aria-pressed="' + !!b.starred + '" title="' + esc(t(b.starred ? "gl_unstar" : "gl_star")) + '" aria-label="' + esc(t(b.starred ? "gl_unstar" : "gl_star")) + '">★</button>') + "</article>";
@@ -405,16 +428,14 @@
     return out;
   }
   function renderBoardsHome() {
-    var act = S.boards.filter(function (b) { return !b.archived; }), arch = S.boards.filter(function (b) { return b.archived; });
-    var starred = act.filter(function (b) { return b.starred; });
-    var recent = act.filter(function (b) { return b.viewed_at && !b.starred; })   // отмеченные ★ уже выше — не повторяем.sort(function (a, b) { return String(b.viewed_at).localeCompare(String(a.viewed_at)); }).slice(0, 4);
+    var act = S.boards.filter(function (b) { return !b.archived && !SQ.is(b.id); }), arch = S.boards.filter(function (b) { return b.archived; });
+    // каждая доска показана один раз: сначала отмеченные ★, потом недавно открытые
+    act.sort(function (a, b) { return !!b.starred - !!a.starred || String(b.viewed_at || "").localeCompare(String(a.viewed_at || "")); });
     var html = '<div class="gl-search"><input id="gl-q" class="input" type="search" maxlength="100" autocomplete="off" data-gl-input="q" placeholder="' + esc(t("gl_b_search_ph")) + '" aria-label="' + esc(t("gl_b_search_ph")) + '" value="' + esc(S.q) + '"></div>';
     if (S.q.trim()) return html + searchHtml();
-    if (starred.length) html += bsec(t("gl_b_starred"), starred.map(tile).join(""), '<span class="gl-bsi">★</span>');
-    if (recent.length) html += bsec(t("gl_b_recent"), recent.map(tile).join(""));
-    html += bsec(t("gl_b_mine"), tile(mainBoard()) + act.map(tile).join("") + '<button type="button" class="gl-bnew" data-gl="new-board">+ ' + esc(t("gl_b_new")) + "</button>");
-    html += '<section class="gl-bsec"><h2 class="gl-bsh">' + esc(t("gl_b_templates")) + '</h2><p class="gl-meta">' + esc(t("gl_b_tpl_hint")) + '</p><div class="gl-bgrid">' + TPL.map(function (p) {
-      return '<button type="button" class="gl-tpl" data-gl="tpl" data-k="' + p[0] + '"><span class="gl-cover gl-c-' + p[1] + '"></span><span class="gl-btitle">' + esc(t("gl_tpl_" + p[0])) + '</span><span class="gl-meta">' + esc(t("gl_tpl_" + p[0] + "_d")) + "</span></button>";
+    html += bsec(t("gl_b_mine"), tile(mainBoard()) + act.map(tile).join("") + '<button type="button" class="gl-bnew" data-gl="new-board">' + U.icon("plus", 20) + esc(t("gl_b_new").replace(/^\+\s*/, "")) + "</button>");
+    html += '<section class="gl-bsec"><h2 class="gl-bsh">' + esc(t("gl_b_templates")) + '</h2><p class="gl-meta">' + esc(t("gl_b_tpl_hint")) + '</p><div class="gl-bgrid gl-tplrow">' + TPL.map(function (p) {
+      return '<button type="button" class="gl-tpl" data-gl="tpl" data-k="' + p[0] + '">' + cover(p[1], t("gl_tpl_" + p[0] + "_lists").split("|").map(function (_, i) { return [0, 0, 0, 0].slice(0, [3, 4, 2, 1, 2][i] || 1); })) + '<span class="gl-btitle">' + esc(t("gl_tpl_" + p[0])) + '</span><span class="gl-meta">' + esc(t("gl_tpl_" + p[0] + "_d")) + "</span></button>";
     }).join("") + "</div></section>";
     if (arch.length) html += '<details class="gl-arch"><summary>' + esc(t("gl_b_archive", { n: arch.length })) + '</summary><ul class="gl-list">' + arch.map(function (b) {
       return '<li><i class="gl-sw gl-c-' + esc(b.color) + '"></i><div class="gl-row-main"><button type="button" class="gl-t" data-gl="open-board" data-id="' + b.id + '">' + esc(b.title) + '</button></div><div class="gl-acts"><button type="button" class="btn btn-sm" data-gl="unarchive" data-id="' + b.id + '">' + esc(t("gl_b_restore")) + '</button><button type="button" class="btn btn-sm gl-danger" data-gl="board-delete" data-id="' + b.id + '">' + esc(t("gl_b_delete")) + "</button></div></li>";
@@ -427,21 +448,33 @@
     var ls = labelsOf(x); if (!ls.length) return "";
     return '<div class="gl-lbls">' + ls.map(function (l) { var n = String(l.n || "").trim(); return '<span class="gl-lbl gl-c-' + lblColor(l.c) + (n ? "" : " bar") + '"' + (n ? "" : ' aria-hidden="true"') + ">" + esc(n) + "</span>"; }).join("") + "</div>";
   }
+  // следующий список доски (или колонка «Моих задач»): на телефоне карточку не перетащишь — её двигает кнопка
+  function nextOf(x) {
+    if (x.board_id) { var ls = boardLists(x.board_id), l = ls[ls.indexOf(lst(x.list_id)) + 1]; return l ? { slot: "l:" + l.id, patch: { list_id: l.id }, name: l.title } : null; }
+    var k = COLS[COLS.indexOf(x.col) + 1]; return k ? { slot: "c:" + k, patch: { col: k }, name: t("gl_c_" + k) } : null;
+  }
+  async function moveNext(id) {
+    var x = task(id), n = x && nextOf(x); if (!n) return;
+    if (S.ext) n.patch.pos = nextPos(n.slot);
+    if (await saveTask(id, n.patch)) toast(t("gl_moved", { to: n.name }));
+  }
   function card(x, withCheck) {
-    var d = today(), ck = x.checklist || [], cd = ck.filter(function (i) { return i.d; }).length, nt = String(x.notes || "").trim();
+    var nx = touch() ? nextOf(x) : null, d = today(), ck = x.checklist || [], cd = ck.filter(function (i) { return i.d; }).length, nt = String(x.notes || "").trim();
     return '<article class="gl-card' + (x.col === "done" ? " is-done" : "") + '" draggable="true" data-gl="edit-task" data-id="' + x.id + '" tabindex="0">' +
       (x.focus_date === d ? '<span class="gl-star" title="' + esc(t("gl_focus")) + '">★</span>' : "") + lblHtml(x) +
       '<div class="gl-ctr">' + (withCheck ? checkBtn(x, true) : "") + '<div class="gl-ct">' + esc(x.title) + '</div></div><div class="gl-chips">' + dueChip(x) + goalChip(x) +
       (nt ? '<span class="gl-chip gl-ico" title="' + esc(t("gl_has_notes")) + '" aria-label="' + esc(t("gl_has_notes")) + '">≡</span>' : "") +
-      (ck.length ? '<span class="gl-chip' + (cd === ck.length ? " ok" : "") + '">☑ ' + cd + "/" + ck.length + "</span>" : "") + (x.focus_min ? '<span class="gl-chip">' + esc(t("gl_min", { n: x.focus_min })) + "</span>" : "") + "</div></article>";
+      (ck.length ? '<span class="gl-chip' + (cd === ck.length ? " ok" : "") + '">☑ ' + cd + "/" + ck.length + "</span>" : "") + (x.focus_min ? '<span class="gl-chip">' + esc(t("gl_min", { n: x.focus_min })) + "</span>" : "") + "</div>" +
+      (nx ? '<button type="button" class="gl-next" data-gl="move-next" data-id="' + x.id + '" aria-label="' + esc(t("gl_move_to", { to: nx.name })) + '">' + esc(nx.name) + U.icon("chevron", 16) + "</button>" : "") + "</article>";
   }
   function boardHead(b) {
     var g = !b.main && goal(b.goal_id);
-    return '<div class="gl-bhead"><button type="button" class="btn btn-sm" data-gl="home">' + esc(t("gl_back")) + '</button><i class="gl-sw lg gl-c-' + esc(b.color) + '"></i><h2 class="gl-bname">' + esc(b.title) + "</h2>" +
+    return '<div class="gl-bhead"><button type="button" class="btn btn-sm gl-back" data-gl="home" aria-label="' + esc(t("gl_back").replace(/^←\s*/, "")) + '">' + U.icon("back", 20) + "<span>" + esc(t("gl_back").replace(/^←\s*/, "")) + '</span></button><i class="gl-sw lg gl-c-' + esc(b.color) + '"></i><h2 class="gl-bname">' + esc(b.title) + "</h2>" +
       (b.main ? "" : '<button type="button" class="gl-bstar inline' + (b.starred ? " on" : "") + '" data-gl="star" data-id="' + b.id + '" aria-pressed="' + !!b.starred + '" title="' + esc(t(b.starred ? "gl_unstar" : "gl_star")) + '" aria-label="' + esc(t(b.starred ? "gl_unstar" : "gl_star")) + '">★</button>') +
-      (g ? '<span class="gl-chip goal">' + esc(g.title) + " · " + progress(g).pct + "%</span>" : "") + '<span class="gl-sp"></span>' +
-      (b.main ? '<select id="gl-filter" class="input" data-gl-change="filter" aria-label="' + esc(t("gl_all_goals")) + '"><option value="">' + esc(t("gl_all_goals")) + "</option>" + goalOptions(S.goalFilter) + "</select>" : '<button type="button" class="btn btn-sm" data-gl="edit-board" data-id="' + b.id + '">' + esc(t("gl_board_settings")) + "</button>") +
-      '<button type="button" class="btn btn-primary btn-sm" data-gl="new-task" data-plus="bn_p_task" data-col="plan"' + (b.main ? "" : ' data-board="' + b.id + '"') + ">" + esc(t("gl_new_task")) + "</button></div>";
+      '<span class="gl-sp"></span>' + (b.main ? "" : '<button type="button" class="btn btn-sm gl-bset" data-gl="edit-board" data-id="' + b.id + '" aria-label="' + esc(t("gl_board_settings")) + '">' + U.icon("edit", 18) + "<span>" + esc(t("gl_board_settings")) + "</span></button>") +
+      '<button type="button" class="btn btn-primary btn-sm" data-gl="new-task" data-plus="bn_p_task" data-col="plan"' + (b.main ? "" : ' data-board="' + b.id + '"') + ">" + esc(t("gl_new_task")) + "</button></div>" +
+      (g ? '<div class="gl-bsub"><span class="gl-chip goal">' + esc(g.title) + '</span><span class="gl-bar"><span style="width:' + progress(g).pct + '%"></span></span><b>' + progress(g).pct + "%</b></div>" : "") +
+      (b.main && S.goals.length ? '<div class="gl-bsub"><select id="gl-filter" class="input" data-gl-change="filter" aria-label="' + esc(t("gl_all_goals")) + '"><option value="">' + esc(t("gl_all_goals")) + "</option>" + goalOptions(S.goalFilter) + "</select></div>" : "");
   }
   // «+ Добавить карточку» как в Trello: кнопка внизу списка, по нажатию — поле, которое растёт вниз по мере набора
   function composer(key) {
@@ -476,6 +509,7 @@
     var ls = boardLists(b.id);
     var html = boardHead(b);
     if (b.archived) html += '<div class="gl-banner"><span>' + esc(t("gl_b_in_archive")) + '</span><button type="button" class="btn btn-sm" data-gl="unarchive" data-id="' + b.id + '">' + esc(t("gl_b_restore")) + "</button></div>";
+    if (ls.length > 1) html += '<div class="gl-colswitch gl-lswitch">' + ls.map(function (l, i) { return '<button type="button" data-gl="golist" data-id="' + l.id + '" aria-pressed="' + (i === 0) + '">' + esc(l.title) + " · " + S.tasks.filter(function (x) { return x.list_id === l.id; }).length + "</button>"; }).join("") + "</div>";
     html += '<div class="gl-canvas gl-bg-' + esc(b.color) + '"><div class="gl-lrow">' + ls.map(function (l) {
       var cs = S.tasks.filter(function (x) { return x.list_id === l.id; }).sort(byPos);
       return '<section class="gl-col gl-lcol" data-list="' + l.id + '"><div class="gl-colh"><button type="button" class="gl-lt" data-gl="edit-list" data-id="' + l.id + '" title="' + esc(t("gl_list")) + '">' + esc(l.title) + '</button><span class="gl-meta">' + cs.length + "</span></div>" +
@@ -498,31 +532,36 @@
     var dn = linked.filter(function (x) { return x.col === "done"; }).length + kids.filter(function (k) { return k.status === "done"; }).length, total = linked.length + kids.length;
     return { dn: dn, total: total, pct: g.status === "done" ? 100 : total ? Math.round(dn / total * 100) : 0, linked: linked, kids: kids };
   }
+  function goalSq(id) { return SQ.all().filter(function (b) { return b.goal_id === id; })[0] || null; }
   function goalCard(g) {
     var p = progress(g), parent = goal(g.parent_id), d = today(), lower = HZ[HZ.indexOf(g.horizon) + 1];
-    var bs = S.boards.filter(function (b) { return b.goal_id === g.id && !b.archived; });
+    var bs = S.boards.filter(function (b) { return b.goal_id === g.id && !b.archived && !SQ.is(b.id); }), sqb = goalSq(g.id);
     var dl = "";
     if (g.due) { var n = daysBetween(d, g.due); dl = n < 0 && g.status !== "done" ? '<span class="gl-chip late">' + esc(t("gl_overdue_goal")) + " · " + esc(fmtDay(g.due)) + "</span>" : '<span class="gl-chip">' + esc(t("gl_until", { d: fmtDay(g.due) })) + (g.status !== "done" && n >= 0 ? " · " + esc(t("gl_days_left", { n: n })) : "") + "</span>"; }
     var open = p.linked.filter(function (x) { return x.col !== "done"; }).slice(0, 4);
     return '<article class="gl-goal' + (g.status === "done" ? " is-done" : "") + '"><div class="gl-chips">' + (g.area ? '<span class="gl-chip goal">' + esc(g.area) + "</span>" : "") + dl + "</div>" +
-      '<h3 class="gl-gt">' + esc(g.title) + (g.status === "done" ? " ✓" : "") + "</h3>" + (parent ? '<div class="gl-meta">' + esc(t("gl_leads_to", { name: parent.title })) + "</div>" : "") +
+      '<h3 class="gl-gt"><button type="button" data-gl="edit-goal" data-id="' + g.id + '">' + esc(g.title) + (g.status === "done" ? " ✓" : "") + "</button></h3>" + (parent ? '<div class="gl-meta">' + esc(t("gl_leads_to", { name: parent.title })) + "</div>" : "") +
       '<div><div class="gl-bar"><span style="width:' + p.pct + '%"></span></div><div class="gl-meta">' + esc(p.total ? t("gl_steps", { d: p.dn, t: p.total, p: p.pct }) : t("gl_no_steps")) + "</div></div>" +
       (g.why || g.strategy ? "<details><summary>" + esc(t("gl_why_strategy")) + "</summary>" + (g.why ? "<h4>" + esc(t("gl_why")) + '</h4><p class="gl-txt">' + esc(g.why) + "</p>" : "") + (g.strategy ? "<h4>" + esc(t("gl_strategy")) + '</h4><p class="gl-txt">' + esc(g.strategy) + "</p>" : "") + "</details>" : "") +
       (p.kids.length ? '<div class="gl-chips">' + p.kids.map(function (k) { return '<span class="gl-chip">' + esc(hz(k.horizon)) + ": " + esc(k.title) + (k.status === "done" ? " ✓" : "") + "</span>"; }).join("") + "</div>" : "") +
       (bs.length ? '<div class="gl-chips">' + bs.map(function (b) { return '<button type="button" class="gl-chip brd" data-gl="open-board" data-id="' + b.id + '"><i class="gl-sw gl-c-' + esc(b.color) + '"></i>' + esc(b.title) + "</button>"; }).join("") + "</div>" : "") +
-      (open.length ? '<ul class="gl-list">' + open.map(function (x) { return row(x, true); }).join("") + "</ul>" : "") +
-      '<div class="gl-gacts"><button type="button" class="btn btn-sm" data-gl="edit-goal" data-id="' + g.id + '">' + esc(t("gl_edit")) + '</button><button type="button" class="btn btn-sm" data-gl="new-task" data-goal="' + g.id + '" data-col="plan">' + esc(t("gl_add_step")) + "</button>" +
-      (lower ? '<button type="button" class="btn btn-sm" data-gl="new-goal" data-h="' + lower + '" data-parent="' + g.id + '">+ ' + esc(t("gl_add_" + lower)) + "</button>" : "") +
-      (bs.length ? "" : '<button type="button" class="btn btn-sm" data-gl="new-board" data-goal="' + g.id + '">' + esc(t("gl_board_for_goal")) + "</button>") +
-      (g.due ? '<button type="button" class="btn btn-sm" data-gl="ics-goal" data-id="' + g.id + '">' + esc(t("gl_ics_btn")) + "</button>" : "") +
-      '<button type="button" class="btn btn-sm" data-gl="goal-done" data-id="' + g.id + '">' + esc(t(g.status === "done" ? "gl_reopen" : "gl_achieved")) + "</button></div></article>";
+      (open.length ? '<ul class="gl-list">' + open.map(function (x) { return row(x, true, true); }).join("") + "</ul>" : "") +
+      '<div class="gl-gacts"><button type="button" class="btn btn-sm" data-gl="new-task" data-goal="' + g.id + '" data-col="plan">' + esc(t("gl_add_step")) + "</button>" +
+      (g.status === "done" || !S.ext ? "" : '<button type="button" class="btn btn-sm gl-sqb" data-gl="goal-square" data-id="' + g.id + '">' + U.icon("grid", 16) + esc(t(sqb ? "sq_open" : "sq_split")) + "</button>") + '<span class="gl-sp"></span>' +
+      '<details class="sq-more"><summary class="btn btn-sm" aria-label="' + esc(t("sq_more")) + '" title="' + esc(t("sq_more")) + '">' + U.icon("dots", 20) + '</summary><div class="sq-menu">' +
+      '<button type="button" data-gl="goal-done" data-id="' + g.id + '">' + U.icon("check", 18) + esc(t(g.status === "done" ? "gl_reopen" : "gl_achieved")) + "</button>" +
+      '<button type="button" data-gl="edit-goal" data-id="' + g.id + '">' + U.icon("edit", 18) + esc(t("gl_edit")) + "</button>" +
+      (lower ? '<button type="button" data-gl="new-goal" data-h="' + lower + '" data-parent="' + g.id + '">' + U.icon("plus", 18) + esc(t("gl_add_" + lower)) + "</button>" : "") +
+      (bs.length ? "" : '<button type="button" data-gl="new-board" data-goal="' + g.id + '">' + U.icon("board", 18) + esc(t("gl_board_for_goal").replace(/^\+\s*/, "")) + "</button>") +
+      (g.due ? '<button type="button" data-gl="ics-goal" data-id="' + g.id + '">' + U.icon("calendar", 18) + esc(t("gl_ics_btn")) + "</button>" : "") + "</div></details></div></article>";
   }
   function renderGoals() {
-    var html = '<div class="gl-ladder">' + HZ.map(function (h) { return "<span>" + scale(h) + esc(hz(h)) + "</span>"; }).join("<i>→</i>") + "<i>→</i><span>★ " + esc(t("gl_focus")) + "</span></div>";
+    var html = SQ.all().length ? "" : SQ.strip();
     HZ.forEach(function (h) {
-      var gs = S.goals.filter(function (g) { return g.horizon === h; }).sort(function (a, b) { return (a.status === "done") - (b.status === "done") || byDue(a, b); });
-      html += '<section class="gl-hz"><div class="gl-hzh">' + scale(h) + "<h2>" + esc(hz(h)) + '</h2><span class="gl-meta">' + esc(t("gl_active", { n: gs.filter(function (g) { return g.status !== "done"; }).length })) + '</span><span class="gl-sp"></span><button type="button" class="btn btn-sm" data-gl="new-goal" data-h="' + h + '">+ ' + esc(t("gl_add_" + h)) + "</button></div>" +
-        (gs.length ? '<div class="gl-ggrid">' + gs.map(goalCard).join("") + "</div>" : '<p class="gl-hzempty">' + esc(t("gl_hint_" + h)) + "</p>") + "</section>";
+      var gs = S.goals.filter(function (g) { return g.horizon === h; }).sort(byDue), act = gs.filter(function (g) { return g.status !== "done"; }), dn = gs.filter(function (g) { return g.status === "done"; });
+      html += '<section class="gl-hz' + (act.length ? "" : " none") + '"><div class="gl-hzh">' + scale(h) + "<h2>" + esc(hz(h)) + "</h2>" + (act.length ? '<span class="gl-meta">' + esc(t("gl_active", { n: act.length })) + "</span>" : "") + '<span class="gl-sp"></span><button type="button" class="btn btn-sm" data-gl="new-goal" data-h="' + h + '">+ ' + esc(t("gl_add_" + h)) + "</button></div>" +
+        (act.length ? '<div class="gl-ggrid">' + act.map(goalCard).join("") + "</div>" : '<p class="gl-meta">' + esc(t("gl_hint_" + h)) + "</p>") +
+        (dn.length ? '<details class="gl-arch"><summary>' + esc(t("gl_g_reached", { n: dn.length })) + '</summary><div class="gl-ggrid">' + dn.map(goalCard).join("") + "</div></details>" : "") + "</section>";
     });
     return html;
   }
@@ -541,19 +580,25 @@
     for (var i = 0; i < weeks * 7; i++) {
       var day = new Date(start); day.setDate(start.getDate() + i); var s = ymd(day), ts = dueBy[s] || [], gs = goalBy[s] || [];
       var marks = ts.slice(0, 4).map(function (x) { return '<span class="gl-dot' + (x.col !== "done" && s < d0 ? " late" : "") + '"></span>'; }).join("") + gs.slice(0, 2).map(function () { return '<span class="gl-dia"></span>'; }).join("") + (dayMin(s) ? '<span class="gl-fbar"></span>' : "");
-      cells += '<button type="button" class="gl-day' + (day.getMonth() !== m.getMonth() ? " out" : "") + (s === d0 ? " is-today" : "") + (s === S.calSel ? " sel" : "") + '" data-gl="calday" data-d="' + s + '" aria-label="' + esc(fmtDay(s)) + '"><span class="gl-dn">' + day.getDate() + '</span><span class="gl-marks">' + marks + "</span></button>";
+      var evs = gs.map(function (g) { return '<span class="gl-ev goal">' + esc(g.title) + "</span>"; }).concat(ts.slice().sort(function (a, b) { return (a.col === "done") - (b.col === "done"); }).map(function (x) { return '<span class="gl-ev' + (x.col === "done" ? " done" : s < d0 ? " late" : "") + '">' + esc(x.title) + "</span>"; }));
+      if (evs.length > 2) evs = evs.slice(0, 2).concat('<span class="gl-evm">+' + (evs.length - 2) + "</span>");
+      cells += '<button type="button" class="gl-day' + (i % 7 > 4 ? " we" : "") + (day.getMonth() !== m.getMonth() ? " out" : "") + (s === d0 ? " is-today" : "") + (s === S.calSel ? " sel" : "") + '" data-gl="calday" data-d="' + s + '" aria-label="' + esc(fmtDay(s) + (ts.length + gs.length ? ": " + gs.concat(ts).map(function (x) { return x.title; }).join(", ") : "")) + '"' + (s === S.calSel ? ' aria-current="date"' : "") + '><span class="gl-dn">' + day.getDate() + '</span><span class="gl-marks">' + marks + '</span><span class="gl-evs">' + evs.join("") + "</span></button>";
     }
     var sel = S.calSel, sT = (dueBy[sel] || []).slice().sort(function (a, b) { return (a.col === "done") - (b.col === "done"); }), sG = goalBy[sel] || [];
     var title = m.toLocaleDateString(c.locale(), { month: "long" }) + " " + m.getFullYear();
+    // ближайшие сроки: просроченное и то, что впереди — чтобы не искать по клеткам
+    var soon = S.tasks.filter(function (x) { return x.due && x.col !== "done" && x.due !== sel; }).sort(byDue).slice(0, 6);
     var remT = (function () { try { return localStorage.getItem("ula_goals_rem") || "08:00"; } catch (e) { return "08:00"; } })();
-    return '<div class="gl-calwrap"><div class="gl-panel"><div class="gl-calnav"><button type="button" class="gl-ibtn" data-gl="calprev" aria-label="‹">‹</button><h2>' + esc(title) + '</h2><button type="button" class="btn btn-sm" data-gl="caltoday">' + esc(t("gl_v_today")) + '</button><button type="button" class="gl-ibtn" data-gl="calnext" aria-label="›">›</button></div>' +
-      '<div class="gl-cal">' + wd + cells + '</div><div class="gl-legend"><span><span class="gl-dot"></span>' + esc(t("gl_cal_task")) + '</span><span><span class="gl-dot late"></span>' + esc(t("gl_cal_late")) + '</span><span><span class="gl-dia"></span>' + esc(t("gl_cal_goal")) + '</span><span><span class="gl-fbar"></span>' + esc(t("gl_cal_focus")) + "</span></div></div>" +
+    return '<div class="gl-calwrap"><div class="gl-panel"><div class="gl-calnav"><h2>' + esc(title) + "</h2>" + (ymd(m).slice(0, 7) === d0.slice(0, 7) && sel === d0 ? "" : '<button type="button" class="btn btn-sm" data-gl="caltoday">' + esc(t("gl_v_today")) + "</button>") +
+      '<button type="button" class="gl-ibtn gl-cala prev" data-gl="calprev" aria-label="' + esc(t("gl_cal_prev")) + '">' + U.icon("chevron", 20) + '</button><button type="button" class="gl-ibtn gl-cala" data-gl="calnext" aria-label="' + esc(t("gl_cal_next")) + '">' + U.icon("chevron", 20) + "</button></div>" +
+      '<div class="gl-cal' + (S.calDir ? " " + S.calDir : "") + '">' + wd + cells + '</div><div class="gl-legend"><span><span class="gl-dot"></span>' + esc(t("gl_cal_task")) + '</span><span><span class="gl-dot late"></span>' + esc(t("gl_cal_late")) + '</span><span><span class="gl-dia"></span>' + esc(t("gl_cal_goal")) + '</span><span><span class="gl-fbar"></span>' + esc(t("gl_cal_focus")) + "</span></div></div>" +
       '<div class="gl-stack"><div class="gl-panel"><div class="gl-ph"><h2>' + esc(fmtDay(sel)) + "</h2></div>" +
       (sG.length ? "<div>" + sG.map(function (g) { return '<div class="gl-chain"><span><b>' + esc(hz(g.horizon)) + "</b> " + esc(g.title) + "</span></div>"; }).join("") + "</div>" : "") +
       (sT.length ? '<ul class="gl-list">' + sT.map(function (x) { return row(x, sel === d0); }).join("") + "</ul>" : '<p class="gl-empty">' + esc(t("gl_day_empty")) + "</p>") +
       (dayMin(sel) ? '<p class="gl-meta">' + esc(t("gl_day_focus", { n: dayMin(sel) })) + "</p>" : "") +
       '<div><button type="button" class="btn btn-sm" data-gl="new-task" data-due="' + sel + '" data-col="plan">' + esc(t("gl_day_add")) + "</button></div></div>" +
-      '<div class="gl-panel"><h2>' + esc(t("gl_rem_title")) + '</h2><p class="gl-lede">' + esc(t("gl_rem_hint")) + '</p><div class="gl-rowf"><label class="gl-tl" for="gl-rem">' + esc(t("gl_rem_time")) + ' <input id="gl-rem" class="input" type="time" value="' + esc(remT) + '"></label><button type="button" class="btn btn-primary" data-gl="ics-daily">' + esc(t("gl_rem_btn")) + "</button></div></div></div></div>";
+      (soon.length ? '<div class="gl-panel"><h2>' + esc(t("gl_soon")) + '</h2><ul class="gl-list">' + soon.map(function (x) { return row(x); }).join("") + "</ul></div>" : "") +
+      '<details class="gl-panel gl-rem"><summary>' + U.icon("bell", 20) + "<span>" + esc(t("gl_rem_title")) + '</span></summary><p class="gl-lede">' + esc(t("gl_rem_hint")) + '</p><div class="gl-rowf"><label class="gl-tl" for="gl-rem">' + esc(t("gl_rem_time")) + ' <input id="gl-rem" class="input" type="time" value="' + esc(remT) + '"></label><button type="button" class="btn btn-primary" data-gl="ics-daily">' + esc(t("gl_rem_btn")) + "</button></div></details></div></div>";
   }
 
   // ---------- календарь телефона (.ics) ----------
@@ -590,7 +635,7 @@
     return d;
   }
   function boardOptions(sel) {
-    return '<option value="">' + esc(t("gl_main_board")) + "</option>" + S.boards.filter(function (b) { return !b.archived || b.id === sel; }).map(function (b) { return '<option value="' + b.id + '"' + (b.id === sel ? " selected" : "") + ">" + esc(b.title) + "</option>"; }).join("");
+    return '<option value="">' + esc(t("gl_main_board")) + "</option>" + S.boards.filter(function (b) { return b.id === sel || (!b.archived && !SQ.is(b.id)); }).map(function (b) { return '<option value="' + b.id + '"' + (b.id === sel ? " selected" : "") + ">" + esc(b.title) + "</option>"; }).join("");
   }
   function fillCols() {
     var bid = $("#glf-board").value, sel = $("#glf-col"), x = S.dlg.x, lab = $("#glf-col-l");
@@ -602,14 +647,17 @@
       var ls = boardLists(bid), want = x.board_id === bid ? x.list_id : (S.dlg.list || "");
       sel.innerHTML = ls.map(function (l) { return '<option value="' + l.id + '"' + (l.id === want ? " selected" : "") + ">" + esc(l.title) + "</option>"; }).join("");
     }
+    f_where();
     $("#glf-done-w").classList.toggle("hidden", !bid);
     fillPos();
   }
+  // действие квадрата стоит на своём месте: доску, список и место в карточке не меняем
+  function f_where() { var w = document.querySelector("#gl-dlg .gl-where"); if (w) w.classList.toggle("in-sq", SQ.is(S.dlg.x.board_id)); }
   // «Место в списке» — как «Переместить» в Trello: на телефоне карточку не перетащишь, а место выбрать можно
   function fillPos() {
     var w = document.getElementById("glf-pos-w"); if (!w) return;
     var bid = $("#glf-board").value, cv = $("#glf-col").value, slot = (bid ? "l:" : "c:") + cv;
-    var hide = !cv || (!bid && cv === "done"); w.classList.toggle("hidden", hide); if (hide) return;
+    var hide = !cv || (!bid && cv === "done") || SQ.is(bid); w.classList.toggle("hidden", hide); if (hide) return;
     var all = S.tasks.filter(function (y) { return inSlot(y, slot); }).sort(byPos), me = S.dlg.id ? all.indexOf(task(S.dlg.id)) : -1;
     var n = all.length + (me === -1 ? 1 : 0), cur = me === -1 ? n : me + 1, o = "";
     for (var i = 1; i <= n; i++) o += '<option value="' + i + '"' + (i === cur ? " selected" : "") + ">" + i + (i === n && n > 1 ? " · " + esc(t("gl_pos_last")) : "") + "</option>";
@@ -656,6 +704,8 @@
       '<label class="gl-cb"><input type="checkbox" id="glf-focus"' + (x.focus_date === today() ? " checked" : "") + "> " + esc(t("gl_f_focus")) + "</label>" +
       '</div>' +
       (S.ext ? '<div class="gl-fr"><label class="gl-fld"><span>' + esc(t("gl_f_start")) + '</span><input id="glf-start" class="input" type="date" value="' + esc(x.start_date || "") + '"></label>' + due + "</div>" : '<div class="gl-fr">' + due + "</div>") +
+      '<div class="gl-chips gl-qd">' + [["gl_v_today", today()], ["gl_qd_tom", addDays(today(), 1)], ["gl_in_week", addDays(today(), 7)], ["gl_no_due", ""]].map(function (q) { return '<button type="button" class="gl-qdb" data-gd="due" data-d="' + q[1] + '" aria-pressed="' + ((x.due || "") === q[1]) + '">' + esc(t(q[0])) + "</button>"; }).join("") + "</div>" +
+      '<details class="gl-more"' + (id ? " open" : "") + "><summary>" + esc(t("gl_more_fields")) + '</summary><div class="gl-morein">' +
       (S.ext ? '<div class="gl-fld"><span>' + esc(t("gl_f_labels")) + '</span><div id="glf-lbls" class="gl-lbls gl-lbled"></div><div id="glf-lq" class="gl-lbls gl-lq hidden"></div>' +
         '<div id="glf-lnew" class="gl-lnew hidden"><div class="gl-lsw" role="radiogroup" aria-label="' + esc(t("gl_b_color")) + '">' + LBL.map(function (k, i) { return '<label class="gl-swl"><input type="radio" name="glf-lc" value="' + k + '"' + (i === 0 ? " checked" : "") + '><i class="gl-sw lg gl-c-' + k + '"></i><span class="sr-only">' + esc(t("gl_lc_" + k)) + "</span></label>"; }).join("") + "</div>" +
         '<div class="gl-rowf"><input id="glf-lname" class="input" maxlength="40" autocomplete="off" placeholder="' + esc(t("gl_lbl_name_ph")) + '" aria-label="' + esc(t("gl_lbl_name_ph")) + '"><button type="button" class="btn btn-sm" data-gd="lbl-add">' + esc(t("gl_add")) + "</button></div></div></div>" : "") +
@@ -664,7 +714,7 @@
       '<fieldset class="gl-where"><legend>' + esc(t("gl_f_where")) + '</legend>' +
       '<div class="gl-fr"><label class="gl-fld"><span>' + esc(t("gl_f_board")) + '</span><select id="glf-board" class="input">' + boardOptions(x.board_id) + "</select></label>" +
       '<label class="gl-fld"><span id="glf-col-l"></span><select id="glf-col" class="input"></select></label></div>' +
-      (S.ext ? '<div class="gl-fr"><label class="gl-fld" id="glf-pos-w"><span>' + esc(t("gl_f_pos")) + '</span><select id="glf-pos" class="input"></select></label>' + gsel + "</div>" : gsel) + "</fieldset>" +
+      (S.ext ? '<div class="gl-fr"><label class="gl-fld" id="glf-pos-w"><span>' + esc(t("gl_f_pos")) + '</span><select id="glf-pos" class="input"></select></label>' + gsel + "</div>" : gsel) + "</fieldset></div></details>" +
       (x.focus_min ? '<p class="gl-meta">' + esc(t("gl_f_total", { n: x.focus_min })) + "</p>" : "") +
       (id ? '<div class="gl-dextra"><button type="button" class="btn btn-sm gl-danger" data-gd="delete">' + esc(t("gl_delete")) + "</button>" + (x.due ? '<button type="button" class="btn btn-sm" data-gd="ics">' + esc(t("gl_ics_btn")) + "</button>" : "") + "</div>" : "") +
       '<p class="gl-msg" id="glf-msg"></p>' +
@@ -793,20 +843,26 @@
     var day = today();
     if (focusList(day).length >= FOCUS_MAX) { toast(t("gl_e_focus_full"), "error"); return; }
     var open = S.tasks.filter(function (x) { return x.col !== "done" && x.focus_date !== day; });
+    var sqs = open.filter(function (x) { return SQ.is(x.board_id); }), sg = [];
+    sqs.forEach(function (x) { var l = lst(x.list_id), g = sg.filter(function (y) { return y[2] === x.list_id; })[0]; if (!g) sg.push(g = [l && l.title !== SQ.NONE ? l.title : t("sq_title"), [], x.list_id, (l && l.pos) || 0]); g[1].push(x); });
+    sg.sort(function (a, b) { return a[3] - b[3]; });
     var early = function (x) { return x.due && x.due <= day; };
-    var groups = [[t("gl_pick_g1"), open.filter(early)], [t("gl_c_doing"), open.filter(function (x) { return x.col === "doing" && !early(x); })], [t("gl_c_plan"), open.filter(function (x) { return x.col === "plan" && !early(x); })], [t("gl_c_inbox"), open.filter(function (x) { return x.col === "inbox" && !early(x); })]];
+    var plain = open.filter(function (x) { return !SQ.is(x.board_id); });
+    var groups = [[t("gl_pick_g1"), open.filter(early)]].concat(["doing", "plan", "inbox"].map(function (k) { return [t("gl_c_" + k), plain.filter(function (x) { return x.col === k && !early(x); })]; }), sg.map(function (g) { return [g[0], g[1].filter(function (x) { return !early(x); })]; }));
     var d = dlg(), f = d.querySelector("form");
     S.dlg = { kind: "pick" };
     f.innerHTML = "<h2>" + esc(t("gl_pick_title")) + '</h2><p class="gl-lede">' + esc(t("gl_pick_hint")) + "</p>" +
       '<div class="gl-rowf"><input id="glp-new" class="input" maxlength="200" autocomplete="off" placeholder="' + esc(t("gl_pick_new")) + '"><button type="submit" class="btn btn-primary">' + esc(t("gl_to_focus")) + "</button></div>" +
-      groups.map(function (g) { return g[1].length ? '<div class="gl-pg"><h4>' + esc(g[0]) + "</h4>" + g[1].sort(byDue).map(function (x) { return '<button type="button" class="gl-pick" data-gd="pick" data-id="' + x.id + '"><b>' + esc(x.title) + "</b>" + chain(x.goal_id) + (boardChip(x) ? '<span class="gl-chips">' + boardChip(x) + "</span>" : "") + "</button>"; }).join("") + "</div>" : ""; }).join("") +
+      groups.map(function (g) { return g[1].length ? '<div class="gl-pg"><h4>' + esc(g[0]) + "</h4>" + (g[2] ? g[1] : g[1].sort(byDue)).map(function (x) { return '<button type="button" class="gl-pick" data-gd="pick" data-id="' + x.id + '"><b>' + esc(x.title) + "</b>" + way(x) + (boardChip(x) && !SQ.is(x.board_id) ? '<span class="gl-chips">' + boardChip(x) + "</span>" : "") + "</button>"; }).join("") + "</div>" : ""; }).join("") +
       (open.length ? "" : '<p class="gl-meta">' + esc(t("gl_pick_none")) + "</p>") +
       '<div class="gl-dacts"><span class="gl-sp"></span><button type="button" class="btn" data-gd="cancel">' + esc(t("gl_close")) + "</button></div>";
     d.showModal();
   }
   function armed(b, text) { if (b.hasAttribute("data-armed")) return true; b.setAttribute("data-armed", "1"); b.textContent = text; return false; }
+  function qdPaint() { var v = ($("#glf-due") || {}).value || ""; document.querySelectorAll("#gl-dlg .gl-qdb").forEach(function (q) { q.setAttribute("aria-pressed", String(q.getAttribute("data-d") === v)); }); }
   function bindDialog(d) {
     var f = d.querySelector("form");
+    f.addEventListener("input", function (e) { if (e.target.id === "glf-due") qdPaint(); });
     f.addEventListener("submit", async function (e) {
       e.preventDefault(); if (!S.dlg) return;
       if (S.dlg.kind === "task") return submitTask(d);
@@ -823,6 +879,7 @@
       var b = e.target.closest("[data-gd]"); if (!b || !S.dlg) return;
       var a = b.getAttribute("data-gd"), id = S.dlg.id;
       if (a === "cancel") d.close();
+      else if (a === "due") { $("#glf-due").value = b.getAttribute("data-d"); qdPaint(); }
       else if (a === "pick") { var r = await setFocus(b.getAttribute("data-id")); if (r) d.close(); }
       else if (a === "check-add") { var i = $("#glf-cnew"), v = i.value.trim(); if (v && S.dlg.check.length < 50) { S.dlg.check.push({ t: v.slice(0, 300), d: false }); i.value = ""; renderCheck(); i.focus(); } }
       else if (a === "check-del") { S.dlg.check.splice(Number(b.getAttribute("data-ci")), 1); renderCheck(); }
@@ -863,7 +920,7 @@
     var f = focusList(today()).slice(0, FOCUS_MAX), dn = f.filter(function (x) { return x.col === "done"; }).length;
     el.innerHTML = '<section class="gl-home" aria-labelledby="gl-home-h"><div class="gl-ph"><h2 id="gl-home-h" class="home-h"><span class="gl-bsi">★</span>' + esc(t("gl_home_title")) + "</h2>" +
       (f.length ? '<span class="gl-meta">' + esc(t("gl_focus_done", { n: dn, m: Math.max(f.length, FOCUS_MAX) })) + "</span>" : "") + "</div>" +
-      (f.length ? '<ul class="gl-list">' + f.map(function (x) { return "<li>" + checkBtn(x) + '<div class="gl-row-main"><span class="gl-t' + (x.col === "done" ? " is-done" : "") + '">' + esc(x.title) + "</span>" + chain(x.goal_id) + "</div><span></span></li>"; }).join("") + "</ul>" : '<p class="gl-empty">' + esc(t("gl_home_empty")) + "</p>") +
+      (f.length ? '<ul class="gl-list">' + f.map(function (x) { return "<li>" + checkBtn(x) + '<div class="gl-row-main"><span class="gl-t' + (x.col === "done" ? " is-done" : "") + '">' + esc(x.title) + "</span>" + way(x) + "</div><span></span></li>"; }).join("") + "</ul>" : '<p class="gl-empty">' + esc(t("gl_home_empty")) + "</p>") +
       '<div><button type="button" class="btn btn-sm" data-go-tab="goals">' + esc(t(f.length ? "gl_home_open" : "gl_home_pick")) + "</button></div></section>";
   }
   var homeBound = false;
@@ -873,25 +930,50 @@
       homeBound = true;
       el.addEventListener("click", function (e) { var b = e.target.closest('[data-gl="done"]'); if (b) toggleDone(b.getAttribute("data-id")); });
     }
-    if (state.me.id !== S.uid) { S.uid = state.me.id; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; }
+    if (state.me.id !== S.uid) { S.uid = state.me.id; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; SQ.reset(); }
     homeRender();
     if (!S.loading) await load();
   }
 
   // ---------- отрисовка и события ----------
-  var VIEWS = ["today", "boards", "goals", "calendar"];
+  var VIEWS = [["today", "sun"], ["square", "grid"], ["goals", "target"], ["boards", "board"], ["calendar", "calendar"]], shown = null;
   function render() {
     homeRender();
     var nav = $("#gl-nav"), body = $("#gl-body"); if (!nav || !body || state.tab !== "goals") return;
-    nav.innerHTML = VIEWS.map(function (v) { return '<button type="button" class="gl-tab" data-gl="view" data-v="' + v + '" aria-pressed="' + (S.view === v) + '">' + esc(t("gl_v_" + v)) + "</button>"; }).join("");
+    if (nav.getAttribute("data-v") !== S.view + "|" + t("gl_v_today")) {
+      nav.setAttribute("data-v", S.view + "|" + t("gl_v_today"));
+      nav.innerHTML = VIEWS.map(function (v) { return '<button type="button" class="gl-tab" data-gl="view" data-v="' + v[0] + '" aria-pressed="' + (S.view === v[0]) + '">' + U.icon(v[1], 20) + "<span>" + esc(t("gl_v_" + v[0])) + "</span></button>"; }).join("");
+    }
     var ae = document.activeElement, keep = null;
     if (ae && ae.id && body.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) keep = { id: ae.id, v: ae.value };
+    var row0 = body.querySelector(".gl-lrow"), left = row0 && shown === "boards|" + S.board ? row0.scrollLeft : 0, sw0 = body.querySelector(".gl-colswitch"), sl = sw0 ? sw0.scrollLeft : 0;
     if (S.missing) body.innerHTML = '<p class="state-box">' + esc(t("gl_missing")) + "</p>";
     else if (!S.loaded) body.innerHTML = '<p class="state-box">' + esc(t("loading")) + "</p>";
-    else body.innerHTML = S.view === "boards" ? renderBoards() : S.view === "goals" ? renderGoals() : S.view === "calendar" ? renderCal() : renderToday();
+    else body.innerHTML = (T.running && S.view !== "today" ? '<button type="button" class="gl-tmini" data-gl="view" data-v="today">' + U.icon("clock", 18) + '<b id="gl-clock">' + mmss(remaining()) + "</b><span>" + esc((T.taskId && task(T.taskId) || {}).title || t("gl_timer")) + "</span></button>" : "") + (S.view === "boards" ? renderBoards() : S.view === "square" ? SQ.render() : S.view === "goals" ? renderGoals() : S.view === "calendar" ? renderCal() : renderToday());
+    S.calDir = "";
     if (keep) { var el = document.getElementById(keep.id); if (el) { el.value = keep.v; el.focus(); } }
     body.querySelectorAll(".gl-grow").forEach(grow);
+    $("#tab-goals").classList.toggle("in-board", S.view === "boards" && !!S.board);
+    // после отметки или переноса доска остаётся там, куда её прокрутили
+    var lr = body.querySelector(".gl-lrow"), sw = body.querySelector(".gl-colswitch"); if (sw) sw.scrollLeft = sl;
+    if (lr) { lr.scrollLeft = left; lr.addEventListener("scroll", function () { listPaint(lr); }, { passive: true }); listPaint(lr); }
+    // плавно появляется только новый экран; отметки и правки внутри него не «моргают»
+    var key = S.view === "boards" ? "boards|" + S.board : S.view;
+    if (S.loaded && shown !== key) { shown = key; body.classList.remove("gl-in"); void body.offsetWidth; body.classList.add("gl-in"); }
   }
+  // какой список сейчас перед глазами — такая вкладка и выделена (телефон)
+  function listPaint(lr) {
+    var bs = document.querySelectorAll("#gl-body .gl-lswitch button"); if (!bs.length || !bs[0].offsetParent) return;
+    var cols = lr.querySelectorAll(".gl-lcol"), best = 0, end = lr.scrollLeft + lr.clientWidth >= lr.scrollWidth - 4;
+    cols.forEach(function (k, i) { if (k.offsetLeft - cols[0].offsetLeft <= lr.scrollLeft + lr.clientWidth * .4) best = i; });
+    if (end && lr.scrollLeft > 0 && best < cols.length - 1 && cols[cols.length - 1].offsetLeft - lr.offsetLeft < lr.scrollLeft + lr.clientWidth * .5) best = cols.length - 1;
+    bs.forEach(function (b, i) {
+      if (b.getAttribute("aria-pressed") === String(i === best)) return;
+      b.setAttribute("aria-pressed", String(i === best));
+      if (i === best) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 24;
+    });
+  }
+  function calGo(n) { S.calMonth = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + n, 1); S.calDir = n < 0 ? "from-l" : "from-r"; render(); }
   function bind() {
     if (S.bound) return; S.bound = true;
     // поле карточки растёт вниз по мере набора; Enter — добавить (Shift+Enter не нужен: в названии одна строка), Esc — закрыть
@@ -903,10 +985,17 @@
       else if (e.key === "Escape" && el.form && el.form.getAttribute("data-gl-form") === "addcard") { e.preventDefault(); S.compose = null; render(); }
     });
     var root = $("#tab-goals"); if (!root) return;
+    root.addEventListener("keydown", SQ.keydown);
+    // календарь листается пальцем
+    var tx = null;
+    root.addEventListener("touchstart", function (e) { tx = e.touches.length === 1 && e.target.closest(".gl-cal") ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+    root.addEventListener("touchend", function (e) { if (!tx) return; var p = e.changedTouches[0], dx = p.clientX - tx.x, dy = p.clientY - tx.y; tx = null; if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) calGo(dx > 0 ? -1 : 1); }, { passive: true });
     root.addEventListener("click", function (e) {
+      var q = e.target.closest("[data-sq]"); if (q && root.contains(q)) { SQ.click(q); return; }
       var b = e.target.closest("[data-gl]"); if (!b || !root.contains(b)) return;
       var a = b.getAttribute("data-gl"), id = b.getAttribute("data-id"), x;
       if (a === "view") { var v = b.getAttribute("data-v"); if (v === "boards" && S.view === "boards") S.board = null; S.view = v; render(); }
+      else if (a === "goal-square") { var gq = goal(id), sb = goalSq(id); if (sb) SQ.show(sb.id); else if (gq) SQ.create(gq.title, gq.id); }
       else if (a === "compose") { S.compose = b.getAttribute("data-k"); render(); focusCompose(); }
       else if (a === "compose-close") { S.compose = null; render(); }
       else if (a === "pick") openPicker();
@@ -924,6 +1013,8 @@
       else if (a === "goal-done") { var g = goal(id); if (g) saveGoal(id, { status: g.status === "done" ? "active" : "done" }); }
       else if (a === "ics-goal") { var gg = goal(id); if (gg && gg.due) icsDeadline(t("gl_hz_" + gg.horizon) + ": " + gg.title, gg.due, [gg.why, gg.strategy].filter(Boolean).join("\n\n")); }
       else if (a === "boardcol") { S.boardCol = b.getAttribute("data-c"); render(); }
+      else if (a === "move-next") moveNext(id);
+      else if (a === "golist") { var gl = root.querySelector('.gl-lcol[data-list="' + id + '"]'), lr = gl && gl.parentNode; if (lr) b.parentNode.querySelectorAll("button").forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); }); if (lr) lr.scrollTo({ left: gl.offsetLeft - lr.querySelector(".gl-lcol").offsetLeft, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
       else if (a === "home") { S.board = null; render(); }
       else if (a === "open-board") openBoard(id);
       else if (a === "new-board") openBoardDlg(null, { goal: b.getAttribute("data-goal") });
@@ -934,17 +1025,18 @@
       else if (a === "board-delete") { if (armed(b, t("gl_b_delete_sure"))) deleteBoard(id); }
       else if (a === "edit-list") openListDlg(id);
       else if (a === "calday") { S.calSel = b.getAttribute("data-d"); var dd = parseYmd(S.calSel); if (dd.getMonth() !== S.calMonth.getMonth()) S.calMonth = new Date(dd.getFullYear(), dd.getMonth(), 1); render(); }
-      else if (a === "calprev" || a === "calnext") { S.calMonth = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + (a === "calprev" ? -1 : 1), 1); render(); }
+      else if (a === "calprev" || a === "calnext") calGo(a === "calprev" ? -1 : 1);
       else if (a === "caltoday") { var n = new Date(); S.calMonth = new Date(n.getFullYear(), n.getMonth(), 1); S.calSel = today(); render(); }
       else if (a === "ics-daily") icsDaily();
     });
-    root.addEventListener("change", function (e) { if (e.target.getAttribute("data-gl-change") === "filter") { S.goalFilter = e.target.value; render(); } });
+    root.addEventListener("change", function (e) { if (e.target.getAttribute("data-gl-change") === "square") { SQ.show(e.target.value); return; } if (e.target.getAttribute("data-gl-change") === "filter") { S.goalFilter = e.target.value; render(); } });
     root.addEventListener("input", function (e) { if (e.target.getAttribute("data-gl-input") === "q") { S.q = e.target.value; render(); } });
     root.addEventListener("submit", function (e) {
       var kind = e.target.getAttribute("data-gl-form"); if (!kind) return; e.preventDefault();
       var i = e.target.querySelector("input, textarea"), v = i.value.replace(/\s+/g, " ").trim(); if (!v) { i.focus(); return; } i.value = "";
       if (i.classList.contains("gl-grow")) grow(i);
-      if (kind === "quick") saveTask(null, withPos({ title: v.slice(0, 200), col: "inbox" }, "c:inbox")).then(function (r) { if (r) toast(t("gl_quick_ok")); });
+      if (kind === "square") SQ.create(v, null);
+      else if (kind === "quick") saveTask(null, withPos({ title: v.slice(0, 200), col: "inbox" }, "c:inbox")).then(function (r) { if (r) toast(t("gl_quick_ok")); });
       else if (kind === "addcard") {
         var k = e.target.getAttribute("data-k") || "", job = null;
         if (k.indexOf("l:") === 0) { var l = lst(k.slice(2)), b = l && brd(l.board_id); if (l) job = saveTask(null, withPos({ title: v.slice(0, 200), col: "plan", board_id: l.board_id, list_id: l.id, goal_id: (b && b.goal_id) || null }, k)); }
@@ -989,7 +1081,7 @@
   function open() {
     bind();
     var uid = state.me && state.me.id;
-    if (uid !== S.uid) { S.uid = uid; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; S.board = null; }   // другой человек на том же устройстве
+    if (uid !== S.uid) { S.uid = uid; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; S.board = null; SQ.reset(); shown = null; }   // другой человек на том же устройстве
     render();
     if (!S.loading) load();
   }

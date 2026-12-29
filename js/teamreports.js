@@ -56,7 +56,7 @@
     }
 
     var people = '<h3 class="b-sub">' + esc(t(d.all ? "rp_people" : "rp_me")) + '</h3><div class="op-table-wrap"><table class="op-table"><thead><tr>' +
-      ["to_f_person", "rp_c_done", "rp_k_on_time", "rp_k_cycle", "rp_k_returns", "rp_c_ms", "rp_c_reviewed", "rp_c_open", "op_d_overdue", "to_v_orders"]
+      ["to_f_person", "rp_c_done", "rp_k_on_time", "rp_k_cycle", "rp_k_returns", "rp_c_ms", "rp_c_reviewed", "rp_c_open", "op_d_overdue", "tw_g_orders"]
         .map(function (k) { return "<th>" + esc(t(k)) + "</th>"; }).join("") + "</tr></thead><tbody>" +
       (d.people || []).map(function (p) {
         return "<tr><td>" + esc(p.name || t("tw_no_name")) + "</td><td>" + esc(p.tasks_done) + "</td><td>" + esc(pctText(p.tasks_on_time, p.tasks_with_due)) +
@@ -114,7 +114,7 @@
       columns: [{ h: t("to_f_person"), w: 24 }, { h: t("rp_c_done"), w: 12, type: "int" }, { h: t("rp_k_on_time"), w: 12, type: "pct" },
         { h: t("rp_k_cycle") + ", " + t("rp_h"), w: 14, type: "money" }, { h: t("rp_k_returns"), w: 12, type: "pct" }, { h: t("rp_c_ms"), w: 12, type: "int" },
         { h: t("rp_k_ms_on_time"), w: 14, type: "pct" }, { h: t("rp_c_reviewed"), w: 12, type: "int" }, { h: t("rp_c_open"), w: 12, type: "int" },
-        { h: t("op_d_overdue"), w: 12, type: "int" }, { h: t("to_v_orders"), w: 12, type: "int" }],
+        { h: t("op_d_overdue"), w: 12, type: "int" }, { h: t("tw_g_orders"), w: 12, type: "int" }],
       rows: d.people.map(function (p) {
         return [p.name || "", p.tasks_done, frac(p.tasks_on_time, p.tasks_with_due), p.avg_cycle_h, frac(p.returned, p.submitted), p.milestones_done,
           frac(p.milestones_on_time, p.milestones_done), p.reviewed, p.open_now, p.overdue_now, p.orders_now];

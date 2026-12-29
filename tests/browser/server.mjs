@@ -93,6 +93,17 @@ function build(scn) {
   if (scn === "new1") {
     mkOrder({ client_name: "Айбек", product_ru: "Кроссовки", source: "request", status: "new" });
   }
+  if (scn === "goalsquare") {   // «Мои цели» → «Квадрат» (js/goalsquare.js): частично заполнен, есть сделанные действия
+    db.my_goals.push({ id: "qg1", title: "Своя компания с командой 20 человек", horizon: "5y", status: "active", area: "Бизнес", parent_id: null, due: null, created_at: "2026-01-01T00:00:00Z" },
+      { id: "qg2", title: "100 постоянных клиентов", horizon: "year", status: "active", area: "Бизнес", parent_id: "qg1", due: new Date(Date.now() + 200 * 86400000).toISOString().slice(0, 10), created_at: "2026-01-02T00:00:00Z" });
+    db.my_boards.push({ id: "qb1", title: "100 постоянных клиентов за год", color: "red", goal_id: "qg2", starred: false, archived: false, viewed_at: new Date().toISOString(), created_at: "2026-01-03T00:00:00Z" });
+    const dirs = [["Клиенты", ["Звонить 5 клиентам в день", "Спрашивать отзыв после доставки", "Дарить скидку на третий заказ", "Поздравлять с праздниками", "Ответ в чате за 10 минут", "Витрина с новинками каждую неделю", "Рассказать друзьям", "Опрос раз в месяц"]],
+      ["Поставщики", ["5 новых фабрик в месяц", "Образцы перед партией", "Договор на китайском", "Рейтинг фабрик"]], ["Доставка", ["Два карго на выбор", "Фото груза на складе"]], ["Деньги", ["Считать прибыль по пятницам"]], ["Команда", []], ["Реклама", ["3 видео в неделю"]], ["—", []], ["Китайский язык", ["20 слов каждое утро", "HSK 4 к лету"]]];
+    dirs.forEach(([title, xs], k) => {
+      db.my_lists.push({ id: "ql" + (k + 1), board_id: "qb1", title, pos: 9001 + k, created_at: "2026-01-03T00:00:00Z" });
+      xs.forEach((x, n) => db.my_tasks.push({ id: `qt${k + 1}-${n + 1}`, title: x, col: (k + n) % 3 === 0 ? "done" : "plan", done_at: (k + n) % 3 === 0 ? new Date(Date.now() - 120 * 86400000).toISOString() : null, board_id: "qb1", list_id: "ql" + (k + 1), goal_id: "qg2", notes: null, checklist: [], labels: [], start_date: null, due: null, pos: n + 1, focus_date: null, focus_order: 0, focus_min: 0, created_at: "2026-01-03T00:00:00Z" }));
+    });
+  }
   if (scn === "goalsboard") {   // файл 79: доска «Мои цели» с метками, сроком «с — по» и своим порядком
     const iso = (n) => { const d = new Date(Date.now() + n * 86400000); return d.toISOString().slice(0, 10); };
     db.my_boards.push({ id: "gb1", title: "HSK 5", color: "blue", starred: true, archived: false, viewed_at: new Date().toISOString(), created_at: "2026-01-01T00:00:00Z" });

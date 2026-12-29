@@ -179,7 +179,7 @@ export function teamRpc(db, name, a) {
     case "ops_calendar": {
       const inR = (x) => x && x >= a.p_from && x < a.p_to;
       return ok([
-        ...T.events.filter((e) => inR(e.at)).map((e) => ({ kind: "event", id: e.id, title: e.title, at: e.at, end: e.end, note: e.note, mine: e.created_by === me })),
+        ...T.events.filter((e) => e.title && inR(e.at)).map((e) => ({ kind: "event", id: e.id, title: e.title, at: e.at, end: e.end, note: e.note, mine: e.created_by === me })),
         ...T.tasks.filter((x) => inR(x.due_at) && canView(x)).map((x) => ({ kind: "task", id: x.id, title: x.title, at: x.due_at, status: x.status, number: x.number, mine: x.assignee_id === me })),
         ...T.ms.filter((m) => inR(m.due_at) && (full || T.otm.some((x) => x.order_id === m.order_id && x.user_id === me))).map((m) => ({ kind: "milestone", id: m.id, order_id: m.order_id, title: m.title,
           at: m.due_at, status: m.status, order_number: (order(m.order_id) || {}).order_number, mine: T.otm.some((x) => x.order_id === m.order_id && x.user_id === me && x.duty === m.duty) })),
