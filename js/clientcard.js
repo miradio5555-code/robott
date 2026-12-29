@@ -192,5 +192,5 @@
     core().openModal("modal-clientcard");
   }
 
-  U.clientcard = { open: open, summarize: summarize, OVERDUE_DAYS: OVERDUE_DAYS };
+  U.clientcard = { open: open, current: function () { var m = document.getElementById("modal-clientcard"); return m && m.classList.contains("open") ? ui.id : ""; }, summarize: summarize, OVERDUE_DAYS: OVERDUE_DAYS };
 })(window.ULA = window.ULA || {});

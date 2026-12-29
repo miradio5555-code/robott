@@ -96,7 +96,10 @@ var photoMem = {};
       if (name !== "jarvis") return Promise.resolve({ data: null, error: null });
       if (opt && opt.body && opt.body.check === true) return Promise.resolve({ data: { ok: true }, error: null });   // тариф VIP: на стенде есть
       var q = String((opt && opt.body && opt.body.question) || "").toLowerCase();
-      var out = /долг|долж/.test(q) ? { answer: "Больше всех должен **Клиент 35**: 5 050 KGS, просрочено 405 дн.\n- Клиент 27 — 4 970 KGS\n- Клиент 19 — 4 890 KGS", action: { type: "open_tab", tab: "debts" }, view: "debts" }
+      window.__jvScreen = opt && opt.body && opt.body.screen;   // что сайт рассказал об экране — проверяет smoke
+      var scrList = (window.__jvScreen && window.__jvScreen.list) || [];
+      var out = /открой (этот|первый)/.test(q) || (opt && opt.body && opt.body.audio) ? { answer: "Открываю заказ " + (scrList[0] || "") + ".", heard: "открой первый заказ", action: { type: "open_order", order_number: scrList[0] || "CN-2" } }
+        : /долг|долж/.test(q) ? { answer: "Больше всех должен **Клиент 35**: 5 050 KGS, просрочено 405 дн.\n- Клиент 27 — 4 970 KGS\n- Клиент 19 — 4 890 KGS", action: { type: "open_tab", tab: "debts" }, view: "debts" }
         : /пути/.test(q) ? { answer: "В пути **52** заказа. Показываю их.", action: { type: "filter_orders", status: "in_transit" }, view: "pipeline" }
         : /принёс/.test(q) ? { answer: "Вписываю оплату — проверьте и сохраните.", action: { type: "fill_order", order_number: "CN-2", field: "payment", value: 500 } }
         : /статус/.test(q) ? { answer: "Открываю статус заказа.", action: { type: "change_status", order_number: "CN-2", status: "arrived" } }

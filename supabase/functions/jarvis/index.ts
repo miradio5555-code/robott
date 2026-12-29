@@ -389,6 +389,26 @@ function line(f: Facts, o: Row) {
     ...(f.owner && o.profit_som != null ? { profit: Math.round(n(o.profit_som)) } : {}) };
 }
 
+// ---------- что сейчас на экране ----------
+// Сайт присылает раздел, номер открытого заказа и номера заказов из списка по порядку. Верим только тому, что есть в кабинете.
+export type Screen = { tab: string; order: Row | null; client: string; list: Row[] };
+const TAB_RU: Record<string, string> = { home: "Сегодня", orders: "Заказы", clients: "Клиенты", debts: "Долги", chats: "Чаты", exchange: "Обмен валюты", quote: "Расчёт цены",
+  expenses: "Расходы", analytics: "Аналитика", suppliers: "Контакты", goals: "Мои цели", team: "Команда", shipments: "Партии" };
+export function readScreen(v: any, f: Facts): Screen | null {
+  if (!v || typeof v !== "object") return null;
+  const byNum = (x: unknown) => (typeof x === "string" && x ? f.rows.find((o) => String(o.order_number) === x) : null) || null;
+  const list = (Array.isArray(v.list) ? v.list.slice(0, 8) : []).map(byNum).filter(Boolean) as Row[];
+  const client = f.clients.find((x) => x.client === short(v.client, 40))?.client || "";
+  return { tab: TAB_RU[String(v.tab)] || "", order: byNum(v.order), client, list };
+}
+function screenFacts(f: Facts, s: Screen) {
+  return { section: s.tab || undefined, open_order: s.order ? line(f, s.order) : undefined, open_client: s.client || undefined,
+    list: s.list.length ? s.list.map((o, i) => ({ n: i + 1, number: o.order_number, client: short(o.client_name, 32), product: short(o.product_ru, 32) })) : undefined };
+}
+const SCREEN_RULE = "10. screen — что пользователь видит сейчас. «Этот заказ», «он», «его», «здесь», «открытый» — это screen.open_order; «этот клиент» — screen.open_client. " +
+  "«Первый», «второй», «последний», «верхний» — по порядку в screen.list (n). Просят открыть заказ и не говорят какой: в списке один — открой его, иначе спроси, какой, action = none. " +
+  "Просят открыть другой раздел или заказ, пока открыт этот, — просто делай.\n";
+
 // какие скиллы нужны вопросу. Короткий вопрос-продолжение («а у Нурлана?», «а в прошлом месяце?») смотрим вместе с предыдущим
 export function pickSkills(q: string, prev = "") {
   const hit = (s: string) => SKILLS.filter((k) => k.on.test(s));
@@ -412,7 +432,7 @@ export function focus(f: Facts, q: string, prev = "") {
 
 const LANG_RULE = (lang: string) => "Отвечай на " + LANGS[lang] + " языке.";
 // force — вопрос ещё не известен (Gemini слушает запись сам): даём основные скиллы сразу
-export function systemBuyer(lang: string, f: Facts, q: string, prev = "", force: string[] = []) {
+export function systemBuyer(lang: string, f: Facts, q: string, prev = "", force: string[] = [], scr: Screen | null = null) {
   const skills = force.length ? SKILLS.filter((s) => force.includes(s.id)) : pickSkills(q, prev);
   const hit = skills.some((s) => s.id === "new_order") ? { clients: focus(f, q).clients, orders: [] as Row[] } : focus(f, q, prev);
   const base: Record<string, unknown> = {
@@ -420,6 +440,7 @@ export function systemBuyer(lang: string, f: Facts, q: string, prev = "", force:
     orders_total: f.total, orders_active: f.active, orders_by_status: f.byStatus, clients_owe: f.debt, main_currency: f.main,
   };
   if (hit.clients.length || hit.orders.length) base.found = { clients: hit.clients, orders: hit.orders.slice(0, 12).map((o) => line(f, o)), orders_count: hit.orders.length };
+  if (scr) base.screen = screenFacts(f, scr);
   for (const s of skills.length ? skills : [SKILLS[0]]) if (s.data) Object.assign(base, s.data(f));
   return { skills: skills.map((s) => s.id), think: skills.some((s) => s.think), text:
     "Ты — «Помощник ULA», опытный помощник байера. Байер закупает товары в Китае для своих клиентов и отправляет карго в Центральную Азию. " +
@@ -434,6 +455,7 @@ export function systemBuyer(lang: string, f: Facts, q: string, prev = "", force:
     "7. Простые слова: «вам должны», «осталось заплатить», «сом». Нельзя: «дебитор», «задолженность», KGS, new, in_transit. Статусы: " + STATUS_RU + ".\n" +
     "8. Не здоровайся каждый раз, не повторяй вопрос, не пиши «как ИИ». total = null — цена клиенту не указана.\n" +
     (f.owner ? "" : "9. Прибыль и себестоимость этому пользователю не показывай и не обсуждай.\n") +
+    (scr ? SCREEN_RULE : "") +
     (skills.length ? skills.map((s) => s.rules).join("\n") : "Вопрос общий: ответь коротко по-человечески. На «привет» и «что умеешь» скажи, чем полезен: посчитать долги и прибыль, создать заказ, написать клиенту или поставщику на китайском.") +
     "\nДАННЫЕ (JSON):\n" + JSON.stringify(base) };
 }
@@ -545,7 +567,7 @@ async function askGemma(key: string, system: string, history: Turn[], question: 
 }
 
 // действие проверяем ещё раз: только из списка, понятные поля, настоящие номера заказов и имена клиентов
-export function cleanAction(a: any, mode: string, f: Facts | null = null, draft = "") {
+export function cleanAction(a: any, mode: string, f: Facts | null = null, draft = "", scr: Screen | null = null) {
   if (!a || typeof a !== "object" || !a.type || a.type === "none") return null;
   if (mode === "client") return a.type === "open_chat" ? { type: "open_chat" } : null;
   const out: Record<string, unknown> = { type: a.type };
@@ -566,21 +588,32 @@ export function cleanAction(a: any, mode: string, f: Facts | null = null, draft 
     const list = f.rows.filter((o) => digits(o.order_number) && digits(o.order_number) === digits(raw));
     return list.length === 1 ? String(list[0].order_number) : null;
   };
+  // номер не назван или не найден: заказ, открытый на экране; потом — единственный незакрытый заказ названного клиента
+  const pickOrder = () => {
+    const num = order(a.order_number);
+    if (num || !f) return num;
+    if (short(a.order_number, 40)) return null;   // назвали номер, которого нет, — другой заказ не подставляем
+    if (a.client_name) {
+      const list = f.rows.filter((o) => short(o.client_name || "—", 40) === who(a.client_name) && !closed(o));
+      return list.length === 1 ? String(list[0].order_number) : null;
+    }
+    return scr?.order ? String(scr.order.order_number) : null;
+  };
   // «60 000», «12,5», «1500 сом» → число
   const num = (v: unknown) => { const m = /-?\d+(\.\d+)?/.exec(String(v ?? "").replace(/[\s\u00a0]/g, "").replace(",", ".")); return m ? Number(m[0]) : 0; };
   switch (a.type) {
     case "open_tab": if (!TABS.includes(a.tab)) return null; out.tab = a.tab; break;
     case "filter_orders": if (![...STATUSES, "active", "all"].includes(a.status)) return null; out.status = a.status; break;
     case "find_orders": out.text = short(a.text || a.product || a.client_name, 80); if (!out.text) return null; break;
-    case "open_order": out.order_number = order(a.order_number); if (!out.order_number) return null; break;
+    case "open_order": out.order_number = pickOrder(); if (!out.order_number) return null; break;
     case "open_client": case "remind_debt": out.client_name = who(a.client_name); if (!out.client_name) return null; break;
     case "message_client": out.client_name = who(a.client_name); if (!out.client_name || !draft) return null; out.text = draft; break;
-    case "change_status": out.order_number = order(a.order_number);
+    case "change_status": out.order_number = pickOrder();
       if (!out.order_number || !STATUSES.includes(a.status)) return null; out.status = a.status; break;
-    case "order_tool": out.order_number = order(a.order_number);
+    case "order_tool": out.order_number = pickOrder();
       if (!out.order_number || !TOOLS.includes(a.tool)) return null; out.tool = a.tool; break;
     case "fill_order": {
-      out.order_number = order(a.order_number);
+      out.order_number = pickOrder();
       if (!out.order_number || !FIELDS.includes(a.field)) return null;
       out.field = a.field;
       if (a.field === "track") { out.value = String(a.value ?? "").replace(/[^A-Za-z0-9-]/g, "").toUpperCase().slice(0, 60) || null; }
@@ -715,6 +748,7 @@ const EXAMPLES_BUYER = "\nПримеры (имена и цифры условн�
   '«Создай заказ Айбеку: кроссовки 40 пар по 1500» → {"answer":"Открываю заказ для Айбека: кроссовки, 40 пар по 1500. Проверьте и сохраните.","action":{"type":"new_order","client_name":"Айбек","product":"кроссовки","quantity":40,"unit_price":1500}}\n' +
   '«Нурлан принёс 5000» (в found один его заказ) → {"answer":"Вписываю пять тысяч от Нурлана. Проверьте и сохраните.","action":{"type":"fill_order","order_number":"CN-7","field":"payment","value":"5000"}}\n' +
   '«Напиши Асель, что товар приехал» → {"answer":"Подготовила сообщение для Асель.","draft":"Асель, здравствуйте! Ваш товар приехал…","action":{"type":"message_client","client_name":"Асель"}}\n' +
+  '«Открой первый» (в screen.list n = 1 — CN-7) → {"answer":"Открываю.","action":{"type":"open_order","order_number":"CN-7"}}\n' +
   '«Сколько заказов в пути?» → {"answer":"В пути пять заказов.","view":"pipeline","action":{"type":"none"}}';
 // ---------- бесплатный живой голос: Google Gemini TTS (тот же GEMINI_API_KEY) ----------
 // Отдаёт PCM 24 кГц — заворачиваем в WAV, чтобы браузер сыграл сам. Не ответил за 12 с — голос браузера.
@@ -766,6 +800,8 @@ async function speakGemini(key: string, text: string) {
 const SHAPE_BUYER = '{"answer": "текст", "draft": "готовый текст письма или null", "view": "none|overview|debts|pipeline|profit|clients|orders", "view_status": null или статус, ' +
   '"action": {"type": "' + ACTIONS.join("|") + '", "tab": "' + TABS.join("|") + '", "status": null, "order_number": null, "client_name": null, "product": null, ' +
   '"quantity": null, "unit_price": null, "client_price": null, "field": "payment|price|weight|track", "value": null, "text": null, "tool": null, "category": null}}';
+const WHICH: Record<string, string> = { ru: "Какой заказ? Назовите номер или имя клиента.", en: "Which order? Say its number or the client's name.",
+  zh: "哪个订单？请说订单号或客户名字。", vi: "Đơn nào? Hãy nói số đơn hoặc tên khách." };
 const SHAPE_CLIENT = '{"answer": "текст", "view": "none|order", "action": {"type": "none|open_chat"}}';
 
 function failed(e: unknown): Response {
@@ -818,7 +854,7 @@ Deno.serve(async (req) => {
     const stream = body.stream === true;   // отдавать частями: услышал → текст → голос (старый сайт просит одним ответом)
     const anon = Deno.env.get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
 
-    let schema: unknown = SCHEMA_BUYER, hearHint = "", facts: Facts | null = null;
+    let schema: unknown = SCHEMA_BUYER, hearHint = "", facts: Facts | null = null, seen: Screen | null = null;
     // указания собираем под вопрос: пока говорят голосом, вопрос станет известен только после распознавания
     let makeSystem: (q: string) => { text: string; think: boolean; skills: string[] };
     const prev = [...history].reverse().find((t) => t.role === "user")?.text || "";
@@ -846,7 +882,8 @@ Deno.serve(async (req) => {
       const tz = /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(String(body.tz || "")) ? String(body.tz) : "Asia/Bishkek";
       facts = buildFacts(orders, expenses, owner, localDay(tz));
       const f = facts;
-      makeSystem = (q) => systemBuyer(lang, f, q, prev, q ? [] : ["plan", "debts", "profit", "orders", "new_order", "change"]);
+      const scr = seen = readScreen(body.screen, f);
+      makeSystem = (q) => systemBuyer(lang, f, q, prev, q ? [] : ["plan", "debts", "profit", "orders", "new_order", "change"], scr);
       // подсказка распознаванию речи: имена клиентов и товары из заказов (только слова, без цифр и контактов)
       const uniq = (list: unknown[]) => [...new Set(list.map((x) => short(x, 32)).filter(Boolean))];
       hearHint = [...uniq(orders.map((o) => o.client_name)).slice(0, 25), ...uniq(orders.map((o) => o.product_ru)).slice(0, 15)].join(", ");
@@ -929,13 +966,16 @@ Deno.serve(async (req) => {
     const VIEWS = mode === "client" ? ["order"] : ["overview", "debts", "pipeline", "profit", "clients", "orders"];
     const view = VIEWS.includes(out?.view) ? out.view : null;
     const vs = view === "orders" && [...STATUSES, "active"].includes(out?.view_status) ? out.view_status : null;
-    const answer = polish(String(out?.answer || "—").slice(0, 4000), lang);
+    let answer = polish(String(out?.answer || "—").slice(0, 4000), lang);
     const draft = mode === "client" || typeof out?.draft !== "string" || /^(null|none|-|—)?$/i.test(out.draft.trim()) ? "" : out.draft.trim().slice(0, 4000);
     // живой голос (ElevenLabs), если сайт просит озвучку и ключ есть; иначе сайт прочтёт голосом браузера
     // голос: ElevenLabs → бесплатный Gemini → (на сайте) голос браузера
     const msAi = Date.now() - tAi, tVoice = Date.now();
+    const action = cleanAction(out?.action, mode, facts, draft, seen);
+    // модель сказала «открываю», а какой заказ — не понятно: честно переспрашиваем, а не молча ничего не делаем
+    if (!action && mode === "buyer" && ["open_order", "change_status", "order_tool", "fill_order"].includes(out?.action?.type)) answer = WHICH[lang] || WHICH.ru;
     const text = { answer, heard: audio ? heard.slice(0, 500) : undefined, draft: draft || undefined,
-      action: cleanAction(out?.action, mode, facts, draft), view: view === "orders" && !vs ? null : view, view_status: vs, skills: usedSkills };
+      action, view: view === "orders" && !vs ? null : view, view_status: vs, skills: usedSkills };
     emit({ t: "answer", ...text });   // текст человек читает сразу, голос догонит
     let voice = wantVoice ? await speakEleven(answer) : "", voiceMime = "audio/mpeg";
     if (wantVoice && !voice && key) { voice = await speakGemini(key, answer); voiceMime = "audio/wav"; }

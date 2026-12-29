@@ -332,6 +332,14 @@ const SCREENS = [
   { id: "jv-open", name: "Помощник ULA: окно", go: async () => { await open("?scn=veteran"); await waitFor(visible("#jv-btn"), "кнопка помощника"); await click("#jv-btn"); await waitFor(visible("#modal-jarvis.open #jv-chips .jv-chip"), "окно помощника"); }, see: "#modal-jarvis" },
   { id: "jv-view", name: "Помощник ULA: ответ с панелью цифр", go: async () => { await click('#jv-chips [data-jv-ask]:nth-child(3)'); await waitFor(visible("#jv-view .jvv-tiles"), "панель прибыли"); }, see: "#jv-view" },
   { id: "jv-answer", name: "Помощник ULA: ответ и действие", go: async () => { await ev(`(function(){var i=document.getElementById("jv-input");i.value="Кто мне должен больше всех?";document.getElementById("jv-form").requestSubmit();return true})()`); await waitFor(visible("#jv-act .jv-act"), "ответ с действием"); }, see: "#modal-jarvis", after: async () => { await waitFor(visible("#tab-debts"), "помощник открыл «Долги»", 6000); } },
+  // после команды окно сменяет живая линия; следующая команда выполняется прямо из раздела, экран помощнику известен
+  { id: "jv-line", name: "Помощник ULA: живая линия в разделе", go: async () => { await tab("orders"); await waitFor(visible("#jv-line .jvl-text"), "живая линия"); }, see: "#jv-line" },
+  { id: "jv-line-order", name: "Помощник ULA: вторая команда открывает заказ", go: async () => {
+      await click("#jv-line .jvl-more"); await waitFor(visible("#modal-jarvis.open #jv-input"), "большое окно из линии");
+      await ev(`(function(){var i=document.getElementById("jv-input");i.value="Открой первый заказ";document.getElementById("jv-form").requestSubmit();return true})()`);
+      await waitFor(visible("#modal-detail.open #detail-body .detail"), "карточка заказа по второй команде", 6000);
+      await waitFor(visible("#jv-line .jvl-text"), "линия поверх заказа"); },
+    see: "#modal-detail", after: async () => { await click("#jv-line .jvl-x"); await closeModals(); } },
   { id: "jv-client", name: "Помощник ULA: страница клиента", go: async () => { await open("?scn=cab&order=f" + "1".padStart(31, "0")); await waitFor(visible("#jv-fab"), "кнопка помощника у клиента"); await click("#jv-fab"); await waitFor(visible("#modal-jarvis.open #jv-chips .jv-chip"), "окно помощника у клиента"); }, see: "#modal-jarvis", after: closeModals },
   // Администратор платформы (сценарий admin): байеры, карточка байера, поддержка, аналитика, обмен, новости
   { id: "admin-buyers", name: "Админ: байеры", go: async () => { await open("?scn=admin"); await tab("buyers"); await waitFor(visible("#buyers .buyer-row2"), "список байеров"); }, see: "#tab-buyers" },
