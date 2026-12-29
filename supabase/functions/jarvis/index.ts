@@ -336,22 +336,27 @@ function cleanAction(a: any, mode: string) {
 const GROQ = "https://api.groq.com/openai/v1";
 const WAKE_RE = /^\s*[«"']?\s*(ула|юла|уля|улла|ulla|ula|у\s?ла|оула|乌拉|помощник)[\s,.!?:»"'-]*/i;
 
-async function groqHear(key: string, b64: string, lang: string) {
+async function groqHear(key: string, b64: string, lang: string, hint = "") {
   const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
   const fd = new FormData();
   fd.append("file", new Blob([bytes], { type: "audio/wav" }), "voice.wav");
-  fd.append("model", Deno.env.get("GROQ_STT_MODEL") || "whisper-large-v3-turbo");
+  // whisper-large-v3 — точнее «turbo» на русском (особенно имена), разница в скорости — доли секунды
+  fd.append("model", Deno.env.get("GROQ_STT_MODEL") || "whisper-large-v3");
   fd.append("language", lang === "zh" ? "zh" : lang === "en" ? "en" : lang === "vi" ? "vi" : "ru");
   fd.append("response_format", "json");
   fd.append("temperature", "0");
   // подсказка словами, которые часто звучат: так «Ула» и названия разделов распознаются точнее
-  fd.append("prompt", "Ула, ULA Factory, заказы, долги, клиенты, прибыль, карго, Китай.");
+  // + имена клиентов и товары этого кабинета: «Жоомарт», «подушки» и т. п. распознаются верно, а не «на слух»
+  fd.append("prompt", ("Ула, ULA Factory, заказы, долги, клиенты, прибыль, карго, Китай. " + hint).slice(0, 700));
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
   try {
     const r = await fetch(GROQ + "/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + key }, body: fd, signal: ctl.signal });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { console.error("groq stt", r.status, JSON.stringify(d).slice(0, 300)); throw Object.assign(new Error("ai_failed"), { why: "groq stt " + r.status }); }
-    return String(d.text || "").trim();
+    const text = String(d.text || "").trim();
+    // Whisper на тишине или шуме иногда «слышит» титры из обучающих видео — это не вопрос
+    if (/^(субтитры|редактор субтитров|продолжение следует|спасибо за просмотр|подписывайтесь|dimatorzok|amara\.org)/i.test(text)) return "";
+    return text;
   } finally { clearTimeout(timer); }
 }
 
@@ -515,7 +520,7 @@ Deno.serve(async (req) => {
     const wantVoice = body.tts === true;
     const anon = Deno.env.get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
 
-    let system = "", schema: unknown = SCHEMA_BUYER;
+    let system = "", schema: unknown = SCHEMA_BUYER, hearHint = "";
     if (mode === "buyer") {
       const auth = req.headers.get("Authorization") ?? "";
       const sb = createClient(Deno.env.get("SUPABASE_URL")!, anon, { global: { headers: { Authorization: auth } } });
@@ -537,6 +542,11 @@ Deno.serve(async (req) => {
       const owner = admin === true || mem?.role === "owner";
       if ((full as { __err?: unknown }).__err) throw (full as { __err: unknown }).__err;
       system = systemBuyer(lang, owner, owner ? full : await buyerContext(sb, ws, false));
+      // подсказка распознаванию речи: имена клиентов и товары из заказов (только слова, без цифр и контактов)
+      const fc = full as { active_orders?: unknown[][]; recent_delivered?: unknown[][] };
+      const rows = [...(fc.active_orders || []), ...(fc.recent_delivered || [])];
+      const uniq = (k: number) => [...new Set(rows.map((r) => String(r[k] || "").split("\n")[0].trim()).filter(Boolean))];
+      hearHint = [...uniq(4).slice(0, 25), ...uniq(2).slice(0, 15)].join(", ");
     } else {
       const token = String(body.token || "");
       const kind = body.kind === "cabinet" ? "cabinet" : "order";
@@ -564,12 +574,12 @@ Deno.serve(async (req) => {
       // Groq: сначала слышим (Whisper), потом отвечаем (Llama) — обычно 1–2 секунды на всё
       let q = question;
       if (audio) {
-        heard = await groqHear(groq, audio, lang);
+        heard = await groqHear(groq, audio, lang, hearHint);
         if (wake) {   // без кнопки отвечаем, только если позвали «Ула»
           const m = WAKE_RE.exec(heard);
           if (!m) return json({ ignore: true, heard: heard.slice(0, 500) });
           q = heard.slice(m[0].length).trim() || (lang === "ru" ? "Слушаю тебя" : "Hi");
-        } else q = heard;
+        } else q = heard.replace(WAKE_RE, "").trim() || heard;   // «Ула, кто мне должен?» → «кто мне должен?»
         if (!q) return json({ answer: lang === "ru" ? "Не расслышал. Повторите, пожалуйста." : "Sorry, I didn't catch that.", heard: "", action: null, view: null });
       }
       out = await groqAsk(groq, system, history, q, mode === "client" ? SHAPE_CLIENT : SHAPE_BUYER + EXAMPLES_BUYER);

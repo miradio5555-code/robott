@@ -442,6 +442,11 @@
     if (R.ctx) { try { R.ctx.close(); } catch (e) { /* ignore */ } }
     R.ctx = R.stream = R.proc = R.src = null; R.mode = ""; R.follow = false; R.seg = null; R.pre = []; R.floor = 0;
   }
+  // Когда фраза началась и закончилась — по громкости, с запасом, как в голосовом режиме ChatGPT:
+  //   • начало — 0,1 с речи громче фона; из памяти берём ещё ~0,9 с ДО неё (первое слово не теряется);
+  //   • тихая речь тоже считается: порог от шума комнаты, а продолжение фразы — с порогом ниже (гистерезис);
+  //   • конец — 1,4 с тишины (1,7 с, если говорите дольше 4 с: на вдохе посреди мысли не обрываем); не больше 30 с.
+  var PRE_S = 0.9, END_MS = 1400, END_LONG_MS = 1700, MAX_MS = 30000;
   function onChunk(e) {
     var data = e.inputBuffer.getChannelData(0), ms = data.length / R.ctx.sampleRate * 1000;
     var sum = 0;
@@ -450,24 +455,28 @@
     var listening = R.mode === "ptt" || R.mode === "wake";
     if (!listening || J.busy || J.speaking) { R.seg = null; R.speechMs = 0; if (U.orb) U.orb.level(0); return; }
     if (U.orb) U.orb.level(Math.min(1, rms * (R.mode === "ptt" ? 9 : 4)));
-    var thr = Math.max(0.012, R.floor * 2.6);
-    var loud = rms > thr;
+    var thr = Math.max(0.006, R.floor * 2.2);
     if (!R.seg) {
+      var loud = rms > thr;
       if (!loud) R.floor = R.floor ? R.floor * 0.92 + rms * 0.08 : rms;   // привыкаем к тишине комнаты
-      R.pre.push(new Float32Array(data)); if (R.pre.length > 4) R.pre.shift();
+      R.pre.push(new Float32Array(data));
+      while (R.pre.length * ms > PRE_S * 1000 + ms) R.pre.shift();
       R.speechMs = loud ? R.speechMs + ms : 0;
-      if (R.speechMs >= 160) { R.seg = R.pre.slice(); R.pre = []; R.segMs = R.seg.length * ms; R.silenceMs = 0; if (R.mode === "wake") setState("listen"); }
-      else if (R.mode === "ptt" && (R.waitMs += ms) > (R.follow ? 7000 : 8000)) { var fw = R.follow; recStop(); if (!fw) c.toast(t("jv_noheard"), "error"); setState(wakeOn() ? "wake" : "idle"); if (!wakeOn()) recStop(); }
+      if (R.speechMs >= 100) { R.seg = R.pre.slice(); R.pre = []; R.segMs = R.seg.length * ms; R.silenceMs = 0; R.talkMs = 0; if (R.mode === "wake") setState("listen"); }
+      else if (R.mode === "ptt" && (R.waitMs += ms) > (R.follow ? 7000 : 8000)) { var fw = R.follow; recStop(); if (!fw) c.toast(t("jv_noheard"), "error"); setState(wakeOn() ? "wake" : "idle"); }
       return;
     }
     R.seg.push(new Float32Array(data)); R.segMs += ms;
-    R.silenceMs = loud ? 0 : R.silenceMs + ms;
-    if (R.silenceMs >= 900 || R.segMs >= 15000) finish();
+    var still = rms > thr * 0.6;   // фраза продолжается и на тихих слогах
+    R.silenceMs = still ? 0 : R.silenceMs + ms;
+    if (still) R.talkMs = (R.talkMs || 0) + ms;
+    if (R.silenceMs >= (R.talkMs > 4000 ? END_LONG_MS : END_MS) || R.segMs >= MAX_MS) finish();
   }
   function finish() {
     var seg = R.seg, mode = R.mode;
     R.seg = null; R.speechMs = 0;
-    if (!seg || R.segMs < 500) { if (mode === "wake") setState("wake"); return; }
+    // был только щелчок или стук (меньше четверти секунды речи) — не отправляем, слушаем дальше
+    if (!seg || (R.talkMs || 0) < 250) { if (mode === "wake") setState("wake"); return; }
     var wav = toWav(seg, R.ctx.sampleRate);
     if (mode === "ptt") { R.mode = ""; recStop(); }
     ask("", true, wav, mode === "wake");
@@ -610,6 +619,14 @@
   U.jarvis = { sync: sync, client: client, open: open, wakeUp: wakeUp, busy: busy, allowed: allowed, offerVip: offerVip,
     wakeHint: wakeHint, wakeCancel: wakeCancel, wakeListen: wakeListen, wakeAsk: wakeAsk,
     speaking: function () { return !!J.speaking; },
+    thinking: function () { return J.busy || !!R.starting; },
+    recording: function () { return R.mode === "ptt"; },
+    // что «ухо» слышит прямо сейчас — показываем под шаром, пока вы говорите
+    livePartial: function (text) {
+      if (!isOpen() || J.busy) return;
+      J.interim = String(text || "").trim();
+      var el = $("#jv-said"); if (el) el.textContent = J.interim;
+    },
     wakeFlag: function () { return wakeOn(); }, setWakeFlag: function (on) { setFlag(WAKE_KEY, on); paintToggles(); },
     state: function (s) { if (isOpen() && !J.busy && !J.speaking && R.mode !== "ptt") setState(s); } };
 })(window.ULA);
