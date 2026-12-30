@@ -35,6 +35,7 @@ alter table public.cargo_parcels
   add column if not exists remind_n   int not null default 0,
   add column if not exists remind_at  timestamptz,
   add column if not exists storage    numeric(14,2),                    -- сколько взято за хранение (записывается при выдаче)
+  add column if not exists billed     numeric(14,2),                    -- цена за вес на день выдачи: новый тариф старые выдачи не меняет
   add column if not exists no_storage boolean not null default false,   -- за хранение не брать
   add column if not exists lost_ok    boolean not null default false;   -- «разобрались», в «Не нашлись» не показывать
 alter table public.cargo_clients
@@ -58,6 +59,13 @@ returns date language sql stable security definer set search_path = public as $$
   select greatest((p.arrived_at at time zone coalesce(nullif(w.time_zone, ''), 'Asia/Bishkek'))::date + f.free_days, f.store_from)
     from public.cargo_profiles f join public.workspaces w on w.id = f.workspace_id
    where f.workspace_id = p.workspace_id and f.store_fee > 0 and p.status = 'arrived' and p.arrived_at is not null and not p.no_storage
+$$;
+
+-- цена за вес (или своя цена посылки)
+create or replace function public._cargo_base(p public.cargo_parcels)
+returns numeric language sql stable security definer set search_path = public as $$
+  select case when p.status = 'issued' and p.billed is not null then p.billed
+    else coalesce(p.price, (select round(coalesce(p.weight, 0) * f.tariff, 2) from public.cargo_profiles f where f.workspace_id = p.workspace_id), 0) end
 $$;
 
 create or replace function public._cargo_storage(p public.cargo_parcels)
@@ -150,7 +158,7 @@ end $$;
 create or replace function public._cargo_parcel_json(p_id uuid)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object('id', p.id, 'track', p.track, 'status', p.status, 'shelf', p.shelf, 'place', p.place, 'weight', p.weight, 'price', p.price,
-    'due', coalesce(p.price, round(coalesce(p.weight, 0) * f.tariff, 2)) + public._cargo_storage(p), 'storage', public._cargo_storage(p), 'no_storage', p.no_storage, 'free_until', public._cargo_free_until(p), 'lost', public._cargo_lost(p), 'title', p.title, 'claimed', p.claimed,
+    'due', public._cargo_base(p) + public._cargo_storage(p), 'storage', public._cargo_storage(p), 'no_storage', p.no_storage, 'free_until', public._cargo_free_until(p), 'lost', public._cargo_lost(p), 'title', p.title, 'claimed', p.claimed,
     'point_id', p.point_id, 'trip_id', p.trip_id, 'trip', t.name,
     'client_id', c.id, 'client_code', c.code, 'client_name', c.name, 'buyer', bw.name,
     'cn_at', p.cn_at, 'sent_at', p.sent_at, 'arrived_at', p.arrived_at, 'issued_at', p.issued_at, 'told_at', p.told_at, 'created_at', p.created_at)
@@ -277,14 +285,14 @@ begin
   perform public._cargo_can(p_ws);
   if p_method not in ('cash', 'transfer', 'debt') or coalesce(p_paid, 0) < 0 then raise exception 'bad_payment' using errcode = '22023'; end if;
   perform 1 from public.cargo_parcels where id = any (p_ids) and workspace_id = p_ws for update;
-  select count(*), count(distinct coalesce(p.client_id::text, '-')), (array_agg(p.client_id))[1], coalesce(sum(coalesce(p.price, round(coalesce(p.weight, 0) * f.tariff, 2)) + public._cargo_storage(p)), 0), coalesce(sum(p.weight), 0), (array_agg(p.point_id))[1]
+  select count(*), count(distinct coalesce(p.client_id::text, '-')), (array_agg(p.client_id))[1], coalesce(sum(public._cargo_base(p) + public._cargo_storage(p)), 0), coalesce(sum(p.weight), 0), (array_agg(p.point_id))[1]
     into v_n, v_clients, v_client, v_due, v_w, v_pt
     from public.cargo_parcels p join public.cargo_profiles f on f.workspace_id = p.workspace_id
    where p.id = any (p_ids) and p.workspace_id = p_ws and p.status = 'arrived';
   if v_n = 0 or v_n <> (select count(distinct i) from unnest(p_ids) i) then raise exception 'not_ready' using errcode = 'P0001'; end if;
   if v_clients <> 1 then raise exception 'different_clients' using errcode = 'P0001'; end if;
   if v_client is null then raise exception 'no_client' using errcode = 'P0001'; end if;
-  update public.cargo_parcels p set storage = public._cargo_storage(p) where p.id = any (p_ids);   -- после выдачи сумма хранения больше не растёт
+  update public.cargo_parcels p set storage = public._cargo_storage(p), billed = public._cargo_base(p) where p.id = any (p_ids);   -- после выдачи суммы не меняются
   insert into public.cargo_issues (workspace_id, client_id, point_id, n, weight, due, paid, method, by_user)
   values (p_ws, v_client, v_pt, v_n, v_w, v_due, case when p_method = 'debt' then 0 else round(coalesce(p_paid, 0), 2) end, p_method, auth.uid()) returning id into v_issue;
   for x in select id from public.cargo_parcels where id = any (p_ids) loop
@@ -318,8 +326,8 @@ returns jsonb language sql stable security definer set search_path = public as $
     'coming', case when c.coming_at > now() - interval '2 hours' then c.coming_at end,
     'points', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'city', x.city, 'address', x.address, 'hours', x.hours, 'phone', x.phone) order by x.created_at), '[]') from public.cargo_points x where x.workspace_id = w.id and x.is_active),
     'parcels', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'track', p.track, 'status', p.status, 'title', p.title, 'weight', p.weight, 'point_id', p.point_id,
-        'due', coalesce(p.price, round(coalesce(p.weight, 0) * f.tariff, 2)) + p.st, 'storage', p.st, 'free_until', p.fu, 'cn_at', p.cn_at, 'sent_at', p.sent_at, 'arrived_at', p.arrived_at, 'issued_at', p.issued_at, 'created_at', p.created_at, 'eta', p.eta) order by p.created_at desc), '[]')
-      from (select x.*, t.eta, public._cargo_storage(x) st, public._cargo_free_until(x) fu from public.cargo_parcels x left join public.cargo_trips t on t.id = x.trip_id where x.client_id = c.id order by (x.status = 'issued'), x.created_at desc limit 200) p))
+        'due', p.bs + p.st, 'storage', p.st, 'free_until', p.fu, 'cn_at', p.cn_at, 'sent_at', p.sent_at, 'arrived_at', p.arrived_at, 'issued_at', p.issued_at, 'created_at', p.created_at, 'eta', p.eta) order by p.created_at desc), '[]')
+      from (select x.*, t.eta, public._cargo_base(x) bs, public._cargo_storage(x) st, public._cargo_free_until(x) fu from public.cargo_parcels x left join public.cargo_trips t on t.id = x.trip_id where x.client_id = c.id order by (x.status = 'issued'), x.created_at desc limit 200) p))
   from public.cargo_clients c join public.workspaces w on w.id = c.workspace_id join public.cargo_profiles f on f.workspace_id = w.id
   where p_token ~ '^[a-f0-9]{32}$' and c.token = p_token
 $$;
@@ -364,7 +372,7 @@ begin
   )
   select coalesce(jsonb_agg(jsonb_build_object('client_id', c.id, 'kind', k.kind, 'ids', k.ids, 'tracks', k.tracks[1:5], 'n', cardinality(k.ids), 'eta', k.eta,
            'code', c.code, 'token', c.token, 'brand', w.name, 'currency', f.currency,
-           'due', case when k.kind = 'debt' then public._cargo_debt(c.id) else (select coalesce(sum(coalesce(p.price, round(coalesce(p.weight, 0) * f.tariff, 2)) + public._cargo_storage(p)), 0) from public.cargo_parcels p where p.id = any (k.ids)) end,
+           'due', case when k.kind = 'debt' then public._cargo_debt(c.id) else (select coalesce(sum(public._cargo_base(p) + public._cargo_storage(p)), 0) from public.cargo_parcels p where p.id = any (k.ids)) end,
            'store_fee', f.store_fee, 'free_until', (select min(public._cargo_free_until(p)) from public.cargo_parcels p where p.id = any (k.ids)), 'today', public._cargo_today(c.workspace_id),
            'point', (select jsonb_build_object('name', x.name, 'address', x.address, 'hours', x.hours, 'phone', x.phone) from public.cargo_points x where x.id = k.pt),
            'chats', (select jsonb_agg(jsonb_build_object('chat_id', s.chat_id, 'lang', s.lang)) from public.cargo_tg_subs s where s.client_id = c.id))), '[]')
@@ -395,7 +403,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['_cargo_today(uuid)', '_cargo_day_hours(uuid)', '_cargo_free_until(public.cargo_parcels)', '_cargo_storage(public.cargo_parcels)', '_cargo_lost(public.cargo_parcels)',
+  foreach f in array array['_cargo_today(uuid)', '_cargo_day_hours(uuid)', '_cargo_free_until(public.cargo_parcels)', '_cargo_base(public.cargo_parcels)', '_cargo_storage(public.cargo_parcels)', '_cargo_lost(public.cargo_parcels)',
     '_cargo_need_pickup(uuid)', '_cargo_need_debt(uuid)', '_cargo_by_hand(public.cargo_clients)', '_cargo_remind_hand(uuid)', '_cargo_reminded(uuid)', '_cargo_debt_told(uuid)',
     'cargo_reminded(uuid,uuid)', 'cargo_storage_free(uuid,uuid[],boolean)', 'cargo_lost_done(uuid,uuid)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated';

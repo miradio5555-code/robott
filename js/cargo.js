@@ -17,6 +17,8 @@
   var ST = ["expected", "cn", "transit", "arrived", "issued"];
   var hub = U.cargoHub({ call: function (n, a) { return call(n, a); }, fail: fail, btn: btn, field: field, val: val, sheet: sheet, closeSheet: closeSheet, form: form, coarse: coarse, go: go, head: function () { nav(); head(); },
     settings: function () { settings(); }, owner: function () { return S.owner; }, code: function () { return prof().code; }, address: function () { return prof().cn_address; } });
+  var money = U.cargoMoney({ call: function (n, a) { return call(n, a); }, fail: fail, btn: btn, field: field, val: val, sheet: sheet, closeSheet: closeSheet, go: go, sum: function (n) { return sum(n); }, time: function (d) { return time(d); },
+    owner: function () { return S.owner; }, cur: function () { return prof().currency; }, name: function () { return S.home.name; } });   // касса и отчёт — js/cargomoney.js
   function tabs() { return hub.on() ? [["hub", "factory"]].concat(TABS) : TABS; }
   var S = null;   // состояние открытого кабинета
 
@@ -29,7 +31,7 @@
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
 
   // ---------- связь с базой ----------
-  var KNOWN = /no_hub|hub_has|hub_self|hub_busy|prefix_taken|different_clients|no_client|not_ready|duplicate|bad_phone|bad_name|bad_code|point_busy|last_point|trip_busy|too_late|nothing|already_issued|bad_payment|too_many|bad_weight|bad_point/;
+  var KNOWN = /no_hub|hub_has|hub_self|hub_busy|prefix_taken|different_clients|no_client|not_ready|duplicate|bad_phone|bad_name|bad_code|point_busy|last_point|trip_busy|too_late|nothing|already_issued|bad_payment|cash_changed|cash_empty|cash_closed|too_many|bad_weight|bad_point/;
   async function call(name, args) {
     var res;
     try { res = await c.db().rpc(name, Object.assign({ p_ws: S.ws }, args || {})); }
@@ -79,7 +81,7 @@
     $("#view-cargo").innerHTML =
       '<header class="cg-top"><div class="cg-brand"><span class="cg-mark" aria-hidden="true">U</span><div><b id="cg-name"></b><small>' + esc(t("cg_app")) + "</small></div></div>" +
         '<label class="cg-point">' + I("pin", 18) + '<select id="cg-point" aria-label="' + esc(t("cg_point")) + '"></select></label>' +
-        '<div class="cg-top-act">' + (ula() ? '<button type="button" class="icon-btn badge-wrap" data-cg="ula" title="' + esc(t("ak_ask")) + '" aria-label="' + esc(t("ak_ask")) + '">' + I("message", 20) + '<span class="badge hidden" data-support-n></span></button>' : "") + '<button type="button" class="icon-btn" data-cg="sound" id="cg-sound"></button>' +
+        '<div class="cg-top-act"><button type="button" class="icon-btn" data-cg="money" title="' + esc(t("cm_title")) + '" aria-label="' + esc(t("cm_title")) + '">' + I("wallet", 20) + "</button>" + (ula() ? '<button type="button" class="icon-btn badge-wrap" data-cg="ula" title="' + esc(t("ak_ask")) + '" aria-label="' + esc(t("ak_ask")) + '">' + I("message", 20) + '<span class="badge hidden" data-support-n></span></button>' : "") + '<button type="button" class="icon-btn" data-cg="sound" id="cg-sound"></button>' +
         '<button type="button" class="btn btn-ghost cg-set-btn" data-cg="settings">' + I("dots", 20) + "<span>" + esc(t("cg_settings")) + "</span></button></div></header>" +
       '<nav class="cg-nav" aria-label="' + esc(t("cg_app")) + '"></nav>' +
       '<main id="cg-main" class="cg-main"></main>';
@@ -112,7 +114,7 @@
     head();
     var m = $("#cg-main");
     m.className = "cg-main cg-in t-" + tab;
-    ({ hub: hub.view, scan: scanView, shelf: shelfView, parcels: parcelsView, trips: tripsView, clients: clientsView })[tab]();
+    ({ hub: hub.view, scan: scanView, shelf: shelfView, parcels: parcelsView, trips: tripsView, clients: clientsView, money: money.view })[tab]();
     window.scrollTo(0, 0);
   }
   // «Я иду» от клиента: кто идёт в этот пункт и из какой ячейки достать
@@ -256,7 +258,7 @@
         '<div class="cg-week" role="img" aria-label="' + esc(t("cg_week")) + '">' + h.today.week.map(function (d, i) {
           return '<i class="' + (i === 6 ? "now" : "") + '"><u style="height:' + Math.max(4, Math.round(d.n / max * 100)) + '%"></u><small>' + esc(new Date(d.d + "T12:00").toLocaleDateString(c.locale(), { weekday: "short" })) + "</small></i>";
         }).join("") + "</div>" +
-        '<p class="cg-cash"><span>' + esc(t("cg_cash")) + "</span><b>" + esc(sum(h.today.cash)) + "</b></p>" + (h.debt > 0 ? '<button type="button" class="cg-cash cg-debt" data-cg="need" data-id="debt"><span>' + esc(t("cg_debts")) + "</span><b>" + esc(sum(h.debt)) + "</b></button>" : "") + "</div>";
+        '<button type="button" class="cg-cash cg-debt" data-cg="money"><span>' + esc(t("cg_cash")) + "</span><b>" + esc(sum(h.today.cash)) + "</b></button>" + (h.debt > 0 ? '<button type="button" class="cg-cash cg-debt" data-cg="need" data-id="debt"><span>' + esc(t("cg_debts")) + "</span><b>" + esc(sum(h.debt)) + "</b></button>" : "") + "</div>";
   }
 
   // ---------- «пик» ----------
@@ -741,7 +743,7 @@
       (x.status !== "open" && x.n ? '<div class="cg-prog"><span>' + esc(t("cg_tr_done", { a: x.done, b: x.n })) + "</span><i><u style=\"width:" + Math.round(x.done / x.n * 100) + '%"></u></i></div>' : "") +
       '<div class="cg-acts">' + (x.status === "open" ? btn("trip-load", t("cg_tr_load"), x.n ? "btn-ghost" : "btn-primary", "barcode", x.id) + (x.n ? btn("trip-send", t("cg_tr_send"), "btn-primary", "truck", x.id) : btn("trip-del", t("remove"), "btn-ghost cg-danger", "trash", x.id)) : "") +
       (x.status === "sent" ? btn("trip-unload", t("cg_tr_unload"), "btn-primary", "barcode", x.id) : "") + (x.status !== "open" && left ? btn("trip-miss", t("cg_tr_miss", { n: left }), "btn-ghost", "alert", x.id) : "") + (x.status === "sent" && x.done ? btn("trip-done", t("cg_tr_close"), "btn-ghost", "check", x.id) : "") +
-      (x.n ? btn("trip-list", t("cg_tr_list"), "btn-ghost", "package", x.id) : "") + "</div></article>";
+      (x.n ? btn("trip-list", t("cg_tr_list"), "btn-ghost", "package", x.id) + (S.owner ? btn("trip-money", t("cm_profit"), "btn-ghost", "wallet", x.id) : "") : "") + "</div></article>";
   }
   function tripSheet() {
     sheet(t("cg_trip_new"), field("cg-t-name", t("cg_tr_name"), t("cg_tr_def", { d: c.fmtDate(c.todayISO()) }), 'maxlength="80"') + '<label class="field"><span>' + esc(t("cg_tr_where")) + '</span><select id="cg-t-point">' + S.home.points.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>"; }).join("") + '</select></label><label class="field"><span>' + esc(t("cg_tr_eta_f")) + '</span><input id="cg-t-eta" type="date"></label>', btn("trip-save", t("cg_tr_create"), "btn-primary"));
@@ -821,7 +823,7 @@
       S.client = d;
       sheet(d.name, '<div class="cg-cl-top"><div class="cg-cl-code"><small>' + esc(t("cg_cl_code")) + "</small><b>" + esc(d.code) + "</b></div><div>" + (d.phone ? '<a href="tel:' + esc(d.phone) + '">' + esc(phone(d.phone)) + "</a>" : "") + "<p>" + esc(d.buyer ? t("cg_buyer_h", { n: d.buyer }) : t(d.tg ? "cg_tg_on" : "cg_tg_off")) + "</p>" + (d.note ? "<p>" + esc(d.note) + "</p>" : "") + "</div></div>" +
         (d.buyer ? "" : '<div class="cg-sheet-acts">' + btn("client-link", t("cg_cl_link"), "btn-ghost btn-sm", "copy", d.id) + (d.phone ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" data-cg-wa="' + esc(d.id) + '" href="' + esc(waLink(d)) + '">' + I("send", 18) + "<span>WhatsApp</span></a>" : "") + btn("client-edit", t("edit"), "btn-ghost btn-sm", "edit", d.id) + "</div>") +
-        (d.debt > 0 ? '<div class="cg-debtbox"><span>' + esc(t("cg_debt")) + "<b>" + esc(sum(d.debt)) + '</b></span><input id="cg-debt-n" type="text" inputmode="decimal" autocomplete="off" aria-label="' + esc(t("cg_paid")) + '" value="' + esc(String(d.debt)) + '">' + btn("debt-pay", t("cg_debt_pay"), "btn-primary btn-sm", "", d.id) + "</div>" : "") +
+        (d.debt > 0 ? '<div class="cg-debtbox"><span>' + esc(t("cg_debt")) + "<b>" + esc(sum(d.debt)) + '</b></span><input id="cg-debt-n" type="text" inputmode="decimal" autocomplete="off" aria-label="' + esc(t("cg_paid")) + '" value="' + esc(String(d.debt)) + '">' + btn("debt-pay", t("cg_pay_cash"), "btn-primary btn-sm", "", d.id) + btn("debt-tr", t("cg_pay_transfer"), "btn-ghost btn-sm", "", d.id) + "</div>" : "") +
         '<h3 class="cg-h3">' + esc(t("cg_tab_parcels")) + "</h3>" + (d.parcels.map(parcelRow).join("") || '<p class="muted">' + esc(t("cg_cl_no_parcels")) + "</p>") +
         (d.issues.length ? '<h3 class="cg-h3">' + esc(t("cg_history")) + '</h3><ul class="cg-hist">' + d.issues.map(function (i) { return "<li><span>" + esc(time(i.at)) + "</span><span>" + esc(i.n ? t("cg_given", { n: i.n }) : t("cg_h_pay")) + "</span><b>" + esc(sum(i.paid)) + (i.due > i.paid ? " / " + esc(sum(i.due)) : "") + "</b></li>"; }).join("") + "</ul>" : ""),
         d.ready ? btn("issue", t("cg_give", { n: d.ready }), "btn-primary", "check", d.id) : "");
@@ -929,6 +931,11 @@
   // =====================================================
   //  СОБЫТИЯ
   // =====================================================
+  async function payDebt(id, how) {
+    var n = c.parseNum(val("cg-debt-n"));
+    if (!(n > 0)) return toast(t("cg_e_bad_payment"), "error");
+    try { await call("cargo_pay", { p_client: id, p_amount: n, p_method: how }); toast(t("cg_saved"), "ok"); clientSheet(id); refreshSoon(); } catch (e) { fail(e); }
+  }
   var ACT = {
     settings: settings, camera: toggleCamera, flush: flush, share: share, expect: expectSheet, give: give,
     sound: function () { X.set("cg_voice", !X.on("cg_voice")); head(); if (X.on("cg_voice")) X.say(t("cg_say_cell", { n: 12 })); },
@@ -952,7 +959,7 @@
     "trip-list": function (id) { tripFilter(id, ""); }, "trip-miss": function (id) { tripFilter(id, "transit"); }, "trip-clear": function () { S.p.trip = ""; S.p.status = ""; parcelsView(); },
     "client-new": function () { if (!document.getElementById("cg-pick-q")) S.pick = null; clientForm(); }, "client-edit": function () { clientForm(S.client); }, "client-save": saveClient, told: told,
     "client-link": async function () { if (await c.copyText(clientUrl(S.client))) toast(t("cg_copied"), "ok"); },
-    "debt-pay": async function (id) { var n = c.parseNum(val("cg-debt-n")); if (!(n > 0)) return toast(t("cg_e_bad_payment"), "error"); try { await call("cargo_pay", { p_client: id, p_amount: n, p_method: "cash" }); toast(t("cg_saved"), "ok"); clientSheet(id); refreshSoon(); } catch (e) { fail(e); } },
+    "debt-pay": function (id) { payDebt(id, "cash"); }, "debt-tr": function (id) { payDebt(id, "transfer"); },
     "settings-save": saveSettings, "staff-add": addStaff, point: pointSheet, "point-save": savePoint,
     "staff-del": async function (id) { if (!window.confirm(t("cg_staff_del_q"))) return; try { await call("team_remove", { p_user: id }); staff(); } catch (e) { fail(e); } },
     "point-off": async function (id) { if (!window.confirm(t("cg_pt_off_q"))) return; try { await call("cargo_point_off", { p_id: id }); await loadHome(); head(); go(S.tab); settings(); } catch (e) { fail(e); } },
@@ -984,7 +991,7 @@
     document.addEventListener("click", function (e) {
       if (!inApp(e)) return;
       var b = e.target.closest("[data-cg]"), x;
-      if (b && !b.disabled) { var k = b.getAttribute("data-cg"), f = ACT[k] || hub.act[k]; if (f) f(b.getAttribute("data-id") || undefined); return; }
+      if (b && !b.disabled) { var k = b.getAttribute("data-cg"), f = ACT[k] || hub.act[k] || money.act[k]; if (f) f(b.getAttribute("data-id") || undefined); return; }
       if ((x = e.target.closest("[data-cg-tab]"))) { S.pick = null; return go(x.getAttribute("data-cg-tab")); }
       if ((x = e.target.closest("[data-cg-mode]"))) return setMode(x.getAttribute("data-cg-mode"));
       if ((x = e.target.closest("[data-cg-st]"))) { var v = x.getAttribute("data-cg-st"); S.p.flag = v[0] === "!" ? v.slice(1) : ""; S.p.status = v[0] === "!" ? "" : v; S.p.trip = ""; return parcelsView(); }

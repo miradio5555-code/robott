@@ -61,6 +61,10 @@ export function cargoRpc(db, name, a) {
   const hubP = (p) => { const k = C.hub.codes[p.code] || []; return Object.assign({}, p, { cargo_id: k[0] || null, cargo: k[1] || null, city: k[2] || null }); };
   const hubHome = () => ({ hub: !!C.hub, mine: C.mine || null, today: C.hub ? 37 : null, none: C.hub ? C.hub.list.filter((p) => !p.code).length : null,
     cargos: C.hub ? C.hub.asks.map((x) => ({ id: x.id, name: x.name, city: x.city, ok: false, n: 0, weight: 0 })).concat([["w1", "Ош Экспресс Карго", "Ош"], ["w2", "Жалал-Абад Карго", "Джалал-Абад"], ["ws1", "Склад Гуанчжоу", "Гуанчжоу", true]].concat(C.hub.more || []).map((x) => { const l = C.hub.list.map(hubP).filter((p) => p.cargo_id === x[0]); return { id: x[0], name: x[1], city: x[2], ok: true, own: !!x[3], n: l.length, weight: l.reduce((s, p) => s + (p.weight || 0), 0) }; })) : null });
+  const M = C.money || (C.money = { mine: 1450, staff: [{ user_id: "u-s", name: "Азамат, приёмка", cash: 8640, n: 11, since: ago(9 * H) }], closes: [{ id: "k1", name: "Азамат, приёмка", by: "Тест", expected: 12300, counted: 12250, n: 17, note: null, at: ago(D) }],
+    costs: [{ id: "c1", kind: "freight", amount: 18500, note: null, spent_on: ago(H).slice(0, 10), trip_id: "tr2", trip: "Фура Гуанчжоу — Ош" }, { id: "c2", kind: "rent", amount: 12000, note: "Пункт на Масалиева", spent_on: ago(H).slice(0, 10), trip_id: null, trip: null }] });
+  const cash = () => { const l = C.issues.filter((i) => i.method === "cash" && i.paid > 0 && !i.closed); return { me: { user_id: "u-owner", name: "Тест", cash: M.mine + l.reduce((s, i) => s + i.paid, 0), n: (M.mine ? 2 : 0) + l.length, since: ago(5 * H) }, staff: M.staff, closes: M.closes }; };
+  const tripMoney = (x) => { const l = C.parcels.filter((p) => p.trip_id === x.id), income = l.reduce((s, p) => s + Math.round((p.weight || 0) * pr.tariff), 0), cost = M.costs.filter((q) => q.trip_id === x.id).reduce((s, q) => s + q.amount, 0); return { id: x.id, name: x.name, status: x.status, n: l.length, weight: l.reduce((s, p) => s + (p.weight || 0), 0), income, no_weight: l.filter((p) => !p.weight).length, cost, profit: income - cost }; };
   switch (name) {
     case "cargo_hub_home": return ok(hubHome());
     case "cargo_hub_set": if (a.p_on) C.hub = cargoSeed("cargohub").hub; else delete C.hub; return ok(hubHome());
@@ -173,11 +177,19 @@ export function cargoRpc(db, name, a) {
       const l = C.parcels.filter((p) => a.p_ids.includes(p.id)), sum = l.reduce((s, p) => s + due(p) + store(p), 0), k = cl(l[0].client_id);
       l.forEach((p) => { p.status = "issued"; p.issued_at = ago(0); p.shelf = null; });
       k.debt = Math.max(0, k.debt + sum - a.p_paid); k.coming = null;
-      C.issues.unshift({ at: ago(0), client: k.id, n: l.length, due: sum, paid: a.p_paid });
+      C.issues.unshift({ at: ago(0), client: k.id, n: l.length, due: sum, paid: a.p_paid, method: a.p_method });
       return ok({ n: l.length, due: sum, client: K(k) });
     }
-    case "cargo_pay": { const k = cl(a.p_client); k.debt = Math.max(0, k.debt - a.p_amount); C.issues.unshift({ at: ago(0), client: k.id, n: 0, due: 0, paid: a.p_amount }); return ok(K(k)); }
+    case "cargo_pay": { const k = cl(a.p_client); k.debt = Math.max(0, k.debt - a.p_amount); C.issues.unshift({ at: ago(0), client: k.id, n: 0, due: 0, paid: a.p_amount, method: a.p_method }); return ok(K(k)); }
     case "cargo_told": C.parcels.forEach((p) => { if (p.client_id === a.p_client && p.status === "arrived") p.told_at = ago(0); }); return ok(null);
+    case "cargo_cash": return ok(cash());
+    case "cargo_cash_close": { const x = a.p_user ? M.staff.find((q) => q.user_id === a.p_user) : cash().me; if (+x.cash !== a.p_expected) return err("cash_changed"); M.closes.unshift({ id: "k" + ++seq, name: x.name, by: a.p_user ? "Тест" : null, expected: x.cash, counted: a.p_counted, n: x.n, note: a.p_note || null, at: ago(0) });
+      if (a.p_user) M.staff = M.staff.filter((q) => q !== x); else { M.mine = 0; C.issues.forEach((i) => { i.closed = true; }); } return ok(cash()); }
+    case "cargo_cost_save": { if (!(a.p_data.amount > 0)) return err("bad_payment"); let x = M.costs.find((q) => q.id === a.p_id); if (!x) M.costs.unshift(x = { id: "c" + ++seq }); Object.assign(x, a.p_data, { trip_id: a.p_data.trip_id || null, trip: (C.trips.find((q) => q.id === a.p_data.trip_id) || {}).name || null }); return ok(x.id); }
+    case "cargo_cost_delete": M.costs = M.costs.filter((q) => q.id !== a.p_id); return ok(null);
+    case "cargo_trip_money": return ok(Object.assign(tripMoney(C.trips.find((x) => x.id === a.p_id)), { costs: M.costs.filter((q) => q.trip_id === a.p_id) }));
+    case "cargo_report": { const m = String(a.p_month).slice(0, 7), costs = M.costs.filter((q) => q.spent_on.slice(0, 7) === m), cost = costs.reduce((s, q) => s + q.amount, 0), days = []; for (let d = 1; d <= 28; d++) if (d % 7) days.push({ d: m + "-" + String(d).padStart(2, "0"), due: 2000 + d * 731 % 6100, paid: 1800, n: 3 + d % 5 });
+      const income = days.reduce((s, d) => s + d.due, 0); return ok({ month: m + "-01", income, cost, profit: income - cost, debt: C.clients.reduce((s, k) => s + k.debt, 0), storage: 340, days, costs, trips: C.trips.map(tripMoney), staff: [{ name: "Азамат, приёмка", n: 96, cash: 41200, transfer: 22500 }, { name: "Тест", n: 31, cash: 12800, transfer: 6400 }], n: 127, weight: 342.6, cash: 54000, transfer: 28900 }); }
     case "cargo_reminded": cl(a.p_client).rem = true; return ok(null);
     case "cargo_storage_free": C.parcels.forEach((p) => { if (a.p_ids.includes(p.id)) p.no_storage = a.p_free; }); return ok(null);
     case "cargo_lost_done": C.parcels.find((p) => p.id === a.p_id).lost_ok = true; return ok(null);

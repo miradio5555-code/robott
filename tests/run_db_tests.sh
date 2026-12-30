@@ -147,6 +147,8 @@ echo "▶ Раздел администратора «Карго» (файл 101
 bash tests/admin_cargo_test.sh
 echo "▶ Карго: напоминания, хранение, потерянные посылки (файл 102)…"
 bash tests/cargo_remind_test.sh
+echo "▶ Карго: касса, расходы, отчёт (файл 103)…"
+bash tests/cargo_money_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"
