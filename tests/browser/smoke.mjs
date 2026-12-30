@@ -131,7 +131,7 @@ async function open(query) {
   await waitFor("document.readyState==='complete' && !document.getElementById('boot')", "сайт открылся (" + query + ")", 15000);
   await sleep(150);
 }
-const tab = async (name) => { await click('.tab[data-tab="' + name + '"]'); await waitFor(visible("#tab-" + name), "раздел " + name); };
+const tab = async (name) => { if (name === "chats") await waitFor("document.body.classList.contains('ch-on')", "«Чаты» есть в меню"); await click('.tab[data-tab="' + name + '"]'); await waitFor(visible("#tab-" + name), "раздел " + name); };
 const closeModals = () => ev(`(function(){document.querySelectorAll(".modal.open [data-close]").forEach(function(b){b.click()});return true})()`);
 
 // Что измеряем на экране (выполняется внутри страницы)
@@ -277,6 +277,7 @@ const SCREENS = [
   { id: "chats", name: "Чаты: список", go: async () => { await open("?scn=chats"); await tab("chats"); await waitFor(visible("#ch-list .ch-item"), "список чатов"); }, see: "#ch-list .ch-item" },
   { id: "chat-open", name: "Чаты: переписка с клиентом", go: async () => { await click('#ch-list [data-open="c-cl"]'); await waitFor(visible("#ch-log .ch-product"), "заявка «Найти товар»"); }, see: "#ch-log .ch-msg",
     after: async () => { await ev(`(function(){var b=document.querySelector('[data-ch="back"]');if(b&&b.offsetParent)b.click();return true})()`); } },
+  { id: "chat-early", name: "Чаты: нажали до ответа базы — открылись чаты", go: async () => { await open("?scn=chats&n=early"); await waitFor("document.body.classList.contains('ch-on')", "меню"); await ev(`(function(){var c=ULA.chat;c.start(ULA.core.state.ws);document.querySelector('.tab[data-tab="chats"]').click();return true})()`); if (!(await ev(visible("#tab-chats")))) throw new Error("вместо чатов открылся другой раздел"); await waitFor(visible("#ch-list .ch-item"), "список чатов"); }, see: "#ch-list .ch-item" },
   { id: "chat-fast", name: "Чаты: сообщения подряд, обрыв связи, повтор, черновик", go: async () => {
     await open("?scn=chats"); await tab("chats"); await waitFor(visible('#ch-list [data-open="c-cl"]'), "список чатов");
     await click('#ch-list [data-open="c-cl"]'); await waitFor(visible("#ch-log .ch-msg"), "переписка");
