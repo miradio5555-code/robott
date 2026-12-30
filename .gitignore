@@ -9,3 +9,4 @@ dist/
 supabase/.temp/
 tests/browser/ui-audit-*.json
 voice/
+ocr/

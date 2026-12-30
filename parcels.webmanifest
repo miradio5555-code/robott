@@ -1,0 +1,35 @@
+{
+  "name": "Мои посылки — ULA",
+  "short_name": "Посылки",
+  "description": "Посылки из Китая: где они и когда забирать",
+  "lang": "ru",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#B50919",
+  "theme_color": "#B50919",
+  "icons": [
+    {
+      "src": "img/icon-192.png?r=10",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "img/icon-512.png?r=10",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "img/icon-maskable-512.png?r=10",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": [
+    "business",
+    "shopping"
+  ]
+}

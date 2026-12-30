@@ -394,6 +394,7 @@ function fxReq(db, id) {
   return db.fxReqs[id];
 }
 function clientRpc(db, name, a) {
+  if (name === "push_public_key") return ok("BPz0");
   { const r = cargoRpc(db, name, a); if (r) return r; }
   { const r = clientChatRpc(db, name, a); if (r) return r; }
   const cab = (tok) => (typeof tok === "string" && /^[a-f0-9]{32}$/.test(tok) ? (db.cabinets || []).find((x) => x.token === tok) : null);
@@ -499,7 +500,11 @@ function publicFx(db) {
   return { tiers: [{ from: 1000, rate: 12.62 }, { from: 10000, rate: 12.55 }, { from: 50000, rate: 12.48 }], eta: 120, updated_at: day(0, 9), hist };
 }
 function rpc(db, name, a) {
+  if (name === "cargo_list") return ok([{ code: "OSH724", name: "Ош Экспресс Карго", points: [{ city: "Ош", name: "Масалиева", address: "пр. Масалиева, 42" }, { city: "Джалал-Абад", name: "Ленина", address: "ул. Ленина, 7" }] },
+    ...["Бишкек Дордой", "Алматы Логистик", "Чүй Трак", "Нарын Ала-Тоо", "Каракол Жол", "Талас Экспресс", "Баткен Карго"].map((n, i) => ({ code: "TST" + (100 + i), name: n, points: [{ city: n.split(" ")[0], name: "Центр", address: null }] }))]);
+  if (name === "cargo_join_me") { if (!a.p_phone) return err("bad_phone"); if (/999$/.test(a.p_phone)) return err("exists"); return ok({ token: CARGO_TOKEN }); }   // файл 107
   { const r = cargoRpc(db, name, a); if (r) return r; }   // файл 95: сценарии cargo, cargonew
+  if (name === "push_public_key") return ok("BPz0");
   if (name === "public_fx") return ok(publicFx(db));
   // файл 96: аккаунт клиента. client — с посылками, clientnew — только что зарегистрировался
   if (db.clientAcc === undefined) db.clientAcc = db.scn === "client" ? { name: "Айгуль Асанова", phone: "+996555000111", links: [{ k: "k", t: CARGO_TOKEN, name: "Ош Экспресс Карго" }] } : db.scn === "clientnew" ? { name: "Айгуль Асанова", phone: null, links: [] } : null;

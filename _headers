@@ -7,10 +7,11 @@
   Cache-Control: public, max-age=2592000
 /factory-map/vendor/*
   Cache-Control: public, max-age=2592000
-# пакеты скриптов: в имени отпечаток содержимого, перепроверять не нужно (scripts/pack_site.mjs)
-/js/pack-*
-  Cache-Control: public, max-age=31536000, immutable
+# Пакетам скриптов (/js/pack-*) долгий срок НЕ ставить: правило действует и на ответ 404, а в первые секунды
+# после выкладки он возможен — браузер запомнил бы «файла нет» на год. Быстрое открытие даёт sw.js.
 /voice/*
+  Cache-Control: public, max-age=2592000
+/ocr/*
   Cache-Control: public, max-age=2592000
 
 # Защита для всех страниц:

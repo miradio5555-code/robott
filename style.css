@@ -9580,3 +9580,183 @@ html[data-theme="dark"] .jn-scene { background-image: linear-gradient(var(--hero
   .ak-row { grid-template-columns: 40px minmax(0, 1fr) 20px; } .ak-row .ak-go { grid-column: 3; grid-row: 1; align-self: center; }
   .ak-now { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; white-space: normal; }
 }
+
+/* Карго: хранение, «Не нашлась» (файл 102) */
+.cg-store, .cg-lost { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 12px 0; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); }
+.cg-store span, .cg-lost p { flex: 1 1 200px; margin: 0; }
+.cg-store.on, .cg-lost { background: var(--warning-tint); color: var(--warning-text); font-weight: 600; }
+.cg-lost p b { display: block; }
+.cp-store { margin: 8px 0 0; color: var(--text-2); }
+.cp-store.on { color: var(--warning-text); font-weight: 600; }
+
+/* Карго: деньги (файл 103) */
+.cm { display: grid; gap: 16px; max-width: 1100px; }
+.cm > div { display: grid; gap: 16px; align-content: start; }
+@media (min-width: 1100px) { .cm:has(#cm-rep) { grid-template-columns: 340px minmax(0, 1fr); align-items: start; } }
+.cm-till { padding: 20px; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-1, none); }
+.cm-till h2, .cm .cg-day h2 { margin: 0; font-size: var(--fs-xl); font-weight: 700; }
+.cm-sum { display: block; margin: 10px 0 2px; font-size: 38px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cm-till p { margin: 0 0 14px; color: var(--text-2); }
+.cm-till .btn { width: 100%; }
+.cm-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; }
+h2 + .cm-row, .cm-h + .cm-row, .cg-h3 + .cm-row { border-top: 0; }
+button.cm-row { cursor: pointer; }
+.cm-row > i { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-tint); color: var(--accent-text); }
+.cm-row > span { flex: 1; min-width: 0; }
+.cm-row b, .cm-row small { display: block; overflow-wrap: anywhere; }
+.cm-row small { color: var(--text-2); font-weight: 400; }
+.cm-row strong { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cm-row .bad, .cm-diff.bad { color: var(--error-text); }
+.cm-diff { min-height: 24px; margin: -4px 0 12px; font-weight: 600; }
+.cm-diff.good { color: var(--success-text); }
+.cm-must { margin-bottom: 16px; border: 0; }
+.cm-hist summary { min-height: 32px; cursor: pointer; font-weight: 600; }
+.cm-month { display: flex; align-items: center; gap: 6px; }
+.cm-month h2 { margin: 0; font-size: var(--fs-xl); font-weight: 700; }
+.cm-month .btn { margin-left: auto; }
+.cm-next svg { transform: scaleX(-1); }
+.cm-profit { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; padding: 20px; border-radius: 22px; background: var(--success-tint); }
+.cm-profit p { margin: 0; }
+.cm-profit span { display: block; color: var(--text-2); }
+.cm-profit b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.cm-profit .cm-main { grid-column: 1 / -1; }
+.cm-profit .cm-main b { color: var(--success-text); font-size: 34px; line-height: 1.15; }
+.cm-profit.bad { background: var(--error-tint); }
+.cm-profit.bad .cm-main b { color: var(--error-text); }
+.cm-bars { display: flex; align-items: flex-end; gap: 3px; height: 116px; margin: 16px 0 28px; border-bottom: 1px solid var(--border); }
+.cm-bars i { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.cm-bars u { width: 100%; border-radius: 4px 4px 0 0; background: var(--accent); }
+.cm-bars small { font-style: normal; position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); color: var(--text-2); font-size: var(--fs-xs); }
+.cm-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.cm-kinds { flex-wrap: wrap; margin-bottom: 14px; }
+.cm-row > div { display: grid; justify-items: end; gap: 2px; }
+.cm .cg-cash, .cm-profit ~ .cg-cash { padding: 12px 0; }
+.cm-must { padding: 0; }
+#cg-sheet-foot .btn { flex: 0 0 auto; white-space: nowrap; }
+
+/* Карго: код получения (файл 104) */
+.cg-pin { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.cg-pin label { flex: 1 1 160px; }
+.cg-pin small { display: block; color: var(--text-2); }
+.cg-pin input { width: 116px; min-height: 48px; text-align: center; font-size: 24px; font-weight: 700; letter-spacing: .16em; font-variant-numeric: tabular-nums; }
+.cp-pin { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 0; padding: 10px 16px; border-radius: 14px; background: rgba(255, 255, 255, .16); }
+.cp-pin b { font-size: 30px; letter-spacing: .16em; font-variant-numeric: tabular-nums; }
+.my-full .cp-pin { width: min(100%, 320px); background: var(--surface-2); color: var(--text); }
+.my-full .cp-pin b { margin: 0; font-size: 30px; }
+
+/* Карго: фото посылки и доставка (файл 105) */
+.cg-snap { position: relative; cursor: pointer; }
+.cg-snap input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cg-snap:focus-within { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.cg-photos { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.cg-photos span { position: relative; }
+.cg-photos button[data-ph] { display: block; width: 88px; height: 88px; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: var(--surface-2); cursor: zoom-in; }
+.cg-photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cg-ph-x { position: absolute; top: -10px; right: -10px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 2px solid var(--surface); border-radius: 50%; background: var(--error-tint); color: var(--error-text); cursor: pointer; }
+.cdl-ban { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; margin-bottom: 16px; padding: 10px 18px; border: 0; border-radius: 22px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cdl-ban.new { background: var(--accent-tint); color: var(--accent-text); }
+.cdl-ban span { flex: 1; }
+.cdl-ban small { display: block; }
+.cdl-g { margin-bottom: 26px; }
+.cdl-g h2 { margin: 0 0 12px; font-size: 22px; font-weight: 700; }
+.cdl-g h2 span { color: var(--text-2); font-weight: 400; }
+.cdl-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.cdl-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 22px; background: var(--surface); }
+.cdl-card.on { box-shadow: inset 0 4px 0 var(--success-text); }
+.cdl-card h3 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.cdl-card p { margin: 0; }
+.cdl-note { color: var(--text-2); overflow-wrap: anywhere; }
+.cdl-who b, .cdl-who span { display: block; overflow-wrap: anywhere; }
+.cdl-who span { color: var(--text-2); }
+.cdl-n { display: grid; grid-template-columns: auto auto 1fr; gap: 18px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.cdl-n small { display: block; color: var(--text-2); }
+.cdl-n b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.cdl-n p:last-child { text-align: right; }
+.cdl-go, .cdl-act { display: flex; flex-wrap: wrap; gap: 10px; }
+.cdl-act { margin-top: auto; }
+.cdl-act .btn-primary { flex: 1; }
+.cdl-line { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); overflow-wrap: anywhere; }
+.cdl-line svg { flex: none; }
+.cp-dl { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.cp-dl > svg { flex: none; align-self: flex-start; color: var(--accent-text); }
+.cp-dl.on { background: var(--success-tint); }
+.cp-dl.on > svg, .cp-dl.on h2 { color: var(--success-text); }
+.cp-dl > div { flex: 1 1 180px; min-width: 0; }
+.cp-dl p { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.cp-dl .cp-dl-a { margin-top: 12px; }
+.cp-dl-a { display: flex; flex-wrap: wrap; gap: 10px; }
+.my-dl { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 22px; color: inherit; font-weight: 600; text-decoration: none; border-top: 1px dashed rgba(255, 255, 255, .4); }
+.my-dl span { flex: 1; }
+
+/* ---------- выбор карго и адрес склада (файл 107) ---------- */
+.my-join { display: grid; gap: 14px; }
+.my-join h2, .my-join p { margin: 0; }
+.my-pick-l { display: grid; margin-top: 8px; }
+.my-pick input { width: 100%; margin-top: 12px; min-height: 48px; }
+.my-pick-r { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.my-pick-r:last-child { border-bottom: 0; }
+.my-pick-r > svg:first-child { flex: none; color: var(--accent-text); }
+.my-pick-r span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.my-pick-r b, .my-pick-r small { display: block; }
+.my-pick-r small { color: var(--text-2); }
+@media (hover: hover) { .my-pick-r:hover b { color: var(--accent-text); } }
+.cn-a { display: grid; margin: 12px 0 16px; border-radius: 14px; background: var(--surface-sunken); }
+.cn-a > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; padding: 12px 8px 12px 16px; border-bottom: 1px solid var(--border); }
+.cn-a > div:last-child { border-bottom: 0; }
+.cn-a dt { color: var(--text-2); font-size: var(--fs-base); }
+.cn-a dd { grid-column: 1; margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.cn-a button { grid-column: 2; grid-row: 1 / 3; }
+.cg-cn-pv:empty { display: none; }
+.cg-cn-pv { margin: 4px 0 16px; padding: 14px 16px; border-radius: 14px; background: var(--success-tint); }
+.cg-cn-pv p { margin: 6px 0 0; color: var(--text-2); }
+.cg-cn-pv span { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+
+/* ---------- карго: наклейка, весы, оплата по QR (файл 108) ---------- */
+.cg-scale { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 12px; padding: 8px 16px; border: 0; border-radius: 14px; background: var(--surface-sunken); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cg-scale b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.cg-scale span { margin-left: auto; color: var(--text-2); }
+.cg-scale.ok { background: var(--success-tint); }
+.cg-scale.ok svg, .cg-scale.ok span { color: var(--success-text); }
+.cg-read { display: grid; justify-items: center; gap: 8px; padding: 26px 10px; text-align: center; }
+.cg-read > svg { color: var(--accent-text); }
+.cg-read b { font-size: 19px; }
+.cg-read p { max-width: 340px; margin: 0; color: var(--text-2); }
+.cg-read i { width: min(260px, 100%); height: 4px; margin-top: 10px; border-radius: 4px; background: linear-gradient(90deg, var(--surface-sunken) 0 30%, var(--accent-text) 50%, var(--surface-sunken) 70% 100%) 0 0 / 300% 100%; animation: cg-read 1.4s linear infinite; }
+@keyframes cg-read { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .cg-read i { animation: none; } }
+.cst-all { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 4px 0 16px; }
+.cst-all p { flex: 1 1 260px; margin: 0; color: var(--text-2); }
+.hb-photo { margin-top: 12px; }
+.cpy-qr { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
+.cpy-qr img, .cp-pay-qr img { display: block; padding: 8px; border-radius: 14px; background: #fff; object-fit: contain; }
+.cpy-row { display: grid; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+.cpy-row:last-child { border-bottom: 0; }
+.cpy-who { margin: 0; }
+.cpy-who b, .cpy-who small { display: block; overflow-wrap: anywhere; }
+.cpy-who b { font-size: 18px; }
+.cpy-who small { color: var(--text-2); }
+.cpy-line { flex-wrap: wrap; }
+.cpy-line span { flex: 1 1 160px; }
+.cpy-pre { background: var(--success-tint); color: var(--success-text); }
+.cp-pay h2, .cp-pay p { margin: 0; }
+.cp-pay { display: grid; gap: 12px; }
+.cp-pay-n { display: flex; align-items: center; gap: 8px; }
+.cp-pay-n b { font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cp-pay-a { display: flex; flex-wrap: wrap; gap: 10px; }
+.cp-pay-a .btn { flex: 1 1 160px; }
+.cp-pay-qr { display: grid; justify-items: center; gap: 10px; text-align: center; color: var(--text-2); }
+.cp-pay-l { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface-sunken); }
+.cp-pay-l svg { flex: none; }
+.cp-pay-l.ok { background: var(--success-tint); color: var(--success-text); }
+.cp-pay.wait { grid-template-columns: auto 1fr; }
+.cp-pay.wait > svg { color: var(--accent-text); }
+.cp-pay.wait div { display: grid; gap: 8px; justify-items: start; }
+.cg-bans { display: flex; gap: 12px; }
+.cg-bans > div { flex: 1; min-width: 0; }
+.cg-bans > div:empty { display: none; }
+.cg-bans .cdl-ban { height: calc(100% - 16px); }
+@media (max-width: 700px) {   /* на телефоне две строки рядом: до сканера ближе */
+  .cg-bans { gap: 8px; }
+  .cg-bans .cdl-ban { gap: 8px; min-height: 56px; margin-bottom: 12px; height: calc(100% - 12px); padding: 8px 12px; border-radius: 18px; line-height: 1.2; }
+  .cg-bans .cdl-ban small, .cg-bans .cdl-ban > svg:last-child { display: none; }
+}

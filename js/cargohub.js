@@ -23,7 +23,7 @@
 
     // ---------- экран ----------
     function view() {
-      $("#cg-main").innerHTML = '<h1 class="sr-only">' + esc(t("cg_tab_hub")) + '</h1><div class="cg-desk"><section class="cg-machine" id="cg-machine">' + A.form(t("hb_ph")) +
+      $("#cg-main").innerHTML = '<h1 class="sr-only">' + esc(t("cg_tab_hub")) + '</h1><div class="cg-desk"><section class="cg-machine" id="cg-machine">' + A.form(t("hb_ph")) + '<div class="cg-scale-w"></div>' +
         '<div class="cg-slot" aria-hidden="true"></div><div class="cg-stage" id="cg-stage" aria-live="polite"></div></section><aside class="cg-side" id="hb-side"></aside></div><section class="cg-belt hidden" id="hb-belt" aria-label="' + esc(t("cg_belt")) + '"></section>';
       stage(); side(); beltView();
       if (!A.coarse()) $("#cg-code").focus();
@@ -44,8 +44,8 @@
         (p.city ? '<div class="hb-city' + size + '"><b>' + esc(p.city) + "</b><span>" + esc(p.code) + "<small>" + esc(p.cargo) + "</small></span></div>"
           : '<div class="hb-city hb-q">' + I(k === "bad" ? "x" : "alert", 44) + "<b>" + esc(t("hb_v_" + r.result)) + "</b></div>") +
         '<div class="hb-b">' + (p.city ? '<p class="cg-verdict">' + esc(t("hb_v_" + r.result)) + (r.result === "ok" && r.n ? " " + esc(t("hb_n_city", { n: r.n })) : "") + "</p>" : "") +
-        (ask ? '<form class="hb-own" id="hb-own" autocomplete="off"><label for="hb-code">' + esc(t("hb_own")) + '</label><div><input id="hb-code" data-scan type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" enterkeyhint="done" placeholder="OSH-101"><button class="btn btn-primary">' + esc(t("hb_own_ok")) + "</button></div><p>" + esc(t(r.result === "no_code" ? "hb_no_code_h" : "hb_who_h", { c: r.code || "" })) + "</p></form>" : "") +
-        (r.result === "choose" ? '<div class="hb-choose">' + r.list.map(function (x) { return '<button type="button" data-cg="hub-choose" data-id="' + esc(x.cargo_id) + '"><b>' + esc(x.city) + "</b><small>" + esc(x.code + ", " + x.cargo) + "</small></button>"; }).join("") + "</div>" : "") +
+        (ask ? '<form class="hb-own" id="hb-own" autocomplete="off"><label for="hb-code">' + esc(t("hb_own")) + '</label><div><input id="hb-code" data-scan type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" enterkeyhint="done" placeholder="OSH-101"><button class="btn btn-primary">' + esc(t("hb_own_ok")) + "</button></div><p>" + esc(t(r.result === "no_code" ? "hb_no_code_h" : "hb_who_h", { c: r.code || "" })) + "</p></form>" + '<label class="btn btn-ghost btn-block cg-snap hb-photo">' + I("camera", 20) + "<span>" + esc(t("cst_btn")) + '</span><input type="file" accept="image/*" capture="environment" id="hb-photo"></label>' : "") +
+        (r.result === "choose" ? '<div class="hb-choose">' + r.list.map(function (x) { return '<button type="button" data-cg="hub-choose" data-id="' + esc(x.cargo_id + (r.photo ? "|" + x.code : "")) + '"><b>' + esc(x.city) + "</b><small>" + esc(x.code + ", " + (r.photo ? x.name + ", " : "") + x.cargo) + "</small></button>"; }).join("") + "</div>" : "") +
         (r.track ? '<div class="cg-code-bar">' + U.barcode.svg(r.track, { height: 40 }) + "<span>" + esc(r.track) + "</span></div>" : "") +
         (p.id && p.status === "cn" ? '<div class="hb-foot"><label class="cg-weigh">' + I("scale", 20) + '<input id="hb-weight" data-scan type="text" inputmode="decimal" autocomplete="off" maxlength="60" value="' + (p.weight != null ? esc(String(p.weight)) : "") + '" placeholder="0.0" aria-label="' + esc(t("cg_weight")) + '"><span>' + esc(t("kg")) + "</span></label>" + btn("hub-undo", t("cg_undo"), "btn-ghost", "back", p.id) + "</div>" : "") +
         "</div></article>";
@@ -102,6 +102,32 @@
         belt = [{ track: r.track, kind: k, city: p && p.city, code: p && p.code, fresh: fresh }].concat(belt.filter(function (b) { return b.track !== r.track; })).slice(0, 40);
       }
       stage(); beltView(); soon();
+      if (p && p.status === "cn" && p.weight == null) U.scale.take();   // коробка уже стояла на весах
+    }
+    // вес с весов → коробка на экране
+    function weigh(w, force) {
+      var p = cur && cur.parcel;
+      if (!p || !p.id || p.status !== "cn" || (p.weight != null && !force)) return false;
+      p.weight = w;
+      var i = $("#hb-weight"), tr = cur.track; if (i) i.value = String(w);
+      X.beep("ok");
+      seq = seq.then(function () { return run({ track: tr }, null, null, w); });
+      return true;
+    }
+    // фото наклейки: код читает телефон, чей он — отвечает база
+    async function photo(el) {
+      var f = el.files[0], tr = cur && cur.track, sp = el.parentNode.querySelector("span");
+      el.value = "";
+      if (!f || !tr) return;
+      sp.textContent = t("cst_read"); el.disabled = true;
+      var r = null, bad = false;
+      try { r = await U.sticker.find(f, function (l) { return A.call("cargo_sticker", { p_codes: l, p_hub: true }); }); } catch (e) { bad = true; console.warn("sticker", e); }
+      if (!cur || cur.track !== tr) return;   // уже следующая коробка
+      if (r && r.sure) { toast(t("cst_ok", { n: r.sure.code + " " + r.sure.name }), "ok"); return again(r.sure.code, r.sure.cargo_id); }
+      X.beep("warn");
+      if (r && r.list.length) { cur = Object.assign({}, cur, { result: "choose", photo: true, list: r.list }); toast(t("cst_maybe")); }
+      else toast(t(bad ? "cst_bad" : r.seen ? "cst_none" : "cst_empty"), "error");
+      stage();
     }
     function again(owner, cargoId) { var tr = cur && cur.track; if (tr) seq = seq.then(function () { return run({ track: tr }, owner, cargoId); }); }
 
@@ -152,6 +178,7 @@
       if (v) again(v);
     });
     document.addEventListener("change", function (e) {
+      if (e.target.id === "hb-photo") return photo(e.target);
       if (e.target.id !== "hb-weight" || !cur) return;
       var w = c.parseNum(e.target.value);
       if (!(w >= 0 && w <= 5000)) return toast(t("cg_e_bad_weight"), "error");
@@ -161,12 +188,12 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.id === "hb-weight") { e.preventDefault(); e.target.blur(); if (!A.coarse()) $("#cg-code").focus(); } });
 
     return {
-      load: load, view: view, scan: scan, settings: settings,
+      load: load, view: view, scan: scan, settings: settings, weigh: weigh,
       on: function () { return !!(H && H.hub); },
       linked: function () { return !!(H && H.mine && H.mine.ok); },
       asks: function () { return ((H && H.cargos) || []).some(function (x) { return !x.ok; }); },
       act: {
-        "hub-choose": function (id) { again(cur.owner, id); },
+        "hub-choose": function (id) { var x = id.split("|"); again(x[1] || cur.owner, x[0]); },
         "hub-belt": function (tr) { A.closeSheet(); scan(tr); },
         "hub-list": list, "hub-send": sendSheet, "hub-go": go,
         "hub-undo": async function (id) { try { await A.call("cargo_hub_undo", { p_parcel: id }); belt = belt.filter(function (b) { return !cur || b.track !== cur.track; }); cur = null; toast(t("cg_undone"), "ok"); stage(); beltView(); soon(); } catch (e) { A.fail(e); } },

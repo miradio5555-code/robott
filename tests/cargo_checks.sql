@@ -7,6 +7,7 @@ insert into auth.users (id, email, is_anonymous, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000c5', 'staff@t', false, '{"full_name":"Сотрудник"}'),
   ('00000000-0000-0000-0000-0000000000c6', null, true, '{"account_type":"cargo"}');
 create or replace function pg_temp.as_user(u text) returns void language sql as $$ select set_config('request.uid', u, false); $$;
+update public.cargo_profiles set prefix = 'ULA';   -- файл 107 берёт буквы кода из названия; здесь проверяется порядок номеров
 create or replace function pg_temp.err(sql text) returns text language plpgsql as $$
 begin execute sql; return 'ok'; exception when others then return sqlerrm; end $$;
 
@@ -180,11 +181,11 @@ end $$;
 do $$
 declare t text; f record;
 begin
-  foreach t in array array['cargo_profiles','cargo_points','cargo_clients','cargo_trips','cargo_issues','cargo_parcels','cargo_events','cargo_links','cargo_tg_subs'] loop
+  foreach t in array array['cargo_profiles','cargo_points','cargo_clients','cargo_trips','cargo_issues','cargo_parcels','cargo_events','cargo_links','cargo_tg_subs','cargo_payments'] loop
     assert not has_table_privilege('authenticated', 'public.' || t, 'select') and not has_table_privilege('anon', 'public.' || t, 'select'), 'таблица открыта: ' || t;
   end loop;
   for f in select p.oid, p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname ~ '^_?cargo_|^_orders_cargo' loop
-    assert has_function_privilege('anon', f.oid, 'execute') = (f.proname in ('cargo_public','cargo_join','cargo_client_page','cargo_client_add','cargo_client_remove','cargo_coming')), 'права anon: ' || f.proname;
+    assert has_function_privilege('anon', f.oid, 'execute') = (f.proname in ('cargo_public','cargo_join','cargo_client_page','cargo_client_add','cargo_client_remove','cargo_coming','cargo_delivery_ask','cargo_delivery_cancel','cargo_push_on','cargo_push_off','cargo_pay_info','cargo_pay_claim')), 'права anon: ' || f.proname;
     if f.proname like '\_%' or f.proname like 'cargo\_tell%' then assert not has_function_privilege('authenticated', f.oid, 'execute'), 'права authenticated: ' || f.proname; end if;
   end loop;
 end $$;

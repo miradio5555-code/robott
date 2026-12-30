@@ -18,12 +18,15 @@ DST="$SRC/dist"
 rm -rf "$DST"
 mkdir -p "$DST"
 cp "$SRC"/index.html "$SRC"/app.js "$SRC"/supabase.js "$SRC"/config.js "$SRC"/sw.js \
-   "$SRC"/i18n*.js "$SRC"/style.css "$SRC"/manifest.webmanifest \
+   "$SRC"/i18n*.js "$SRC"/style.css "$SRC"/manifest.webmanifest "$SRC"/parcels.webmanifest \
    "$SRC"/privacy.html "$SRC"/terms.html "$SRC"/_headers "$DST"/
 cp -R "$SRC"/js "$SRC"/img "$SRC"/fonts "$SRC"/factory-map "$DST"/
 # распознавание «Ула» в браузере (50 МБ, в git не хранится): скачать, если ещё нет, и положить в сайт
 bash "$SRC"/scripts/fetch_voice.sh
 mkdir -p "$DST"/voice && cp "$SRC"/voice/vosk.js "$SRC"/voice/vosk-worker.js "$SRC"/voice/manifest.json "$SRC"/voice/ru-*.bin "$DST"/voice/
+# чтение наклеек с фото у карго (7 МБ, в git не хранится)
+bash "$SRC"/scripts/fetch_ocr.sh
+mkdir -p "$DST"/ocr && cp "$SRC"/ocr/tesseract.min.js "$SRC"/ocr/worker.min.js "$SRC"/ocr/core.wasm.js "$SRC"/ocr/eng.traineddata.gz "$DST"/ocr/
 # «Путь стратега» — личный трекер учёбы (ulafactory.com/academy/), отдельная страница без базы.
 cp -R "$SRC"/academy "$DST"/
 rm -f "$DST"/factory-map/setup.sql

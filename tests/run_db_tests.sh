@@ -145,6 +145,20 @@ echo "▶ Два кабинета на одной почте (файл 100)…"
 bash tests/two_cabinets_test.sh
 echo "▶ Раздел администратора «Карго» (файл 101)…"
 bash tests/admin_cargo_test.sh
+echo "▶ Карго: напоминания, хранение, потерянные посылки (файл 102)…"
+bash tests/cargo_remind_test.sh
+echo "▶ Карго: касса, расходы, отчёт (файл 103)…"
+bash tests/cargo_money_test.sh
+echo "▶ Карго: цены и код получения (файл 104)…"
+bash tests/cargo_price_test.sh
+echo "▶ Карго: фото и доставка (файл 105)…"
+bash tests/cargo_delivery_test.sh
+echo "▶ Карго: уведомления на телефон (файл 106)…"
+bash tests/cargo_push_test.sh
+echo "▶ Код клиента после регистрации (файл 107)…"
+bash tests/client_code_test.sh
+echo "▶ Наклейка и оплата по QR (файл 108)…"
+bash tests/cargo_auto_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"
