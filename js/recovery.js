@@ -98,5 +98,5 @@
     $("#reset-form").addEventListener("submit", send);
   }
 
-  U.recovery = { bind: bind, isRecoveryLink: isRecoveryLink, newPassword: newPassword };
+  U.recovery = { bind: bind, open: open, isRecoveryLink: isRecoveryLink, newPassword: newPassword };
 })(window.ULA);

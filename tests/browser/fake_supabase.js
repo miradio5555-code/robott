@@ -73,13 +73,23 @@ var photoMem = {};
       onAuthStateChange: function (cb) { listeners.push(cb); return { data: { subscription: { unsubscribe: function () {} } } }; },
       // регистрация: подтверждение почты выключено — сразу вход; кем стал человек, решает «база» (__signup)
       signUp: function (o) {
+        window.__mail = (window.__mail || 0) + 1;
+        if (/^old@/.test(o.email)) return Promise.resolve({ data: { user: { id: "x", email: o.email, identities: [] }, session: null }, error: null });   // занято: письма нет
+        if (/^new@/.test(o.email)) { window.__signup = o.options.data; return Promise.resolve({ data: { user: { id: "u-client", email: o.email, identities: [{}] }, session: null }, error: null }); }
         user = { id: "u-client", email: o.email, user_metadata: o.options.data, app_metadata: { providers: ["email"] } };
         session = { user: user, access_token: "fake" };
         window.__signup = o.options.data;
         return call({ op: "rpc", name: "__signup", args: o.options.data }).then(function () { return { data: { user: user, session: session }, error: null }; });
       },
       signOut: function () { session = null; return Promise.resolve({ error: null }); },
-      signInWithPassword: function () { return Promise.resolve({ data: null, error: { message: "fake" } }); },
+      resend: function (o) { window.__resent = o.email; return Promise.resolve({ data: {}, error: null }); },
+      verifyOtp: function (o) {
+        if (o.token !== "12345678") return Promise.resolve({ data: {}, error: { code: "otp_expired", message: "Token has expired or is invalid" } });
+        user = { id: "u-client", email: o.email, user_metadata: window.__signup || { full_name: "Айгуль", account_type: "client" }, app_metadata: { providers: ["email"] } };
+        session = { user: user, access_token: "fake" };
+        return call({ op: "rpc", name: "__signup", args: user.user_metadata }).then(function () { return { data: { user: user, session: session }, error: null }; });
+      },
+      signInWithPassword: function (o) { if (/^wait@/.test(o.email)) return Promise.resolve({ data: {}, error: { code: "email_not_confirmed", message: "Email not confirmed" } }); return Promise.resolve({ data: null, error: { message: "fake" } }); },
       // «Попробовать без регистрации»: вход анонимным гостем — как настоящий Supabase, сообщаем SIGNED_IN
       signInAnonymously: function () {
         user = { id: "u-owner", email: null, is_anonymous: true, user_metadata: {}, app_metadata: { providers: ["anonymous"] } };
