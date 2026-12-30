@@ -49,7 +49,8 @@
       if (!buf && scanField) el.setAttribute("data-was", el.value);
       buf += ch;
       // в поле штрих-кода русская буква сразу заменяется на латинскую с той же клавиши
-      if (scanField && ch !== e.key && el.setRangeText) {
+      // (кроме поля поиска по имени: data-free)
+      if (scanField && ch !== e.key && el.setRangeText && !el.hasAttribute("data-free")) {
         e.preventDefault();
         el.setRangeText(ch, el.selectionStart, el.selectionEnd, "end");
       }

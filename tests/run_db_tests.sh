@@ -139,6 +139,8 @@ echo "▶ Приложение для карго (файл 95)…"
 bash tests/cargo_test.sh
 echo "▶ Аккаунт клиента (файл 96)…"
 bash tests/clients_test.sh
+echo "▶ Общий склад карго (файл 97)…"
+bash tests/cargo_hub_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

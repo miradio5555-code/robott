@@ -12,6 +12,8 @@ export function cargoSeed(scn) {
     profile: { code: "OSH724", prefix: "OSH", tariff: empty ? 0 : 280, currency: "KGS", free_days: 7, cn_address: empty ? "" : "广东省广州市白云区石井街道 88号 {code}", phone: "+996 555 010203", tell_transit: true, self_signup: true },
     points: [{ id: "pt1", name: "Ош, Масалиева", city: "Ош", address: "пр. Масалиева, 42", hours: "9:00–19:00", phone: "+996 555 010203", cells: 40 }],
     clients: [], trips: [], parcels: [], issues: [], buyers: empty ? [] : ["Байер Нурай"], links: [] };
+  if (scn === "cargohub") c.hub = { asks: [{ id: "w3", name: "Нарын Карго", city: "Нарын" }], codes: { "OSH-101": ["w1", "Ош Экспресс Карго", "Ош"], "JAL-101": ["w2", "Жалал-Абад Карго", "Джалал-Абад"], "OSH-104": ["w1", "Ош Экспресс Карго", "Ош"] },
+    list: [["YT900000001", "OSH-101", 2.5], ["YT900000002", "OSH-104", 7], ["YT900000003", "JAL-101", 1.4], ["YT900000004", null, null]].map((x, i) => ({ id: "h" + i, track: x[0], code: x[1], weight: x[2], status: "cn" })) };
   if (empty) return c;
   c.points.push({ id: "pt2", name: "Джалал-Абад", city: "Джалал-Абад", address: "ул. Ленина, 7", hours: "10:00–18:00", phone: null, cells: 20 });
   [["Айбек Токтосунов", "996555111222"], ["Гульнара Асанова", "996700333444"], ["Нурлан Сыдыков", "996777555666"], ["Мээрим Жолдошева", "996505777888"], ["Бакыт Орозов", null, "Байер Нурай"], ["Салтанат Эркинова", "996550999000"], ["Тимур Абдыкадыров с очень длинной фамилией", "996551223344"]]
@@ -52,7 +54,44 @@ export function cargoRpc(db, name, a) {
   };
   const stale = (p) => p.status === "arrived" && Date.now() - new Date(p.arrived_at) > pr.free_days * D;
   const tell = () => C.clients.filter((k) => !k.tg && !k.buyer && C.parcels.some((p) => p.client_id === k.id && p.status === "arrived" && !p.told_at));
+  const hubP = (p) => { const k = C.hub.codes[p.code] || []; return Object.assign({}, p, { cargo_id: k[0] || null, cargo: k[1] || null, city: k[2] || null }); };
+  const hubHome = () => ({ hub: !!C.hub, mine: C.mine || null, today: C.hub ? 37 : null, none: C.hub ? C.hub.list.filter((p) => !p.code).length : null,
+    cargos: C.hub ? C.hub.asks.map((x) => ({ id: x.id, name: x.name, city: x.city, ok: false, n: 0, weight: 0 })).concat([["w1", "Ош Экспресс Карго", "Ош"], ["w2", "Жалал-Абад Карго", "Джалал-Абад"], ["ws1", "Склад Гуанчжоу", "Гуанчжоу", true]].concat(C.hub.more || []).map((x) => { const l = C.hub.list.map(hubP).filter((p) => p.cargo_id === x[0]); return { id: x[0], name: x[1], city: x[2], ok: true, own: !!x[3], n: l.length, weight: l.reduce((s, p) => s + (p.weight || 0), 0) }; })) : null });
   switch (name) {
+    case "cargo_hub_home": return ok(hubHome());
+    case "cargo_hub_set": if (a.p_on) C.hub = cargoSeed("cargohub").hub; else delete C.hub; return ok(hubHome());
+    case "cargo_hub_join": if (norm(a.p_code) !== "HUB777") return err("no_hub"); C.mine = { name: "Склад Гуанчжоу", ok: false }; return ok(hubHome());
+    case "cargo_hub_leave": C.mine = null; return ok(hubHome());
+    case "cargo_hub_accept": { const x = C.hub.asks.find((q) => q.id === a.p_cargo); C.hub.asks = []; if (a.p_ok) C.hub.more = [[x.id, x.name, x.city]]; return ok(hubHome()); }
+    case "cargo_hub_scan": {
+      const tr = norm(a.p_code), own = norm(a.p_owner), h = C.hub;
+      if (h.codes[tr]) return ok({ result: "client", code: tr });
+      if (tr.length < 5) return ok({ result: "bad" });
+      let hit = null;
+      if (own) {
+        const l = Object.keys(h.codes).filter((k) => (/^\d+$/.test(own) ? k.endsWith("-" + own) : norm(k).replace("-", "") === own.replace("-", "")) && (!a.p_cargo || h.codes[k][0] === a.p_cargo));
+        if (!l.length) return ok({ result: "no_code", code: own });
+        if (l.length > 1) return ok({ result: "choose", list: l.map((k) => ({ code: k, cargo_id: h.codes[k][0], cargo: h.codes[k][1], city: h.codes[k][2] })) });
+        hit = l[0];
+      }
+      let p = h.list.find((x) => x.track === tr), was = !!p;
+      if (p && p.code && hit && p.code !== hit) return ok({ result: "taken", parcel: hubP(p) });
+      if (!p) h.list.unshift(p = { id: "h" + ++seq, track: tr, code: null, weight: null, status: "cn" });
+      if (hit) { if (!p.code) was = false; p.code = hit; }
+      if (a.p_weight != null) p.weight = a.p_weight;
+      const j = hubP(p);
+      return ok({ result: !p.code ? "who" : was ? "again" : "ok", parcel: j, n: h.list.map(hubP).filter((x) => x.cargo_id === j.cargo_id).length });
+    }
+    case "cargo_hub_undo": C.hub.list = C.hub.list.filter((p) => p.id !== a.p_parcel); return ok(null);
+    case "cargo_hub_list": return ok(C.hub.list.map(hubP).filter((p) => p.cargo_id === (a.p_cargo || null)));
+    case "cargo_hub_send": { const l = C.hub.list.filter((p) => hubP(p).cargo_id === a.p_cargo); C.hub.list = C.hub.list.filter((p) => !l.includes(p)); return ok({ n: l.length, home: hubHome() }); }
+    case "cargo_find": {
+      const q = String(a.p_q).toLowerCase(), d = q.replace(/\D/g, "");
+      return ok(C.clients.map((k) => ({ k, l: C.parcels.filter((p) => p.client_id === k.id && p.status === "arrived") })).filter((x) => x.l.length && (x.k.name.toLowerCase().includes(q) || x.k.code.toLowerCase().includes(q) || (d.length > 2 && String(x.k.phone || "").endsWith(d)) || (q.length > 3 && x.l.some((p) => p.track.toLowerCase().endsWith(q)))))
+        .map((x) => ({ id: x.k.id, name: x.k.name, code: x.k.code, phone: x.k.phone, n: x.l.length, elsewhere: 0, shelves: [...new Set(x.l.map((p) => p.shelf).filter(Boolean))], places: [...new Set(x.l.map((p) => p.place).filter(Boolean))] })));
+    }
+    case "cargo_place": { const p = C.parcels.find((x) => x.id === a.p_id); p.place = a.p_place; p.shelf = null; return ok(P(p)); }
+    case "cargo_row_len": C.points.find((p) => p.id === a.p_id).row_len = a.p_n; return ok(null);
     case "cargo_me": return ok(isApp ? { ws: "ws1", name: C.name, logo: null, owner: true } : null);
     case "cargo_open": return err("has_own_data");
     case "cargo_home": {
@@ -96,7 +135,7 @@ export function cargoRpc(db, name, a) {
       if ("client_id" in d) { p.client_id = d.client_id; if (p.status === "arrived") p.shelf = place(p); }
       ["weight", "price"].forEach((k) => { if (k in d) p[k] = d[k] === "" ? null : Number(d[k]); });
       if ("title" in d) p.title = d.title || null;
-      if (d.shelf) p.shelf = Number(d.shelf);
+      if (d.shelf) { p.shelf = Number(d.shelf); p.place = null; }
       return ok(P(p));
     }
     case "cargo_parcel_delete": C.parcels = C.parcels.filter((x) => x.id !== a.p_id); return ok(null);
