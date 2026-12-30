@@ -2,6 +2,7 @@
 insert into auth.users (id, email, is_anonymous, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000d1', 'cargo@t', false, '{"full_name":"Карго","workspace_name":"Ош Карго","phone":"+996555000001","account_type":"cargo","city":"Ош"}'),
   ('00000000-0000-0000-0000-0000000000d2', 'other@t', false, '{"full_name":"Чужой","workspace_name":"Чужое","account_type":"cargo","city":"Бишкек"}');
+update public.cargo_profiles set prefix = 'ULA';   -- файл 107 берёт буквы кода из названия; здесь проверяется порядок номеров
 create or replace function pg_temp.err(sql text) returns text language plpgsql as $$
 begin execute sql; return 'ok'; exception when others then return sqlerrm; end $$;
 do $$

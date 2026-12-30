@@ -15,7 +15,7 @@
   var KEY = "ula_my", CACHE = "ula_my_data", SEEN = "ula_my_seen", ROLE = "ula_role", ACC = "ula_client_acc";
   var STAGE = { expected: 0, new: 0, awaiting_payment: 0, purchasing: 0, cn: 1, china_warehouse: 1, transit: 2, in_transit: 2, arrived: 3, issued: 4, delivered: 4 };
   var LAB = ["expected", "cn", "transit", "arrived", "issued"];
-  var acc = null, fx = null, noLink = false, on = false, S = { data: {}, old: false, lost: {}, busy: false, news: {}, scan: false };
+  var acc = null, cargos = null, fx = null, noLink = false, on = false, S = { data: {}, old: false, lost: {}, busy: false, news: {}, scan: false };
   function I(n, s) { return U.icon(n, s || 20); }
   function read(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
   function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* память устройства закрыта — работаем без неё */ } }
@@ -89,6 +89,7 @@
     U.home.rate().then(function (r) { fx = r; if (acc) render(); }, function () { /* без курса */ });
     await sync();
     await init();
+    if (!list().some(function (x) { return x.k === "k"; })) rpc("cargo_list").then(function (r) { cargos = r; render(); }, function () { /* список не открылся — можно ввести код */ });
     // открыл плакат или ссылку карго, уже имея кабинет (js/cargoclient.js, initJoin)
     var code = "";
     try { code = sessionStorage.getItem("ula_join_cargo") || ""; sessionStorage.removeItem("ula_join_cargo"); } catch (e) { /* ignore */ }
@@ -192,9 +193,10 @@
   function render() {
     var el = $("#cargopub-content");
     if (!on || !el) return;
+    if ($("#my-join")) return;   // человек записывается в карго — не сбиваем
     var keep = $("#my-code") ? $("#my-code").value : "", l = list(), all = items();
     el.classList.add("my");
-    if (!l.length) el.innerHTML = '<div class="my-first"><div class="my-road"></div><h1>' + esc(acc && acc.name ? t("cp_hello", { name: acc.name }) : t("my_first")) + "</h1>" + (acc && acc.code ? "" : "<p>" + esc(t("my_first_h")) + "</p>") + "</div>" + codeHtml() + addHtml() + whereHtml() + rateHtml() + saveHtml() + foot();
+    if (!l.length) el.innerHTML = '<div class="my-first"><div class="my-road"></div><h1>' + esc(acc && acc.name ? t("cp_hello", { name: acc.name }) : t("my_first")) + "</h1>" + "<p>" + esc(t("my_first_h")) + "</p></div>" + pickHtml() + addHtml() + whereHtml() + rateHtml() + saveHtml() + foot();
     else {
       var ready = all.filter(function (p) { return p.stage === 3; }), way = all.filter(function (p) { return p.stage < 3; }), done = all.filter(function (p) { return p.stage === 4; });
       way.sort(function (a, b) { return b.stage - a.stage || String(a.eta || "9").localeCompare(String(b.eta || "9")); });
@@ -240,14 +242,23 @@
       label: t("my_road", { a: n[0] + n[2], b: n[3], c: n[4] }) }, anim);
   }
 
-  // свой код клиента (файл 107): выдан при регистрации, один для всех карго
-  function codeHtml() {
-    return acc && acc.code ? '<section class="my-pass my-id"><div class="my-pass-b"><span>' + esc(t("uc_t")) + "</span><b>" + esc(acc.code) + "</b><p>" + esc(t("uc_h")) + '</p></div><button type="button" class="my-dl" data-my="copy">' + I("copy", 20) + "<span>" + esc(t("cg_copy")) + "</span></button></section>" : "";
+  // выбрать карго из списка и сразу получить его код (файл 107)
+  function pickHtml() {
+    if (!acc || !cargos || !cargos.length) return "";
+    return '<section class="cp-card my-pick"><h2>' + esc(t("uc_t")) + "</h2><p>" + esc(t("uc_h")) + "</p>" +
+      (cargos.length > 6 ? '<input id="my-pick-q" type="search" autocomplete="off" placeholder="' + esc(t("uc_find")) + '" aria-label="' + esc(t("uc_find")) + '">' : "") + '<div class="my-pick-l">' + pickRows("") + "</div></section>";
+  }
+  function pickRows(q) {
+    q = q.trim().toLowerCase();
+    return cargos.filter(function (x) { return !q || JSON.stringify(x).toLowerCase().indexOf(q) >= 0; }).slice(0, 30).map(function (x) {
+      var city = x.points.map(function (p) { return p.city || p.name; }).filter(function (v, i, l) { return v && l.indexOf(v) === i; }).join(", ");
+      return '<button type="button" class="my-pick-r" data-my="pick" data-id="' + esc(x.code) + '">' + I("pin", 20) + "<span><b>" + esc(x.name) + "</b><small>" + esc(city) + "</small></span>" + I("chevron", 18) + "</button>";
+    }).join("") || "<p>" + esc(t("uc_none")) + "</p>";
   }
   // запись в карго из кабинета: имя и телефон уже есть, остаётся подтвердить
-  function joinCard(code, d) {
+  function joinCard(code, d, after) {
     var old = $("#my-join"); if (old) old.remove();
-    $(".my-add").insertAdjacentHTML("afterend", '<form id="my-join" class="cp-card my-join" novalidate data-code="' + esc(code) + '"><h2>' + esc(d.name) + "</h2><p>" + esc((d.points || []).map(function (p) { return [p.name, p.address].filter(Boolean).join(", "); }).slice(0, 3).join("; ")) + '</p><label class="field"><span>' + esc(t("join_phone")) + '</span><input id="my-join-p" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="' + esc(acc.phone || "") + '"></label><p class="my-note">' + esc(t("uc_share")) + '</p><button type="submit" class="btn btn-primary">' + esc(t("uc_join")) + "</button></form>");
+    (after || $(".my-add")).insertAdjacentHTML("afterend", '<form id="my-join" class="cp-card my-join" novalidate data-code="' + esc(code) + '"><h2>' + esc(d.name) + "</h2><p>" + esc((d.points || []).map(function (p) { return [p.name, p.address].filter(Boolean).join(", "); }).slice(0, 3).join("; ")) + '</p><label class="field"><span>' + esc(t("join_phone")) + '</span><input id="my-join-p" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="' + esc(acc.phone || "") + '"></label><p class="my-note">' + esc(t("uc_share")) + '</p><button type="submit" class="btn btn-primary">' + esc(t("uc_join")) + "</button></form>");
     $("#my-join").scrollIntoView({ block: "center", behavior: "smooth" });
   }
   async function join(form) {
@@ -266,7 +277,7 @@
   function passes(l) {
     var ks = l.filter(function (x) { return x.k === "k" && S.data[id(x)]; }).map(function (x) { return { x: x, d: S.data[id(x)], n: S.data[id(x)].parcels.filter(function (p) { return p.status === "arrived"; }).length }; });
     ks.sort(function (a, b) { return b.n - a.n; });
-    if (!ks.length) return S.busy ? "" : codeHtml();
+    if (!ks.length) return "";
     return '<section class="my-passes' + (ks.length > 1 ? " many" : "") + '" aria-label="' + esc(t("my_passes")) + '">' + ks.map(function (k) {
       return '<article class="my-pass' + (k.n ? " is-ready" : "") + '"><button type="button" class="my-pass-b" data-my="pass" data-id="' + esc(k.x.t) + '"><span>' + esc(k.d.cargo) + "</span><b>" + esc(k.d.code) + "</b><small>" + I("qr", 18) + esc(t("my_show")) + "</small></button>" + (k.n ? (k.d.delivery ? "" : comingHtml(k.d, k.x.t)) + (k.d.delivery || k.d.delivery_on ? '<a class="my-dl" href="' + esc(location.pathname) + "?k=" + esc(k.x.t) + '">' + I("truck", 20) + "<span>" + esc(t(!k.d.delivery ? "cdv_c_t" : k.d.delivery.status === "out" ? "cdv_c_out" : "cdv_c_new")) + "</span>" + I("chevron", 18) + "</a>" : "") : "") + "</article>";
     }).join("") + "</section>";
@@ -344,7 +355,7 @@
       if (p.cargo) {
         var pub = await rpc("cargo_public", { p_code: p.cargo });
         stopScan();
-        if (!pub) toast(t("shc_e"), "error"); else if (acc && acc.code && pub.open) joinCard(p.cargo, pub); else location.href = "?cargo=" + p.cargo + (acc ? "&as=guest" : "");
+        if (!pub) toast(t("shc_e"), "error"); else if (acc && pub.open) joinCard(p.cargo, pub); else location.href = "?cargo=" + p.cargo + (acc ? "&as=guest" : "");
         return;
       }
       var tryIt = p.any ? ["k", "c", "order"].map(function (k) { return { k: k, t: p.any }; }) : [p];
@@ -379,7 +390,7 @@
     else if (a === "close") closePass();
     else if (a === "scan") scan();
     else if (a === "go") { b.disabled = true; coming(x, b.getAttribute("data-min") === "" ? null : +b.getAttribute("data-min")).then(function () { b.disabled = false; }); }
-    else if (a === "copy") c.copyText(acc.code).then(function (ok) { if (ok) toast(t("cg_copied"), "ok"); });
+    else if (a === "pick") { var k = cargos.filter(function (q) { return q.code === x; })[0]; if (k) joinCard(k.code, k, b.closest("section")); }
     else if (a === "out") { b.disabled = true; logout().catch(function () { b.disabled = false; toast(t("error_generic"), "error"); }); }
     else if (a === "buyer" || a === "cargo") toWork(a);
     else if (a === "del") {
@@ -390,6 +401,7 @@
     }
   });
   document.addEventListener("submit", function (e) { if (e.target.id === "my-form") { e.preventDefault(); add($("#my-code").value); } else if (e.target.id === "my-join") { e.preventDefault(); join(e.target); } });
+  document.addEventListener("input", function (e) { if (e.target.id === "my-pick-q") $(".my-pick-l").innerHTML = pickRows(e.target.value); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("#my-full")) closePass(); });
   document.addEventListener("visibilitychange", function () {
     if (!on) return;

@@ -7,6 +7,7 @@ insert into auth.users (id, email, is_anonymous, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000c5', 'staff@t', false, '{"full_name":"Сотрудник"}'),
   ('00000000-0000-0000-0000-0000000000c6', null, true, '{"account_type":"cargo"}');
 create or replace function pg_temp.as_user(u text) returns void language sql as $$ select set_config('request.uid', u, false); $$;
+update public.cargo_profiles set prefix = 'ULA';   -- файл 107 берёт буквы кода из названия; здесь проверяется порядок номеров
 create or replace function pg_temp.err(sql text) returns text language plpgsql as $$
 begin execute sql; return 'ok'; exception when others then return sqlerrm; end $$;
 

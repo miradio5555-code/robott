@@ -82,13 +82,15 @@
     var due = ready.reduce(function (a, p) { return a + (+p.due || 0); }, 0) + (+d.debt || 0);
     var pts = d.points.filter(function (p) { return ready.some(function (r) { return r.point_id === p.id; }); });
     var qr = window.qrcode ? U.tools.qrSvg(location.origin + location.pathname.replace(/index\.html$/, "") + "?k=" + pg.token) : "";
+    var cn = (d.cn_address ? '<section class="cp-card cn-card"><h2>' + esc(t("cp_cn_t")) + "</h2><p>" + esc(t("cp_cn_h")) + "</p>" + U.cnAddr.html(U.cnAddr.make({ raw: d.cn_raw || d.cn_address, phone: d.cn_phone, code: d.code, name: d.name })) + "</section>" : "");
     return '<div class="cp-head"><p>' + esc(d.cargo) + "</p><h1>" + esc(t(ready.length ? "cp_ready" : act.length ? "cp_way" : "cp_hello", { n: ready.length || act.length, name: d.name })) + "</h1></div>" +
       '<section class="cp-pass' + (ready.length ? " is-ready" : "") + '"><div class="cp-pass-l"><small>' + esc(t("cp_code")) + "</small><b>" + esc(d.code) + "</b><p>" + esc(d.name) + "</p>" + (due > 0 ? '<p class="cp-due">' + esc(t("cp_due", { n: sum(due) })) + "</p>" : "") + '</div><div class="cp-pass-r">' + qr + "</div>" +
         '<div class="cp-pass-b">' + U.barcode.svg(d.code, { height: 44 }) + "<small>" + esc(t("cp_show")) + "</small></div>" + (ready.length && d.pin ? '<p class="cp-pin"><span>' + esc(t("cp_pin")) + "</span><b>" + esc(d.pin) + "</b></p>" : "") + (ready.length ? pointsHtml(pts.length ? pts : d.points) + (d.delivery ? "" : U.my.comingHtml(d, pg.token)) : "") + "</section>" + (ready.length ? deliveryHtml(d) : "") +
+      (act.length || ready.length || done.length ? "" : cn) +   // новому клиенту первым делом нужен адрес склада
       '<form id="cp-add" class="cp-card cp-add" novalidate><h2>' + esc(t("cp_add_t")) + "</h2><p>" + esc(t("cp_add_h")) + '</p><div class="cp-add-r"><input id="cp-track" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="80" placeholder="' + esc(t("cp_track_ph")) + '" aria-label="' + esc(t("cp_track_ph")) + '"><input id="cp-title" type="text" autocomplete="off" maxlength="160" placeholder="' + esc(t("cp_title_ph")) + '" aria-label="' + esc(t("cp_title_ph")) + '"><button type="submit" class="btn btn-primary">' + esc(t("cp_add_btn")) + "</button></div></form>" +
       U.cargoPush.card([pg.token]) + tgHtml() +
       group(t("cp_g_ready"), ready) + group(t("cp_g_way"), act) + group(t("cp_g_done"), done) +
-      (d.cn_address ? '<section class="cp-card"><h2>' + esc(t("cp_cn_t")) + "</h2><p>" + esc(t("cp_cn_h")) + '</p><p class="cp-cn" lang="zh">' + esc(d.cn_address) + '</p><button type="button" class="btn btn-ghost" data-cp="copy-cn">' + I("copy", 18) + "<span>" + esc(t("cg_copy")) + "</span></button></section>" : "") +
+      (act.length || ready.length || done.length ? cn : "") +
       (ready.length ? "" : '<section class="cp-card"><h2>' + esc(t("cp_points")) + "</h2>" + pointsHtml(d.points) + "</section>");
   }
   // ---------- доставка до двери ----------
@@ -180,8 +182,7 @@
     var b = e.target.closest && e.target.closest("[data-cp]");
     if (!b) return;
     var a = b.getAttribute("data-cp");
-    if (a === "copy-cn") { if (await c.copyText(pg.data.cn_address)) toast(t("cg_copied"), "ok"); }
-    else if (a === "tg-open") { pg.tg.opened = true; setTimeout(render, 300); }
+    if (a === "tg-open") { pg.tg.opened = true; setTimeout(render, 300); }
     else if (a === "tg-check") askTg("cargo_client_connect");
     else if (a === "tg-off") askTg("cargo_client_disconnect");
     else if (a === "del") { if (!window.confirm(t("cg_del_q"))) return; try { await call("cargo_client_remove", { p_token: pg.token, p_id: b.getAttribute("data-id") }); load(); } catch (x) { err(x); } }

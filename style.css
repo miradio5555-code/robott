@@ -9688,10 +9688,25 @@ button.cm-row { cursor: pointer; }
 .my-dl { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 22px; color: inherit; font-weight: 600; text-decoration: none; border-top: 1px dashed rgba(255, 255, 255, .4); }
 .my-dl span { flex: 1; }
 
-/* ---------- свой код клиента (файл 107) ---------- */
-.my-id.my-pass { color: #fff; }
-.my-id .my-pass-b { cursor: default; }
-.my-id .my-pass-b p { margin: 8px 0 0; font-size: var(--fs-base); line-height: 1.4; color: inherit; }
-.my-id button.my-dl { width: 100%; border-right: 0; border-bottom: 0; border-left: 0; background: none; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+/* ---------- выбор карго и адрес склада (файл 107) ---------- */
 .my-join { display: grid; gap: 14px; }
 .my-join h2, .my-join p { margin: 0; }
+.my-pick-l { display: grid; margin-top: 8px; }
+.my-pick input { width: 100%; margin-top: 12px; min-height: 48px; }
+.my-pick-r { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.my-pick-r:last-child { border-bottom: 0; }
+.my-pick-r > svg:first-child { flex: none; color: var(--accent-text); }
+.my-pick-r span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.my-pick-r b, .my-pick-r small { display: block; }
+.my-pick-r small { color: var(--text-2); }
+@media (hover: hover) { .my-pick-r:hover b { color: var(--accent-text); } }
+.cn-a { display: grid; margin: 12px 0 16px; border-radius: 14px; background: var(--surface-sunken); }
+.cn-a > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; padding: 12px 8px 12px 16px; border-bottom: 1px solid var(--border); }
+.cn-a > div:last-child { border-bottom: 0; }
+.cn-a dt { color: var(--text-2); font-size: var(--fs-base); }
+.cn-a dd { grid-column: 1; margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.cn-a button { grid-column: 2; grid-row: 1 / 3; }
+.cg-cn-pv:empty { display: none; }
+.cg-cn-pv { margin: 4px 0 16px; padding: 14px 16px; border-radius: 14px; background: var(--success-tint); }
+.cg-cn-pv p { margin: 6px 0 0; color: var(--text-2); }
+.cg-cn-pv span { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
