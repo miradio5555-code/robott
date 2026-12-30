@@ -208,10 +208,14 @@ const SCREENS = [
   { id: "join-client", name: "Регистрация клиента: короткая форма", go: async () => { await open("?scn=loggedout#/join"); await waitFor(visible("#join-other a"), "форма"); }, see: "#join-form.is-client-join" },
   { id: "join-client-go", name: "Клиент зарегистрировался → свой кабинет", go: async () => { await ev('(function(){var v={name:"Айгуль",phone:"+996555000111",email:"a@example.test",password:"stand-pass-1"};for(var k in v)document.getElementById("join-"+k).value=v[k];document.getElementById("join-form").requestSubmit()})()'); await waitFor(visible(".my-acc"), "кабинет клиента"); }, see: ".my-where" },
   { id: "client-home", name: "Клиент вошёл: его посылки", go: async () => { await open("?scn=client"); await waitFor(visible(".my-acc"), "кабинет клиента"); await waitFor(visible(".my-pass"), "посылка"); }, see: ".my-rate" },
-  { id: "client-out", name: "Клиент вышел: посылок на устройстве нет", go: async () => { await ev("window.__beforeOut=true"); await click('[data-my="out"]');
-      // сайт после выхода сам перезагружается: ждём этого, иначе наш переход столкнётся с его перезагрузкой и Chrome не ответит
+  { id: "client-out", name: "Клиент вышел: посылок на устройстве нет", go: async () => {
+      // Сайт после выхода сам перезагружается: ждём этого, иначе наш переход столкнётся с его перезагрузкой и Chrome не ответит.
+      // Список проверяем в момент ухода со страницы: на стенде «клиент» после перезагрузки снова вошёл бы.
+      await ev(`(function(){window.__beforeOut=true;sessionStorage.removeItem("__out");addEventListener("pagehide",function(){sessionStorage.setItem("__out",localStorage.getItem("ula_client_acc")===null&&!JSON.parse(localStorage.getItem("ula_my")||"[]").length?"clean":"dirty")});return true})()`);
+      await click('[data-my="out"]');
       await waitFor("!window.__beforeOut&&document.readyState==='complete'&&!document.getElementById('boot')", "сайт перезагрузился после выхода", 15000);
-      await waitFor("localStorage.getItem('ula_client_acc')===null&&!JSON.parse(localStorage.getItem('ula_my')||'[]').length", "список очищен"); await open("?scn=loggedout#/login"); }, see: "#view-login" },
+      if (await ev('sessionStorage.getItem("__out")') !== "clean") throw new Error("после выхода посылки остались на устройстве");
+      await open("?scn=loggedout#/login"); }, see: "#view-login" },
   { id: "admin-clients", name: "Админ: обычные клиенты отдельно", go: async () => { await open("?scn=admin"); await tab("buyers"); await waitFor(visible("#adm-clients summary"), "блок клиентов"); await click("#adm-clients summary"); }, see: "#adm-clients li" },
   { id: "home-rate", name: "Главная: курс юаня", go: async () => { await open("?scn=loggedout#/"); }, see: "#lp-rate .lp-rate-big b" },
   { id: "home-nofx", name: "Главная без курса", go: async () => { await open("?scn=nofx#/"); }, see: "#view-home .lp-h1" },
