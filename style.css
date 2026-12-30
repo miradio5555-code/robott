@@ -9387,3 +9387,111 @@ button.cg-pick-c { width: 100%; min-height: 44px; padding: 0; border: 0; color: 
 @media (max-width: 959px) { .lp-hero.has-road, html[data-theme="dark"] .lp-hero.has-road { padding-bottom: 336px !important; } }
 @media (max-width: 640px) { .lp-hero.has-road .rd-tour .rd-stop { font-size: var(--fs-sm); } }
 @media (prefers-reduced-motion: reduce) { .rd-tour *, .lp-demo-code { transition: none; } }
+
+/* =====================================================
+   ОБЪЁМ: «фарфор и лак». Свет падает сверху, у каждой вещи свой вес.
+   Фон — тёплый фарфор; карточки приподняты (светлая кромка сверху, тёплая тень снизу, не чёрная);
+   главные кнопки — красный лак, при нажатии утапливаются; поля ввода вдавлены.
+   Высота задаётся только переменными --lift-*: 1 карточка, 2 плавающее, 3 окно.
+   ===================================================== */
+:root {
+  --bg: #F5EDEA;
+  --surface-sunken: #F9F3F1;
+  --border: #EBDFDB;
+  --edge: inset 0 1px 0 #fff;                         /* свет на верхней кромке */
+  --lift-1: var(--edge), 0 1px 1px rgba(110, 48, 38, .05), 0 3px 6px -1px rgba(110, 48, 38, .07), 0 12px 24px -8px rgba(110, 48, 38, .13);
+  --lift-2: var(--edge), 0 2px 4px rgba(110, 48, 38, .07), 0 10px 20px -4px rgba(110, 48, 38, .14), 0 24px 44px -14px rgba(110, 48, 38, .22);
+  --lift-3: 0 4px 10px rgba(80, 30, 24, .08), 0 32px 72px -12px rgba(80, 30, 24, .34);
+  --dent: inset 0 1.5px 3px rgba(110, 48, 38, .13), inset 0 0 0 .5px rgba(110, 48, 38, .05);
+  --shadow-1: var(--lift-1); --shadow-2: var(--lift-2); --shadow-3: var(--lift-3);
+  --shadow-sm: var(--lift-1); --shadow-md: var(--lift-2); --shadow-lg: var(--lift-3);
+  --lac: linear-gradient(180deg, #CF1A2B 0%, #B50919 55%, #A20615 100%);
+  --lac-lift: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 -2px 0 rgba(90, 0, 10, .26), 0 2px 3px rgba(130, 6, 20, .22), 0 9px 18px -5px rgba(181, 9, 25, .42);
+  --lac-press: inset 0 2px 5px rgba(80, 0, 10, .42), 0 1px 2px rgba(130, 6, 20, .2);
+  --jade-lac: linear-gradient(180deg, #2E9470, #1F7A5C 60%, #1A6B50);
+  --key: linear-gradient(180deg, #FFFFFF, #F6EDEA);    /* второстепенная кнопка — светлая клавиша */
+  --key-lift: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(110, 48, 38, .07), 0 1px 2px rgba(110, 48, 38, .12), 0 4px 9px -3px rgba(110, 48, 38, .16);
+}
+html[data-theme="dark"] {
+  --bg: #141110; --surface: #25201F; --surface-raised: #322C2A; --surface-sunken: #1C1817; --border: #3B3432;
+  --edge: inset 0 1px 0 rgba(255, 235, 230, .09);
+  --lift-1: var(--edge), 0 2px 4px rgba(0, 0, 0, .3), 0 12px 24px -8px rgba(0, 0, 0, .55);
+  --lift-2: var(--edge), 0 4px 8px rgba(0, 0, 0, .34), 0 22px 40px -10px rgba(0, 0, 0, .7);
+  --lift-3: var(--edge), 0 32px 72px -8px rgba(0, 0, 0, .8);
+  --dent: inset 0 2px 4px rgba(0, 0, 0, .42);
+  --shadow-1: var(--lift-1); --shadow-2: var(--lift-2); --shadow-3: var(--lift-3);
+  --shadow-sm: var(--lift-1); --shadow-md: var(--lift-2); --shadow-lg: var(--lift-3);
+  --lac: linear-gradient(180deg, #DC2A3E 0%, #CB1A2E 55%, #B41226 100%);
+  --lac-lift: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -2px 0 rgba(50, 0, 6, .34), 0 2px 4px rgba(0, 0, 0, .4), 0 10px 20px -6px rgba(213, 30, 50, .4);
+  --key: linear-gradient(180deg, #3A3331, #2E2826);
+  --key-lift: inset 0 1px 0 rgba(255, 235, 230, .1), 0 1px 2px rgba(0, 0, 0, .4), 0 5px 10px -4px rgba(0, 0, 0, .5);
+}
+
+/* свет комнаты: сверху светлее, книзу теплее */
+body { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 45%, var(--surface)) 0, var(--bg) 460px) var(--bg); }
+
+/* карточки */
+.card, .client-row, .client-card, .supplier-card, .state-box, .debt-card, .panel, .td-group, .td-empty, .home-route, .gm-sum, .gm-week, .gm-badge,
+.sh-card, .sh-order, .an-kpi, .an-card, .an-net, .onboard-card, .sp-card, .im-row, .cab-card, .bd-card, .bd-post, .rate-card, .pf-stats, .pf-card, .pf-acc,
+.fx-rcpt, .bi-card, .tw-head, .tw-row, .tw-task, .tw-notif, .tw-pstat, .tw-role, .op-tile, .op-man, .op-table-wrap, .op-day, .gl-panel, .gl-stat, .gl-card, .gl-goal, .gl-home, .gl-tpl,
+.bc-tile, .pl-strip, .pl-card, .pl-mine, .mh-ch, .sm-row, .ap-tile, .buyer-row2, .sq-strip, .sq-idea, .cg-form, .cg-day, .cg-rack, .cg-empty, .cg-trip, .cg-co,
+.cp-card, .cp-parcel, .shc, .jk-card, .my-list, .adm-clients, .lp-who-card, .lp-pillar, .xc-panel, .ha-tile, .cl-journey.has-road, .home-route.has-road {
+  border-color: transparent; box-shadow: var(--lift-1);
+}
+:is(.td-group, .panel, .pf-card, .my-list, .pf-acc) :is(.card, .panel, .td-item, .cp-parcel) { box-shadow: none; }
+.bottom-nav::before, .jv-fab, .ch-down, .card-more-menu, .wa-more-pop, .ch-menu, .section-menu { box-shadow: var(--lift-2); }
+
+/* нажимаемая карточка проседает под пальцем, на компьютере приподнимается под мышью */
+.card, .client-row, .client-card, .cp-parcel, .ha-tile, .ap-tile, .mh-ch, .gl-goal, .bc-tile, .op-tile, .cg-trip, .supplier-card { transition: transform .22s var(--ease), box-shadow .22s var(--ease); }
+@media (hover: hover) {
+  .card:hover, .client-row:hover, .client-card:hover, .ha-tile:hover, .ap-tile:hover, .mh-ch:hover, .gl-goal:hover, .bc-tile:hover, .cg-trip:hover, .supplier-card:hover { transform: translateY(-2px); box-shadow: var(--lift-2); }
+}
+:is(.client-row, .client-card, .cp-parcel, .ha-tile, .ap-tile, .mh-ch, .bc-tile, .cg-trip):active { transform: scale(.985); box-shadow: var(--edge), 0 1px 3px rgba(110, 48, 38, .16); transition-duration: .06s; }
+
+/* цвет этапа: лёгкий отсвет в углу карточки заказа — этап виден ещё до чтения */
+.card[class*="st-"]:not(.st-new, .st-cancelled) { background: radial-gradient(120% 90% at 100% 0, color-mix(in srgb, var(--sc, var(--seal)) 11%, transparent), transparent 58%) var(--surface); }
+/* главная сумма экрана — самая весомая вещь на нём */
+.debts-total { background: linear-gradient(160deg, color-mix(in srgb, var(--hero) 45%, var(--surface)), var(--hero)); box-shadow: var(--lift-1); }
+
+/* кнопки */
+.btn { transition: transform .16s var(--ease), box-shadow .16s var(--ease), background-color .16s, filter .16s; }
+.btn-primary, .lp-btn-main, .bn-plus-c { background: var(--lac); border-color: transparent; color: #fff; box-shadow: var(--lac-lift); text-shadow: 0 1px 1px rgba(90, 0, 10, .28); }
+.btn-primary:hover, .lp-btn-main:hover { background: var(--lac); border-color: transparent; color: #fff; filter: brightness(1.07); }
+.btn-primary:active:not(:disabled), .lp-btn-main:active, .bn-plus:active .bn-plus-c { box-shadow: var(--lac-press); }
+.btn:not(.btn-primary, .btn-neutral, .btn-ghost, .btn-danger, .btn-light, .link, .gl-danger, .tgc-btn, [class*="lp-"], [class*="wa-"]), .topbar .gear-btn, .lp-find-or .lp-find-join { background: var(--key); border-color: transparent; box-shadow: var(--key-lift); }
+.btn-neutral, .card .btn-primary { background: linear-gradient(180deg, color-mix(in srgb, var(--neutral-btn) 62%, #fff), var(--neutral-btn)); border-color: transparent; color: var(--on-neutral-btn); text-shadow: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), inset 0 -1.5px 0 rgba(150, 20, 30, .1), 0 1px 2px rgba(150, 40, 40, .14), 0 5px 11px -4px rgba(181, 9, 25, .22); }
+.card .btn-primary:hover { color: var(--on-neutral-btn); }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(.985); transition-duration: .05s; }
+.btn:not(.btn-primary, .btn-ghost, [class*="lp-"]):active:not(:disabled), .card .btn-primary:active:not(:disabled) { box-shadow: var(--dent); }
+.btn:disabled { box-shadow: none; }
+
+/* поля и переключатели вдавлены, выбранное — приподнято */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea { box-shadow: var(--dent); }
+input:focus, select:focus, textarea:focus { box-shadow: var(--dent), 0 0 0 3px var(--focus-ring); }
+.lp-find input, .lp-find input:focus { box-shadow: none; }
+.seg-options, .gl-nav, .lp-tabs { box-shadow: var(--dent); }
+.seg-options input:checked + span { box-shadow: var(--key-lift); }
+
+/* печати — оттиск с бликом */
+.pill:is(.st-new, .st-awaiting_payment, .st-purchasing, .st-china_warehouse, .st-in_transit, .st-arrived, .st-delivered, .st-cancelled)::before, .chip::before, .hr-stop.has i {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1.5px 0 rgba(0, 0, 0, .16), 0 2px 4px -1px color-mix(in srgb, var(--sc, var(--seal)) 45%, transparent); }
+/* ряд фильтров прокручивается вбок и обрезает тени, поэтому тень здесь короткая */
+.chip { border-color: transparent; box-shadow: var(--edge), 0 1px 3px rgba(110, 48, 38, .16); }
+.tw-sub .chip, .tw-sub .chip.active { background: none; box-shadow: none; }
+.chip.active, .chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--lac); box-shadow: var(--lac-lift); }
+
+/* цвет картинок: чуть живее, без пересвета */
+.rd-cam img, .rd-day { filter: saturate(1.16) contrast(1.03) brightness(1.02); }
+html[data-theme="dark"] .rd-cam img { filter: saturate(1.1); }
+
+/* шапка кабинета того же цвета, что и верх страницы, — без шва */
+#view-admin .topbar { background: color-mix(in srgb, var(--bg) 45%, var(--surface)); }
+.td-btn.btn-primary, .td-btn.btn-primary:hover { background: var(--key); color: var(--text); box-shadow: var(--key-lift); text-shadow: none; }
+
+/* карточка с кодом клиента — лаковая пластина */
+.lp-demo-code, .my-pass, .cp-pass { background: var(--lac); box-shadow: var(--lac-lift), var(--lift-2); }
+.modal-sheet { box-shadow: var(--lift-3); }
+
+@media (prefers-reduced-motion: reduce) { .btn, .card, .client-row, .client-card, .cp-parcel, .ha-tile, .ap-tile, .mh-ch, .gl-goal { transition: none; } .card:hover, .client-row:hover, .client-card:hover, .ha-tile:hover, .ap-tile:hover, .mh-ch:hover { transform: none; } }
+@media (forced-colors: active) { .btn, .card, input, select, textarea { border: 1px solid; } }

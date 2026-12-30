@@ -60,6 +60,9 @@ else
   cp -R "$SRC"/js "$DST"/
 fi
 
+# 80+ скриптов → несколько пакетов: меньше ожиданий сети, кнопки оживают быстрее
+node "$SRC"/scripts/pack_site.mjs "$DST"
+
 size=$(find "$DST" -type f -print0 | xargs -0 stat -f %z 2>/dev/null | awk '{s+=$1} END {printf "%.1f", s/1048576}')
 count=$(find "$DST" -type f | wc -l | tr -d ' ')
 echo "Готово: $count файлов, $size МБ → $DST"

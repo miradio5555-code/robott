@@ -840,7 +840,9 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === "/__reset") { if (u.searchParams.get("scn") === "*") DBS.clear(); else DBS.delete(u.searchParams.get("scn") || "veteran"); res.writeHead(200); res.end("ok"); return; }
   if (u.pathname === "/__state") { const db = get(u.searchParams.get("scn") || "veteran"); res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ profile: db.profiles[0], ws: db.workspaces[0], writes: db.writes, tz_log: db.tz_log, orders: db.orders.length, fmaps: db.factory_maps })); return; }
   let p = decodeURIComponent(u.pathname); if (p === "/") p = "/index.html"; if (p === "/factory-map/") p = "/factory-map/index.html";
-  const file = path.join(ROOT, p);
+  // STAND_DIST=1 — показать собранный сайт (dist: сжатые и склеенные файлы), как он уйдёт на ulafactory.com
+  const SITE = process.env.STAND_DIST && !p.startsWith("/tests/") ? path.join(ROOT, "dist") : ROOT;
+  const file = path.join(SITE, p);
   if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end("not found"); return; }
   let body = fs.readFileSync(file);
   if (p === "/index.html") {

@@ -22,7 +22,7 @@
     root.setAttribute("data-theme-pref", pref);
     // цвет строки состояния телефона — как фон шапки темы
     var mt = document.querySelector('meta[name="theme-color"]');
-    if (mt) mt.setAttribute("content", dark ? "#171514" : "#FBF8F7");
+    if (mt) mt.setAttribute("content", dark ? "#141110" : "#F9F5F4");
     return dark;
   }
 
