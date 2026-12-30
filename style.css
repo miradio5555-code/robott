@@ -7158,7 +7158,7 @@ html[data-theme="dark"] .ch-svc-support { background: #3A3F46; }
 /* =====================================================
    ОБМЕН — ПОНЯТНАЯ СТРУКТУРА: путь заявки, «что сделать сейчас» и одна главная кнопка; шаги клиента — словами
    ===================================================== */
-.fx-route { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); position: relative; margin: 12px 0 8px; padding: 0; }
+.fx-route { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: relative; margin: 12px 0 8px; padding: 0; }
 .fx-wiz-route { grid-template-columns: repeat(4, 1fr); margin: 4px 0 14px; }
 .fx-route::before { content: ""; position: absolute; left: 10%; right: 10%; top: 8px; border-top: 2px dashed var(--border-strong); }
 .fx-wiz-route::before { left: 12.5%; right: 12.5%; }
