@@ -11,6 +11,13 @@ const cn = buildCargoMessage({ ...it, kind: "cn", n: 2 }, "ru");
 assert.ok(cn.includes("Приняты на складе в Китае") && !cn.includes("К оплате") && !cn.includes("Ленина"), cn);
 assert.ok(buildCargoMessage(it, "zh").includes("可以取货了"));
 assert.equal(buildCargoMessage({ ...it, kind: "?" }, "ru"), null);
+const pk = buildCargoMessage({ ...it, kind: "pickup", store_fee: 20, free_until: "2027-01-10", today: "2027-01-08" }, "ru");
+assert.ok(pk.includes("вас ждут посылки: 7") && pk.includes("Ленина 1") && pk.includes("1 250,5 KGS") && pk.includes("бесплатно до 10.01.2027"), pk);
+assert.ok(buildCargoMessage({ ...it, kind: "pickup", store_fee: 20, free_until: "2027-01-10", today: "2027-01-11" }, "ru").includes("начисляется 20 KGS в день"));
+assert.ok(!/хранение/i.test(buildCargoMessage({ ...it, kind: "pickup", store_fee: 0, free_until: null }, "ru")));
+const db = buildCargoMessage({ ...it, kind: "debt", n: 0, tracks: [], ids: [], due: 400 }, "ru");
+assert.ok(db.includes("Осталось оплатить: 400 KGS") && !db.includes("К оплате") && !db.includes("Ленина") && !db.includes("undefined"), db);
+for (const l of ["en", "zh"]) for (const kind of ["pickup", "debt"]) assert.ok(!/[а-яё]/i.test(buildCargoMessage({ ...it, kind, brand: "X", point: { name: "P" }, store_fee: 5, free_until: "2027-01-10", today: "2027-01-08" }, l)), l + kind);
 const fin = {};
 const items = [it, { ...it, client_id: "c2", chats: [{ chat_id: "2", lang: "ru" }] }, { ...it, client_id: "c3", chats: [{ chat_id: "3", lang: "ru" }, { chat_id: "1", lang: "en" }] }, { ...it, client_id: "c4", chats: [{ chat_id: "4", lang: "ru" }] }];
 const st = await processCargo({

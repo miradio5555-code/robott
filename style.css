@@ -9580,3 +9580,11 @@ html[data-theme="dark"] .jn-scene { background-image: linear-gradient(var(--hero
   .ak-row { grid-template-columns: 40px minmax(0, 1fr) 20px; } .ak-row .ak-go { grid-column: 3; grid-row: 1; align-self: center; }
   .ak-now { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; white-space: normal; }
 }
+
+/* Карго: хранение, «Не нашлась» (файл 102) */
+.cg-store, .cg-lost { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 12px 0; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); }
+.cg-store span, .cg-lost p { flex: 1 1 200px; margin: 0; }
+.cg-store.on, .cg-lost { background: var(--warning-tint); color: var(--warning-text); font-weight: 600; }
+.cg-lost p b { display: block; }
+.cp-store { margin: 8px 0 0; color: var(--text-2); }
+.cp-store.on { color: var(--warning-text); font-weight: 600; }

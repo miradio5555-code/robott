@@ -93,7 +93,7 @@
       var step = ST.indexOf(p.status), at = p.issued_at || p.arrived_at || p.sent_at || p.cn_at || p.created_at;
       return '<article class="cp-parcel"><div class="cp-parcel-h"><b>' + esc(p.title || p.track) + "</b>" + (p.due > 0 ? "<em>" + esc(sum(p.due)) + "</em>" : "") + "</div>" + (p.title ? "<small>" + esc(p.track) + (p.weight ? ", " + esc(c.money(p.weight) + " " + t("kg")) : "") + "</small>" : p.weight ? "<small>" + esc(c.money(p.weight) + " " + t("kg")) + "</small>" : "") +
         '<ol class="cp-steps" aria-label="' + esc(t("cg_st_" + p.status)) + '">' + ST.map(function (s, i) { return '<li class="' + (i <= step ? "on" : "") + (i === step ? " now" : "") + '"></li>'; }).join("") + "</ol>" +
-        '<p class="cp-now"><b>' + esc(t("cg_st_" + p.status)) + "</b><span>" + esc(p.status === "transit" && p.eta ? t("cg_tr_eta", { d: c.fmtDate(p.eta) }) : day(at)) + "</span>" + (p.status === "expected" ? '<button type="button" class="link-btn" data-cp="del" data-id="' + esc(p.id) + '">' + esc(t("remove")) + "</button>" : "") + "</p></article>";
+        '<p class="cp-now"><b>' + esc(t("cg_st_" + p.status)) + "</b><span>" + esc(p.status === "transit" && p.eta ? t("cg_tr_eta", { d: c.fmtDate(p.eta) }) : day(at)) + "</span>" + (p.status === "expected" ? '<button type="button" class="link-btn" data-cp="del" data-id="' + esc(p.id) + '">' + esc(t("remove")) + "</button>" : "") + "</p>" + (p.free_until ? '<p class="cp-store' + (p.storage > 0 ? " on" : "") + '">' + esc(p.storage > 0 ? t("cp_store_n", { n: sum(p.storage) }) : t("cp_store_free", { d: c.fmtDate(p.free_until), n: sum(pg.data.store_fee) })) + "</p>" : "") + "</article>";
     }).join("") + "</section>";
   }
 

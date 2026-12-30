@@ -9,7 +9,7 @@ const err = (message) => ({ error: { message, code: "P0001" } });
 export function cargoSeed(scn) {
   const empty = scn === "cargonew";
   const c = { name: "Ош Экспресс Карго",
-    profile: { code: "OSH724", prefix: "OSH", tariff: empty ? 0 : 280, currency: "KGS", free_days: 7, cn_address: empty ? "" : "广东省广州市白云区石井街道 88号 {code}", phone: "+996 555 010203", tell_transit: true, self_signup: true },
+    profile: { code: "OSH724", prefix: "OSH", tariff: empty ? 0 : 280, currency: "KGS", free_days: 7, cn_address: empty ? "" : "广东省广州市白云区石井街道 88号 {code}", phone: "+996 555 010203", tell_transit: true, self_signup: true, remind: true, remind_debt: true, store_fee: empty ? 0 : 20 },
     points: [{ id: "pt1", name: "Ош, Масалиева", city: "Ош", address: "пр. Масалиева, 42", hours: "9:00–19:00", phone: "+996 555 010203", cells: 40 }],
     clients: [], trips: [], parcels: [], issues: [], buyers: empty ? [] : ["Байер Нурай"], links: [] };
   if (scn === "cargohub") c.hub = { asks: [{ id: "w3", name: "Нарын Карго", city: "Нарын" }], codes: { "OSH-101": ["w1", "Ош Экспресс Карго", "Ош"], "JAL-101": ["w2", "Жалал-Абад Карго", "Джалал-Абад"], "OSH-104": ["w1", "Ош Экспресс Карго", "Ош"] },
@@ -27,7 +27,7 @@ export function cargoSeed(scn) {
     created_at: ago(20 * D), cn_at: status === "expected" ? null : ago(14 * D), sent_at: /transit|arrived|issued/.test(status) ? ago(9 * D) : null, arrived_at: null, issued_at: null, told_at: null }, o));
   let i = 0;
   const cell = [3, 7, 12, 4, 21, 9, 15];
-  [0, 0, 1, 2, 2, 2, 3, 4, 5, 6, 6].forEach((k, n) => add(++i, "arrived", k, { shelf: cell[k], arrived_at: ago((n % 5) * 2 * D + H), trip_id: "tr3", told_at: k ? null : ago(H) }));
+  [0, 0, 1, 2, 2, 2, 3, 4, 5, 6, 6].forEach((k, n) => add(++i, "arrived", k, { shelf: cell[k], arrived_at: ago((n % 5) * 2 * D + H), trip_id: "tr3", told_at: k && k !== 2 && k !== 3 ? null : ago(H) }));
   add(++i, "arrived", null, { arrived_at: ago(3 * H) }); add(++i, "arrived", null, { arrived_at: ago(26 * H) });
   [0, 1, 3, 4, 5, null].forEach((k) => add(++i, "transit", k, { trip_id: "tr2" }));
   [0, 2, 6].forEach((k) => add(++i, "cn", k, { trip_id: "tr1" }));
@@ -43,7 +43,11 @@ export function cargoRpc(db, name, a) {
   const C = db.cargo, pr = C.profile, isApp = /^cargo/.test(db.scn);
   const cl = (id) => C.clients.find((x) => x.id === id);
   const due = (p) => p.status === "issued" ? 0 : Math.round((p.price ?? (p.weight || 0) * pr.tariff) * 100) / 100;
-  const P = (p) => { const k = cl(p.client_id); return Object.assign({}, p, { due: due(p), trip: (C.trips.find((x) => x.id === p.trip_id) || {}).name || null, client_code: k ? k.code : null, client_name: k ? k.name : null, buyer: k ? k.buyer : null }); };
+  const freeUntil = (p) => p.status === "arrived" && pr.store_fee > 0 && !p.no_storage ? new Date(+new Date(p.arrived_at) + pr.free_days * D).toLocaleDateString("sv") : null;
+  const store = (p) => freeUntil(p) ? pr.store_fee * Math.max(0, Math.round((Date.now() - new Date(p.arrived_at)) / D) - pr.free_days) : 0;
+  const lost = (p) => p.status === "transit" && !p.lost_ok && p.id === "p19";
+  const byHand = (k) => !k.tg && !k.buyer && !k.rem && !tell().includes(k) && (k.debt > 0 || C.parcels.some((p) => p.client_id === k.id && p.status === "arrived" && Date.now() - new Date(p.arrived_at) > 3 * D));
+  const P = (p) => { const k = cl(p.client_id); return Object.assign({}, p, { due: due(p) + store(p), storage: store(p), free_until: freeUntil(p), lost: lost(p), trip: (C.trips.find((x) => x.id === p.trip_id) || {}).name || null, client_code: k ? k.code : null, client_name: k ? k.name : null, buyer: k ? k.buyer : null }); };
   const K = (k) => k && Object.assign({}, k, { ready: C.parcels.filter((p) => p.client_id === k.id && p.status === "arrived").length, coming: C.parcels.filter((p) => p.client_id === k.id && /expected|cn|transit/.test(p.status)).length });
   const T = (x) => { const l = C.parcels.filter((p) => p.trip_id === x.id); return Object.assign({}, x, { n: l.length, done: l.filter((p) => /arrived|issued/.test(p.status)).length, unknown: l.filter((p) => !p.client_id).length, weight: Math.round(l.reduce((s, p) => s + (p.weight || 0), 0) * 10) / 10 }); };
   const norm = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
@@ -101,7 +105,7 @@ export function cargoRpc(db, name, a) {
       return ok({ name: C.name, owner: true, profile: pr, points: C.points, counts,
         today: { arrived: C.parcels.filter((p) => is(p.arrived_at)).length, issued: C.parcels.filter((p) => is(p.issued_at)).length, cash: C.issues.filter((i) => is(i.at)).reduce((s, i) => s + i.paid, 0),
           week: [6, 5, 4, 3, 2, 1, 0].map((d) => ({ d: ago(d * D).slice(0, 10), n: d ? (C.parcels.length ? [0, 8, 14, 5, 11, 19, 7][d] : 0) : C.parcels.filter((p) => is(p.arrived_at)).length })) },
-        unknown: C.parcels.filter((p) => !p.client_id && p.status !== "issued").length, stale: C.parcels.filter(stale).length, tell: tell().length, debt: C.clients.reduce((s, k) => s + k.debt, 0), buyers: C.buyers, coming: C.clients.filter((k) => k.coming && K(k).ready).map((k) => ({ id: k.id, name: k.name, code: k.code, at: k.coming, cells: C.parcels.filter((p) => p.client_id === k.id && p.status === "arrived").map((p) => ({ point: p.point_id, shelf: p.shelf })).slice(0, 1) })) });
+        unknown: C.parcels.filter((p) => !p.client_id && p.status !== "issued").length, stale: C.parcels.filter(stale).length, tell: tell().length, lost: C.parcels.filter(lost).length, remind: C.clients.filter(byHand).length, debt: C.clients.reduce((s, k) => s + k.debt, 0), buyers: C.buyers, coming: C.clients.filter((k) => k.coming && K(k).ready).map((k) => ({ id: k.id, name: k.name, code: k.code, at: k.coming, cells: C.parcels.filter((p) => p.client_id === k.id && p.status === "arrived").map((p) => ({ point: p.point_id, shelf: p.shelf })).slice(0, 1) })) });
     }
     case "cargo_scan": {
       const code = norm(a.p_code), k = C.clients.find((x) => x.code === code || (/[?&]k=([a-f0-9]{32})/.exec(a.p_code) || [])[1] === x.token);
@@ -127,7 +131,7 @@ export function cargoRpc(db, name, a) {
     }
     case "cargo_parcels_list": {
       const f = a.p_f || {}, q = String(f.q || "").toLowerCase();
-      const l = C.parcels.filter((p) => { const k = cl(p.client_id) || {}; return (!f.status || p.status === f.status) && (!f.trip || p.trip_id === f.trip) && (!f.shelf || (p.shelf === f.shelf && p.status === "arrived")) && (!f.unknown || (!p.client_id && p.status !== "issued")) && (!f.stale || stale(p)) && (!q || [p.track, p.title, k.name, k.code, k.phone].join(" ").toLowerCase().includes(q)); });
+      const l = C.parcels.filter((p) => { const k = cl(p.client_id) || {}; return (!f.status || p.status === f.status) && (!f.trip || p.trip_id === f.trip) && (!f.shelf || (p.shelf === f.shelf && p.status === "arrived")) && (!f.unknown || (!p.client_id && p.status !== "issued")) && (!f.stale || stale(p)) && (!f.lost || lost(p)) && (!q || [p.track, p.title, k.name, k.code, k.phone].join(" ").toLowerCase().includes(q)); });
       return ok({ total: l.length, rows: l.slice(a.p_offset || 0, (a.p_offset || 0) + (a.p_limit || 50)).map(P) });
     }
     case "cargo_parcel_get": { const p = C.parcels.find((x) => x.id === a.p_id); return p ? ok(Object.assign(P(p), { events: [{ kind: p.status, at: ago(H) }] })) : err("not_found"); }
@@ -153,7 +157,7 @@ export function cargoRpc(db, name, a) {
     }
     case "cargo_clients_list": {
       const q = String(a.p_q || "").toLowerCase(), t = tell();
-      const l = C.clients.filter((k) => (!q || [k.name, k.code, k.phone].join(" ").toLowerCase().includes(q)) && (a.p_filter !== "debt" || k.debt > 0) && (a.p_filter !== "ready" || K(k).ready) && (a.p_filter !== "tell" || t.includes(k)));
+      const l = C.clients.filter((k) => (!q || [k.name, k.code, k.phone].join(" ").toLowerCase().includes(q)) && (a.p_filter !== "debt" || k.debt > 0) && (a.p_filter !== "ready" || K(k).ready) && (a.p_filter !== "tell" || t.includes(k)) && (a.p_filter !== "remind" || byHand(k)));
       return ok({ total: l.length, rows: l.slice(a.p_offset || 0, (a.p_offset || 0) + (a.p_limit || 50)).map(K) });
     }
     case "cargo_client_get": { const k = cl(a.p_id); return k ? ok(Object.assign(K(k), { parcels: C.parcels.filter((p) => p.client_id === k.id).map(P), issues: C.issues.filter((i) => i.client === k.id) })) : err("not_found"); }
@@ -166,7 +170,7 @@ export function cargoRpc(db, name, a) {
       return ok(K(k));
     }
     case "cargo_issue": {
-      const l = C.parcels.filter((p) => a.p_ids.includes(p.id)), sum = l.reduce((s, p) => s + due(p), 0), k = cl(l[0].client_id);
+      const l = C.parcels.filter((p) => a.p_ids.includes(p.id)), sum = l.reduce((s, p) => s + due(p) + store(p), 0), k = cl(l[0].client_id);
       l.forEach((p) => { p.status = "issued"; p.issued_at = ago(0); p.shelf = null; });
       k.debt = Math.max(0, k.debt + sum - a.p_paid); k.coming = null;
       C.issues.unshift({ at: ago(0), client: k.id, n: l.length, due: sum, paid: a.p_paid });
@@ -174,6 +178,9 @@ export function cargoRpc(db, name, a) {
     }
     case "cargo_pay": { const k = cl(a.p_client); k.debt = Math.max(0, k.debt - a.p_amount); C.issues.unshift({ at: ago(0), client: k.id, n: 0, due: 0, paid: a.p_amount }); return ok(K(k)); }
     case "cargo_told": C.parcels.forEach((p) => { if (p.client_id === a.p_client && p.status === "arrived") p.told_at = ago(0); }); return ok(null);
+    case "cargo_reminded": cl(a.p_client).rem = true; return ok(null);
+    case "cargo_storage_free": C.parcels.forEach((p) => { if (a.p_ids.includes(p.id)) p.no_storage = a.p_free; }); return ok(null);
+    case "cargo_lost_done": C.parcels.find((p) => p.id === a.p_id).lost_ok = true; return ok(null);
     case "cargo_trips_list": return ok(C.trips.map(T));
     case "cargo_trip_save": { const x = Object.assign({ id: "tr" + ++seq, status: "open", sent_at: null, arrived_at: null }, a.p_data); C.trips.unshift(x); return ok(x.id); }
     case "cargo_trip_go": { const x = C.trips.find((t) => t.id === a.p_id); x.status = a.p_to; x[a.p_to + "_at"] = ago(0); if (a.p_to === "sent") C.parcels.forEach((p) => { if (p.trip_id === x.id && p.status === "cn") { p.status = "transit"; p.sent_at = ago(0); } }); return ok(null); }
@@ -186,7 +193,7 @@ export function cargoRpc(db, name, a) {
     case "cargo_link_remove": C.links = []; return ok([]);
     case "cargo_public": return ok(norm(a.p_code) === pr.code ? { name: C.name, logo: null, phone: pr.phone, open: pr.self_signup, points: C.points } : null);
     case "cargo_join": return !a.p_name ? err("bad_name") : !a.p_phone ? err("bad_phone") : ok({ token: CARGO_TOKEN });
-    case "cargo_client_page": { const k = C.clients.find((x) => x.token === a.p_token); return ok(k ? { cargo: C.name, logo: null, phone: pr.phone, code: k.code, name: k.name, currency: pr.currency, tariff: pr.tariff, cn_address: pr.cn_address.replace("{code}", k.code), tg: k.tg, debt: k.debt, coming: k.coming || null, points: C.points,
+    case "cargo_client_page": { const k = C.clients.find((x) => x.token === a.p_token); return ok(k ? { cargo: C.name, logo: null, phone: pr.phone, code: k.code, name: k.name, currency: pr.currency, tariff: pr.tariff, store_fee: pr.store_fee, cn_address: pr.cn_address.replace("{code}", k.code), tg: k.tg, debt: k.debt, coming: k.coming || null, points: C.points,
       parcels: C.parcels.filter((p) => p.client_id === k.id).map((p) => Object.assign(P(p), { eta: (C.trips.find((t) => t.id === p.trip_id) || {}).eta || null })) } : null); }
     case "cargo_client_add": { const k = C.clients.find((x) => x.token === a.p_token), tr = norm(a.p_track); if (tr.length < 5) return err("bad_track"); const p = C.parcels.find((x) => x.track === tr); if (p) { if (p.client_id && p.client_id !== k.id) return err("taken"); if (p.client_id) return ok("known"); p.client_id = k.id; return ok("found"); }
       C.parcels.push({ id: "p" + ++seq, track: tr, status: "expected", weight: null, price: null, title: a.p_title, claimed: true, client_id: k.id, created_at: ago(0), point_id: "pt1" }); return ok("added"); }

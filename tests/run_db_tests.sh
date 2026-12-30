@@ -145,6 +145,8 @@ echo "▶ Два кабинета на одной почте (файл 100)…"
 bash tests/two_cabinets_test.sh
 echo "▶ Раздел администратора «Карго» (файл 101)…"
 bash tests/admin_cargo_test.sh
+echo "▶ Карго: напоминания, хранение, потерянные посылки (файл 102)…"
+bash tests/cargo_remind_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"
