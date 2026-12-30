@@ -126,7 +126,7 @@
   function listen(follow) {
     if (!E.on || E.cap) return false;
     if (E.vad) E.vad.reset();
-    E.cap = { from: Math.max(0, E.fed / E.rate - (follow ? 0 : 0.3)), silence: 0, talk: 0, total: 0, said: "", done: "", need: 250, giveup: follow ? 7000 : 8000, ptt: true, follow: !!follow };
+    E.cap = { from: Math.max(0, E.fed / E.rate - (follow ? 0 : 0.3)), silence: 0, talk: 0, total: 0, said: "", done: "", need: 250, giveup: !follow ? 8000 : jv() && jv().lineOpen() ? 12000 : 7000, ptt: true, follow: !!follow };
     return true;
   }
   // распознавание ещё идёт: «Ула» в начале — сразу открываем окно и слушаем; дальше показываем, что слышим

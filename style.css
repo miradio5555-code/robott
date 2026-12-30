@@ -8508,3 +8508,39 @@ button.op-needr:hover { background: var(--surface-sunken); }
 @media (prefers-reduced-motion: reduce) { .tw-bar i, .tw-task, .op-man { transition: none; } }
 .tw-reason:not(.hidden) ~ .field-hint { display: none; }
 .toast.ok { color: var(--surface); }   /* в тёмной теме зелёный светлый — буквы тёмные */
+
+/* =====================================================
+   ЖИВАЯ ЛИНИЯ ПОМОЩНИКА (js/jarvisline.js): прозрачная красная волна во всю ширину экрана, пока большое окно закрыто.
+   Нажатия ловит только подпись с кнопками. Окна сайта приподнимаются, чтобы кнопки «Сохранить» были видны.
+   ===================================================== */
+.jv-line { --jvl-low: 0px; position: fixed; z-index: 58; left: 0; right: 0; bottom: 0; height: calc(178px + env(safe-area-inset-bottom)); pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; animation: jvl-in .5s cubic-bezier(.2, .8, .2, 1);
+  background: linear-gradient(to top, color-mix(in srgb, var(--surface) 98%, transparent) 0, color-mix(in srgb, var(--surface) 96%, transparent) calc(var(--jvl-low) + 54px), transparent 100%); }
+.jv-line.hidden { display: none; }
+@keyframes jvl-in { from { opacity: 0; transform: translateY(40px); } }
+.jv-line canvas { display: block; width: 100%; height: 112px; flex: none; }
+.jvl-row { display: flex; align-items: center; justify-content: center; gap: 2px; max-width: min(760px, 100vw - 16px); pointer-events: auto; }
+.jvl-main { display: flex; gap: 8px; align-items: baseline; min-width: 0; min-height: 44px; padding: 6px 12px; border: 0; border-radius: 16px; background: none; color: var(--ink); font: inherit; line-height: 1.3; text-align: left; cursor: pointer; }
+.jvl-main > * { align-self: center; }
+.jvl-st { flex: none; color: var(--red); font-size: var(--fs-md); font-weight: 800; }
+.jvl-text { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-md); font-weight: 600; }
+.jvl-text.err { color: var(--red); }
+.jvl-more { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: none; color: var(--ink); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.jvl-x { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--ink); font-size: 24px; line-height: 1; cursor: pointer; }
+.jvl-main:hover, .jvl-more:hover, .jvl-x:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+body.jv-line-on .modal.open:not(.jv-modal) { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+body.jv-line-on .modal.open:not(.jv-modal) .modal-sheet { max-height: calc(100dvh - 166px); }
+body.jv-line-on .toast { bottom: calc(184px + env(safe-area-inset-bottom)); }
+body.jv-line-on #view-admin { padding-bottom: 190px; }
+body.jv-line-on .fab { display: none; }
+@media (max-width: 640px) {
+  .jv-line { height: calc(158px + env(safe-area-inset-bottom)); }
+  .jv-line canvas { height: 92px; }
+  .jvl-more { width: 44px; padding: 0; font-size: 0; }
+  .jvl-more::before { content: "⤢"; font-size: 20px; }
+  .jvl-st, .jvl-text { font-size: var(--fs-sm); }
+  body.jv-line-on:not(.no-scroll):not(.no-bottom-nav):has(.bottom-nav) .jv-line { --jvl-low: calc(104px + env(safe-area-inset-bottom)); height: calc(150px + var(--jvl-low)); z-index: 15; }   /* вуаль уходит под нижнее меню, «+» свободна */
+  body.jv-line-on #view-admin { padding-bottom: calc(250px + env(safe-area-inset-bottom)); }
+  body.jv-line-on:not(.no-scroll) .toast { bottom: calc(240px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .jv-line { animation: none; } }

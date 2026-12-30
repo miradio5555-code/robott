@@ -112,6 +112,20 @@ fake.plan = "vip"; groqOk = true; fake.orders = many.slice(0, 2500); seen.length
 await post({ question: "Сколько заказов в пути?" });
 ok("больше 1000 заказов читаем страницами", /"orders_total":2500/.test(seen[0].b.messages[0].content));
 
+// ---- что на экране: «этот заказ», «первый»; другой заказ вместо названного не подставляем
+const scr = J.readScreen({ tab: "orders", order: "CN-12", client: "Чужой", list: ["CN-1", "НЕТ-9", "CN-12", 5] }, f);
+eq("экран: только то, что есть в кабинете", [scr.tab, scr.order.order_number, scr.client, scr.list.map((o: any) => o.order_number)], ["Заказы", "CN-12", "", ["CN-1", "CN-12"]]);
+eq("экран не прислали", J.readScreen(undefined, f), null);
+const onScr = (a: any, s: any = scr) => J.cleanAction(a, "buyer", f, "", s)?.order_number ?? null;
+eq("«открой этот заказ» — открытый на экране", onScr({ type: "open_order", order_number: null }), "CN-12");
+eq("назвали несуществующий номер — не подменяем", onScr({ type: "open_order", order_number: "CN-999" }), null);
+eq("заказ Нурлана — он один", onScr({ type: "open_order", client_name: "Нурлану" }, null), "CN-12");
+eq("у Айбека два незакрытых — переспросить", onScr({ type: "open_order", client_name: "Айбек" }), null);
+eq("без экрана и номера — ничего", onScr({ type: "open_order" }, null), null);
+const sysScr = J.systemBuyer("ru", f, "открой первый", "", [], scr).text;
+ok("экран попал в указания", /"screen":\{"section":"Заказы","open_order"/.test(sysScr) && /"list":\[\{"n":1,"number":"CN-1"/.test(sysScr));
+ok("с экраном помещается в лимит: " + sysScr.length, sysScr.length < 13000);
+
 // ответ частями: услышал → текст → голос; ошибка до ответа приходит последней частью
 const streamed = async (body: any) => {
   const res = await handler(new Request("http://x", { method: "POST", headers: { Authorization: "Bearer t" }, body: JSON.stringify({ mode: "buyer", ws: "11111111-1111-1111-1111-111111111111", stream: true, ...body }) }));

@@ -420,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zzb"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zze"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -750,6 +750,7 @@
     m.classList.remove("open");
     m.setAttribute("aria-hidden", "true");
     if (id === "modal-detail") state.detailId = null;
+    $$("[data-jv-typed]", m).forEach(function (e) { e.removeAttribute("data-jv-typed"); });   // пометка помощника «здесь вписано своё» (js/jarvis.js)
     if (id === "modal-order") releasePending();
     updateScrollLock();
     var back = modalOpeners[id];
