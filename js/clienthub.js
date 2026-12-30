@@ -89,6 +89,10 @@
     U.home.rate().then(function (r) { fx = r; if (acc) render(); }, function () { /* без курса */ });
     await sync();
     await init();
+    // открыл плакат или ссылку карго, уже имея кабинет (js/cargoclient.js, initJoin)
+    var code = "";
+    try { code = sessionStorage.getItem("ula_join_cargo") || ""; sessionStorage.removeItem("ula_join_cargo"); } catch (e) { /* ignore */ }
+    if (code) add(code);
   }
   // список из базы + ссылки этого устройства, которых в базе ещё нет (s — уже сохранена)
   function take(srv, first) {
@@ -190,7 +194,7 @@
     if (!on || !el) return;
     var keep = $("#my-code") ? $("#my-code").value : "", l = list(), all = items();
     el.classList.add("my");
-    if (!l.length) el.innerHTML = '<div class="my-first"><div class="my-road"></div><h1>' + esc(acc && acc.name ? t("cp_hello", { name: acc.name }) : t("my_first")) + "</h1><p>" + esc(t("my_first_h")) + "</p></div>" + addHtml() + whereHtml() + rateHtml() + saveHtml() + foot();
+    if (!l.length) el.innerHTML = '<div class="my-first"><div class="my-road"></div><h1>' + esc(acc && acc.name ? t("cp_hello", { name: acc.name }) : t("my_first")) + "</h1>" + (acc && acc.code ? "" : "<p>" + esc(t("my_first_h")) + "</p>") + "</div>" + codeHtml() + addHtml() + whereHtml() + rateHtml() + saveHtml() + foot();
     else {
       var ready = all.filter(function (p) { return p.stage === 3; }), way = all.filter(function (p) { return p.stage < 3; }), done = all.filter(function (p) { return p.stage === 4; });
       way.sort(function (a, b) { return b.stage - a.stage || String(a.eta || "9").localeCompare(String(b.eta || "9")); });
@@ -236,11 +240,33 @@
       label: t("my_road", { a: n[0] + n[2], b: n[3], c: n[4] }) }, anim);
   }
 
+  // свой код клиента (файл 107): выдан при регистрации, один для всех карго
+  function codeHtml() {
+    return acc && acc.code ? '<section class="my-pass my-id"><div class="my-pass-b"><span>' + esc(t("uc_t")) + "</span><b>" + esc(acc.code) + "</b><p>" + esc(t("uc_h")) + '</p></div><button type="button" class="my-dl" data-my="copy">' + I("copy", 20) + "<span>" + esc(t("cg_copy")) + "</span></button></section>" : "";
+  }
+  // запись в карго из кабинета: имя и телефон уже есть, остаётся подтвердить
+  function joinCard(code, d) {
+    var old = $("#my-join"); if (old) old.remove();
+    $(".my-add").insertAdjacentHTML("afterend", '<form id="my-join" class="cp-card my-join" novalidate data-code="' + esc(code) + '"><h2>' + esc(d.name) + "</h2><p>" + esc((d.points || []).map(function (p) { return [p.name, p.address].filter(Boolean).join(", "); }).slice(0, 3).join("; ")) + '</p><label class="field"><span>' + esc(t("join_phone")) + '</span><input id="my-join-p" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="' + esc(acc.phone || "") + '"></label><p class="my-note">' + esc(t("uc_share")) + '</p><button type="submit" class="btn btn-primary">' + esc(t("uc_join")) + "</button></form>");
+    $("#my-join").scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  async function join(form) {
+    var b = form.querySelector("button"), p = $("#my-join-p").value.trim();
+    if (p.replace(/\D/g, "").length < 9) { toast(t("cp_e_bad_phone"), "error"); $("#my-join-p").focus(); return; }
+    b.disabled = true;
+    try { location.href = "?k=" + (await rpc("cargo_join_me", { p_code: form.getAttribute("data-code"), p_phone: p })).token; }
+    catch (e) {
+      b.disabled = false;
+      var m = /exists|bad_phone|too_many/.exec((e && e.message) || "");
+      toast(t(m ? "cp_e_" + m[0] : U.cargoScan.isNetErr(e) ? "cg_e_net" : "error_generic"), "error");
+    }
+  }
+
   // ---------- коды для выдачи ----------
   function passes(l) {
     var ks = l.filter(function (x) { return x.k === "k" && S.data[id(x)]; }).map(function (x) { return { x: x, d: S.data[id(x)], n: S.data[id(x)].parcels.filter(function (p) { return p.status === "arrived"; }).length }; });
     ks.sort(function (a, b) { return b.n - a.n; });
-    if (!ks.length) return "";
+    if (!ks.length) return S.busy ? "" : codeHtml();
     return '<section class="my-passes' + (ks.length > 1 ? " many" : "") + '" aria-label="' + esc(t("my_passes")) + '">' + ks.map(function (k) {
       return '<article class="my-pass' + (k.n ? " is-ready" : "") + '"><button type="button" class="my-pass-b" data-my="pass" data-id="' + esc(k.x.t) + '"><span>' + esc(k.d.cargo) + "</span><b>" + esc(k.d.code) + "</b><small>" + I("qr", 18) + esc(t("my_show")) + "</small></button>" + (k.n ? (k.d.delivery ? "" : comingHtml(k.d, k.x.t)) + (k.d.delivery || k.d.delivery_on ? '<a class="my-dl" href="' + esc(location.pathname) + "?k=" + esc(k.x.t) + '">' + I("truck", 20) + "<span>" + esc(t(!k.d.delivery ? "cdv_c_t" : k.d.delivery.status === "out" ? "cdv_c_out" : "cdv_c_new")) + "</span>" + I("chevron", 18) + "</a>" : "") : "") + "</article>";
     }).join("") + "</section>";
@@ -316,7 +342,9 @@
     if (!p) return toast(t("my_e_code"), "error");
     try {
       if (p.cargo) {
-        if (await rpc("cargo_public", { p_code: p.cargo })) location.href = "?cargo=" + p.cargo; else toast(t("shc_e"), "error");
+        var pub = await rpc("cargo_public", { p_code: p.cargo });
+        stopScan();
+        if (!pub) toast(t("shc_e"), "error"); else if (acc && acc.code && pub.open) joinCard(p.cargo, pub); else location.href = "?cargo=" + p.cargo + (acc ? "&as=guest" : "");
         return;
       }
       var tryIt = p.any ? ["k", "c", "order"].map(function (k) { return { k: k, t: p.any }; }) : [p];
@@ -351,6 +379,7 @@
     else if (a === "close") closePass();
     else if (a === "scan") scan();
     else if (a === "go") { b.disabled = true; coming(x, b.getAttribute("data-min") === "" ? null : +b.getAttribute("data-min")).then(function () { b.disabled = false; }); }
+    else if (a === "copy") c.copyText(acc.code).then(function (ok) { if (ok) toast(t("cg_copied"), "ok"); });
     else if (a === "out") { b.disabled = true; logout().catch(function () { b.disabled = false; toast(t("error_generic"), "error"); }); }
     else if (a === "buyer" || a === "cargo") toWork(a);
     else if (a === "del") {
@@ -360,7 +389,7 @@
       write(KEY, list().filter(function (q) { return id(q) !== x; })); delete S.data[x]; write(CACHE, S.data); render();
     }
   });
-  document.addEventListener("submit", function (e) { if (e.target.id === "my-form") { e.preventDefault(); add($("#my-code").value); } });
+  document.addEventListener("submit", function (e) { if (e.target.id === "my-form") { e.preventDefault(); add($("#my-code").value); } else if (e.target.id === "my-join") { e.preventDefault(); join(e.target); } });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("#my-full")) closePass(); });
   document.addEventListener("visibilitychange", function () {
     if (!on) return;

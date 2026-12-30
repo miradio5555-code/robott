@@ -42,6 +42,10 @@
     render();
   }
   async function initJoin(code) {
+    // есть кабинет клиента — записываем оттуда, со своим кодом (файл 107)
+    if (U.my.hasAccount() && !/[?&]as=guest/.test(location.search)) {
+      try { sessionStorage.setItem("ula_join_cargo", String(code || "")); location.replace(location.pathname + "#/"); return; } catch (e) { /* память закрыта — обычная запись */ }
+    }
     c.showView("cargopub");
     pg.kind = "join"; pg.code = String(code || "").toUpperCase();
     render();

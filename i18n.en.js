@@ -4902,3 +4902,7 @@ I18N.en.pu_offed = "Notifications are off";
 I18N.en.pu_ios = "On iPhone tap Share, then Add to Home Screen. Open ULA from the Home Screen and turn notifications on there.";
 I18N.en.pu_denied = "Notifications are blocked. Allow them for this site in the browser settings.";
 I18N.en.pu_e = "It did not work. Check the internet and try again.";
+I18N.en.uc_t = "Your client code";
+I18N.en.uc_h = "It is permanent and works with every cargo. Add your cargo below to get the China warehouse address with this code.";
+I18N.en.uc_share = "The cargo will get your name and phone to hand over parcels.";
+I18N.en.uc_join = "Join with my code";

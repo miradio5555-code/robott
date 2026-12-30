@@ -155,6 +155,8 @@ echo "▶ Карго: фото и доставка (файл 105)…"
 bash tests/cargo_delivery_test.sh
 echo "▶ Карго: уведомления на телефон (файл 106)…"
 bash tests/cargo_push_test.sh
+echo "▶ Код клиента после регистрации (файл 107)…"
+bash tests/client_code_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

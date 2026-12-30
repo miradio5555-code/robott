@@ -4874,3 +4874,7 @@ I18N.vi.pu_offed = "Đã tắt thông báo";
 I18N.vi.pu_ios = "Trên iPhone, bấm Chia sẻ rồi Thêm vào MH chính. Mở ULA từ màn hình chính và bật thông báo ở đó.";
 I18N.vi.pu_denied = "Trình duyệt đang chặn thông báo. Hãy cho phép trang này trong cài đặt.";
 I18N.vi.pu_e = "Chưa được. Kiểm tra mạng rồi thử lại.";
+I18N.vi.uc_t = "Mã khách hàng của bạn";
+I18N.vi.uc_h = "Mã này cố định và dùng cho mọi cargo. Thêm cargo của bạn bên dưới để nhận địa chỉ kho ở Trung Quốc kèm mã này.";
+I18N.vi.uc_share = "Cargo sẽ nhận tên và số điện thoại của bạn để giao hàng.";
+I18N.vi.uc_join = "Đăng ký bằng mã của tôi";

@@ -9687,3 +9687,11 @@ button.cm-row { cursor: pointer; }
 .cp-dl-a { display: flex; flex-wrap: wrap; gap: 10px; }
 .my-dl { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 22px; color: inherit; font-weight: 600; text-decoration: none; border-top: 1px dashed rgba(255, 255, 255, .4); }
 .my-dl span { flex: 1; }
+
+/* ---------- свой код клиента (файл 107) ---------- */
+.my-id.my-pass { color: #fff; }
+.my-id .my-pass-b { cursor: default; }
+.my-id .my-pass-b p { margin: 8px 0 0; font-size: var(--fs-base); line-height: 1.4; color: inherit; }
+.my-id button.my-dl { width: 100%; border-right: 0; border-bottom: 0; border-left: 0; background: none; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.my-join { display: grid; gap: 14px; }
+.my-join h2, .my-join p { margin: 0; }
