@@ -77,7 +77,7 @@ const chrome = spawn(CHROME, flags, { stdio: ["ignore", "ignore", "pipe"] });
 kids.push(chrome);
 const wsUrl = await new Promise((res, rej) => {
   let buf = "";
-  const to = setTimeout(() => rej(new Error("Chrome не ответил за 20 секунд")), 20000);
+  const to = setTimeout(() => rej(new Error("Chrome не ответил за 60 секунд")), 60000);
   chrome.stderr.on("data", (d) => { buf += d; const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf); if (m) { clearTimeout(to); res(m[1]); } });
   chrome.on("exit", () => rej(new Error("Chrome закрылся при запуске")));
 }).catch((e) => cannot(e.message));
@@ -92,7 +92,12 @@ ws.onmessage = (m) => {
   if (d.id && waiting.has(d.id)) { const w = waiting.get(d.id); waiting.delete(d.id); d.error ? w.rej(new Error(d.error.message)) : w.res(d.result); }
   else if (d.method) events.push(d);
 };
-const send = (method, params = {}, sessionId) => new Promise((res, rej) => { const id = ++seq; waiting.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
+// Браузер обязан ответить за 30 секунд: без предела зависшая страница держит проверку часами и не видно, какой экран виноват
+const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+  const id = ++seq;
+  const to = setTimeout(() => { waiting.delete(id); reject(new Error("браузер не ответил за 30 секунд: " + method + " " + String(params.expression || params.url || "").slice(0, 120))); }, 30000);
+  const res = (v) => { clearTimeout(to); resolve(v); }, rej = (e) => { clearTimeout(to); reject(e); };
+  waiting.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
 
 const { targetId } = await send("Target.createTarget", { url: "about:blank" });
 const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
@@ -203,7 +208,14 @@ const SCREENS = [
   { id: "join-client", name: "Регистрация клиента: короткая форма", go: async () => { await open("?scn=loggedout#/join"); await waitFor(visible("#join-other a"), "форма"); }, see: "#join-form.is-client-join" },
   { id: "join-client-go", name: "Клиент зарегистрировался → свой кабинет", go: async () => { await ev('(function(){var v={name:"Айгуль",phone:"+996555000111",email:"a@example.test",password:"stand-pass-1"};for(var k in v)document.getElementById("join-"+k).value=v[k];document.getElementById("join-form").requestSubmit()})()'); await waitFor(visible(".my-acc"), "кабинет клиента"); }, see: ".my-where" },
   { id: "client-home", name: "Клиент вошёл: его посылки", go: async () => { await open("?scn=client"); await waitFor(visible(".my-acc"), "кабинет клиента"); await waitFor(visible(".my-pass"), "посылка"); }, see: ".my-rate" },
-  { id: "client-out", name: "Клиент вышел: посылок на устройстве нет", go: async () => { await click('[data-my="out"]'); await waitFor("localStorage.getItem('ula_client_acc')===null&&!JSON.parse(localStorage.getItem('ula_my')||'[]').length", "список очищен"); await open("?scn=loggedout#/login"); }, see: "#view-login" },
+  { id: "client-out", name: "Клиент вышел: посылок на устройстве нет", go: async () => {
+      // Сайт после выхода сам перезагружается: ждём этого, иначе наш переход столкнётся с его перезагрузкой и Chrome не ответит.
+      // Список проверяем в момент ухода со страницы: на стенде «клиент» после перезагрузки снова вошёл бы.
+      await ev(`(function(){window.__beforeOut=true;sessionStorage.removeItem("__out");addEventListener("pagehide",function(){sessionStorage.setItem("__out",localStorage.getItem("ula_client_acc")===null&&!JSON.parse(localStorage.getItem("ula_my")||"[]").length?"clean":"dirty")});return true})()`);
+      await click('[data-my="out"]');
+      await waitFor("!window.__beforeOut&&document.readyState==='complete'&&!document.getElementById('boot')", "сайт перезагрузился после выхода", 15000);
+      if (await ev('sessionStorage.getItem("__out")') !== "clean") throw new Error("после выхода посылки остались на устройстве");
+      await open("?scn=loggedout#/login"); }, see: "#view-login" },
   { id: "admin-clients", name: "Админ: обычные клиенты отдельно", go: async () => { await open("?scn=admin"); await tab("buyers"); await waitFor(visible("#adm-clients summary"), "блок клиентов"); await click("#adm-clients summary"); }, see: "#adm-clients li" },
   { id: "home-rate", name: "Главная: курс юаня", go: async () => { await open("?scn=loggedout#/"); }, see: "#lp-rate .lp-rate-big b" },
   { id: "home-nofx", name: "Главная без курса", go: async () => { await open("?scn=nofx#/"); }, see: "#view-home .lp-h1" },
