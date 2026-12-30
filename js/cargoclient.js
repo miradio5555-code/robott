@@ -37,6 +37,7 @@
     try {
       pg.data = /^[a-f0-9]{32}$/.test(pg.token) ? await call("cargo_client_page", { p_token: pg.token }) : null;
       pg.state = pg.data ? "ok" : "none";
+      if (pg.data) U.my.remember("k", pg.token, pg.data.cargo);
     } catch (e) { console.error(e); if (!pg.data) pg.state = "error"; }
     render();
   }
@@ -79,7 +80,7 @@
     var qr = window.qrcode ? U.tools.qrSvg(location.origin + location.pathname.replace(/index\.html$/, "") + "?k=" + pg.token) : "";
     return '<div class="cp-head"><p>' + esc(d.cargo) + "</p><h1>" + esc(t(ready.length ? "cp_ready" : act.length ? "cp_way" : "cp_hello", { n: ready.length || act.length, name: d.name })) + "</h1></div>" +
       '<section class="cp-pass' + (ready.length ? " is-ready" : "") + '"><div class="cp-pass-l"><small>' + esc(t("cp_code")) + "</small><b>" + esc(d.code) + "</b><p>" + esc(d.name) + "</p>" + (due > 0 ? '<p class="cp-due">' + esc(t("cp_due", { n: sum(due) })) + "</p>" : "") + '</div><div class="cp-pass-r">' + qr + "</div>" +
-        '<div class="cp-pass-b">' + U.barcode.svg(d.code, { height: 44 }) + "<small>" + esc(t("cp_show")) + "</small></div>" + (ready.length ? pointsHtml(pts.length ? pts : d.points) : "") + "</section>" +
+        '<div class="cp-pass-b">' + U.barcode.svg(d.code, { height: 44 }) + "<small>" + esc(t("cp_show")) + "</small></div>" + (ready.length ? pointsHtml(pts.length ? pts : d.points) + U.my.comingHtml(d, pg.token) : "") + "</section>" +
       '<form id="cp-add" class="cp-card cp-add" novalidate><h2>' + esc(t("cp_add_t")) + "</h2><p>" + esc(t("cp_add_h")) + '</p><div class="cp-add-r"><input id="cp-track" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="80" placeholder="' + esc(t("cp_track_ph")) + '" aria-label="' + esc(t("cp_track_ph")) + '"><input id="cp-title" type="text" autocomplete="off" maxlength="160" placeholder="' + esc(t("cp_title_ph")) + '" aria-label="' + esc(t("cp_title_ph")) + '"><button type="submit" class="btn btn-primary">' + esc(t("cp_add_btn")) + "</button></div></form>" +
       tgHtml() +
       group(t("cp_g_ready"), ready) + group(t("cp_g_way"), act) + group(t("cp_g_done"), done) +
@@ -229,5 +230,6 @@
     return r.data || null;
   }
 
-  U.cargoPub = { initClient: initClient, initJoin: initJoin, render: render, openLinks: openLinks, bindJoin: bindJoin, kind: kind, joinMeta: joinMeta, whoami: whoami };
+  U.cargoPub = { initClient: initClient, initJoin: initJoin, render: render, openLinks: openLinks, bindJoin: bindJoin, kind: kind, joinMeta: joinMeta, whoami: whoami,
+    dataOf: function (tok) { return tok === pg.token ? pg.data : null; }, setComing: function (tok, at) { if (tok === pg.token && pg.data) { pg.data.coming = at; render(); } } };
 })(window.ULA);

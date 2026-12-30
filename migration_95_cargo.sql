@@ -83,6 +83,7 @@ create table if not exists public.cargo_clients (
   self_joined     boolean not null default false,
   tell_tries      int not null default 0,
   tell_next       timestamptz,
+  coming_at       timestamptz,   -- «Я иду»: во сколько клиент обещал быть
   created_at      timestamptz not null default now(),
   unique (workspace_id, code)
 );
@@ -501,6 +502,10 @@ begin
               where p.workspace_id = p_ws and p.status = 'arrived' and p.told_at is null and c.buyer_ws is null
                 and (c.tell_tries >= 5 or not exists (select 1 from public.cargo_tg_subs s where s.client_id = c.id))),
     'debt', (select coalesce(sum(due - paid), 0) from public.cargo_issues where workspace_id = p_ws),
+    'coming', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'code', c.code, 'at', c.coming_at,
+                 'cells', (select jsonb_agg(distinct jsonb_build_object('point', p.point_id, 'shelf', p.shelf)) from public.cargo_parcels p where p.client_id = c.id and p.status = 'arrived')) order by c.coming_at), '[]')
+               from public.cargo_clients c where c.workspace_id = p_ws and c.coming_at > now() - interval '2 hours'
+                and exists (select 1 from public.cargo_parcels p where p.client_id = c.id and p.status = 'arrived')),
     'buyers', (select coalesce(jsonb_agg(w.name order by l.created_at), '[]') from public.cargo_links l join public.workspaces w on w.id = l.buyer_ws where l.cargo_ws = p_ws));
 end $$;
 
@@ -847,6 +852,7 @@ begin
   for x in select distinct order_id from public.cargo_parcels where id = any (p_ids) and order_id is not null loop
     perform public._cargo_sync_order(x.order_id, p_ws);
   end loop;
+  update public.cargo_clients set coming_at = null where id = v_client;
   return jsonb_build_object('id', v_issue, 'n', v_n, 'due', v_due, 'client', public._cargo_client_json(v_client));
 end $$;
 
@@ -1015,6 +1021,7 @@ returns jsonb language sql stable security definer set search_path = public as $
     'cn_address', case when f.cn_address is not null then replace(f.cn_address, '{code}', c.code) end,
     'tg', exists (select 1 from public.cargo_tg_subs s where s.client_id = c.id),
     'debt', greatest(public._cargo_debt(c.id), 0),
+    'coming', case when c.coming_at > now() - interval '2 hours' then c.coming_at end,
     'points', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'city', x.city, 'address', x.address, 'hours', x.hours, 'phone', x.phone) order by x.created_at), '[]') from public.cargo_points x where x.workspace_id = w.id and x.is_active),
     'parcels', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'track', p.track, 'status', p.status, 'title', p.title, 'weight', p.weight, 'point_id', p.point_id,
         'due', coalesce(p.price, round(coalesce(p.weight, 0) * f.tariff, 2)), 'cn_at', p.cn_at, 'sent_at', p.sent_at, 'arrived_at', p.arrived_at, 'issued_at', p.issued_at, 'created_at', p.created_at, 'eta', p.eta) order by p.created_at desc), '[]')
@@ -1041,6 +1048,21 @@ begin
   update public.cargo_parcels set client_id = c.id, claimed = true, title = coalesce(title, nullif(left(btrim(coalesce(p_title, '')), 160), '')) where id = p.id;
   if p.status = 'arrived' then update public.cargo_parcels set shelf = public._cargo_shelf(p.point_id, c.id) where id = p.id; end if;
   return 'found';
+end $$;
+
+-- «Я иду»: клиент предупреждает пункт, через сколько минут придёт (null — передумал). Сотрудник заранее достаёт посылки
+create or replace function public.cargo_coming(p_token text, p_min int)
+returns timestamptz language plpgsql security definer set search_path = public as $$
+declare v_id uuid; v timestamptz;
+begin
+  select id into v_id from public.cargo_clients where p_token ~ '^[a-f0-9]{32}$' and token = p_token;
+  if v_id is null then raise exception 'not_found' using errcode = 'P0002'; end if;
+  if p_min is not null then
+    if not exists (select 1 from public.cargo_parcels where client_id = v_id and status = 'arrived') then raise exception 'nothing' using errcode = 'P0001'; end if;
+    v := now() + make_interval(mins => least(greatest(p_min, 0), 240));
+  end if;
+  update public.cargo_clients set coming_at = v where id = v_id;
+  return v;
 end $$;
 
 create or replace function public.cargo_client_remove(p_token text, p_id uuid)
@@ -1118,7 +1140,7 @@ begin
             where s.nspname = 'public' and (p.proname like 'cargo\_%' or p.proname = 'admin_cargos') loop
     execute 'revoke all on function ' || r.f || ' from public, anon, authenticated';
     if r.n in ('cargo_tell_claim', 'cargo_tell_finish') then execute 'grant execute on function ' || r.f || ' to service_role';
-    elsif r.n in ('cargo_public', 'cargo_join', 'cargo_client_page', 'cargo_client_add', 'cargo_client_remove') then execute 'grant execute on function ' || r.f || ' to anon, authenticated';
+    elsif r.n in ('cargo_public', 'cargo_join', 'cargo_client_page', 'cargo_client_add', 'cargo_client_remove', 'cargo_coming') then execute 'grant execute on function ' || r.f || ' to anon, authenticated';
     else execute 'grant execute on function ' || r.f || ' to authenticated'; end if;
   end loop;
 end $$;

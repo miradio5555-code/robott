@@ -80,7 +80,17 @@ begin
   perform public.cargo_profile_save(wc, '{"tariff":300,"cn_address":"广州 {code} 仓库","prefix":"osh"}');
   assert (select prefix from public.cargo_profiles where workspace_id = wc) = 'OSH', 'приставка кода';
   assert pg_temp.err(format('select public.cargo_issue(%L, %L::uuid[])', wc, (select array_agg(id) from public.cargo_parcels where workspace_id = wc and status = 'arrived'))) = 'different_clients', 'выдать двум клиентам разом нельзя';
+  assert public.cargo_coming(tok, 15) > now() + interval '14 minutes', 'клиент: «Я иду»';
+  j := public.cargo_home(wc)->'coming';
+  assert jsonb_array_length(j) = 1 and (j#>>'{0,id}')::uuid = c1 and (j#>>'{0,cells,0,shelf}') is not null, 'карго видит, кто идёт и ячейку: ' || j::text;
+  assert public.cargo_client_page(tok)->>'coming' is not null, 'клиент видит, что его ждут';
+  perform public.cargo_coming(tok, null);
+  assert jsonb_array_length(public.cargo_home(wc)->'coming') = 0, 'передумал';
+  assert pg_temp.err(format('select public.cargo_coming(%L, 5)', repeat('0', 32))) = 'not_found', 'чужой токен';
+  perform public.cargo_coming(tok, 9999); assert (select coming_at from public.cargo_clients where id = c1) < now() + interval '241 minutes', 'не дальше 4 часов';
   j := public.cargo_issue(wc, (select array_agg(id) from public.cargo_parcels where client_id = c1 and status = 'arrived'), 500, 'cash');
+  assert (select coming_at from public.cargo_clients where id = c1) is null, 'выдали — больше не ждём';
+  assert pg_temp.err(format('select public.cargo_coming(%L, 5)', tok)) = 'nothing', 'идти не за чем';
   assert (j->>'n')::int = 3 and (j->>'due')::numeric = 750 and (j#>>'{client,debt}')::numeric = 250, 'сумма по весу и долг: ' || j::text;
   assert pg_temp.err(format('select public.cargo_issue(%L, array[%L]::uuid[])', wc, p1)) = 'not_ready', 'второй раз не выдать';
   assert public.cargo_scan(wc, 'arrive', 'YT100-000-0001', pt)->>'result' = 'issued', 'пик выданной — предупреждение';
@@ -174,7 +184,7 @@ begin
     assert not has_table_privilege('authenticated', 'public.' || t, 'select') and not has_table_privilege('anon', 'public.' || t, 'select'), 'таблица открыта: ' || t;
   end loop;
   for f in select p.oid, p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname ~ '^_?cargo_|^_orders_cargo' loop
-    assert has_function_privilege('anon', f.oid, 'execute') = (f.proname in ('cargo_public','cargo_join','cargo_client_page','cargo_client_add','cargo_client_remove')), 'права anon: ' || f.proname;
+    assert has_function_privilege('anon', f.oid, 'execute') = (f.proname in ('cargo_public','cargo_join','cargo_client_page','cargo_client_add','cargo_client_remove','cargo_coming')), 'права anon: ' || f.proname;
     if f.proname like '\_%' or f.proname like 'cargo\_tell%' then assert not has_function_privilege('authenticated', f.oid, 'execute'), 'права authenticated: ' || f.proname; end if;
   end loop;
 end $$;

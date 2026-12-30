@@ -48,6 +48,7 @@
       if (res.error) throw res.error;
       state.client = res.data || null;
       state.clientState = res.data ? "ok" : "notfound";
+      if (res.data && U.my) U.my.remember("order", token, res.data.brand && res.data.brand.name, res.data.brand && res.data.brand.white);
       // данных ещё нет — сразу показываем форму
       cd.editing = !!(state.client && !dlv(state.client) && !isClosed());
     } catch (err) {
@@ -70,6 +71,7 @@
       if (res.error) throw res.error;
       cab.data = res.data || null;
       state.clientState = res.data ? "ok" : "notfound";
+      if (res.data && U.my) U.my.remember("c", token, res.data.brand && res.data.brand.name, res.data.brand && res.data.brand.white);
     } catch (err) {
       console.error(err);
       state.clientState = "error";

@@ -104,12 +104,38 @@
     ({ scan: scanView, shelf: shelfView, parcels: parcelsView, trips: tripsView, clients: clientsView })[tab]();
     window.scrollTo(0, 0);
   }
+  // «Я иду» от клиента: кто идёт в этот пункт и из какой ячейки достать
+  function comers() {
+    return (S.home.coming || []).map(function (x) {
+      return Object.assign({}, x, { shelf: (x.cells || []).filter(function (q) { return q.point === S.point; }).map(function (q) { return q.shelf; }).filter(Boolean), here: (x.cells || []).some(function (q) { return q.point === S.point; }) });
+    }).filter(function (x) { return x.here; });
+  }
+  function comingView() {
+    var el = $("#cg-coming"), l = comers();
+    if (!el) return;
+    el.classList.toggle("hidden", !l.length);
+    el.innerHTML = l.length ? "<h2>" + esc(t("cg_co_t")) + '</h2><div class="cg-co-l">' + l.map(function (x) {
+      var m = Math.round((new Date(x.at) - Date.now()) / 60000);
+      return '<button type="button" class="cg-co' + (m <= 1 ? " now" : "") + '" data-cg="issue" data-id="' + esc(x.id) + '"><b>' + (x.shelf.join(", ") || "—") + "</b><span>" + esc(x.name) + "<small>" + esc(m <= 1 ? t("cg_co_now") : t("cg_co_in", { n: m })) + "</small></span></button>";
+    }).join("") + "</div>" : "";
+  }
+  // раз в 40 секунд смотрим, не идёт ли кто-то новый; о новом говорим голосом
+  async function watchComing() {
+    if (!S || !S.home || document.visibilityState !== "visible" || navigator.onLine === false) return;
+    var my = S, had = {};
+    comers().forEach(function (x) { had[x.id] = x.at; });
+    try { await loadHome(); } catch (e) { return; }
+    if (my !== S) return;
+    head();
+    comers().forEach(function (x) { if (had[x.id] !== x.at) { X.beep("ok"); X.say(t("cg_co_say", { name: x.name, n: x.shelf.join(", ") })); } });
+    if (S.tab === "scan") { routeView(); sideView(); comingView(); }
+  }
   // тихое обновление цифр после действий
   var homeTimer = null;
   function refreshSoon() {
     clearTimeout(homeTimer);
     homeTimer = setTimeout(async function () {
-      try { await loadHome(); head(); if (S.tab === "scan") { routeView(); sideView(); } } catch (e) { /* цифры обновятся в следующий раз */ }
+      try { await loadHome(); head(); if (S.tab === "scan") { routeView(); sideView(); comingView(); } } catch (e) { /* цифры обновятся в следующий раз */ }
     }, 900);
   }
 
@@ -117,7 +143,7 @@
   //  СКАНЕР
   // =====================================================
   function scanView() {
-    $("#cg-main").innerHTML = '<h1 class="sr-only">' + esc(t("cg_tab_scan")) + '</h1><div class="cg-route" id="cg-route" role="group" aria-label="' + esc(t("cg_modes")) + '"></div>' +
+    $("#cg-main").innerHTML = '<h1 class="sr-only">' + esc(t("cg_tab_scan")) + '</h1><div class="cg-route" id="cg-route" role="group" aria-label="' + esc(t("cg_modes")) + '"></div><section id="cg-coming" class="cg-coming hidden" aria-live="polite"></section>' +
       '<div class="cg-desk"><section class="cg-machine" id="cg-machine">' +
         '<form class="cg-form" id="cg-form" autocomplete="off"><span class="cg-form-ic">' + I("barcode", 24) + '</span><input id="cg-code" data-scan type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="200" enterkeyhint="go" aria-label="' + esc(t("cg_code_ph")) + '" placeholder="' + esc(t("cg_code_ph")) + '">' +
         '<button type="button" class="cg-cam-btn" data-cg="camera">' + I("camera", 22) + "<span>" + esc(t("cg_camera")) + "</span></button></form>" +
@@ -125,7 +151,7 @@
         '<div class="cg-cam hidden" id="cg-cam"><video id="cg-video" muted playsinline></video><i class="cg-laser" aria-hidden="true"></i><button type="button" class="btn" data-cg="camera">' + esc(t("cg_camera_off")) + "</button></div>" +
         '<div class="cg-slot" aria-hidden="true"></div><div class="cg-stage" id="cg-stage" aria-live="polite"></div>' +
       '</section><aside class="cg-side" id="cg-side"></aside></div><section class="cg-belt" id="cg-belt" aria-label="' + esc(t("cg_belt")) + '"></section>';
-    routeView(); tripLine(); stageView(); beltView(); sideView();
+    routeView(); tripLine(); stageView(); beltView(); sideView(); comingView();
     if (!coarse()) $("#cg-code").focus();
   }
   function coarse() { return window.matchMedia && matchMedia("(pointer: coarse)").matches; }
@@ -739,7 +765,7 @@
   }
 
   // ---------- печать ----------
-  var LABEL_CSS = "body{margin:0;font:14px/1.3 system-ui,sans-serif;color:#000}.g{display:flex;flex-wrap:wrap;gap:4mm;padding:6mm}.l{width:58mm;height:40mm;border:.3mm solid #000;border-radius:2mm;box-sizing:border-box;padding:3mm;display:flex;flex-direction:column;justify-content:space-between;align-items:center;break-inside:avoid;text-align:center}.l b{font-size:22mm;line-height:.9;font-weight:900}.l svg{width:46mm;height:9mm}.l .n{font-size:6mm}.l .t{font-size:3.6mm}.p{text-align:center;padding:20mm 15mm}.p h1{font-size:14mm;margin:0 0 6mm;line-height:1.05}.p p{font-size:6mm;margin:0 0 10mm}.p svg{width:110mm;height:110mm}@page{margin:4mm}";
+  var LABEL_CSS = "body{margin:0;font:14px/1.3 system-ui,sans-serif;color:#000}.g{display:flex;flex-wrap:wrap;gap:4mm;padding:6mm}.l{width:58mm;height:40mm;border:.3mm solid #000;border-radius:2mm;box-sizing:border-box;padding:3mm;display:flex;flex-direction:column;justify-content:space-between;align-items:center;break-inside:avoid;text-align:center}.l b{font-size:22mm;line-height:.9;font-weight:900}.l svg{width:46mm;height:9mm}.l .n{font-size:6mm}.l .t{font-size:3.6mm}.p{text-align:center;padding:20mm 15mm}.p h1{font-size:14mm;margin:0 0 6mm;line-height:1.05}.p p{font-size:6mm;margin:0 0 10mm}.p svg{width:110mm;height:110mm}.p .c{margin:8mm 0 4mm}.p svg.bar{width:90mm;height:16mm}@page{margin:4mm}";
   function printCells() {
     put("cg_printed", "1");
     var n = point().cells || 40, h = "";
@@ -754,7 +780,7 @@
   async function printPoster() {
     var w = null; try { w = window.open("", "_blank"); } catch (e) { w = null; }
     await U.tools.loadQr();
-    U.tools.printDoc(S.home.name, LABEL_CSS, '<div class="p"><h1>' + esc(S.home.name) + "</h1><p>" + esc(t("cg_poster")) + "</p>" + U.tools.qrSvg(joinUrl()) + "</div>", w);
+    U.tools.printDoc(S.home.name, LABEL_CSS, '<div class="p"><h1>' + esc(S.home.name) + "</h1><p>" + esc(t("cg_poster")) + "</p>" + U.tools.qrSvg(joinUrl()) + '<p class="c">' + esc(t("cg_poster_code")) + " <b>" + esc(prof().code) + "</b></p>" + U.barcode.svg("CARGO-" + prof().code, { height: 40 }).replace("<svg", '<svg class="bar"') + "</div>", w);
   }
 
   // =====================================================
@@ -851,6 +877,7 @@
     X.listen(function () { return !!S && !$("#view-cargo").classList.contains("hidden"); }, onCode);
     window.addEventListener("online", flush);
     setInterval(function () { if (S && X.queue(S.ws).length && navigator.onLine !== false) flush(); }, 15000);
+    setInterval(watchComing, 40000);
     document.addEventListener("visibilitychange", function () {
       if (!S) return;
       if (document.visibilityState === "hidden") { if (X.cameraOn()) toggleCamera(); } else refreshSoon();

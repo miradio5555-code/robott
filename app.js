@@ -262,7 +262,7 @@
   function showView(name) {
     var boot = document.getElementById("boot");
     if (boot) boot.parentNode.removeChild(boot); // страница ожила — убрать «Загрузка…»
-    ["config", "home", "login", "join", "admin", "client", "request", "shop", "cargo", "cargopub"].forEach(function (v) {
+    ["config", "home", "login", "join", "admin", "client", "request", "shop", "cargo", "cargopub", "start"].forEach(function (v) {
       $("#view-" + v).classList.toggle("hidden", v !== name);
     });
     if (name !== shownView) {
@@ -420,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zzf"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zzg"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -487,6 +487,14 @@
       db = miniClient(url, key);
       mode = "fx";
       ULA.exchange.initPage(fxToken);
+      return;
+    }
+
+    // «Мои посылки» (?my=1): всё, чьи ссылки человек открывал, на одном экране — js/clienthub.js
+    if (new URLSearchParams(location.search).has("my")) {
+      db = miniClient(url, key);
+      mode = "cargopub";
+      ULA.my.init();
       return;
     }
 
@@ -695,7 +703,7 @@
       return;
     }
     if (mode === "cargopub") {
-      ULA.cargoPub.render();
+      if (ULA.my.active()) ULA.my.render(); else ULA.cargoPub.render();
       return;
     }
     if (!$("#view-cargo").classList.contains("hidden")) {

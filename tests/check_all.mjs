@@ -29,6 +29,7 @@ const STEPS = [
   { id: "clients", name: "Карточка клиента", cmd: ["node", "tests/clientcard_test.mjs"] },
   { id: "vad", name: "Помощник ULA: слышит голос и тишину", cmd: ["node", "tests/jarvisvad_test.mjs"] },
   { id: "barcode", name: "Штрих-код: печать и чтение камерой", cmd: ["node", "tests/barcode_test.mjs"] },
+  { id: "clienthub", name: "Мои посылки (приложение клиента)", cmd: ["node", "tests/clienthub_test.mjs"] },
   { id: "import", name: "Импорт из Excel/CSV", cmd: ["node", "tests/import_test.mjs"] },
   { id: "tracking", name: "Путь заказа", cmd: ["node", "tests/tracking_test.mjs"] },
   { id: "whatsapp", name: "WhatsApp-интеграция", cmd: ["python3", "-m", "unittest", "discover", "-s", "integrations/whatsapp", "-p", "test_*.py"] },
