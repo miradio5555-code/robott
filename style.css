@@ -9760,3 +9760,45 @@ button.cm-row { cursor: pointer; }
   .cg-bans .cdl-ban { gap: 8px; min-height: 56px; margin-bottom: 12px; height: calc(100% - 12px); padding: 8px 12px; border-radius: 18px; line-height: 1.2; }
   .cg-bans .cdl-ban small, .cg-bans .cdl-ban > svg:last-child { display: none; }
 }
+
+/* ---------- карго: подключить сканер (js/cargosetup.js) ---------- */
+.cs-hint { margin: 16px 0 0; }
+.cs-art { display: block; width: 100%; max-width: 520px; height: auto; margin: 16px auto 4px; padding: 14px 10px 6px; border-radius: 22px; background: linear-gradient(180deg, var(--accent-tint), var(--surface-sunken)); }
+.cs-art .sh { fill: #000; opacity: .1; }
+.cs-art .b1 { fill: #d9a86c; } .cs-art .b2 { fill: #bf8a4e; } .cs-art .b3 { fill: #ecc593; } .cs-art .b4 { fill: #f7e3c4; }
+.cs-art .pp { fill: #fff; } .cs-art .ink rect, .cs-art rect.ink { fill: #2a2324; }
+.cs-art .g1 { fill: #c8102e; } .cs-art .g2 { fill: #ef5468; } .cs-art .g3 { fill: #3b3234; } .cs-art .g4 { fill: #5b4f52; } .cs-art .g5 { fill: #8f0a1f; } .cs-art .g6 { fill: #2a2324; }
+.cs-art .lens { fill: #ff8d9b; } .cs-art .led { fill: #4ade94; }
+.cs-art .beam { fill: #ff3b55; opacity: .2; } .cs-art .ray { fill: none; stroke: #ff3b55; stroke-width: 2; stroke-linecap: round; animation: cs-ray 1.8s ease-in-out infinite; }
+.cs-art .d1 { fill: #2f292b; } .cs-art .d2 { fill: #fff6f5; } .cs-art .d3 { fill: #cfc6c5; } .cs-art .usb { fill: #6d6365; } .cs-art .ln { fill: #e4d6d4; }
+.cs-art .cab { fill: none; stroke: #4a4042; stroke-width: 4; stroke-linecap: round; }
+.cs-art .okc { fill: #1f7a55; } .cs-art .okv { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.cs-art .wv path { fill: none; stroke: #c8102e; stroke-width: 3.5; stroke-linecap: round; animation: cs-ray 1.8s ease-in-out infinite; }
+.cs-art .wv path:nth-child(2) { animation-delay: .2s; } .cs-art .wv path:nth-child(3) { animation-delay: .4s; }
+.cs-art .fr { fill: none; stroke: #1f7a55; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.cs-art .shot { fill: #c8102e; stroke: #fff; stroke-width: 2; }
+@keyframes cs-ray { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cs-art .ray, .cs-art .wv path { animation: none; } }
+.cs-steps { display: grid; gap: 12px; margin: 16px 0 12px; padding: 0; list-style: none; counter-reset: cs; }
+.cs-steps li { position: relative; min-height: 32px; padding: 4px 0 0 46px; counter-increment: cs; line-height: 1.4; }
+.cs-steps li::before { content: counter(cs); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-tint); color: var(--accent-text); font-weight: 700; }
+#cs-live { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); }
+#cs-live h3 { margin: 0 0 12px; }
+.cs-st { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: var(--surface-sunken); }
+.cs-st svg { flex: none; }
+.cs-st b { font-size: 18px; }
+.cs-st p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.cs-st.ok { background: var(--success-tint); color: var(--success-text); }
+.cs-st.warn { background: var(--warning-tint); color: var(--warning-text); }
+.cs-codes { display: grid; grid-template-columns: 1.6fr 1fr; gap: 12px; margin: 14px 0; }
+.cs-code { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 8px; min-width: 0; padding: 14px 12px 10px; border: 2px solid var(--border); border-radius: 18px; background: #fff; color: #2a2324; }
+.cs-code > div { display: grid; align-items: center; width: 100%; }
+.cs-code svg { max-width: 100%; }
+.cs-code > div > svg { display: block; width: 100%; height: auto; max-height: 130px; margin: auto; }
+.cs-code span { display: flex; align-items: center; gap: 6px; }
+.cs-code.ok { border-color: #1f7a55; } .cs-code.ok span { color: #1f7a55; font-weight: 600; }
+.cs-help { margin-top: 14px; }
+.cs-help summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.cs-help summary { list-style: none; gap: 8px; } .cs-help summary::-webkit-details-marker { display: none; }
+.cs-help summary svg { transform: rotate(90deg); transition: transform .18s; } .cs-help[open] summary svg { transform: rotate(-90deg); }
+.cs-help ul { display: grid; gap: 8px; margin: 0 0 8px; padding-left: 20px; }

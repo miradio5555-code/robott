@@ -128,10 +128,11 @@
     stopLive();
     if (!S.ws || !ws || S.ws.id !== ws.id) prime(ws);
     var was = S.on;
-    S.ws = ws; S.on = false; S.missing = false; S.loaded = false; S.chats = []; S.open = null; S.msgs = []; clientsCache = null;
+    // S.on пока как в прошлый раз: пункт «Чаты» уже в меню, и нажатие до ответа базы должно открыть чаты, а не заказы
+    S.ws = ws; S.missing = false; S.loaded = false; S.chats = []; S.open = null; S.msgs = []; clientsCache = null;
     Object.keys(S.local).forEach(function (k) { try { URL.revokeObjectURL(S.local[k]); } catch (e) { /* ignore */ } });
     S.cache = {}; S.out = {}; S.queue = {}; S.alias = {}; S.local = {}; S.loading = false;
-    if (!ws || !db()) { S.loaded = true; return was !== S.on; }
+    if (!ws || !db()) { S.on = false; S.loaded = true; return was !== S.on; }
     try {
       // люди и список чатов — одновременно, а не по очереди: раздел готов вдвое быстрее
       var both = await Promise.all([db().rpc("chat_people", { p_ws: ws.id }), db().rpc("chat_list", { p_ws: ws.id })]);
@@ -150,6 +151,7 @@
         if (chatById(deep)) { c.switchTab("chats"); openChat(deep); }
       }
     } catch (err) {
+      S.on = false;
       S.missing = missingFn(err);
       if (!S.missing) console.warn("chats", err);
     }

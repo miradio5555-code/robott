@@ -17,6 +17,7 @@
   var TABS = [["scan", "barcode"], ["shelf", "rack"], ["parcels", "package"], ["trips", "truck"], ["clients", "users"]];
   var MODES = [["cn", "factory"], ["send", "truck"], ["arrive", "store"], ["issue", "check"]];
   var ST = ["expected", "cn", "transit", "arrived", "issued"];
+  var setup = U.cargoSetup({ btn: btn, sheet: sheet, closeSheet: closeSheet, coarse: coarse, go: go, camera: toggleCamera });
   var hub = U.cargoHub({ call: function (n, a) { return call(n, a); }, fail: fail, btn: btn, field: field, val: val, sheet: sheet, closeSheet: closeSheet, form: form, coarse: coarse, go: go, head: function () { nav(); head(); },
     settings: function () { settings(); }, owner: function () { return S.owner; }, code: function () { return prof().code; }, address: function () { return prof().cn_address; } });
   var money = U.cargoMoney({ call: function (n, a) { return call(n, a); }, fail: fail, btn: btn, field: field, val: val, sheet: sheet, closeSheet: closeSheet, go: go, sum: function (n) { return sum(n); }, time: function (d) { return time(d); },
@@ -228,7 +229,7 @@
     if (S.mode === "issue" && S.issue) { el.className = "cg-stage"; el.innerHTML = issueHtml(); issueSum(); return; }
     if (!r) {
       el.className = "cg-stage is-idle";
-      el.innerHTML = '<div class="cg-idle"><b>' + esc(t("cg_idle_" + S.mode)) + "</b><p>" + esc(t("cg_idle_hint")) + "</p></div>" + startSteps();
+      el.innerHTML = '<div class="cg-idle"><b>' + esc(t("cg_idle_" + S.mode)) + "</b><p>" + esc(t("cg_idle_hint")) + "</p>" + setup.hint() + "</div>" + startSteps();
       return;
     }
     var p = r.parcel || {}, cl = r.client, cell = p.status === "arrived" ? p.shelf || p.place : null;
@@ -292,7 +293,7 @@
   // ---------- «пик» ----------
   function onCode(code) {
     code = String(code || "").trim();
-    if (!code || !S) return;
+    if (!code || !S || setup.take(code)) return;   // открыто «Подключить сканер» — это проверка
     if ($("#modal-cargo").classList.contains("open")) c.closeModal("modal-cargo");
     var typed = U.scale.typed(code);   // весы-клавиатура прислали вес, а не код
     if (typed != null) { if (!weigh(typed, true)) toast(t("csc_first"), "error"); return; }
@@ -955,7 +956,7 @@
         '<label class="field"><span>' + esc(t("cg_set_vol")) + '</span><select id="cg-s-vol"' + dis + ">" + [0, 6000, 5000].map(function (x) { return '<option value="' + x + '"' + (x === (p.vol_div || 0) ? " selected" : "") + ">" + esc(x ? t("cg_set_vol_n", { n: x }) : t("cg_set_vol_0")) + "</option>"; }).join("") + '</select><p class="field-hint">' + esc(t("cg_set_vol_h")) + "</p></label>" +
         '<label class="cg-check"><input type="checkbox" id="cg-s-pin"' + (p.issue_pin ? " checked" : "") + dis + "><span>" + esc(t("cg_set_pin")) + '</span></label><p class="field-hint">' + esc(t("cg_set_pin_h")) + '</p><label class="cg-check"><input type="checkbox" id="cg-s-dl"' + (p.delivery ? " checked" : "") + dis + "><span>" + esc(t("cdv_set")) + '</span></label><p class="field-hint">' + esc(t("cdv_set_h")) + "</p>" +
         field("cg-s-dlfee", t("cdv_set_fee"), p.delivery_fee > 0 ? p.delivery_fee : "", 'inputmode="decimal" placeholder="0"' + dis) + "</section>" +
-      pay.settings() + '<section class="cg-setg" id="cg-s-scale">' + scaleSet() + "</section>" +
+      pay.settings() + setup.section() + '<section class="cg-setg" id="cg-s-scale">' + scaleSet() + "</section>" +
       '<section class="cg-setg"><h3>' + esc(t("cg_set_rem")) + '</h3><label class="cg-check"><input type="checkbox" id="cg-s-remind"' + (p.remind ? " checked" : "") + dis + "><span>" + esc(t("cg_set_rem_pick")) + '</span></label><label class="cg-check"><input type="checkbox" id="cg-s-remdebt"' + (p.remind_debt ? " checked" : "") + dis + "><span>" + esc(t("cg_set_rem_debt")) + '</span></label><p class="field-hint">' + esc(t("cg_set_rem_h")) + "</p>" +
         field("cg-s-store", t("cg_set_store", { c: p.currency }), p.store_fee > 0 ? p.store_fee : "", 'inputmode="decimal" placeholder="0"' + dis, t("cg_set_store_h", { n: p.free_days })) + "</section>" +
       '<section class="cg-setg"><h3>' + esc(t("cg_set_points")) + "</h3>" + S.home.points.map(function (x) { return '<button type="button" class="cg-row-btn" data-cg="' + (S.owner ? "point" : "") + '" data-id="' + esc(x.id) + '"' + dis + ">" + I("pin", 20) + "<span><b>" + esc(x.name) + "</b><small>" + esc([x.address, x.hours, t("cg_set_cells_n", { n: x.cells })].filter(Boolean).join(", ")) + "</small></span>" + I("chevron", 18) + "</button>"; }).join("") + (S.owner ? btn("point", t("cg_point_new"), "btn-ghost btn-sm", "plus") : "") + "</section>" +
@@ -1095,6 +1096,7 @@
       X.stopCamera(); await c.db().auth.signOut(); location.href = location.pathname + "#/login"; location.reload();
     }
   };
+  Object.assign(ACT, setup.act);
   function tripFilter(id, st) {
     var x = S.trips.filter(function (q) { return q.id === id; })[0] || {};
     S.p.trip = id; S.p.tripName = x.name || ""; S.p.status = st; S.p.flag = ""; S.p.q = ""; go("parcels");
@@ -1159,7 +1161,7 @@
       else if (el.id === "cg-c-q") typing = setTimeout(function () { S.cl.q = el.value.trim(); loadClients(); }, 250);
       else if (el.id === "cg-pick-q") pickTimer = typing = setTimeout(function () { pickList(el.value.trim()); }, 250);
     });
-    X.listen(function () { return !!S && !$("#view-cargo").classList.contains("hidden"); }, onCode);
+    X.listen(function () { return !!S && !$("#view-cargo").classList.contains("hidden"); }, function (code) { setup.used(); onCode(code); });
     window.addEventListener("online", flush);
     setInterval(function () { if (S && X.queue(S.ws).length && navigator.onLine !== false) flush(); }, 15000);
     setInterval(watchComing, 40000);

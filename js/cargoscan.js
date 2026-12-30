@@ -26,11 +26,12 @@
   // onCode(код). active() — сейчас можно ли принимать коды. Поля с data-scan принимают и код, и обычный ввод.
   function listen(active, onCode) {
     var buf = "", last = 0;
+    function gap() { try { return +localStorage.getItem("cg_gap") || 120; } catch (e) { return 120; } }   // медленному Bluetooth-сканеру — больше (js/cargosetup.js)
     document.addEventListener("keydown", function (e) {
       if (!active()) { buf = ""; return; }
       var el = e.target, field = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || ""), scanField = field && el.hasAttribute("data-scan");
       var now = Date.now();
-      if (now - last > 120) buf = "";
+      if (now - last > gap()) buf = "";
       last = now;
       if (e.key === "Enter" || e.key === "Tab") {
         // серия быстрых нажатий, законченная Enter, — это аппарат; руками так не набрать
@@ -45,7 +46,7 @@
         return;
       }
       var ch = keyChar(e);
-      if (!ch) return;
+      if (!ch) { if (/^(Backspace|Delete|Arrow|Escape)/.test(e.key || "")) buf = ""; return; }   // правят руками — это не аппарат
       if (!buf && scanField) el.setAttribute("data-was", el.value);
       buf += ch;
       // в поле штрих-кода русская буква сразу заменяется на латинскую с той же клавиши
