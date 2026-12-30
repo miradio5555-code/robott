@@ -26,7 +26,7 @@ self.addEventListener("install", function (e) {
         if (!r.ok) return;
         return r.clone().text().then(function (html) {
           // Страницу сохраняем только вместе с её файлами, иначе офлайн она будет без оформления.
-          return c.addAll(assetsOf(html)).then(function () { return c.put(PAGE, r); }).catch(function () {});
+          return saveAll(c, assetsOf(html)).then(function () { return c.put(PAGE, r); }).catch(function () {});
         });
       });
     }).then(function () { return self.skipWaiting(); })
@@ -59,6 +59,12 @@ function assetsOf(html) {
     if (/\?v=|^fonts\/|^img\/|^supabase\.js$|^manifest\.webmanifest$/.test(u)) out[u] = 1;
   }
   return Object.keys(out);
+}
+
+// Скачать и сохранить файлы новой версии. «no-cache» обязателен: в первые секунды после выкладки сервер может
+// ответить 404, браузер запомнит этот ответ, и без перепроверки обновление не пришло бы никогда.
+function saveAll(c, list) {
+  return c.addAll(list.map(function (u) { return new Request(new URL(u, self.registration.scope).href, { cache: "no-cache" }); }));
 }
 
 function versionOf(html) {
@@ -151,6 +157,9 @@ self.addEventListener("fetch", function (e) {
       caches.open(CACHE).then(function (c) {
         return c.match(req).then(function (hit) {
           return hit || fetch(req).then(function (r) {
+            // запомненная браузером ошибка — спросить сервер заново
+            return r.status === 404 ? fetch(req.url, { cache: "no-cache" }) : r;
+          }).then(function (r) {
             if (r.ok) c.put(req, r.clone());
             return r;
           });
@@ -178,7 +187,7 @@ function openPage(e) {
       var nv = versionOf(texts[0]), ov = versionOf(texts[1]);
       if (old && nv === ov) return c.put(PAGE, f.page);
       // Сначала скачиваем все файлы, только потом меняем сохранённую страницу.
-      return c.addAll(assetsOf(texts[0])).then(function () { return c.put(PAGE, f.page); }).then(function () {
+      return saveAll(c, assetsOf(texts[0])).then(function () { return c.put(PAGE, f.page); }).then(function () {
         if (!nv) return;
         // Новая версия уже сохранена целиком — теперь можно убрать всё старше предыдущей.
         return prune(c, ov ? [nv, ov] : [nv]).then(function () { return refreshUnversioned(c); }).catch(function () {});

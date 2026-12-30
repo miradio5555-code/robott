@@ -18,14 +18,16 @@ let passed = 0;
 const ok = (cond, name) => { if (!cond) { console.error("❌ " + name); process.exit(1); } passed++; console.log("   ✓ " + name); };
 
 // ---------- поддельный сайт ----------
-const site = { version: "A", online: true, missing: new Set(), fonts: { "fonts/inter.woff2": "font-1", "img/icon-192.png": "icon-1" }, hits: [] };
+const site = { version: "A", online: true, missing: new Set(), pinned: new Set(), fonts: { "fonts/inter.woff2": "font-1", "img/icon-192.png": "icon-1" }, hits: [] };
 const pageHtml = (v) => `<html><head><link rel="stylesheet" href="style.css?v=${v}"><link rel="manifest" href="manifest.webmanifest"></head>` +
   `<body><img src="img/icon-192.png"><script src="app.js?v=${v}"></script><script src="js/pwa.js?v=${v}"></script><script src="supabase.js"></script></body></html>`;
-function siteFetch(input) {
+function siteFetch(input, init) {
   const url = new URL(typeof input === "string" ? input : input.url, SCOPE);
   site.hits.push(url.href);
   if (!site.online) return Promise.reject(new TypeError("offline"));
   const rel = url.pathname.replace("/robott/", "");
+  const mode = (init && init.cache) || (typeof input === "object" && input.cache) || "default";
+  if (site.pinned.has(rel) && mode === "default") return Promise.resolve(new Response("nope", { status: 404 }));   // браузер помнит старую ошибку
   if (site.missing.has(rel)) return Promise.resolve(new Response("nope", { status: 404 }));
   if (rel === "" || rel === "index.html") return Promise.resolve(new Response(pageHtml(site.version), { status: 200 }));
   if (rel in site.fonts) return Promise.resolve(new Response(site.fonts[rel], { status: 200 }));
@@ -132,6 +134,18 @@ ok(messages.length === msgs, "сбой обновления: «вышло обн
 site.missing.clear();
 await navigate();
 ok(versions() === "C,D", "после исправления обновление проходит (" + versions() + ")");
+
+// 5б. браузер запомнил «файла нет» в первые секунды после выкладки — обновление всё равно приходит
+site.version = "E";
+site.pinned.add("app.js");
+await navigate();
+ok(versions() === "D,E" && (await (await cache().match("./")).text()).includes("app.js?v=E"), "запомненная браузером ошибка 404 не мешает обновлению");
+res = await asset("app.js?v=F");
+ok(res.status === 200, "файл с запомненной ошибкой запрашивается у сервера заново");
+await cache().delete("app.js?v=F");
+site.pinned.clear();
+site.version = "D";
+await navigate();
 
 // 6. новая копия sw.js: остаются файлы только текущей страницы
 await fire("install");
