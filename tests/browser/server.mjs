@@ -837,7 +837,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (u.pathname.startsWith("/storage/v1/object/fx-proofs/") && req.method === "POST") { for await (const _ of req) { /* тело не нужно */ } res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ Key: "ok" })); return; }
   if (u.pathname.startsWith("/storage/")) { res.writeHead(404); res.end("no"); return; }
-  if (u.pathname === "/__reset") { DBS.delete(u.searchParams.get("scn") || "veteran"); res.writeHead(200); res.end("ok"); return; }
+  if (u.pathname === "/__reset") { if (u.searchParams.get("scn") === "*") DBS.clear(); else DBS.delete(u.searchParams.get("scn") || "veteran"); res.writeHead(200); res.end("ok"); return; }
   if (u.pathname === "/__state") { const db = get(u.searchParams.get("scn") || "veteran"); res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ profile: db.profiles[0], ws: db.workspaces[0], writes: db.writes, tz_log: db.tz_log, orders: db.orders.length, fmaps: db.factory_maps })); return; }
   let p = decodeURIComponent(u.pathname); if (p === "/") p = "/index.html"; if (p === "/factory-map/") p = "/factory-map/index.html";
   const file = path.join(ROOT, p);

@@ -48,8 +48,12 @@ jobs:
           fi
 
   smoke:
-    name: Экраны
+    name: Экраны ${{ matrix.width }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [375, 390, 768, 1280]   # размеры идут одновременно
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -57,7 +61,7 @@ jobs:
           node-version: 22
       - name: Экраны в Chrome
         run: |
-          node tests/browser/smoke.mjs
+          node tests/browser/smoke.mjs --only=${{ matrix.width }}
           rc=$?
           if [ $rc = 3 ]; then echo "❌ Chrome не найден — экраны не проверены"; exit 1; fi
           exit $rc
@@ -66,7 +70,6 @@ jobs:
   db:
     name: База
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request' || contains(join(github.event.commits.*.modified, ','), '.sql') || contains(join(github.event.commits.*.added, ','), '.sql') || contains(join(github.event.commits.*.modified, ','), 'supabase/') || contains(join(github.event.commits.*.modified, ','), 'tests/')
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

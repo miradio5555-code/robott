@@ -405,6 +405,7 @@ let checked = 0;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
 for (const vp of VIEWPORTS) {
+  await fetch("http://localhost:" + port + "/__reset?scn=*");   // каждый размер начинает с чистых данных: иначе посылки уже выданы на прошлом
   await cdp("Emulation.setDeviceMetricsOverride", { width: vp.w, height: vp.h, deviceScaleFactor: 1, mobile: vp.phone });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: vp.phone });
   let smallTotal = 0;
