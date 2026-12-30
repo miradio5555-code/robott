@@ -10,3 +10,6 @@ supabase/.temp/
 tests/browser/ui-audit-*.json
 voice/
 ocr/
+
+# служебная карта кода, строится на компьютере
+graphify-out/

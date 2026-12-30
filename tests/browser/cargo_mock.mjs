@@ -61,8 +61,8 @@ export function cargoRpc(db, name, a) {
   const stale = (p) => p.status === "arrived" && Date.now() - new Date(p.arrived_at) > pr.free_days * D;
   const tell = () => C.clients.filter((k) => !k.tg && !k.buyer && C.parcels.some((p) => p.client_id === k.id && p.status === "arrived" && !p.told_at));
   const hubP = (p) => { const k = C.hub.codes[p.code] || []; return Object.assign({}, p, { cargo_id: k[0] || null, cargo: k[1] || null, city: k[2] || null }); };
-  const hubHome = () => ({ hub: !!C.hub, mine: C.mine || null, today: C.hub ? 37 : null, none: C.hub ? C.hub.list.filter((p) => !p.code).length : null,
-    cargos: C.hub ? C.hub.asks.map((x) => ({ id: x.id, name: x.name, city: x.city, ok: false, n: 0, weight: 0 })).concat([["w1", "Ош Экспресс Карго", "Ош"], ["w2", "Жалал-Абад Карго", "Джалал-Абад"], ["ws1", "Склад Гуанчжоу", "Гуанчжоу", true]].concat(C.hub.more || []).map((x) => { const l = C.hub.list.map(hubP).filter((p) => p.cargo_id === x[0]); return { id: x[0], name: x[1], city: x[2], ok: true, own: !!x[3], n: l.length, weight: l.reduce((s, p) => s + (p.weight || 0), 0) }; })) : null });
+  const hubHome = () => ({ hub: !!C.hub, auto: !!C.hubAuto, main: !!C.hub, mine: C.mine || null, today: C.hub ? 37 : null, none: C.hub ? C.hub.list.filter((p) => !p.code).length : null,
+    cargos: C.hub ? C.hub.asks.map((x) => ({ id: x.id, name: x.name, city: x.city, country: "KG", ok: false, n: 0, weight: 0 })).concat([["w1", "Ош Экспресс Карго", "Ош"], ["w2", "Жалал-Абад Карго", "Джалал-Абад"], ["ws1", "Склад Гуанчжоу", "Гуанчжоу", true]].concat(C.hub.more || []).map((x) => { const l = C.hub.list.map(hubP).filter((p) => p.cargo_id === x[0]); return { id: x[0], name: x[1], city: x[2], ok: true, own: !!x[3], n: l.length, weight: l.reduce((s, p) => s + (p.weight || 0), 0) }; })) : null });
   const M = C.money || (C.money = { mine: 1450, staff: [{ user_id: "u-s", name: "Азамат, приёмка", cash: 8640, n: 11, since: ago(9 * H) }], closes: [{ id: "k1", name: "Азамат, приёмка", by: "Тест", expected: 12300, counted: 12250, n: 17, note: null, at: ago(D) }],
     costs: [{ id: "c1", kind: "freight", amount: 18500, note: null, spent_on: ago(H).slice(0, 10), trip_id: "tr2", trip: "Фура Гуанчжоу — Ош" }, { id: "c2", kind: "rent", amount: 12000, note: "Пункт на Масалиева", spent_on: ago(H).slice(0, 10), trip_id: null, trip: null }] });
   const cash = () => { const l = C.issues.filter((i) => i.method === "cash" && i.paid > 0 && !i.closed); return { me: { user_id: "u-owner", name: "Тест", cash: M.mine + l.reduce((s, i) => s + i.paid, 0), n: (M.mine ? 2 : 0) + l.length, since: ago(5 * H) }, staff: M.staff, closes: M.closes }; };
@@ -94,6 +94,8 @@ export function cargoRpc(db, name, a) {
     }
     case "cargo_hub_undo": C.hub.list = C.hub.list.filter((p) => p.id !== a.p_parcel); return ok(null);
     case "cargo_hub_list": return ok(C.hub.list.map(hubP).filter((p) => p.cargo_id === (a.p_cargo || null)));
+    case "cargo_hub_auto": C.hubAuto = a.p_on; if (a.p_on) C.hub.asks = []; return ok(hubHome());
+    case "cargo_hub_send_all": { const l = C.hub.list.filter((p) => p.code), c = new Set(l.map((p) => hubP(p).cargo_id)).size; C.hub.list = C.hub.list.filter((p) => !p.code); return ok({ n: l.length, cities: c, home: hubHome() }); }
     case "cargo_hub_send": { const l = C.hub.list.filter((p) => hubP(p).cargo_id === a.p_cargo); C.hub.list = C.hub.list.filter((p) => !l.includes(p)); return ok({ n: l.length, home: hubHome() }); }
     case "cargo_find": {
       const q = String(a.p_q).toLowerCase(), d = q.replace(/\D/g, "");

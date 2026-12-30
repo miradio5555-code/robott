@@ -159,6 +159,8 @@ echo "▶ Код клиента после регистрации (файл 107)
 bash tests/client_code_test.sh
 echo "▶ Наклейка и оплата по QR (файл 108)…"
 bash tests/cargo_auto_test.sh
+echo "▶ Один склад в Китае (файл 109)…"
+bash tests/main_hub_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

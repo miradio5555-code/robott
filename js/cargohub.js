@@ -61,9 +61,9 @@
       }).join("") +
         (H.none ? '<button type="button" class="cg-need n-unknown" data-cg="hub-list" data-id="">' + I("alert", 20) + "<span>" + esc(t("hb_none")) + "</span><b>" + H.none + "</b></button>" : "") +
         '<div class="cg-day hb-out"><h2>' + esc(t("hb_out")) + "</h2>" + (on.length ? '<ul>' + on.map(function (x) {
-          return '<li class="' + (x.n ? "" : "zero") + '"><button type="button" class="hb-city-row" data-cg="hub-list" data-id="' + esc(x.id) + '"' + (x.n ? "" : " disabled") + "><b>" + esc(x.city || x.name) + "</b><small>" + esc([x.name, kg(x.weight)].filter(Boolean).join(", ")) + "</small></button><strong>" + x.n + "</strong>" +
+          return '<li class="' + (x.n ? "" : "zero") + '"><button type="button" class="hb-city-row" data-cg="hub-list" data-id="' + esc(x.id) + '"' + (x.n ? "" : " disabled") + "><b>" + esc(x.city || x.name) + "</b><small>" + esc([x.name, x.country && x.city ? c.countryName(x.country) : "", kg(x.weight)].filter(Boolean).join(", ")) + "</small></button><strong>" + x.n + "</strong>" +
             (x.n ? btn("hub-send", t("hb_send"), "btn-primary btn-sm", "", x.id) : "") + "</li>";
-        }).join("") + "</ul>" : '<p class="muted">' + esc(t("hb_empty")) + "</p>") +
+        }).join("") + "</ul>" + (on.filter(function (x) { return x.n > 0; }).length > 1 ? btn("hub-send", t("hb_send_all"), "btn-ghost btn-block hb-all", "truck", "*") : "") : '<p class="muted">' + esc(t("hb_empty")) + "</p>") +
         '<p class="cg-cash"><span>' + esc(t("hb_today")) + "</span><b>" + H.today + "</b></p>" +
         '<p class="hb-inv">' + esc(t("hb_inv")) + ' <button type="button" class="hb-codeb" data-cg="copy-code">' + esc(A.code()) + I("copy", 16) + "</button></p></div>";
     }
@@ -140,19 +140,21 @@
         }).join(""), id && l.length ? btn("hub-send", t("hb_send_n", { n: l.length }), "btn-primary", "truck", id) : "");
       } catch (e) { A.fail(e); }
     }
+    function all() { return H.cargos.reduce(function (a, x) { a.n += x.n; a.weight += +x.weight || 0; return a; }, { n: 0, weight: 0 }); }
     function sendSheet(id) {
-      var x = cargo(id), d = new Date(), z = function (n) { return (n < 10 ? "0" : "") + n; };
-      A.sheet(t("hb_send_t", { c: x.city || x.name }), '<div class="hb-sum"><b>' + x.n + "</b><span>" + esc(t("hb_parcels")) + "</span>" + (x.weight > 0 ? "<b>" + esc(kg(x.weight)) + "</b>" : "") + "</div>" +
+      var x = id === "*" ? all() : cargo(id), d = new Date(), z = function (n) { return (n < 10 ? "0" : "") + n; };
+      A.sheet(id === "*" ? t("hb_send_all") : t("hb_send_t", { c: x.city || x.name }), '<div class="hb-sum"><b>' + x.n + "</b><span>" + esc(t("hb_parcels")) + "</span>" + (x.weight > 0 ? "<b>" + esc(kg(x.weight)) + "</b>" : "") + "</div>" +
         A.field("hb-name", t("hb_trip"), t("hb_trip_d", { d: z(d.getDate()) + "." + z(d.getMonth() + 1) }), 'maxlength="80"') +
-        '<label class="field"><span>' + esc(t("hb_eta")) + '</span><input id="hb-eta" type="date"></label><p class="cg-hint">' + esc(t("hb_send_h", { c: x.name })) + "</p>",
+        '<label class="field"><span>' + esc(t("hb_eta")) + '</span><input id="hb-eta" type="date"></label><p class="cg-hint">' + esc(id === "*" ? t("hb_all_h") : t("hb_send_h", { c: x.name })) + "</p>",
         btn("hub-go", t("hb_send_n", { n: x.n }), "btn-primary", "truck", id));
     }
     async function go(id) {
       if (sending) return;
       sending = id;
       try {
-        var r = await A.call("cargo_hub_send", { p_cargo: id, p_name: A.val("hb-name"), p_eta: $("#hb-eta").value || null });
-        H = r.home; X.beep("ok"); toast(t("hb_sent", { n: r.n, c: cargo(id).city || "" }), "ok");
+        var ev = id === "*", arg = ev ? {} : { p_cargo: id };
+        var r = await A.call(ev ? "cargo_hub_send_all" : "cargo_hub_send", Object.assign(arg, { p_name: A.val("hb-name"), p_eta: $("#hb-eta").value || null }));
+        H = r.home; X.beep("ok"); toast(ev ? t("hb_all_ok", { n: r.n, c: r.cities }) : t("hb_sent", { n: r.n, c: cargo(id).city || "" }), "ok");
         cur = null; A.closeSheet(); A.head(); stage(); side();
       } catch (e) { A.fail(e); }
       sending = null;
@@ -166,7 +168,7 @@
       if (!H) return "";
       var m = H.mine, dis = A.owner();
       return '<section class="cg-setg"><h3>' + esc(t("hb_set")) + "</h3>" +
-        (H.hub ? "<p>" + esc(t("hb_set_on")) + '</p><p class="cg-bigcode"><b>' + esc(A.code()) + "</b>" + btn("copy-code", t("cg_copy"), "btn-ghost btn-sm", "copy") + "</p>" + (dis ? btn("hub-off", t("hb_off"), "btn-ghost btn-sm") : "")
+        (H.hub ? "<p>" + esc(t("hb_set_on")) + '</p><p class="cg-bigcode"><b>' + esc(A.code()) + "</b>" + btn("copy-code", t("cg_copy"), "btn-ghost btn-sm", "copy") + "</p>" + (H.main ? '<p class="hb-mine ok">' + I("check", 20) + "<span><b>" + esc(t("hb_main")) + "</b><small>" + esc(t("hb_main_h")) + "</small></span></p>" : "") + (H.auto !== undefined ? '<label class="cg-check"><input type="checkbox" id="hb-auto"' + (H.auto ? " checked" : "") + (dis ? "" : " disabled") + "><span>" + esc(t("hb_auto")) + '</span></label><p class="field-hint">' + esc(t("hb_auto_h")) + "</p>" : "") + (dis ? btn("hub-off", t("hb_off"), "btn-ghost btn-sm") : "")
           : m ? '<p class="hb-mine ' + (m.ok ? "ok" : "") + '">' + I(m.ok ? "check" : "clock", 20) + "<span><b>" + esc(m.name) + "</b><small>" + esc(t(!m.ok ? "hb_mine_wait" : A.address() ? "hb_mine_addr" : "hb_mine_ok")) + "</small></span></p>" + (dis ? btn("hub-leave", t("hb_leave"), "btn-ghost btn-sm") : "")
           : "<p>" + esc(t("hb_set_h")) + "</p>" + (dis ? '<div class="hb-join">' + A.field("hb-hub", t("hb_code"), "", 'maxlength="12" autocapitalize="characters"') + btn("hub-join", t("hb_join"), "btn-primary") + "</div>" + btn("hub-on", t("hb_on"), "btn-ghost btn-sm", "factory") : "")) + "</section>";
     }
@@ -179,6 +181,7 @@
     });
     document.addEventListener("change", function (e) {
       if (e.target.id === "hb-photo") return photo(e.target);
+      if (e.target.id === "hb-auto") { var box = e.target; set("cargo_hub_auto", { p_on: box.checked }, "cg_saved").then(function (ok) { if (!ok) box.checked = !box.checked; }); return; }
       if (e.target.id !== "hb-weight" || !cur) return;
       var w = c.parseNum(e.target.value);
       if (!(w >= 0 && w <= 5000)) return toast(t("cg_e_bad_weight"), "error");

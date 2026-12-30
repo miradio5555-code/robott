@@ -74,7 +74,7 @@
       var now = [["cn", "ak_cn"], ["transit", "ak_transit"], ["arrived", "ak_arrived"]].filter(function (k) { return n(x[k[0]]); }).map(function (k) { return "<span><b>" + n(x[k[0]]) + "</b> " + esc(low(t(k[1]))) + "</span>"; }).join("");
       return '<button type="button" class="buyer-row2 ak-row ' + TONE[x.state] + (x.state === "blocked" ? " is-off" : "") + '" data-ak-open="' + esc(x.id) + '">' +
         '<span class="br-ava" aria-hidden="true">' + U.icon("truck", 22) + "</span>" +
-        '<span class="br-main"><span class="br-top"><b class="br-name">' + esc(x.name) + "</b>" + pill(x) + (x.hub ? '<span class="bc-tag">' + esc(t("ak_hub")) + "</span>" : "") + "</span>" +
+        '<span class="br-main"><span class="br-top"><b class="br-name">' + esc(x.name) + "</b>" + pill(x) + (x.hub ? '<span class="bc-tag">' + esc(t(x.main ? "ak_main" : "ak_hub")) + "</span>" : "") + "</span>" +
           '<span class="br-sub">' + esc([x.cities.join(", "), x.owner.name].filter(Boolean).join(" · ")) + "</span>" +
           '<span class="br-why">' + esc(x.last ? t("ak_last", { when: ago(x.last) }) : t("ak_since", { d: c.fmtDate(x.at) })) + (n(x.stale) ? ' <b class="ak-warn">' + esc(t("ak_stale_n", { n: x.stale })) + "</b>" : "") + "</span></span>" +
         '<span class="ak-now">' + (now || '<span class="muted">' + esc(t("ak_no_parcels")) + "</span>") + "</span>" + '<span class="ak-go" aria-hidden="true">' + U.icon("chevron", 20) + "</span></button>";
@@ -120,6 +120,7 @@
       sec("ak_weeks", weeks(d.weeks || [])) +
       sec("ak_points", '<ul class="ak-list">' + d.points.map(function (p) { return "<li><span><b>" + esc(p.name) + "</b><small>" + esc([p.city, p.address].filter(Boolean).join(", ")) + "</small></span><em>" + esc(t("ak_wait", { n: p.arrived })) + "</em></li>"; }).join("") + "</ul>" +
         (d.hub_name ? '<p class="fine-print">' + esc(t(d.hub_ok ? "ak_hub_on" : "ak_hub_ask", { n: d.hub_name })) + "</p>" : "") + (x.hub ? '<p class="fine-print">' + esc(t("ak_serves", { n: d.served })) + "</p>" : "")) +
+      (x.main === undefined || (d.hub_name && !x.main) ? "" : sec("ak_main", '<p class="fine-print">' + esc(t(x.main ? "ak_main_on" : "ak_main_h")) + '</p><button type="button" class="btn btn-ghost btn-sm" data-ak="main">' + esc(t(x.main ? "ak_main_off" : "ak_main_set")) + "</button>")) +
       sec("ak_staff", d.staff.length ? '<ul class="ak-list">' + d.staff.map(function (s) { return "<li><span><b>" + esc(s.name || "—") + "</b></span><small>" + esc(ago(s.seen)) + "</small></li>"; }).join("") + "</ul>" : '<p class="muted">' + esc(t("ak_staff_none")) + "</p>") +
       '<section class="bc-sec bc-note"><h3>' + esc(t("ak_note")) + '</h3><p class="fine-print">' + esc(t("ak_note_h")) + '</p><label class="sr-only" for="ak-note">' + esc(t("ak_note")) + '</label><textarea id="ak-note" rows="3" maxlength="2000">' + esc((d.note && d.note.note) || "") + '</textarea><button type="button" class="btn btn-primary btn-sm" data-ak="save">' + esc(t("bc_save")) + "</button></section>" +
       (o.id && !self && o.role !== "admin" ? '<section class="bc-sec bc-access"><h3>' + esc(t("bc_access")) + '</h3><p class="fine-print">' + esc(t(!o.active ? "bc_access_blocked" : d.buyer_ws ? "ak_block_both" : "ak_block_h")) + '</p><button type="button" class="btn ' + (o.active ? "btn-danger" : "btn-primary") + '" data-ak="block">' + esc(t(o.active ? "b_block" : "b_unblock")) + "</button></section>" : "");
@@ -145,6 +146,17 @@
     toast(t(o.active ? "b_blocked_ok" : "b_unblocked_ok", { n: x.name }), "ok");
     await load(); render(); openCard(x.id);
   }
+  // главный склад в Китае: новые карго подключаются к нему сами (файл 109)
+  async function main() {
+    var x = byId(S.id), was = (S.list || []).filter(function (k) { return k.main; })[0];
+    if (S.busy || !window.confirm(t(x.main ? "ak_main_off_q" : was ? "ak_main_q2" : "ak_main_q", { n: x.name, o: was ? was.name : "" }))) return;
+    S.busy = true;
+    var r = await c.db().rpc("admin_main_hub", { p_ws: x.id, p_on: !x.main });
+    S.busy = false;
+    if (r.error) return /no_address/.test(r.error.message || "") ? toast(t("ak_main_addr"), "error") : c.handleError(r.error);
+    toast(x.main ? t("bc_saved") : t("ak_main_ok", { n: r.data }), "ok");
+    await load(); render(); openCard(x.id);
+  }
   function write() {
     var x = byId(S.id), o = x.owner;
     c.closeModal("modal-akargo");
@@ -164,7 +176,7 @@
     $("#tab-cargos").addEventListener("input", function (e) { if (e.target.id === "ak-q") { S.q = e.target.value; rows(); } });
     $("#ak-card").addEventListener("click", function (e) {
       var b = e.target.closest("[data-ak]"), a = b && b.getAttribute("data-ak");
-      if (a === "msg") write(); else if (a === "save") save(); else if (a === "block") block();
+      if (a === "msg") write(); else if (a === "save") save(); else if (a === "block") block(); else if (a === "main") main();
       else if (a === "buyer") { c.closeModal("modal-akargo"); U.buyercard.open(S.card.buyer_ws); }
     });
   }

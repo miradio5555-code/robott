@@ -247,30 +247,50 @@
       label: t("my_road", { a: n[0] + n[2], b: n[3], c: n[4] }) }, anim);
   }
 
-  // выбрать карго из списка и сразу получить его код (файл 107)
+  // страна → город → пункт выдачи: сразу код и адрес склада (файлы 107, 109)
+  var land = null;
+  function lands() {
+    var l = cargos.map(function (x) { return x.country || ""; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+    if (land === null || (land && l.indexOf(land) < 0)) {   // страну человека угадываем по телефону или часам
+      var z = ""; try { z = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* ignore */ }
+      var g = c.countryByPhone(acc.phone) || { "Asia/Bishkek": "KG", "Asia/Almaty": "KZ", "Asia/Tashkent": "UZ", "Asia/Dushanbe": "TJ", "Europe/Moscow": "RU" }[z] || "";
+      land = l.length > 1 && l.indexOf(g) >= 0 ? g : "";
+    }
+    return l;
+  }
   function pickHtml() {
     if (!acc || !cargos || !cargos.length) return "";
+    var l = lands();
     return '<section class="cp-card my-pick"><h2>' + esc(t("uc_t")) + "</h2><p>" + esc(t("uc_h")) + "</p>" +
+      (l.length > 1 ? '<div class="chips my-lands" role="group" aria-label="' + esc(t("join_country")) + '">' + [""].concat(l).map(function (k) { return '<button type="button" class="chip' + (k === land ? " active" : "") + '" aria-pressed="' + (k === land) + '" data-my="land" data-id="' + esc(k) + '">' + esc(k ? c.countryFlag(k) + " " + c.countryName(k) : t("filter_all")) + "</button>"; }).join("") + "</div>" : "") +
       (cargos.length > 6 ? '<input id="my-pick-q" type="search" autocomplete="off" placeholder="' + esc(t("uc_find")) + '" aria-label="' + esc(t("uc_find")) + '">' : "") + '<div class="my-pick-l">' + pickRows("") + "</div></section>";
   }
   function pickRows(q) {
     q = q.trim().toLowerCase();
-    return cargos.filter(function (x) { return !q || JSON.stringify(x).toLowerCase().indexOf(q) >= 0; }).slice(0, 30).map(function (x) {
-      var city = x.points.map(function (p) { return p.city || p.name; }).filter(function (v, i, l) { return v && l.indexOf(v) === i; }).join(", ");
-      return '<button type="button" class="my-pick-r" data-my="pick" data-id="' + esc(x.code) + '">' + I("pin", 20) + "<span><b>" + esc(x.name) + "</b><small>" + esc(city) + "</small></span>" + I("chevron", 18) + "</button>";
+    var l = [];
+    cargos.forEach(function (x) {
+      if (land && !q && x.country !== land) return;   // поиск — по всем странам
+      x.points.forEach(function (p) { if (!q || [x.name, p.city, p.name, p.address, x.country ? c.countryName(x.country) : ""].join(" ").toLowerCase().indexOf(q) >= 0) l.push({ x: x, p: p, city: p.city || p.name }); });
+    });
+    l.sort(function (a, b) { return a.city.localeCompare(b.city); });
+    return l.slice(0, 40).map(function (r) {
+      return '<button type="button" class="my-pick-r" data-my="pick" data-id="' + esc(r.x.code + "|" + (r.p.id || "")) + '">' + I("pin", 20) + "<span><b>" + esc(r.city) + "</b><small>" + esc([r.x.name, r.p.name !== r.city ? r.p.name : "", r.p.address].filter(Boolean).join(", ")) + "</small></span>" + I("chevron", 18) + "</button>";
     }).join("") || "<p>" + esc(t("uc_none")) + "</p>";
   }
   // запись в карго из кабинета: имя и телефон уже есть, остаётся подтвердить
-  function joinCard(code, d, after) {
+  function joinCard(code, d, after, point) {
+    var pts = (d.points || []).filter(function (p) { return !point || p.id === point; });
     var old = $("#my-join"); if (old) old.remove();
-    (after || $(".my-add")).insertAdjacentHTML("afterend", '<form id="my-join" class="cp-card my-join" novalidate data-code="' + esc(code) + '"><h2>' + esc(d.name) + "</h2><p>" + esc((d.points || []).map(function (p) { return [p.name, p.address].filter(Boolean).join(", "); }).slice(0, 3).join("; ")) + '</p><label class="field"><span>' + esc(t("join_phone")) + '</span><input id="my-join-p" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="' + esc(acc.phone || "") + '"></label><p class="my-note">' + esc(t("uc_share")) + '</p><button type="submit" class="btn btn-primary">' + esc(t("uc_join")) + "</button></form>");
+    (after || $(".my-add")).insertAdjacentHTML("afterend", '<form id="my-join" class="cp-card my-join" novalidate data-code="' + esc(code) + '" data-point="' + esc(point || "") + '"><h2>' + esc(d.name) + "</h2><p>" + esc(pts.map(function (p) { return [p.city !== p.name ? p.city : "", p.name, p.address].filter(Boolean).join(", "); }).slice(0, 3).join("; ")) + '</p><label class="field"><span>' + esc(t("join_phone")) + '</span><input id="my-join-p" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="' + esc(acc.phone || "") + '"></label><p class="my-note">' + esc(t("uc_share")) + '</p><button type="submit" class="btn btn-primary">' + esc(t("uc_join")) + "</button></form>");
     $("#my-join").scrollIntoView({ block: "center", behavior: "smooth" });
   }
   async function join(form) {
     var b = form.querySelector("button"), p = $("#my-join-p").value.trim();
     if (p.replace(/\D/g, "").length < 9) { toast(t("cp_e_bad_phone"), "error"); $("#my-join-p").focus(); return; }
     b.disabled = true;
-    try { location.href = "?k=" + (await rpc("cargo_join_me", { p_code: form.getAttribute("data-code"), p_phone: p })).token; }
+    var arg = { p_code: form.getAttribute("data-code"), p_phone: p }, pt = form.getAttribute("data-point");
+    if (pt) arg.p_point = pt;
+    try { location.href = "?k=" + (await rpc("cargo_join_me", arg)).token; }
     catch (e) {
       b.disabled = false;
       var m = /exists|bad_phone|too_many/.exec((e && e.message) || "");
@@ -395,7 +415,8 @@
     else if (a === "close") closePass();
     else if (a === "scan") scan();
     else if (a === "go") { b.disabled = true; coming(x, b.getAttribute("data-min") === "" ? null : +b.getAttribute("data-min")).then(function () { b.disabled = false; }); }
-    else if (a === "pick") { var k = cargos.filter(function (q) { return q.code === x; })[0]; if (k) joinCard(k.code, k, b.closest("section")); }
+    else if (a === "land") { land = x; var old = $("#my-join"); if (old) old.remove(); render(); }
+    else if (a === "pick") { var xx = x.split("|"), k = cargos.filter(function (q) { return q.code === xx[0]; })[0]; if (k) joinCard(k.code, k, b.closest("section"), xx[1]); }
     else if (a === "out") { b.disabled = true; logout().catch(function () { b.disabled = false; toast(t("error_generic"), "error"); }); }
     else if (a === "buyer" || a === "cargo") toWork(a);
     else if (a === "del") {
