@@ -10,6 +10,8 @@ insert into auth.users (id, email, is_anonymous, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000e8', 'boss@t', false, '{"full_name":"Другой байер"}');
 update public.profiles set role = 'admin' where user_id = '00000000-0000-0000-0000-0000000000e7';
 update public.profiles set is_active = false where user_id = '00000000-0000-0000-0000-0000000000e5';
+-- сотрудников приглашают на платном тарифе (файл 87)
+update public.workspaces set plan = 'vip' where owner_id = '00000000-0000-0000-0000-0000000000e8';
 create or replace function pg_temp.as_user(u text) returns void language sql as $$ select set_config('request.uid', u, false); $$;
 create or replace function pg_temp.err(sql text) returns text language plpgsql as $$
 begin execute sql; return 'ok'; exception when others then return sqlerrm; end $$;
