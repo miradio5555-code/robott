@@ -9306,7 +9306,7 @@ html[data-theme="dark"] .cg-road > div { background-color: #4A4342; }
 .hb-city-row small { color: var(--text-2); }
 .hb-inv { margin: 12px 0 0; color: var(--text-2); }
 .hb-codeb { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); font: 700 var(--fs-lg)/1 var(--font); letter-spacing: .05em; cursor: pointer; }
-.hb-ask { padding: 16px 18px; border-radius: 20px; background: var(--info-tint); }
+.hb-ask { padding: 16px 18px; border-radius: 20px; background: var(--accent-tint); }
 .hb-ask b { font-size: var(--fs-lg); } .hb-ask p { margin: 4px 0 12px; }
 .hb-ask div { display: flex; flex-wrap: wrap; gap: 8px; }
 .hb-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 18px; }
@@ -9802,3 +9802,51 @@ button.cm-row { cursor: pointer; }
 .cs-help summary { list-style: none; gap: 8px; } .cs-help summary::-webkit-details-marker { display: none; }
 .cs-help summary svg { transform: rotate(90deg); transition: transform .18s; } .cs-help[open] summary svg { transform: rotate(-90deg); }
 .cs-help ul { display: grid; gap: 8px; margin: 0 0 8px; padding-left: 20px; }
+
+/* ---------- клиент: город и пункт, «Как вставить адрес» (js/clienthub.js, js/cargoguide.js) ---------- */
+.my-lands.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; padding: 0; overflow: visible; }
+.my-pick { min-width: 0; }
+.my-pick-r b { font-size: 18px; }
+.gd > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; cursor: pointer; list-style: none; }
+.gd > summary::-webkit-details-marker { display: none; }
+.gd > summary b { display: block; font-size: 20px; font-weight: 700; } .gd > summary small { color: var(--text-2); font-size: var(--fs-base); }
+.gd > summary > svg { flex: none; transform: rotate(90deg); transition: transform .18s; } .gd[open] > summary > svg { transform: rotate(-90deg); }
+.gd-steps { display: grid; gap: 26px; margin: 20px 0 18px; padding: 0; list-style: none; }
+.gd-s { display: grid; gap: 14px; }
+.gd-t { display: flex; gap: 14px; align-items: flex-start; }
+.gd-t b { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-tint); color: var(--accent-text); }
+.gd-t p { margin: 0; padding-top: 4px; line-height: 1.5; }
+.gd-zh { display: inline-block; padding: 0 8px; border-radius: 8px; background: var(--accent-tint); color: var(--accent-text); font-weight: 700; white-space: nowrap; }
+.gd-ph { position: relative; display: flex; flex-direction: column; gap: 9px; width: min(100%, 250px); height: 190px; margin: 0 auto; padding: 30px 14px 12px; border: 6px solid #2f292b; border-radius: 28px; background: #fff; color: #2a2324; box-sizing: border-box; box-shadow: 0 14px 28px -16px rgba(80, 20, 20, .5); }
+.gd-cam { position: absolute; top: 9px; left: 50%; width: 46px; height: 9px; margin-left: -23px; border-radius: 9px; background: #2f292b; }
+.gd-l { display: block; height: 9px; border-radius: 9px; background: #efe4e2; }
+.gd-top { text-align: center; font-weight: 700; font-size: 15px; }
+.gd-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .gd-grid i { border-radius: 10px; background: linear-gradient(150deg, #fbeeec, #f3dcd8); }
+.gd-nav { display: grid; grid-template-columns: repeat(3, 1fr) auto; align-items: center; gap: 8px; } .gd-nav i { justify-self: center; width: 20px; height: 20px; border-radius: 7px; background: #efe4e2; }
+.gd-nav b { padding: 5px 9px; border-radius: 10px; background: #c8102e; color: #fff; font-size: 14px; box-shadow: 0 0 0 5px rgba(200, 16, 46, .16); }
+.gd-btn { margin-top: auto; padding: 9px; border-radius: 12px; background: #c8102e; color: #fff; text-align: center; font-weight: 700; font-size: 15px; }
+.gd-form { overflow: hidden; padding: 4px 0 12px; border: 6px solid #2f292b; border-radius: 28px; background: #fff; color: #2a2324; }
+.gd-form .gd-btn { margin: 12px 14px 0; }
+.gd-f { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 9px 14px; border: 0; border-bottom: 1px solid #f0e6e4; background: none; color: inherit; font: inherit; text-align: left; }
+button.gd-f { cursor: pointer; } button.gd-f:active { background: #fbeeec; } button.gd-f svg { color: #c8102e; }
+.gd-f span { color: #6d6062; font-size: 15px; } .gd-f b { min-width: 0; overflow-wrap: anywhere; font-weight: 600; } .gd-f b { word-break: keep-all; } .gd-f em { font-style: normal; font-size: 14px; color: #6d6062; max-width: 84px; text-align: right; }
+.gd-warn { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 8px; padding: 14px 16px; border-radius: 16px; background: var(--warning-tint); color: var(--warning-text); }
+.gd-warn svg { flex: none; }
+.gd-check { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); } .gd-check h3 { margin: 0 0 4px; } .gd-check p { margin: 0 0 14px; }
+.gd-check .cs-st { margin-bottom: 14px; } .gd-check .cs-st p { margin: 2px 0 0; }
+@media (min-width: 700px) { .gd-s { grid-template-columns: 1fr 300px; align-items: center; } }
+.hb-all { margin-top: 12px; }
+
+/* ---------- 3D-сцены (js/gl3.js, js/scene3d.js) ---------- */
+.w3 { position: relative; overflow: hidden; border-radius: 26px; user-select: none; -webkit-user-select: none; }
+.w3 canvas { display: block; width: 100%; height: 100%; cursor: grab; } .w3 canvas:active { cursor: grabbing; }
+.w3:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.w3-road { height: clamp(340px, 92vw, 520px); background: radial-gradient(120% 90% at 50% 12%, #FFFFFF 0, #FBEFEB 46%, #F3DCD5 100%); }
+html[data-theme="dark"] .w3-road { background: radial-gradient(120% 90% at 50% 12%, #4A3335 0, #33262A 55%, #241B1E 100%); }
+.w3-tags { position: absolute; inset: 0; pointer-events: none; } .w3-tags .rd-stop { pointer-events: auto; cursor: pointer; }
+.w3-road .rd-back { z-index: 200; }
+.my-road.is-3d { overflow: visible; border-radius: 26px; }
+.cp-3d { margin: 4px 0 6px; } .cp-road { margin: 0 0 24px; }
+.w3-box { height: clamp(250px, 66vw, 340px); }
+.w3-hint { position: absolute; left: 0; right: 0; bottom: 6px; margin: 0; text-align: center; color: var(--text-2); font-size: var(--fs-base); pointer-events: none; }
+@media (max-width: 760px) { .cg-chips.chips { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; } }   /* ровно по краю экрана карго */

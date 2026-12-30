@@ -500,8 +500,8 @@ function publicFx(db) {
   return { tiers: [{ from: 1000, rate: 12.62 }, { from: 10000, rate: 12.55 }, { from: 50000, rate: 12.48 }], eta: 120, updated_at: day(0, 9), hist };
 }
 function rpc(db, name, a) {
-  if (name === "cargo_list") return ok([{ code: "OSH724", name: "Ош Экспресс Карго", points: [{ city: "Ош", name: "Масалиева", address: "пр. Масалиева, 42" }, { city: "Джалал-Абад", name: "Ленина", address: "ул. Ленина, 7" }] },
-    ...["Бишкек Дордой", "Алматы Логистик", "Чүй Трак", "Нарын Ала-Тоо", "Каракол Жол", "Талас Экспресс", "Баткен Карго"].map((n, i) => ({ code: "TST" + (100 + i), name: n, points: [{ city: n.split(" ")[0], name: "Центр", address: null }] }))]);
+  if (name === "cargo_list") return ok([{ code: "OSH724", name: "Ош Экспресс Карго", country: "KG", points: [{ id: "pt1", city: "Ош", name: "Масалиева", address: "пр. Масалиева, 42" }, { id: "pt2", city: "Джалал-Абад", name: "Ленина", address: "ул. Ленина, 7" }] },
+    ...[["Бишкек", "Дордой Карго", "KG"], ["Алматы", "Алатау Логистик", "KZ"], ["Астана", "Есиль Карго", "KZ"], ["Нарын", "Ала-Тоо", "KG"], ["Каракол", "Жол Карго", "KG"], ["Ташкент", "Чорсу Карго", "UZ"], ["Москва", "Люблино Карго", "RU"]].map(([city, n, country], i) => ({ code: "TST" + (100 + i), name: n, country, points: [{ id: "x" + i, city, name: "Центр", address: null }] }))]);
   if (name === "cargo_join_me") { if (!a.p_phone) return err("bad_phone"); if (/999$/.test(a.p_phone)) return err("exists"); return ok({ token: CARGO_TOKEN }); }   // файл 107
   { const r = cargoRpc(db, name, a); if (r) return r; }   // файл 95: сценарии cargo, cargonew
   if (name === "push_public_key") return ok("BPz0");
@@ -601,7 +601,8 @@ function rpc(db, name, a) {
     const tagsOf = (u) => (db.adminNotes[u] || { tags: [] }).tags;
     const aud = (tag) => db.adminWs.filter((w) => w.owner_active && (!tag || tagsOf(w.owner_id).includes(tag)));
     if (name === "admin_list_workspaces") return ok(db.adminWs.map(({ _o, ...w }) => w));
-    if (name === "admin_cargos_list") return ok(db.adminCargos);
+    if (name === "admin_cargos_list") return ok(db.adminCargos.map((x) => ({ ...x, main: !!x.main })));
+    if (name === "admin_main_hub") { db.adminCargos.forEach((x) => { x.main = x.id === a.p_ws && a.p_on; if (x.main) x.hub = true; }); return ok(a.p_on ? 2 : 0); }   // файл 109
     if (name === "admin_cargo_card") return ok(cargoCard(db, a.p_ws));
     if (name === "admin_buyers_overview") return ok(db.adminWs.map((w) => ({ ws_id: w.id, health: w._o.health, reasons: w._o.reasons, last_seen: w._o.last_seen, tags: tagsOf(w.owner_id) })));
     if (name === "admin_buyer_tags") return ok([...new Set(Object.values(db.adminNotes).flatMap((n) => n.tags))].sort());
