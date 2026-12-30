@@ -21,7 +21,7 @@ q() { docker exec -i "$NAME" psql -U postgres -q -v ON_ERROR_STOP=1 "$@"; }
 
 q < tests/supabase_stub.sql >/dev/null
 q < supabase_schema.sql >/dev/null 2>&1
-for f in $(ls migration_*.sql | sort | awk -F_ '{ if ($2+0 <= 79) print }'); do q < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; exit 1; }; done
+for f in $(ls migration_*.sql | sort -V | awk -F_ '{ if ($2+0 <= 79) print }'); do q < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; exit 1; }; done
 q < factory-map/setup.sql >/dev/null || { echo "❌ factory-map/setup.sql не запустился"; exit 1; }
 
 # карта администратора и личная карта байера «до файла 80»

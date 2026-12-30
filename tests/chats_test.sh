@@ -23,7 +23,7 @@ q() { docker exec -i "$NAME" psql -U postgres -q -v ON_ERROR_STOP=1 "$@"; }
 q < tests/supabase_stub.sql >/dev/null
 q < supabase_schema.sql >/dev/null 2>&1
 echo "insert into public.admins (user_id) values ('00000000-0000-0000-0000-00000000000a') on conflict do nothing;" | q >/dev/null
-for f in $(ls migration_*.sql | sort | awk -F_ '{ if ($2+0 <= 93) print }'); do q < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; q < "$f" 2>&1 | grep -m3 ERROR; exit 1; }; done
+for f in $(ls migration_*.sql | sort -V | awk -F_ '{ if ($2+0 <= 93) print }'); do q < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; q < "$f" 2>&1 | grep -m3 ERROR; exit 1; }; done
 q < migration_93_chats.sql >/dev/null 2>&1 || { echo "❌ Файл 93 нельзя запустить повторно"; exit 1; }
 
 # Кабинет W1: владелец O, менеджер M (все заказы), логист L (отдел «Логистика»), ОТК Q (отдел «ОТК»), отключённый D.

@@ -28,6 +28,7 @@ function build(scn) {
   const ws = { id: "ws1", name: "Тест-карго", order_prefix: "CN", warehouse_address: "Иу, склад 5", warehouse_contacts: "+86 100", logo_path: null, fx_on: false, fx_tiers: [], fx_note: null, fx_updated_at: null, fx_eta: null,
     default_purchase_currency: "CNY", default_client_currency: "KGS", default_delivery_currency: "USD", default_delivery_tariff: 3, custom_rates: null, request_token: "reqtok", profit_goals: null, country: "KG",
     time_zone: "Asia/Bishkek", time_zone_confirmed_at: null, module_shop: true, module_exchange: true };
+  ws.kind = /^cargo/.test(scn) ? "cargo" : "buyer";   // twocab — байер, который открывает второй кабинет (файл 100)
   const staff = scn === "staff" || scn === "teamstaff";   // teamstaff: закупщик в команде (файлы 67–68)
   const me = staff ? "u-staff" : "u-owner";
   const db = {

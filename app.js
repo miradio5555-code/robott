@@ -426,7 +426,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zzo"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zzp"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -922,6 +922,7 @@
       state.me = { id: user.id, email: user.email, role: "client", name: client.name || "" };
       setLoginError("");
       await ULA.my.enter(client);
+      if (ULA.cabinets.wanted()) ULA.my.toWork("cargo");   // регистрировался как карго, а почта — клиента
       return;
     }
     if (!client) ULA.my.signedOut();   // в этот браузер вошёл байер или карго — отметка прошлого клиента не нужна
@@ -955,23 +956,24 @@
     }
 
     // кабинет карго (файл 95) — своё приложение, остальной сайт ему не нужен. Спрашиваем одновременно с кабинетами, чтобы вход не стал дольше
-    var cargoAsk = p.role === "admin" ? Promise.resolve(null) : ULA.cargoPub.whoami().catch(function () { return null; });
-    var memSel = "role, created_at, deactivated_at, workspace:workspaces(" + WS_FIELDS + ")";
+    var cargoAsk = ULA.cargoPub.whoami(user).catch(function () { return null; });
+    var memSel = "role, created_at, deactivated_at, workspace:workspaces(kind, " + WS_FIELDS + ")";
     var mem = await db.from("workspace_members").select(memSel).eq("user_id", user.id).order("created_at");
     if (mem.error) {   // база без файла 67: колонки deactivated_at ещё нет
       mem = await db.from("workspace_members").select("role, created_at, workspace:workspaces(" + WS_FIELDS + ")").eq("user_id", user.id).order("created_at");
     }
     var cargoMe = await cargoAsk;
-    if (cargoMe) {
+    var allRows = mem.data || [];
+    // отключённый сотрудник (файл 67): строка участия осталась для истории, но кабинета у него больше нет.
+    // Кабинет карго — отдельное приложение, среди кабинетов байера его нет (файл 100: на одной почте могут быть оба)
+    var memRows = allRows.filter(function (m) { return !m.deactivated_at && m.workspace && m.workspace.kind !== "cargo"; });
+    if (ULA.cabinets.choose({ user: user.id, buyer: memRows.length || p.role === "admin", cargo: cargoMe }) === "cargo") {
       state.me = { id: user.id, email: user.email, role: p.role, name: p.full_name || "" };
       if (ULA.home) ULA.home.rememberSignedIn();
       await ULA.cargo.start(cargoMe);
       if (teamMsg) toast(t(teamMsg), teamMsg === "tm_joined" ? "ok" : "error");
       return;
     }
-    var allRows = mem.data || [];
-    // отключённый сотрудник (файл 67): строка участия осталась для истории, но кабинета у него больше нет
-    var memRows = allRows.filter(function (m) { return !m.deactivated_at && m.workspace; });
     var revoked = !memRows.length && allRows.some(function (m) { return !!m.deactivated_at; });
     var memRow = memRows.filter(function (m) { return m.role === "staff"; })[0] || memRows[0] || null;
     var myWs = memRow ? memRow.workspace : null;
@@ -1027,10 +1029,13 @@
 
     // нет телефона (например, вход через Google) — попросить указать
     // и нет данных компании (адрес склада) — тоже обязательно заполнить
-    if (p.role === "buyer" && needsOnboard()) openOnboard();
+    var canCargo = (state.ownRole === "owner" || p.role === "admin") && !user.is_anonymous, wantCargo = canCargo && ULA.cabinets.wanted();
+    ULA.cabinets.menu(canCargo);
+    if (wantCargo) ULA.cabinets.offer();   // пришёл открыть карго на этой же почте — остальное подождёт
+    else if (p.role === "buyer" && needsOnboard()) openOnboard();
 
     // новому байеру один раз показываем обучение по шагам (сотруднику только со своими заказами — нет: там другие разделы)
-    if (!state.limited) ULA.tour.maybeStart();
+    if (!state.limited && !wantCargo) ULA.tour.maybeStart();
     // устройство — для поддержки; окно «уведомления и местоположение» — после обучения
     if (ULA.device) ULA.device.afterLogin();
     if (!state.limited) warmFactoryMap();
@@ -4926,6 +4931,7 @@
   ULA.buyersRender = function () { renderBuyers(); };
   ULA.buyersToggle = function (wsId) { return toggleBuyer(wsId); };   // js/buyercard.js: блокировка из карточки   // js/buyercard.js: перерисовать после сохранения меток
   ULA.core = {
+    closeMenu: closeSectionMenu,
     $: $, $$: $$, esc: esc, toast: toast, handleError: handleError,
     money: money, numStr: numStr, parseNum: parseNum, locale: locale,
     curName: curName, fillCurrencySelect: fillCurrencySelect,

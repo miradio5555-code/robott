@@ -20,7 +20,7 @@ A=00000000-0000-0000-0000-0000000000a1; B=00000000-0000-0000-0000-0000000000b1; 
 echo "▶ База как рабочая: без файлов 45 и 46…"
 run < tests/supabase_stub.sql >/dev/null
 run < supabase_schema.sql >/dev/null 2>&1
-for f in $(ls migration_*.sql | sort | awk -F_ '{ if ($2+0 < 57 && $2+0 != 45 && $2+0 != 46) print }'); do
+for f in $(ls migration_*.sql | sort -V | awk -F_ '{ if ($2+0 < 57 && $2+0 != 45 && $2+0 != 46) print }'); do
   run < "$f" >/dev/null 2>&1 || fail "ошибка в $f"
 done
 run < tests/notify_setup.sql >/dev/null

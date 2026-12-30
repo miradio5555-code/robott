@@ -810,7 +810,7 @@
   function settings() {
     var p = prof(), th = c.getTheme(), dis = S.owner ? "" : " disabled";
     sheet(t("cg_settings"),
-      '<section class="cg-setg"><h3>' + esc(t("cg_set_main")) + "</h3>" + field("cg-s-name", t("cg_set_name"), S.home.name, 'maxlength="120"' + dis) + '<div class="grid-3">' + field("cg-s-tariff", t("cg_set_tariff"), p.tariff || "", 'inputmode="decimal"' + dis) +
+      (U.cabinets.both() ? '<section class="cg-setg cg-cab"><h3>' + esc(t("cb_two")) + "</h3><p>" + esc(t("cb_two_h")) + "</p>" + btn("cabinet", t("cb_go_buyer"), "", "store") + "</section>" : "") + '<section class="cg-setg"><h3>' + esc(t("cg_set_main")) + "</h3>" + field("cg-s-name", t("cg_set_name"), S.home.name, 'maxlength="120"' + dis) + '<div class="grid-3">' + field("cg-s-tariff", t("cg_set_tariff"), p.tariff || "", 'inputmode="decimal"' + dis) +
         '<label class="field"><span>' + esc(t("cg_set_cur")) + '</span><select id="cg-s-cur"' + dis + ">" + ["KGS", "KZT", "UZS", "RUB", "USD", "CNY", "TJS"].map(function (x) { return "<option" + (x === p.currency ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select></label>" + field("cg-s-days", t("cg_set_days"), p.free_days, 'inputmode="numeric"' + dis) + "</div>" +
         field("cg-s-prefix", t("cg_set_prefix"), p.prefix, 'maxlength="6"' + dis, t("cg_set_prefix_h", { c: p.prefix + "-101" })) + field("cg-s-phone", t("cg_set_phone"), p.phone, 'inputmode="tel" maxlength="30"' + dis) +
         '<label class="field"><span>' + esc(t("cg_set_cn")) + '</span><textarea id="cg-s-cn" rows="3" maxlength="500"' + dis + ' placeholder="广东省广州市白云区… {code}">' + esc(p.cn_address || "") + '</textarea><p class="field-hint">' + esc(t("cg_set_cn_h")) + "</p></label>" +
@@ -917,6 +917,7 @@
     "point-off": async function (id) { if (!window.confirm(t("cg_pt_off_q"))) return; try { await call("cargo_point_off", { p_id: id }); await loadHome(); head(); go(S.tab); settings(); } catch (e) { fail(e); } },
     "copy-code": async function () { if (await c.copyText(prof().code)) toast(t("cg_copied"), "ok"); },
     "copy-join": async function () { if (await c.copyText(joinUrl())) toast(t("cg_copied"), "ok"); },
+    cabinet: function () { U.cabinets.go("buyer"); },   // второй кабинет этой же почты (файл 100)
     logout: async function () {
       if (X.queue(S.ws).length && !window.confirm(t("cg_logout_q", { n: X.queue(S.ws).length }))) return;
       X.stopCamera(); await c.db().auth.signOut(); location.href = location.pathname + "#/login"; location.reload();

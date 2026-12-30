@@ -22,7 +22,7 @@ q() { docker exec -i "$NAME" psql -U postgres -q -v ON_ERROR_STOP=1 "$@"; }
 q < tests/supabase_stub.sql >/dev/null
 q < supabase_schema.sql >/dev/null 2>&1
 echo "insert into public.admins (user_id) values ('00000000-0000-0000-0000-00000000000a') on conflict do nothing;" | q >/dev/null
-for f in $(ls migration_*.sql | sort | awk -F_ '{ if ($2+0 <= 92) print }'); do q < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; exit 1; }; done
+for f in $(ls migration_*.sql | sort -V | awk -F_ '{ if ($2+0 <= 92) print }'); do q < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; exit 1; }; done
 q < migration_92_contact_photos.sql >/dev/null 2>&1 || { echo "❌ Файл 92 нельзя запустить повторно"; exit 1; }
 
 q 2>&1 <<'SQL' | sed -e 's/^NOTICE:  //'

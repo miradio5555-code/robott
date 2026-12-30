@@ -20,7 +20,7 @@ prev() { run -At -F '|' < scripts/preview_migration_56_readonly.sql; }
 echo "▶ База без файла 50: оценка должна остановиться с понятным сообщением…"
 run < tests/supabase_stub.sql >/dev/null
 run < supabase_schema.sql >/dev/null 2>&1
-for f in $(ls migration_*.sql | sort | awk -F_ '{ if ($2+0 < 50) print }'); do run < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; exit 1; }; done
+for f in $(ls migration_*.sql | sort -V | awk -F_ '{ if ($2+0 < 50) print }'); do run < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; exit 1; }; done
 out="$(prev)"
 echo "$out" | grep -q "Файл 50.*СТОП" || { echo "❌ нет сообщения про файл 50:"; echo "$out"; exit 1; }
 echo "$out" | grep -q "подсчёты не делались" || { echo "❌ подсчёты шли без условий"; exit 1; }

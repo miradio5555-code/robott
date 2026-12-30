@@ -23,7 +23,7 @@ step() { echo ""; echo "━━━ $1 ━━━"; }
 step "0. Что проверяем"
 branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
 version="$(sed -n 's/.*APP_VERSION = "\([^"]*\)".*/\1/p' app.js | head -1)"
-last_mig="$(ls migration_*.sql | sort | tail -1)"
+last_mig="$(ls migration_*.sql | sort -V | tail -1)"
 last_num="$(echo "$last_mig" | sed -E 's/^migration_0*([0-9]+)_.*/\1/')"
 echo "Ветка: $branch · версия сайта: $version · последний файл базы: $last_mig"
 if [ -n "$(git status --porcelain 2>/dev/null)" ]; then

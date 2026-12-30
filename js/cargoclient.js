@@ -236,15 +236,20 @@
   function markGoogle(join) { try { if (join && kind()) sessionStorage.setItem(KEY, kind()); else sessionStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
 
   // какой кабинет открывать после входа: null — обычный (байер), иначе ответ cargo_me()
-  async function whoami() {
+  async function whoami(user) {
     var r = await c.db().rpc("cargo_me");
     if (r.error) return null;   // база без файла 95
-    var want = "";
+    var want = "", d = U.cabinets.wanted() || {};
     try { want = sessionStorage.getItem(KEY) || ""; sessionStorage.removeItem(KEY); } catch (e) { /* ignore */ }
-    if (r.data || want !== "cargo") return r.data || null;
-    // нажали «Я карго» → «Войти через Google»: кабинет создан как байерский и пустой — переводим
-    var o = await c.db().rpc("cargo_open", { p_name: null, p_city: null });
-    if (o.error) { toast(t(/has_own_data/.test(o.error.message || "") ? "jk_e_own" : "error_generic"), "error"); return null; }
+    if (r.data || !/^cargo/.test(want)) return r.data || null;
+    // нажали «Я карго» → «Войти через Google» и аккаунт создан только что: его пустой кабинет байера становится карго.
+    // cargo-now — клиент сам перешёл в карго (js/clienthub.js). Кабинет байера, который был раньше, не трогаем: карго будет вторым
+    if (want !== "cargo-now" && !(Date.now() - new Date(user && user.created_at) < 600e3)) { U.cabinets.draft(d); return null; }
+    var o = await c.db().rpc("cargo_open", { p_name: d.name || null, p_city: d.city || null, p_address: d.address || null, p_phone: d.phone || null });
+    if (o.error) {
+      if (/has_own_data/.test(o.error.message || "")) U.cabinets.draft(d); else toast(t("error_generic"), "error");
+      return null;
+    }
     r = await c.db().rpc("cargo_me");
     return r.data || null;
   }

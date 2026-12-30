@@ -38,7 +38,7 @@ export function cargoSeed(scn) {
 }
 
 export function cargoRpc(db, name, a) {
-  if (!/^cargo_/.test(name) && !(db.cargo && /^team_/.test(name) && /^cargo/.test(db.scn))) return null;
+  if (!/^cargo_/.test(name) && !(db.cargo && /^team_/.test(name) && (/^cargo/.test(db.scn) || db.cargo.added))) return null;
   if (!db.cargo) db.cargo = cargoSeed(db.scn);
   const C = db.cargo, pr = C.profile, isApp = /^cargo/.test(db.scn);
   const cl = (id) => C.clients.find((x) => x.id === id);
@@ -92,7 +92,8 @@ export function cargoRpc(db, name, a) {
     }
     case "cargo_place": { const p = C.parcels.find((x) => x.id === a.p_id); p.place = a.p_place; p.shelf = null; return ok(P(p)); }
     case "cargo_row_len": C.points.find((p) => p.id === a.p_id).row_len = a.p_n; return ok(null);
-    case "cargo_me": return ok(isApp ? { ws: "ws1", name: C.name, logo: null, owner: true } : null);
+    case "cargo_add": db.cargo = Object.assign(cargoSeed("cargonew"), { name: a.p_name, added: true }); db.cargo.points[0].city = a.p_city; return ok("ws-cargo");   // файл 100
+    case "cargo_me": return ok(isApp || C.added ? { ws: "ws1", name: C.name, logo: null, owner: true } : null);
     case "cargo_open": return err("has_own_data");
     case "cargo_home": {
       const counts = {}; C.parcels.forEach((p) => { counts[p.status] = (counts[p.status] || 0) + 1; });

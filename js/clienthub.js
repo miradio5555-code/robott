@@ -68,10 +68,10 @@
     try { var a = await open(); if (a && !a.error) { location.replace(location.pathname + "#/"); location.reload(); } } finally { btn.disabled = false; }
   }
   async function toWork(kind) {
-    if (!window.confirm(t("tc_work_q"))) return;
+    if (!window.confirm(t("tc_work_q"))) { U.cabinets.draft(null); return; }
     try {
       await leave();
-      if (kind === "cargo") sessionStorage.setItem("ula_account_type", "cargo");
+      if (kind === "cargo") sessionStorage.setItem("ula_account_type", "cargo-now");
       location.replace(location.pathname + "#/"); location.reload();
     } catch (e) { console.error(e); toast(t("error_generic"), "error"); }
   }
@@ -367,5 +367,5 @@
     if (document.visibilityState === "hidden") stopScan(); else if (!S.busy) load();
   });
 
-  U.my = { whoami: whoami, open: open, enter: enter, leave: leave, fromWork: fromWork, signedOut: signedOut, hasAccount: hasAccount, adminList: adminList, init: init, active: function () { return on; }, render: render, remember: remember, links: links, comingHtml: comingHtml, _parse: parse, _place: place };
+  U.my = { whoami: whoami, open: open, enter: enter, leave: leave, toWork: toWork, fromWork: fromWork, signedOut: signedOut, hasAccount: hasAccount, adminList: adminList, init: init, active: function () { return on; }, render: render, remember: remember, links: links, comingHtml: comingHtml, _parse: parse, _place: place };
 })(window.ULA);
