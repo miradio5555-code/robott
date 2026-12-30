@@ -35,7 +35,9 @@
   }
   async function load() {
     try {
-      pg.data = /^[a-f0-9]{32}$/.test(pg.token) ? await call("cargo_client_page", { p_token: pg.token }) : null;
+      var good = /^[a-f0-9]{32}$/.test(pg.token), info = good ? call("cargo_pay_info", { p_token: pg.token }).catch(function () { return null; }) : null;   // оплата — файл 108
+      pg.data = good ? await call("cargo_client_page", { p_token: pg.token }) : null;
+      pg.pay = await info;
       pg.state = pg.data ? "ok" : "none";
       if (pg.data) U.my.remember("k", pg.token, pg.data.cargo);
     } catch (e) { console.error(e); if (!pg.data) pg.state = "error"; }
@@ -85,7 +87,7 @@
     var cn = (d.cn_address ? '<section class="cp-card cn-card"><h2>' + esc(t("cp_cn_t")) + "</h2><p>" + esc(t("cp_cn_h")) + "</p>" + U.cnAddr.html(U.cnAddr.make({ raw: d.cn_raw || d.cn_address, phone: d.cn_phone, code: d.code, name: d.name })) + "</section>" : "");
     return '<div class="cp-head"><p>' + esc(d.cargo) + "</p><h1>" + esc(t(ready.length ? "cp_ready" : act.length ? "cp_way" : "cp_hello", { n: ready.length || act.length, name: d.name })) + "</h1></div>" +
       '<section class="cp-pass' + (ready.length ? " is-ready" : "") + '"><div class="cp-pass-l"><small>' + esc(t("cp_code")) + "</small><b>" + esc(d.code) + "</b><p>" + esc(d.name) + "</p>" + (due > 0 ? '<p class="cp-due">' + esc(t("cp_due", { n: sum(due) })) + "</p>" : "") + '</div><div class="cp-pass-r">' + qr + "</div>" +
-        '<div class="cp-pass-b">' + U.barcode.svg(d.code, { height: 44 }) + "<small>" + esc(t("cp_show")) + "</small></div>" + (ready.length && d.pin ? '<p class="cp-pin"><span>' + esc(t("cp_pin")) + "</span><b>" + esc(d.pin) + "</b></p>" : "") + (ready.length ? pointsHtml(pts.length ? pts : d.points) + (d.delivery ? "" : U.my.comingHtml(d, pg.token)) : "") + "</section>" + (ready.length ? deliveryHtml(d) : "") +
+        '<div class="cp-pass-b">' + U.barcode.svg(d.code, { height: 44 }) + "<small>" + esc(t("cp_show")) + "</small></div>" + (ready.length && d.pin ? '<p class="cp-pin"><span>' + esc(t("cp_pin")) + "</span><b>" + esc(d.pin) + "</b></p>" : "") + (ready.length ? pointsHtml(pts.length ? pts : d.points) + (d.delivery ? "" : U.my.comingHtml(d, pg.token)) : "") + "</section>" + (ready.length ? deliveryHtml(d) : "") + U.payCard({ info: pg.pay, sum: sum, open: pg.payOpen, qr: pg.payQr }) +
       (act.length || ready.length || done.length ? "" : cn) +   // новому клиенту первым делом нужен адрес склада
       '<form id="cp-add" class="cp-card cp-add" novalidate><h2>' + esc(t("cp_add_t")) + "</h2><p>" + esc(t("cp_add_h")) + '</p><div class="cp-add-r"><input id="cp-track" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="80" placeholder="' + esc(t("cp_track_ph")) + '" aria-label="' + esc(t("cp_track_ph")) + '"><input id="cp-title" type="text" autocomplete="off" maxlength="160" placeholder="' + esc(t("cp_title_ph")) + '" aria-label="' + esc(t("cp_title_ph")) + '"><button type="submit" class="btn btn-primary">' + esc(t("cp_add_btn")) + "</button></div></form>" +
       U.cargoPush.card([pg.token]) + tgHtml() +
@@ -152,7 +154,7 @@
   });
 
   document.addEventListener("submit", async function (e) {
-    if (e.target.id !== "cp-add" && e.target.id !== "cp-join" && e.target.id !== "cp-dl") return;
+    if (e.target.id !== "cp-add" && e.target.id !== "cp-join" && e.target.id !== "cp-dl" && e.target.id !== "cp-pay-f") return;
     e.preventDefault();
     var b = e.target.querySelector("[type=submit]");
     b.disabled = true;
@@ -160,6 +162,13 @@
       if (e.target.id === "cp-join") {
         var r = await call("cargo_join", { p_code: pg.code, p_name: $("#cp-name").value.trim(), p_phone: c.cleanPhone($("#cp-phone").value) });
         location.replace(location.pathname + "?k=" + r.token);
+        return;
+      }
+      if (e.target.id === "cp-pay-f") {
+        var n = c.parseNum($("#cp-pay-s").value);
+        if (!(n > 0)) { $("#cp-pay-s").focus(); toast(t("cg_e_bad_payment"), "error"); return; }
+        pg.pay = await call("cargo_pay_claim", { p_token: pg.token, p_amount: n, p_sender: $("#cp-pay-w").value.trim() || null });
+        pg.payOpen = pg.payQr = false; toast(t("cpy_c_sent"), "ok"); render();
         return;
       }
       if (e.target.id === "cp-dl") {
@@ -189,6 +198,11 @@
     else if (a === "dl-edit") { pg.dlEdit = true; render(); document.querySelector("#cp-dl input").focus(); }
     else if (a === "dl-close") { pg.dlEdit = false; render(); }
     else if (a === "dl-off") { if (!window.confirm(t("cdv_c_off_q"))) return; try { await call("cargo_delivery_cancel", { p_token: pg.token }); } catch (x) { err(x); } load(); }
+    else if (a === "pay-go") { pg.payOpen = true; setTimeout(render, 300); }   // вернётся из банка — форма уже открыта
+    else if (a === "pay-done") { pg.payOpen = true; render(); $("#cp-pay-w").focus(); }
+    else if (a === "pay-qr") { pg.payQr = true; render(); }
+    else if (a === "pay-copy") { if (await c.copyText(String(pg.pay.owe))) toast(t("cg_copied"), "ok"); }
+    else if (a === "pay-off") { if (!window.confirm(t("cpy_c_off_q"))) return; try { pg.pay = await call("cargo_pay_claim", { p_token: pg.token, p_amount: null }); render(); } catch (x) { err(x); } }
     else if (a === "link") linkAdd();
     else if (a === "unlink") linkRemove(b.getAttribute("data-id"));
   });

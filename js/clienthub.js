@@ -155,6 +155,11 @@
     items().forEach(function (p) { now[p.key] = p.stage; if (was && was[p.key] !== undefined && was[p.key] !== p.stage) S.news[p.key] = true; });
     write(SEEN, now);
   }
+  // сколько платить этому карго: сама оплата — на его странице
+  function owe(k) {
+    var n = k.d.parcels.reduce(function (a, p) { return a + (p.status === "arrived" ? +p.due || 0 : 0); }, +k.d.debt || 0);
+    return n > 0 ? '<a class="my-dl" href="' + esc(location.pathname) + "?k=" + esc(k.x.t) + '">' + I("wallet", 20) + "<span>" + esc(t("cpy_c_t") + ": " + c.money(n) + " " + (k.d.currency || "")) + "</span>" + I("chevron", 18) + "</a>" : "";
+  }
   // всё в одном виде: { key, src, title, sub, stage, at, eta, from, due, url }
   function items() {
     var out = [];
@@ -279,7 +284,7 @@
     ks.sort(function (a, b) { return b.n - a.n; });
     if (!ks.length) return "";
     return '<section class="my-passes' + (ks.length > 1 ? " many" : "") + '" aria-label="' + esc(t("my_passes")) + '">' + ks.map(function (k) {
-      return '<article class="my-pass' + (k.n ? " is-ready" : "") + '"><button type="button" class="my-pass-b" data-my="pass" data-id="' + esc(k.x.t) + '"><span>' + esc(k.d.cargo) + "</span><b>" + esc(k.d.code) + "</b><small>" + I("qr", 18) + esc(t("my_show")) + "</small></button>" + (k.n ? (k.d.delivery ? "" : comingHtml(k.d, k.x.t)) + (k.d.delivery || k.d.delivery_on ? '<a class="my-dl" href="' + esc(location.pathname) + "?k=" + esc(k.x.t) + '">' + I("truck", 20) + "<span>" + esc(t(!k.d.delivery ? "cdv_c_t" : k.d.delivery.status === "out" ? "cdv_c_out" : "cdv_c_new")) + "</span>" + I("chevron", 18) + "</a>" : "") : "") + "</article>";
+      return '<article class="my-pass' + (k.n ? " is-ready" : "") + '"><button type="button" class="my-pass-b" data-my="pass" data-id="' + esc(k.x.t) + '"><span>' + esc(k.d.cargo) + "</span><b>" + esc(k.d.code) + "</b><small>" + I("qr", 18) + esc(t("my_show")) + "</small></button>" + (k.n ? (k.d.delivery ? "" : comingHtml(k.d, k.x.t)) + owe(k) + (k.d.delivery || k.d.delivery_on ? '<a class="my-dl" href="' + esc(location.pathname) + "?k=" + esc(k.x.t) + '">' + I("truck", 20) + "<span>" + esc(t(!k.d.delivery ? "cdv_c_t" : k.d.delivery.status === "out" ? "cdv_c_out" : "cdv_c_new")) + "</span>" + I("chevron", 18) + "</a>" : "") : "") + "</article>";
     }).join("") + "</section>";
   }
   // «Я иду» — общий блок для этого экрана и страницы ?k=

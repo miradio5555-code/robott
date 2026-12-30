@@ -9710,3 +9710,53 @@ button.cm-row { cursor: pointer; }
 .cg-cn-pv { margin: 4px 0 16px; padding: 14px 16px; border-radius: 14px; background: var(--success-tint); }
 .cg-cn-pv p { margin: 6px 0 0; color: var(--text-2); }
 .cg-cn-pv span { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+
+/* ---------- карго: наклейка, весы, оплата по QR (файл 108) ---------- */
+.cg-scale { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 12px; padding: 8px 16px; border: 0; border-radius: 14px; background: var(--surface-sunken); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cg-scale b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.cg-scale span { margin-left: auto; color: var(--text-2); }
+.cg-scale.ok { background: var(--success-tint); }
+.cg-scale.ok svg, .cg-scale.ok span { color: var(--success-text); }
+.cg-read { display: grid; justify-items: center; gap: 8px; padding: 26px 10px; text-align: center; }
+.cg-read > svg { color: var(--accent-text); }
+.cg-read b { font-size: 19px; }
+.cg-read p { max-width: 340px; margin: 0; color: var(--text-2); }
+.cg-read i { width: min(260px, 100%); height: 4px; margin-top: 10px; border-radius: 4px; background: linear-gradient(90deg, var(--surface-sunken) 0 30%, var(--accent-text) 50%, var(--surface-sunken) 70% 100%) 0 0 / 300% 100%; animation: cg-read 1.4s linear infinite; }
+@keyframes cg-read { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .cg-read i { animation: none; } }
+.cst-all { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 4px 0 16px; }
+.cst-all p { flex: 1 1 260px; margin: 0; color: var(--text-2); }
+.hb-photo { margin-top: 12px; }
+.cpy-qr { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
+.cpy-qr img, .cp-pay-qr img { display: block; padding: 8px; border-radius: 14px; background: #fff; object-fit: contain; }
+.cpy-row { display: grid; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+.cpy-row:last-child { border-bottom: 0; }
+.cpy-who { margin: 0; }
+.cpy-who b, .cpy-who small { display: block; overflow-wrap: anywhere; }
+.cpy-who b { font-size: 18px; }
+.cpy-who small { color: var(--text-2); }
+.cpy-line { flex-wrap: wrap; }
+.cpy-line span { flex: 1 1 160px; }
+.cpy-pre { background: var(--success-tint); color: var(--success-text); }
+.cp-pay h2, .cp-pay p { margin: 0; }
+.cp-pay { display: grid; gap: 12px; }
+.cp-pay-n { display: flex; align-items: center; gap: 8px; }
+.cp-pay-n b { font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cp-pay-a { display: flex; flex-wrap: wrap; gap: 10px; }
+.cp-pay-a .btn { flex: 1 1 160px; }
+.cp-pay-qr { display: grid; justify-items: center; gap: 10px; text-align: center; color: var(--text-2); }
+.cp-pay-l { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface-sunken); }
+.cp-pay-l svg { flex: none; }
+.cp-pay-l.ok { background: var(--success-tint); color: var(--success-text); }
+.cp-pay.wait { grid-template-columns: auto 1fr; }
+.cp-pay.wait > svg { color: var(--accent-text); }
+.cp-pay.wait div { display: grid; gap: 8px; justify-items: start; }
+.cg-bans { display: flex; gap: 12px; }
+.cg-bans > div { flex: 1; min-width: 0; }
+.cg-bans > div:empty { display: none; }
+.cg-bans .cdl-ban { height: calc(100% - 16px); }
+@media (max-width: 700px) {   /* на телефоне две строки рядом: до сканера ближе */
+  .cg-bans { gap: 8px; }
+  .cg-bans .cdl-ban { gap: 8px; min-height: 56px; margin-bottom: 12px; height: calc(100% - 12px); padding: 8px 12px; border-radius: 18px; line-height: 1.2; }
+  .cg-bans .cdl-ban small, .cg-bans .cdl-ban > svg:last-child { display: none; }
+}

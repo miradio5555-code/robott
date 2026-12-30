@@ -79,20 +79,26 @@
       }).join("") + "</div>";
     }
     function hex() { var a = new Uint8Array(16); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
-    async function upload(id, file) {
+    // одно фото в хранилище: большое и маленькое; возвращает путь большого
+    async function put(file) {
+      var main = await c.shrinkImage(file, 1400, 260 * 1024), small = await c.shrinkImage(file, 320, 28 * 1024, true);
+      if (!/^image\/(webp|jpeg)$/.test(main.type)) { toast(t("ph_bad"), "error"); return null; }
+      var name = A.ws() + "/" + hex(), path = name + "_m." + (main.type === "image/webp" ? "webp" : "jpg"), st = c.db().storage.from(BUCKET);
+      var up = await st.upload(path, main, { contentType: main.type, upsert: false });
+      if (up.error) throw up.error;
+      var u2 = await st.upload(name + "_t.jpg", small && small.type === "image/jpeg" ? small : main, { contentType: "image/jpeg", upsert: false });
+      if (u2.error) throw u2.error;
+      return path;
+    }
+    async function upload(id, file, quiet) {
       if (!file || busy) return null;
       busy = true;
-      toast(t("ph_up"));
+      if (!quiet) toast(t("ph_up"));
       try {
-        var main = await c.shrinkImage(file, 1400, 260 * 1024), small = await c.shrinkImage(file, 320, 28 * 1024, true);
-        if (!/^image\/(webp|jpeg)$/.test(main.type)) { toast(t("ph_bad"), "error"); return null; }
-        var name = A.ws() + "/" + hex(), path = name + "_m." + (main.type === "image/webp" ? "webp" : "jpg"), st = c.db().storage.from(BUCKET);
-        var up = await st.upload(path, main, { contentType: main.type, upsert: false });
-        if (up.error) throw up.error;
-        var u2 = await st.upload(name + "_t.jpg", small && small.type === "image/jpeg" ? small : main, { contentType: "image/jpeg", upsert: false });
-        if (u2.error) throw u2.error;
+        var path = await put(file);
+        if (!path) return null;
         var p = await A.call("cargo_parcel_photo", { p_id: id, p_path: path });
-        toast(t("ph_ok"), "ok");
+        if (!quiet) toast(t("ph_ok"), "ok");
         return p;
       } catch (e) { A.fail(e); return null; }
       finally { busy = false; }
@@ -107,7 +113,7 @@
       } catch (e) { A.fail(e); }
     }
 
-    return { view: view, banner: banner, fee: fee, line: line, snap: snap, photos: photos, upload: upload,
+    return { view: view, banner: banner, fee: fee, line: line, snap: snap, photos: photos, upload: upload, put: put, url: url,
       act: { delivery: function () { A.closeSheet(); A.go("delivery"); }, "dl-take": function (id) { set(id, "take"); }, "dl-back": function (id) { set(id, "back"); },
         "dl-cancel": function (id) { if (window.confirm(t("cdv_cancel_q"))) set(id, "cancel"); }, "ph-del": del } };
   };

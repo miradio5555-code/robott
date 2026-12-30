@@ -11,6 +11,8 @@
   var c = U.core, X = U.cargoScan;
   var $ = c.$, $$ = c.$$, esc = c.esc, toast = c.toast;
   function I(n, s) { return U.icon(n, s || 20); }
+  var pay = U.cargoPay({ call: function (n, a) { return call(n, a); }, fail: fail, btn: btn, field: field, val: val, sheet: sheet, closeSheet: closeSheet, sum: function (n) { return sum(n); }, time: function (d) { return time(d); }, home: function () { return S.home; }, prof: function () { return prof(); },
+    owner: function () { return S.owner; }, put: function (f) { return dlv.put(f); }, reload: async function (cl) { await loadHome(); if (cl && S.issue && S.issue.client.id === cl.id) S.issue.client = cl; payView(); sideView(); if (S.tab === "scan") stageView(); else if (S.tab === "clients") go("clients"); } });
 
   var TABS = [["scan", "barcode"], ["shelf", "rack"], ["parcels", "package"], ["trips", "truck"], ["clients", "users"]];
   var MODES = [["cn", "factory"], ["send", "truck"], ["arrive", "store"], ["issue", "check"]];
@@ -33,7 +35,7 @@
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
 
   // ---------- связь с базой ----------
-  var KNOWN = /no_hub|hub_has|hub_self|hub_busy|prefix_taken|different_clients|no_client|not_ready|duplicate|bad_phone|bad_name|bad_code|point_busy|last_point|trip_busy|too_late|nothing|already_issued|bad_payment|cash_changed|cash_empty|cash_closed|pin_need|pin_bad|bad_dims|photo_max|bad_photo|delivery_changed|too_many|bad_weight|bad_point/;
+  var KNOWN = /no_hub|hub_has|hub_self|hub_busy|prefix_taken|different_clients|no_client|not_ready|duplicate|bad_phone|bad_name|bad_code|point_busy|last_point|trip_busy|too_late|nothing|already_issued|bad_payment|cash_changed|cash_empty|cash_closed|pin_need|pin_bad|bad_dims|photo_max|bad_photo|bad_link|pay_done|delivery_changed|too_many|bad_weight|bad_point/;
   async function call(name, args) {
     var res;
     try { res = await c.db().rpc(name, Object.assign({ p_ws: S.ws }, args || {})); }
@@ -153,7 +155,7 @@
   function refreshSoon() {
     clearTimeout(homeTimer);
     homeTimer = setTimeout(async function () {
-      try { await loadHome(); head(); if (S.tab === "scan") { routeView(); sideView(); comingView(); } } catch (e) { /* цифры обновятся в следующий раз */ }
+      try { await loadHome(); head(); if (S.tab === "scan") { routeView(); sideView(); comingView(); payView(); } } catch (e) { /* цифры обновятся в следующий раз */ }
     }, 900);
   }
 
@@ -167,13 +169,34 @@
         '<div class="cg-cam hidden" id="cg-cam"><video id="cg-video" muted playsinline></video><i class="cg-laser" aria-hidden="true"></i><button type="button" class="btn" data-cg="camera">' + esc(t("cg_camera_off")) + "</button></div>";
   }
   function scanView() {
-    $("#cg-main").innerHTML = '<h1 class="sr-only">' + esc(t("cg_tab_scan")) + '</h1><div class="cg-route" id="cg-route" role="group" aria-label="' + esc(t("cg_modes")) + '"></div><div id="cg-dl" aria-live="polite"></div><section id="cg-coming" class="cg-coming hidden" aria-live="polite"></section>' +
+    $("#cg-main").innerHTML = '<h1 class="sr-only">' + esc(t("cg_tab_scan")) + '</h1><div class="cg-route" id="cg-route" role="group" aria-label="' + esc(t("cg_modes")) + '"></div><div class="cg-bans"><div id="cg-pays" aria-live="polite"></div><div id="cg-dl" aria-live="polite"></div></div><section id="cg-coming" class="cg-coming hidden" aria-live="polite"></section>' +
       '<div class="cg-desk"><section class="cg-machine" id="cg-machine">' +
-        form(t("cg_code_ph")) + '<div id="cg-found" class="cg-found" aria-live="polite"></div><div id="cg-tripline"></div>' +
+        form(t("cg_code_ph")) + '<div class="cg-scale-w" aria-live="off"></div><div id="cg-found" class="cg-found" aria-live="polite"></div><div id="cg-tripline"></div>' +
         '<div class="cg-slot" aria-hidden="true"></div><div class="cg-stage" id="cg-stage" aria-live="polite"></div>' +
       '</section><aside class="cg-side" id="cg-side"></aside></div><section class="cg-belt" id="cg-belt" aria-label="' + esc(t("cg_belt")) + '"></section>';
-    routeView(); tripLine(); stageView(); beltView(); sideView(); comingView(); finder();
+    routeView(); tripLine(); stageView(); beltView(); sideView(); comingView(); finder(); payView(); scaleView();
     if (!coarse()) $("#cg-code").focus();
+  }
+  function payView() { var el = $("#cg-pays"); if (el) el.innerHTML = pay.banner(); }
+  // весы подключены: живой вес рядом со сканером; нажать — записать вес в посылку на бирке
+  function scaleView() {
+    var el = $(".cg-scale-w"), s = U.scale.state();
+    if (!el) return;
+    if (!U.scale.on()) { if (el.innerHTML) el.innerHTML = ""; return; }
+    if (!el.firstChild) el.innerHTML = '<button type="button" class="cg-scale" data-cg="scale-take">' + I("scale", 22) + "<b></b><span></span></button>";
+    el.firstChild.classList.toggle("ok", s.stable);
+    el.querySelector("b").textContent = s.kg == null ? "…" : (Math.round(s.kg * 1000) / 1000).toFixed(2) + " " + t("kg");
+    el.querySelector("span").textContent = t(s.kg == null ? "csc_wait" : s.stable ? "csc_ok" : "csc_move");
+  }
+  // вес → посылка на бирке. force — нажали сами или весы «напечатали»: можно заменить старый вес
+  function weigh(w, force) {
+    if (!S || $("#modal-cargo").classList.contains("open")) return false;
+    if (S.tab === "hub") return hub.weigh(w, force);
+    var p = S.tab === "scan" && !S.issue && S.cur && S.cur.parcel;
+    if (!p || !p.id || p.status === "issued" || S.cur.kind === "bad" || (p.weight != null && !force)) return false;
+    var i = $("#cg-weight"); if (i) i.value = String(w);
+    p.weight = null; saveWeight(String(w)); X.beep("ok");
+    return true;
   }
   function coarse() { return window.matchMedia && matchMedia("(pointer: coarse)").matches; }
 
@@ -219,9 +242,9 @@
     var weigh = p.id && p.status !== "issued" && r.kind !== "bad"
       ? '<label class="cg-weigh">' + I("scale", 20) + '<input id="cg-weight" data-scan type="text" inputmode="decimal" autocomplete="off" maxlength="60" value="' + (p.weight != null ? esc(String(p.weight)) : "") + '" placeholder="0.0" aria-label="' + esc(t("cg_weight")) + '"><span>' + esc(t("kg")) + '</span><b id="cg-due">' + (p.due > 0 ? esc(sum(p.due)) : "") + "</b></label>" : "";
     var acts = p.id ? '<div class="cg-acts">' +
-      (!cl && p.status !== "issued" ? btn("owner", t("cg_owner_set"), "btn-primary", "users", p.id) : "") +
+      (!cl && p.status !== "issued" ? btn("owner", t("cg_owner_set"), "btn-ghost", "users", p.id) : "") +
       (r.result === "ok" && r.prev !== undefined ? btn("undo", t("cg_undo"), "btn-ghost", "back", p.id) : "") +
-      (p.status === "arrived" && cl ? btn("place", t("cg_place"), "btn-ghost", "box", p.id) : "") + (p.status !== "issued" ? dlv.snap(p) : "") + btn("parcel", t("cg_more"), "btn-ghost", "", p.id) + "</div>" : "";
+      (p.status === "arrived" && cl ? btn("place", t("cg_place"), "btn-ghost", "box", p.id) : "") + (!cl && p.status !== "issued" ? stickBtn(p) : p.status !== "issued" ? dlv.snap(p) : "") + btn("parcel", t("cg_more"), "btn-ghost", "", p.id) + "</div>" : "";
     var trip = r.trip ? '<div class="cg-prog"><span>' + esc(t("cg_trip_left", { t: r.trip.name, a: r.trip.done, b: r.trip.total })) + '</span><i><u style="width:' + Math.round(r.trip.done / r.trip.total * 100) + '%"></u></i></div>' : "";
     el.innerHTML = '<article class="cg-label"' + (r.seen ? "" : ' data-new="1"') + ">" + left + '<div class="cg-label-b"><p class="cg-verdict">' + esc(verdict(r)) + "</p>" + who + bar + weigh + trip + dlv.photos(p) + acts + "</div></article>";
     r.seen = true;
@@ -271,6 +294,8 @@
     code = String(code || "").trim();
     if (!code || !S) return;
     if ($("#modal-cargo").classList.contains("open")) c.closeModal("modal-cargo");
+    var typed = U.scale.typed(code);   // весы-клавиатура прислали вес, а не код
+    if (typed != null) { if (!weigh(typed, true)) toast(t("csc_first"), "error"); return; }
     var cell = /^CELL-(\d{1,3})$/i.exec(code);
     if (cell) return onCell(+cell[1]);
     if (S.tab === "hub") return hub.scan(code);
@@ -338,6 +363,7 @@
       // вес ещё не вписан — курсор уже там; следующий «пик» всё равно распознается
       if (w && !coarse() && !w.value && (job.mode === "arrive" || job.mode === "cn")) w.focus(); else if (!coarse() && $("#cg-code")) $("#cg-code").focus();
     }
+    if (p.id && p.weight == null) U.scale.take();   // коробка уже стояла на весах
     refreshSoon();
   }
 
@@ -500,7 +526,7 @@
       '<ul class="cg-pick">' + q.list.map(function (p) {
         return '<li><label class="' + (q.got[p.id] ? "got" : "") + '"><input type="checkbox" data-cg-sel="' + esc(p.id) + '"' + (q.sel[p.id] ? " checked" : "") + '><button type="button" class="cg-pick-c" data-cg="got" data-id="' + esc(p.id) + '" aria-label="' + esc(t("cg_got")) + '">' + (q.got[p.id] ? I("check", 20) : p.shelf || "↓") + "</button><span><b>" + esc(p.title || p.track) + "</b><small>" + esc([p.title ? p.track : "", p.place, kg(p.weight), p.claimed ? t("cg_claimed") : ""].filter(Boolean).join(", ")) + "</small></span><em>" + (p.due > 0 ? esc(sum(p.due)) : "") + "</em></label></li>";
       }).join("") + "</ul>" +
-      (cl.debt > 0 ? '<p class="cg-old-debt">' + esc(t("cg_old_debt", { n: sum(cl.debt) })) + "</p>" : "") + storeLine(q.list, "i") + dlv.line(cl) +
+      (cl.debt > 0 ? '<p class="cg-old-debt">' + esc(t("cg_old_debt", { n: sum(cl.debt) })) + "</p>" : "") + storeLine(q.list, "i") + dlv.line(cl) + pay.line(cl) +
       '<div class="cg-pay"><div class="cg-pay-m" role="group" aria-label="' + esc(t("cg_pay_how")) + '">' + ["cash", "transfer", "debt"].map(function (m) {
         return '<button type="button" data-cg-pay="' + m + '" aria-pressed="' + (q.method === m) + '" class="' + (q.method === m ? "active" : "") + '">' + esc(t("cg_pay_" + m)) + "</button>";
       }).join("") + '</div><label class="cg-paid' + (q.method === "debt" ? " hidden" : "") + '"><span>' + esc(t("cg_paid")) + '</span><input id="cg-paid" type="text" inputmode="decimal" autocomplete="off" value="' + esc(q.paid) + '"></label></div>' + (needPin(cl) ? '<div class="cg-pin"><label for="cg-pin"><b>' + esc(t("cg_pin")) + "</b><small>" + esc(t("cg_pin_h")) + '</small></label><input id="cg-pin" data-scan type="text" inputmode="numeric" autocomplete="off" maxlength="4" value="' + esc(q.pin || "") + '">' + btn("give-nopin", t("cg_pin_skip"), "btn-ghost btn-sm") + "</div>" : "") +
@@ -511,6 +537,7 @@
     if (!b) return;
     var l = issuePicked(), due = l.reduce(function (a, p) { return a + (+p.due || 0); }, 0) + (l.length ? dlv.fee(S.issue.client) : 0);
     b.disabled = !l.length;
+    if (S.issue.client.debt < 0) due = Math.max(0, due + S.issue.client.debt);   // заплатил заранее
     b.textContent = t("cg_give", { n: l.length }) + (due > 0 ? ", " + sum(due) : "");
     if (!S.issue.touched) { S.issue.paid = due ? String(Math.round(due * 100) / 100) : ""; $("#cg-paid").value = S.issue.paid; }
   }
@@ -575,11 +602,60 @@
         (p.status !== "issued" ? '<div class="grid-3 cg-edit">' + field("cg-p-weight", t("cg_weight"), p.weight, 'inputmode="decimal"') + field("cg-p-price", t("cg_price"), p.price, 'inputmode="decimal" placeholder="' + esc(c.money(p.due - (p.storage || 0))) + '"') + (p.status === "arrived" ? field("cg-p-shelf", t("cg_cell"), p.shelf, 'inputmode="numeric"') : "") + "</div>" + (prof().vol_div > 0 ? field("cg-p-dims", t("cg_dims"), p.dims, 'maxlength="40" placeholder="60x40x50"', p.pay_kg > (p.weight || 0) ? t("cg_dims_pay", { n: kg(p.pay_kg) }) : t("cg_dims_h")) : "") + field("cg-p-title", t("cg_what"), p.title, 'maxlength="160"') : "") +
         dlv.photos(p, true) + storeLine([p], "p") +
         (p.told_at ? '<p class="cg-told">' + I("check", 16) + esc(t("cg_told_at", { d: time(p.told_at) })) + "</p>" : "") +
-        '<div class="cg-sheet-acts">' + (p.status !== "issued" ? dlv.snap(p, "btn-sm") + btn("owner", t("cg_owner_change"), "btn-ghost btn-sm", "users", p.id) : "") + btn("print-parcel", t("cg_print_label"), "btn-ghost btn-sm", "receipt", p.id) +
+        '<div class="cg-sheet-acts">' + (p.status !== "issued" ? (p.client_id ? dlv.snap(p, "btn-sm") : stickBtn(p, "btn-sm")) + btn("owner", t("cg_owner_change"), "btn-ghost btn-sm", "users", p.id) : "") + btn("print-parcel", t("cg_print_label"), "btn-ghost btn-sm", "receipt", p.id) +
         (p.events.length && p.status !== "expected" ? btn("undo", t(p.status === "issued" ? "cg_undo_issue" : "cg_undo"), "btn-ghost btn-sm", "back", p.id) : "") +
         (p.status !== "issued" && (p.status === "expected" || S.owner) ? btn("parcel-del", t("remove"), "btn-ghost btn-sm cg-danger", "trash", p.id) : "") + "</div>",
         p.status !== "issued" ? (p.status === "arrived" && p.client_id ? btn("issue", t("cg_to_issue"), "btn-ghost", "check", p.client_id) : "") + btn("parcel-save", t("cg_save"), "btn-primary", "", p.id) : "");
     } catch (e) { fail(e); }
+  }
+  // ---------- хозяин по наклейке: фото читает телефон, чей код — отвечает база ----------
+  function stickBtn(p, cls) {
+    return '<label class="btn btn-primary cg-snap ' + (cls || "") + '">' + I("camera", 18) + "<span>" + esc(t("cst_btn")) + '</span><input type="file" accept="image/*" capture="environment" data-cg-stick="' + esc(p.id) + '"></label>';
+  }
+  function askCodes(hubMode) { return function (l) { return call("cargo_sticker", { p_codes: l, p_hub: !!hubMode }); }; }
+  async function stick(id, el) {
+    var f = el.files[0], my = S;
+    el.value = "";
+    if (!f) return;
+    var full = [S.cur && S.cur.parcel, S.open].some(function (p) { return p && p.id === id && (p.photos || []).length >= 3; });
+    sheet(t("cst_t"), '<div class="cg-read">' + I("search", 34) + "<b>" + esc(t("cst_read")) + "</b><p>" + esc(t("cst_read_h")) + '</p><i aria-hidden="true"></i></div>', "");
+    var read = U.sticker.find(f, askCodes()), up = full ? null : dlv.upload(id, f, true);
+    var r = null, bad = false;
+    try { r = await read; } catch (e) { bad = true; console.warn("sticker", e); }
+    var p = await up;
+    if (my !== S) return;
+    if (p && S.cur && S.cur.parcel && S.cur.parcel.id === id) S.cur.parcel = Object.assign({}, S.cur.parcel, { photos: p.photos });
+    var there = document.querySelector("#modal-cargo.open .cg-read");
+    if (!there) { if (S.tab === "scan" && !S.issue) stageView(); return; }   // окно закрыли — не мешаем
+    S.pick = id;
+    if (r && r.sure) { X.beep("ok"); toast(t("cst_ok", { n: r.sure.code + " " + r.sure.name }), "ok"); return setOwner(r.sure.id); }
+    X.beep("warn");
+    var list = r ? r.list : [];
+    sheet(t("cst_t"), list.length ? '<p class="muted">' + esc(t("cst_maybe")) + '</p><div class="cg-list">' + list.map(function (cl) { return clientRow(cl, "owner-pick"); }).join("") + "</div>"
+      : '<div class="cg-read off">' + I("alert", 34) + "<b>" + esc(t(bad ? "cst_bad" : r.seen ? "cst_none" : "cst_empty")) + "</b><p>" + esc(t(bad ? "cst_bad_h" : "cst_empty_h")) + "</p></div>", stickBtn({ id: id }) + btn("owner", t("cst_other"), "btn-ghost", "users", id));
+    if (S.tab === "scan" && !S.issue) stageView();
+  }
+  // все посылки без хозяина, у которых уже есть фото
+  var reading = false;
+  async function stickAll() {
+    if (reading) return;
+    var l = S.p.rows.filter(function (p) { return !p.client_id && p.status !== "issued" && (p.photos || []).length; }), my = S, n = 0, b = document.querySelector('[data-cg="stick-all"]');
+    if (!l.length) return toast(t("cst_all_no"), "error");
+    reading = true; b.disabled = true;
+    try {
+      for (var i = 0; i < l.length && my === S; i++) {
+        b.querySelector("span").textContent = t("cst_all_n", { a: i + 1, b: l.length });
+        for (var k = 0; k < l[i].photos.length; k++) {
+          var r = await U.sticker.find(await (await fetch(dlv.url(l[i].photos[k]))).blob(), askCodes()).catch(function (e) { if (/ocr_load/.test(e.message)) throw e; return {}; });
+          if (r.sure) { await call("cargo_parcel_save", { p_id: l[i].id, p_data: { client_id: r.sure.id } }); n++; break; }
+        }
+      }
+      toast(t("cst_all_ok", { a: n, b: l.length }), n ? "ok" : undefined);
+    } catch (e) { console.warn("sticker", e); toast(t("cst_bad"), "error"); }
+    reading = false;
+    if (my !== S) return;
+    await loadHome().catch(fail);
+    if (S.tab === "parcels") parcelsView();
   }
   // сняли фото: у сканера — на бирке, в карточке — в карточке
   async function snapped(id, el) {
@@ -702,7 +778,7 @@
       '<div class="chips cg-chips">' + chips.map(function (x) {
         var on = x[0] === (f.flag ? "!" + f.flag : f.status), n = x[0] === "!unknown" ? S.home.unknown : x[0] === "!stale" ? S.home.stale : x[0] === "!lost" ? S.home.lost : S.home.counts[x[0]];
         return '<button type="button" class="chip' + (on ? " active" : "") + '" aria-pressed="' + on + '" data-cg-st="' + x[0] + '"><span>' + esc(t(x[1])) + "</span>" + (n ? "<b>" + n + "</b>" : "") + "</button>";
-      }).join("") + '</div><div id="cg-p-list" class="cg-list"><p class="muted">' + esc(t("loading")) + "</p></div>";
+      }).join("") + "</div>" + (f.flag === "unknown" && S.home.unknown ? '<div class="cst-all">' + btn("stick-all", t("cst_all"), "btn-primary", "search") + "<p>" + esc(t("cst_all_h")) + "</p></div>" : "") + '<div id="cg-p-list" class="cg-list"><p class="muted">' + esc(t("loading")) + "</p></div>";
     f.rows = [];
     loadParcels();
   }
@@ -879,6 +955,7 @@
         '<label class="field"><span>' + esc(t("cg_set_vol")) + '</span><select id="cg-s-vol"' + dis + ">" + [0, 6000, 5000].map(function (x) { return '<option value="' + x + '"' + (x === (p.vol_div || 0) ? " selected" : "") + ">" + esc(x ? t("cg_set_vol_n", { n: x }) : t("cg_set_vol_0")) + "</option>"; }).join("") + '</select><p class="field-hint">' + esc(t("cg_set_vol_h")) + "</p></label>" +
         '<label class="cg-check"><input type="checkbox" id="cg-s-pin"' + (p.issue_pin ? " checked" : "") + dis + "><span>" + esc(t("cg_set_pin")) + '</span></label><p class="field-hint">' + esc(t("cg_set_pin_h")) + '</p><label class="cg-check"><input type="checkbox" id="cg-s-dl"' + (p.delivery ? " checked" : "") + dis + "><span>" + esc(t("cdv_set")) + '</span></label><p class="field-hint">' + esc(t("cdv_set_h")) + "</p>" +
         field("cg-s-dlfee", t("cdv_set_fee"), p.delivery_fee > 0 ? p.delivery_fee : "", 'inputmode="decimal" placeholder="0"' + dis) + "</section>" +
+      pay.settings() + '<section class="cg-setg" id="cg-s-scale">' + scaleSet() + "</section>" +
       '<section class="cg-setg"><h3>' + esc(t("cg_set_rem")) + '</h3><label class="cg-check"><input type="checkbox" id="cg-s-remind"' + (p.remind ? " checked" : "") + dis + "><span>" + esc(t("cg_set_rem_pick")) + '</span></label><label class="cg-check"><input type="checkbox" id="cg-s-remdebt"' + (p.remind_debt ? " checked" : "") + dis + "><span>" + esc(t("cg_set_rem_debt")) + '</span></label><p class="field-hint">' + esc(t("cg_set_rem_h")) + "</p>" +
         field("cg-s-store", t("cg_set_store", { c: p.currency }), p.store_fee > 0 ? p.store_fee : "", 'inputmode="decimal" placeholder="0"' + dis, t("cg_set_store_h", { n: p.free_days })) + "</section>" +
       '<section class="cg-setg"><h3>' + esc(t("cg_set_points")) + "</h3>" + S.home.points.map(function (x) { return '<button type="button" class="cg-row-btn" data-cg="' + (S.owner ? "point" : "") + '" data-id="' + esc(x.id) + '"' + dis + ">" + I("pin", 20) + "<span><b>" + esc(x.name) + "</b><small>" + esc([x.address, x.hours, t("cg_set_cells_n", { n: x.cells })].filter(Boolean).join(", ")) + "</small></span>" + I("chevron", 18) + "</button>"; }).join("") + (S.owner ? btn("point", t("cg_point_new"), "btn-ghost btn-sm", "plus") : "") + "</section>" +
@@ -891,6 +968,16 @@
     if (S.owner) staff();
     cnPreview();
   }
+  // весы: провод — Chrome или Edge на компьютере, Bluetooth — ещё и телефоны на Android
+  function scaleSet() {
+    var k = U.scale.can(), on = U.scale.on(), s = U.scale.state();
+    return "<h3>" + esc(t("csc_t")) + "</h3><p>" + esc(t(on ? "csc_on" : k.usb || k.bt ? "csc_h" : "csc_no")) + "</p>" + (on ? '<p class="cg-bigcode"><b>' + esc(s.kg == null ? "…" : s.kg.toFixed(2) + " " + t("kg")) + "</b>" + btn("scale-off", t("csc_off"), "btn-ghost btn-sm") + "</p>"
+      : '<div class="cg-sheet-acts">' + (k.usb ? btn("scale-usb", t("csc_usb"), "btn-ghost", "scale") : "") + (k.bt ? btn("scale-bt", t("csc_bt"), "btn-ghost", "scale") : "") + "</div>") + '<p class="field-hint">' + esc(t("csc_kb")) + "</p>";
+  }
+  async function scaleOn(kind) {
+    try { await U.scale.connect(kind); toast(t("csc_done"), "ok"); }
+    catch (e) { if (!/NotFound|Abort/.test(e.name || "")) { console.warn("scale", e); toast(t("csc_e"), "error"); } }   // просто закрыли окно выбора — молчим
+  }
   // адрес склада так, как его увидит клиент: меняется сразу, пока карго печатает
   function cnPreview() {
     var el = $("#cg-cn-pv"); if (!el) return;
@@ -902,9 +989,10 @@
     var tar = c.parseNum(val("cg-s-tariff") || "0"), store = c.parseNum(val("cg-s-store") || "0"), air = c.parseNum(val("cg-s-air") || "0"), dfee = c.parseNum(val("cg-s-dlfee") || "0"), d = parseInt(val("cg-s-days"), 10);
     if (!(tar >= 0) || !(store >= 0) || !(air >= 0) || !(dfee >= 0)) return toast(t("cg_e_tariff"), "error");
     if (!/^[a-z0-9]{2,6}$/i.test(val("cg-s-prefix"))) return toast(t("cg_e_prefix"), "error");
+    if (!pay.check()) return;
     try {
       await call("cargo_profile_save", { p_data: { name: val("cg-s-name"), tariff: tar, currency: val("cg-s-cur"), free_days: d > 0 ? d : 7, prefix: val("cg-s-prefix"), phone: val("cg-s-phone"), cn_address: $("#cg-s-cn").value, cn_phone: val("cg-s-cnph"), listed: $("#cg-s-list").checked, tell_transit: $("#cg-s-transit").checked, remind: $("#cg-s-remind").checked, remind_debt: $("#cg-s-remdebt").checked, store_fee: store, tariff_air: air, vol_div: +val("cg-s-vol"), issue_pin: $("#cg-s-pin").checked, delivery: $("#cg-s-dl").checked, delivery_fee: dfee, self_signup: $("#cg-s-self").checked } });
-      await loadHome(); closeSheet(); head(); go(S.tab); toast(t("cg_saved"), "ok");
+      await pay.save(); await loadHome(); closeSheet(); head(); go(S.tab); toast(t("cg_saved"), "ok");
     } catch (e) { fail(e); }
   }
   async function staff() {
@@ -971,6 +1059,8 @@
   }
   var ACT = {
     settings: settings, camera: toggleCamera, flush: flush, share: share, expect: expectSheet, give: function () { give(); }, "give-nopin": function () { if (window.confirm(t("cg_pin_skip_q"))) give("skip"); },
+    "stick-all": stickAll, "scale-usb": function () { scaleOn("usb"); }, "scale-bt": function () { scaleOn("bt"); }, "scale-off": function () { U.scale.off(); },
+    "scale-take": function () { var s = U.scale.state(); if (s.kg > .02) { if (!weigh(Math.round(s.kg * 1000) / 1000, true)) toast(t("csc_first"), "error"); } },
     sound: function () { X.set("cg_voice", !X.on("cg_voice")); head(); if (X.on("cg_voice")) X.say(t("cg_say_cell", { n: 12 })); },
     got: function (id) { var p = S.issue.list.filter(function (x) { return x.id === id; })[0]; if (S.issue.got[id]) { delete S.issue.got[id]; stageView(); } else gotOne(p); },
     found: openFound, place: placeSheet, "place-own": function (id) { setPlace(id, val("cg-place")); }, "place-set": function (x) { setPlace(x.split("|")[0], x.split("|")[1]); },
@@ -1024,7 +1114,7 @@
     document.addEventListener("click", function (e) {
       if (!inApp(e)) return;
       var b = e.target.closest("[data-cg]"), x;
-      if (b && !b.disabled) { var k = b.getAttribute("data-cg"), f = ACT[k] || hub.act[k] || money.act[k] || dlv.act[k]; if (f) f(b.getAttribute("data-id") || undefined); return; }
+      if (b && !b.disabled) { var k = b.getAttribute("data-cg"), f = ACT[k] || hub.act[k] || money.act[k] || dlv.act[k] || pay.act[k]; if (f) f(b.getAttribute("data-id") || undefined); return; }
       if ((x = e.target.closest("[data-cg-tab]"))) { S.pick = null; return go(x.getAttribute("data-cg-tab")); }
       if ((x = e.target.closest("[data-cg-mode]"))) return setMode(x.getAttribute("data-cg-mode"));
       if ((x = e.target.closest("[data-cg-st]"))) { var v = x.getAttribute("data-cg-st"); S.p.flag = v[0] === "!" ? v.slice(1) : ""; S.p.status = v[0] === "!" ? "" : v; S.p.trip = ""; return parcelsView(); }
@@ -1048,6 +1138,7 @@
       if (!inApp(e)) return;
       var el = e.target, x;
       if ((x = el.getAttribute("data-cg-snap"))) return snapped(x, el);
+      if ((x = el.getAttribute("data-cg-stick"))) return stick(x, el);
       if (el.id === "cg-point") { S.point = el.value; put("cg_point_" + S.ws, S.point); if (S.tab === "shelf") shelfView(); }
       else if (el.id === "cg-trip") { S.trip = el.value; put("cg_trip_" + S.ws, S.trip); }
       else if (el.id === "cg-weight") saveWeight(el.value);
@@ -1088,6 +1179,7 @@
     document.body.classList.add("is-cargo");
     shell(); go(hub.on() ? "hub" : "scan");
     c.showView("cargo");
+    U.scale.start(weigh, function (bad) { if (!S) return; if (bad) toast(t("csc_e"), "error"); scaleView(); var b = document.querySelector("#cg-s-scale .cg-bigcode b"), k = U.scale.state(); if (b && U.scale.on()) b.textContent = k.kg == null ? "…" : k.kg.toFixed(2) + " " + t("kg"); else if ($("#cg-s-scale")) $("#cg-s-scale").innerHTML = scaleSet(); });
     if (ula()) U.support.startPolling();   // цифра новых ответов в шапке
     flush();
   }

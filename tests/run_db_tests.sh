@@ -157,6 +157,8 @@ echo "▶ Карго: уведомления на телефон (файл 106)�
 bash tests/cargo_push_test.sh
 echo "▶ Код клиента после регистрации (файл 107)…"
 bash tests/client_code_test.sh
+echo "▶ Наклейка и оплата по QR (файл 108)…"
+bash tests/cargo_auto_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"
