@@ -828,6 +828,20 @@ begin
   if o.product_ru <> 'Кроссовки Nike' or o.quantity <> 2 then raise exception 'ПРОВАЛ: заказ из витрины с неверным товаром или количеством'; end if;
   if o.admin_comment not like '%3500 KGS%' or o.admin_comment not like '%Размер 42%' then raise exception 'ПРОВАЛ: цена или комментарий не попали в заказ: %', o.admin_comment; end if;
 end $$;
+-- файл 99: дробная цена и дробное количество не округляются до целого
+do $$
+declare v_pid uuid; r json; v_c text; v_t text;
+begin
+  insert into public.shop_products (workspace_id, title, price, currency)
+    select workspace_id, 'Ткань', 3500.5, 'KGS' from public.shop_products where id = (select v::uuid from t where k = 'shop_pid') returning id into v_pid;
+  r := public.shop_order((select v from t where k = 'shop_tok'), v_pid, 1, 'Бакыт', '+996555777002', null, null, null);
+  select admin_comment into v_c from public.orders where order_number = r ->> 'order_number' and source = 'request';
+  if v_c not like '%цена 3500.5 KGS%' then raise exception 'ПРОВАЛ: дробная цена округлена: %', v_c; end if;
+  r := public.shop_order_multi((select v from t where k = 'shop_tok'), jsonb_build_array(jsonb_build_object('id', v_pid, 'qty', 2.5)), 'Бакыт', '+996555777002', null, null, null);
+  select admin_comment, product_ru into v_c, v_t from public.orders where order_number = r ->> 'order_number' and source = 'request';
+  if v_c not like '%Ткань × 2.5 (3500.5 KGS%' or v_t not like '%×2.5' then raise exception 'ПРОВАЛ: корзина округлила цену или количество: % / %', v_c, v_t; end if;
+  delete from public.shop_products where id = v_pid;
+end $$;
 -- ссылка отключена — витрина закрыта
 set request.uid = '00000000-0000-0000-0000-0000000000d1';
 set role authenticated;
