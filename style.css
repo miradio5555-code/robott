@@ -9355,3 +9355,35 @@ button.cg-pick-c { width: 100%; min-height: 44px; padding: 0; border: 0; color: 
 }
 @media (prefers-reduced-motion: reduce) { .cg-map-r i.need, .hb-label[data-new] { animation: none; } }
 #cg-sheet-foot > [data-cg^="hub-"] { flex: 1 1 100%; white-space: nowrap; } #cg-sheet-foot > [data-cg^="hub-"] span { white-space: nowrap; }
+
+/* ---------- Главная: посылку по дороге ведёт сам посетитель (js/road.js → tour) ---------- */
+.lp-hero.has-road, html[data-theme="dark"] .lp-hero.has-road { background: var(--hero); overflow: hidden; }
+.lp-hero.has-road .lp-hero-in { position: relative; z-index: 2; pointer-events: none; }
+.lp-hero.has-road .lp-hero-text > * { pointer-events: auto; }
+.lp-world { position: absolute; left: 0; right: 0; bottom: 0; height: max(36vw, 396px); }
+.rd-tour { height: 100%; background: none; opacity: 0; transition: opacity .5s; } .rd-tour.ready { opacity: 1; }
+.rd-tour .rd-line path { stroke-width: 7; }
+.rd-tour::after { content: ""; position: absolute; inset: 0 0 auto; height: 38%; background: linear-gradient(var(--hero), transparent); pointer-events: none; }
+.rd-tour .rd-stop { z-index: 2; min-height: 44px; padding: 6px 12px; font-size: var(--fs-md); white-space: nowrap; color: var(--text-2); transition: background .25s, color .25s; }
+.rd-tour .rd-stop.done { color: var(--success-text); }
+.rd-tour .rd-stop.now { background: var(--accent); color: var(--on-accent); }
+.rd-drag { position: absolute; left: 0; top: 0; z-index: 3; width: 0; height: 0; outline: 0; touch-action: none; cursor: grab; }
+.rd-drag.held { cursor: grabbing; }
+.rd-grip { position: absolute; left: -48px; bottom: -22px; width: 96px; height: 84px; display: grid; place-items: end center; padding-bottom: 14px; }
+.rd-grip .rd-sp { width: 58px; height: auto; grid-area: 1 / 1; transition: opacity .25s, transform .25s; pointer-events: none; -webkit-user-drag: none; }
+.rd-grip .is-truck { width: 88px; opacity: 0; transform: translateX(-14px); }
+.rd-drag.drive .is-truck { opacity: 1; transform: none; } .rd-drag.drive .is-box { opacity: 0; transform: translateX(14px); }
+.rd-drag.held .is-box { transform: translateY(-6px) scale(1.08); } .rd-drag.held.drive .is-truck { transform: translateY(-3px) scale(1.05); }
+.rd-grip .rd-ring { left: 8px; right: 8px; bottom: 6px; height: 34px; }
+.rd-drag:focus-visible .rd-grip { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: var(--r-md); }
+.rd-hint { position: absolute; left: 0; top: 30px; transform: translateX(-50%); padding: 8px 14px; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font: 600 var(--fs-md)/1.2 var(--font); white-space: nowrap; pointer-events: none; transition: opacity .3s; }
+.rd-tour.touched .rd-hint { opacity: 0; }
+.rd-tour.touched .rd-ring { animation: none; opacity: .55; }
+.lp-demo-code { transition: transform .35s cubic-bezier(.2, .9, .3, 1.2); }
+.lp-demo.here .lp-demo-code { transform: scale(1.08); }
+.lp-demo.here .lp-pill { color: var(--success-text); } .lp-demo.here .lp-pill::before { content: "到" / ""; background: var(--success-text); }
+.lp-demo.here .lp-route li.done i { background: var(--success-text); border-color: var(--success-text); }
+.lp-route li i { transition: background .25s, border-color .25s; }
+@media (max-width: 959px) { .lp-hero.has-road, html[data-theme="dark"] .lp-hero.has-road { padding-bottom: 336px !important; } }
+@media (max-width: 640px) { .lp-hero.has-road .rd-tour .rd-stop { font-size: var(--fs-sm); } }
+@media (prefers-reduced-motion: reduce) { .rd-tour *, .lp-demo-code { transition: none; } }
