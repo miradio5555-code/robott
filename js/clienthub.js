@@ -197,7 +197,7 @@
       done.sort(function (a, b) { return String(b.at || "").localeCompare(String(a.at || "")); });
       el.innerHTML = '<div class="my-hero"><h1>' + esc(t(ready.length ? "cp_ready" : way.length ? "cp_way" : S.busy ? "loading" : "my_none", { n: ready.length || way.length })) + "</h1>" +
           (S.old ? '<p class="my-old">' + I("clock", 18) + esc(t("my_old")) + "</p>" : "") +
-          '<div class="my-road"></div></div>' + passes(l) +
+          '<div class="my-road"></div></div>' + passes(l) + U.cargoPush.card(l.filter(function (x) { return x.k === "k"; }).map(function (x) { return x.t; })) +
         group(t("cp_g_ready"), ready) + group(t("cp_g_way"), way) +
         (done.length ? '<details class="my-done"><summary>' + esc(t("cp_g_done")) + " <span>" + done.length + "</span></summary>" + rows(done.slice(0, 60)) + "</details>" : "") +
         addHtml() + rateHtml() + sources(l) + saveHtml() + foot();

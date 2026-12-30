@@ -209,6 +209,8 @@ export function cargoRpc(db, name, a) {
     case "cargo_link_remove": C.links = []; return ok([]);
     case "cargo_public": return ok(norm(a.p_code) === pr.code ? { name: C.name, logo: null, phone: pr.phone, open: pr.self_signup, points: C.points } : null);
     case "cargo_join": return !a.p_name ? err("bad_name") : !a.p_phone ? err("bad_phone") : ok({ token: CARGO_TOKEN });
+    case "cargo_push_on": return /^https:\/\/fcm/.test(a.p_endpoint) && a.p_p256dh && a.p_auth ? ok(null) : err("bad_push");
+    case "cargo_push_off": return ok(null);
     case "cargo_deliveries": return ok((C.dl || []).filter((d) => d.status !== "cancel").map((d) => { const k = cl(d.client_id), l = C.parcels.filter((p) => p.client_id === k.id && p.status === "arrived");
       return Object.assign({}, d, { name: k.name, code: k.code, courier: d.status === "new" ? null : "Азамат", n: l.length, cells: l.map((p) => p.shelf).filter(Boolean), due: l.reduce((s, p) => s + due(p) + store(p), 0) + d.fee, debt: k.debt }); }));
     case "cargo_delivery_set": { const d = C.dl.find((x) => x.id === a.p_id); if ((a.p_do === "back") !== (d.status === "out")) return err("delivery_changed"); d.status = { take: "out", back: "new", cancel: "cancel" }[a.p_do]; return ok(null); }

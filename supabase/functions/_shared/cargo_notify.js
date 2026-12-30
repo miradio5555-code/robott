@@ -49,8 +49,28 @@ export function buildCargoMessage(it, lang, siteUrl = SITE_URL) {
   ].join("\n").slice(0, 3900);
 }
 
-/** Один проход. rpc(name, args) → данные или бросает ошибку; send(chatId, text) → { ok, status, body }. */
-export async function processCargo({ rpc, send, limit = 20, siteUrl = SITE_URL }) {
+/** То же коротко — для уведомления на телефон (файл 106). */
+export function buildCargoPush(it, lang) {
+  const L = T[lang] || T.ru, head = L[it.kind];
+  if (!head) return null;
+  const p = it.point || {}, here = it.kind === "arrived" || it.kind === "pickup", owe = Number(it.due) > 0;
+  return {
+    title: head(it.n),
+    body: [
+      clip(it.brand, 60) + ", " + L.code.toLowerCase() + it.code,
+      ...(here && p.name ? [[p.name, p.address, p.hours].filter(Boolean).map((x) => clip(x, 80)).join(", ")] : []),
+      ...(it.kind === "transit" && it.eta ? [L.eta + dmy(it.eta)] : []),
+      ...((here || it.kind === "courier") && owe ? [L.due + cash(it.due, it.currency)] : []),
+      ...(it.kind === "debt" && owe ? [L.owe + cash(it.due, it.currency)] : []),
+    ].join("\n"),
+    tag: "cargo-" + it.kind + "-" + it.code,
+    url: "./?k=" + it.token,
+  };
+}
+
+/** Один проход. rpc(name, args) → данные или бросает ошибку; send(chatId, text) → { ok, status, body };
+ *  push(подписка, сообщение) → { ok, status } — уведомление на телефон, необязательно. */
+export async function processCargo({ rpc, send, push, limit = 20, siteUrl = SITE_URL }) {
   const stats = { claimed: 0, sent: 0, retry: 0 };
   const items = (await rpc("cargo_tell_claim", { p_limit: limit })) || [];
   stats.claimed = items.length;
@@ -64,6 +84,15 @@ export async function processCargo({ rpc, send, limit = 20, siteUrl = SITE_URL }
         const r = await send(ch.chat_id, text), code = Number(r && r.status) || 0;
         if (r && r.ok && (r.body || {}).ok !== false) ok = true;
         else if (code === 403 || code === 400) dead.push(ch.chat_id);   // бот заблокирован или чата нет — подписку снимаем
+      } catch (_) { /* сеть — повторим позже */ }
+    }
+    for (const s of (push && it.push) || []) {
+      const msg = buildCargoPush(it, s.lang);
+      if (!msg) continue;
+      try {
+        const r = await push(s, msg), code = Number(r && r.status) || 0;
+        if (r && r.ok) ok = true;
+        else if (code === 404 || code === 410) dead.push(s.endpoint);   // уведомления на телефоне выключили
       } catch (_) { /* сеть — повторим позже */ }
     }
     try {

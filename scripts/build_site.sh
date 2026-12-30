@@ -18,7 +18,7 @@ DST="$SRC/dist"
 rm -rf "$DST"
 mkdir -p "$DST"
 cp "$SRC"/index.html "$SRC"/app.js "$SRC"/supabase.js "$SRC"/config.js "$SRC"/sw.js \
-   "$SRC"/i18n*.js "$SRC"/style.css "$SRC"/manifest.webmanifest \
+   "$SRC"/i18n*.js "$SRC"/style.css "$SRC"/manifest.webmanifest "$SRC"/parcels.webmanifest \
    "$SRC"/privacy.html "$SRC"/terms.html "$SRC"/_headers "$DST"/
 cp -R "$SRC"/js "$SRC"/img "$SRC"/fonts "$SRC"/factory-map "$DST"/
 # распознавание «Ула» в браузере (50 МБ, в git не хранится): скачать, если ещё нет, и положить в сайт

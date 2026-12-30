@@ -184,7 +184,7 @@ begin
     assert not has_table_privilege('authenticated', 'public.' || t, 'select') and not has_table_privilege('anon', 'public.' || t, 'select'), 'таблица открыта: ' || t;
   end loop;
   for f in select p.oid, p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname ~ '^_?cargo_|^_orders_cargo' loop
-    assert has_function_privilege('anon', f.oid, 'execute') = (f.proname in ('cargo_public','cargo_join','cargo_client_page','cargo_client_add','cargo_client_remove','cargo_coming','cargo_delivery_ask','cargo_delivery_cancel')), 'права anon: ' || f.proname;
+    assert has_function_privilege('anon', f.oid, 'execute') = (f.proname in ('cargo_public','cargo_join','cargo_client_page','cargo_client_add','cargo_client_remove','cargo_coming','cargo_delivery_ask','cargo_delivery_cancel','cargo_push_on','cargo_push_off')), 'права anon: ' || f.proname;
     if f.proname like '\_%' or f.proname like 'cargo\_tell%' then assert not has_function_privilege('authenticated', f.oid, 'execute'), 'права authenticated: ' || f.proname; end if;
   end loop;
 end $$;

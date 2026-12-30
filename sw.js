@@ -115,7 +115,7 @@ self.addEventListener("push", function (e) {
   try { d = e.data ? e.data.json() : {}; } catch (x) { /* ignore */ }
   e.waitUntil(self.registration.showNotification(d.title || "ULA Factory", {
     body: d.body || "", tag: d.tag || "ula", renotify: true, icon: "img/icon-192.png", badge: "img/icon-192.png",
-    data: { url: typeof d.url === "string" && /^\.\/(\?chat=[0-9a-f-]{36})?$/i.test(d.url) ? d.url : "./" }
+    data: { url: typeof d.url === "string" && /^\.\/(\?chat=[0-9a-f-]{36}|\?k=[0-9a-f]{32})?$/i.test(d.url) ? d.url : "./" }
   }));
 });
 
@@ -125,6 +125,11 @@ self.addEventListener("notificationclick", function (e) {
   e.notification.close();
   var url = (e.notification.data && e.notification.data.url) || "./";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+    // посылка клиента карго: вернуться на его открытую страницу или открыть её
+    if (url.indexOf("./?k=") === 0) {
+      for (var j = 0; j < list.length; j++) if (String(list[j].url).indexOf(url.slice(2)) !== -1 && "focus" in list[j]) return list[j].focus();
+      return self.clients.openWindow(url);
+    }
     for (var i = 0; i < list.length; i++) {
       if ("focus" in list[i]) {
         if (url !== "./") list[i].postMessage({ type: "ula-open", url: url });

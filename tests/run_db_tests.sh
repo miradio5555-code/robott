@@ -153,6 +153,8 @@ echo "▶ Карго: цены и код получения (файл 104)…"
 bash tests/cargo_price_test.sh
 echo "▶ Карго: фото и доставка (файл 105)…"
 bash tests/cargo_delivery_test.sh
+echo "▶ Карго: уведомления на телефон (файл 106)…"
+bash tests/cargo_push_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

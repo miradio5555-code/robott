@@ -164,4 +164,20 @@ ok(!cached().some((u) => /supabase\.co|rest\/v1/.test(u)), "данных каб�
 const stale = vm.runInContext("staleUrls", ctx)(["a.js?v=1", "b.css?v=2", "fonts/x.woff2", "c.js?v=3", "d.js?x=1&v=1"], ["2", "3"]);
 ok(stale.join(",") === "a.js?v=1,d.js?x=1&v=1", "удаляются только файлы с версией не из списка; файлы без версии не трогаются");
 
+// 9. уведомления: нажатие открывает посылки клиента карго, чужие адреса не открываются (файл 106)
+const K = "./?k=" + "c".repeat(32), shown = [], opened = [];
+let wins = [], focused = 0;
+self.registration.showNotification = async (title, o) => { shown.push(o.data.url); };
+self.clients.matchAll = async () => wins;
+self.clients.openWindow = async (u) => { opened.push(u); };
+for (const url of [K, "https://evil.com/", "./?k=zz", K + "&x=1"]) await fire("push", { data: { json: () => ({ title: "T", url }) } });
+ok(shown.join("|") === [K, "./", "./", "./"].join("|"), "уведомление ведёт только на страницу посылок или на главную");
+const tap = (url) => fire("notificationclick", { notification: { close() {}, data: { url } } });
+wins = [{ url: SCOPE + "?o=abc", focus: async () => { focused += 10; }, postMessage() {} }];
+await tap(K);
+ok(opened.join() === K && focused === 0, "открыта другая страница: посылки открываются отдельно");
+wins.push({ url: SCOPE + K.slice(2), focus: async () => { focused++; }, postMessage() {} });
+await tap(K);
+ok(opened.length === 1 && focused === 1, "страница посылок уже открыта: возвращаемся на неё");
+
 console.log("🎉 Память «приложения»: проверок пройдено — " + passed);

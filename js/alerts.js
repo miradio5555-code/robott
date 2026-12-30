@@ -233,6 +233,6 @@
   // состояние для окна разрешений и для поддержки: on | off | denied | fail | ios | none | wait
   function status() { var s = cardState(); return s === "wait" ? "on" : s; }
 
-  U.alerts = { ping: ping, push: push, subscribe: subscribe, turnOn: turnOn, status: status,
+  U.alerts = { b64: b64, canPush: canPush, iosNoApp: iosNoApp, ping: ping, push: push, subscribe: subscribe, turnOn: turnOn, status: status,
     mute: function (on) { try { localStorage.setItem(MUTE_KEY, on ? "1" : "0"); } catch (e) { /* ignore */ } } };
 })(window.ULA);

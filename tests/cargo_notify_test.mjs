@@ -1,7 +1,7 @@
 // Проверка: тексты и отправка клиентам карго (supabase/functions/_shared/cargo_notify.js, файл 95).
 //   node tests/cargo_notify_test.mjs     (входит в npm run check)
 import assert from "node:assert/strict";
-import { buildCargoMessage, processCargo } from "../supabase/functions/_shared/cargo_notify.js";
+import { buildCargoMessage, buildCargoPush, processCargo } from "../supabase/functions/_shared/cargo_notify.js";
 const it = { client_id: "c1", kind: "arrived", ids: ["p1"], tracks: ["YT1", "YT2"], n: 7, code: "ULA-101", token: "f".repeat(32), brand: "Ош Карго", currency: "KGS", due: 1250.5, point: { name: "Ош", address: "Ленина 1", hours: "9–19" }, chats: [{ chat_id: "1", lang: "ru" }] };
 const s = buildCargoMessage(it, "ru");
 assert.ok(s.includes("посылок: 7") && s.includes("и ещё 5") && s.includes("1 250,5 KGS") && s.includes("Ленина 1") && s.includes("?k=" + it.token) && s.endsWith("— Ош Карго"), s);
@@ -28,4 +28,16 @@ const st = await processCargo({
 });
 assert.deepEqual(fin, { c1: [true, []], c2: [false, []], c3: [true, ["3"]], c4: [false, []] });
 assert.deepEqual(st, { claimed: 4, sent: 2, retry: 2 });
-console.log("Карго в Telegram: проверки пройдены");
+// уведомления на телефон (файл 106)
+const pm = buildCargoPush(it, "ru");
+assert.ok(pm.title.includes("посылок: 7") && pm.body.includes("Ленина 1") && pm.body.includes("1 250,5 KGS") && pm.body.includes("ULA-101") && pm.url === "./?k=" + it.token, JSON.stringify(pm));
+assert.equal(buildCargoPush({ ...it, kind: "?" }, "ru"), null);
+const pf = {}, sub = (e) => ({ endpoint: e, p256dh: "p", auth: "a", lang: "en" });
+const ps = await processCargo({
+  rpc: async (n, a) => { if (n === "cargo_tell_claim") return [{ ...it, client_id: "a", chats: null, push: [sub("good"), sub("gone")] }, { ...it, client_id: "b", chats: null, push: [sub("busy")] }, { ...it, client_id: "c", chats: null, push: [sub("net")] }]; pf[a.p_client] = [a.p_ok, a.p_dead]; },
+  send: async () => { throw new Error("Telegram не нужен"); },
+  push: async (s, m) => { assert.ok(m.title.startsWith("📦 Ready")); if (s.endpoint === "net") throw new Error("ECONNRESET"); return s.endpoint === "good" ? { ok: true, status: 201 } : { ok: false, status: s.endpoint === "gone" ? 410 : 429 }; },
+});
+assert.deepEqual(pf, { a: [true, ["gone"]], b: [false, []], c: [false, []] });
+assert.deepEqual(ps, { claimed: 3, sent: 1, retry: 2 });
+console.log("Карго в Telegram и на телефон: проверки пройдены");

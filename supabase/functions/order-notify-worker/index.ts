@@ -13,6 +13,7 @@
 // SUPABASE_SERVICE_ROLE_KEY (Supabase подставляет сам).
 // =====================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
 import { processBatch, safeError } from "../_shared/order_notify.js";
 import { processFx } from "../_shared/fx_notify.js";
 import { processDigest } from "../_shared/digest.js";
@@ -52,12 +53,23 @@ Deno.serve(async (req) => {
     const body = await r.json().catch(() => ({}));
     return { ok: r.ok, status: r.status, body };
   };
+  // уведомления на телефон клиентам карго (файл 106): ключи те же, что у push-notify; пока их нет — только Telegram
+  const { data: keys } = await db.from("push_keys").select("pub, priv").eq("id", 1).maybeSingle();
+  const push = keys?.pub && keys?.priv
+    ? async (s: { endpoint: string; p256dh: string; auth: string }, msg: unknown) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(msg),
+          { TTL: 86400, urgency: "high", timeout: 10000, vapidDetails: { subject: "https://ulafactory.com", publicKey: keys.pub, privateKey: keys.priv } });
+        return { ok: true, status: 201 };
+      } catch (e) { return { ok: false, status: Number((e as { statusCode?: number })?.statusCode) || 0 }; }
+    }
+    : undefined;
   try {
     const stats = await processBatch({ rpc, send, worker: "edge-" + crypto.randomUUID(), limit: 20 });
     // клиенты обмена (файл 82): своя очередь; без файла 82 или при её сбое заказы всё равно уходят
     const fx = await processFx({ rpc, send, limit: 20 }).catch(() => null);
     // клиенты карго (файл 95): «выехала», «можно забирать»; без файла 95 или при сбое остальное всё равно уходит
-    const cargo = await processCargo({ rpc, send, limit: 20 }).catch(() => null);
+    const cargo = await processCargo({ rpc, send, push, limit: 20 }).catch(() => null);
     // утренняя сводка байеру (файл 84); без файла 84 или при её сбое остальное всё равно уходит
     const digest = await processDigest({ rpc, send, limit: 20 }).catch(() => null);
     await rpc("job_beat", { p_job: "order_notify_worker", p_ok: true, p_detail: null }).catch(() => {});   // «пульс» для администратора
