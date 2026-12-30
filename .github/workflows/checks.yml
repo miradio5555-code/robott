@@ -60,6 +60,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Файлы для чтения наклеек (в git не хранятся)
+        run: bash scripts/fetch_ocr.sh
       - name: Экраны в Chrome
         run: |
           node tests/browser/smoke.mjs --only=${{ matrix.width }}
