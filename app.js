@@ -426,7 +426,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20270101a"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20270101c"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -4940,7 +4940,7 @@
     $: $, $$: $$, esc: esc, toast: toast, handleError: handleError,
     money: money, numStr: numStr, parseNum: parseNum, locale: locale,
     curName: curName, fillCurrencySelect: fillCurrencySelect,
-    countryName: countryName, countryFlag: countryFlag, fillCountrySelect: fillCountrySelect, COUNTRIES: COUNTRIES, openModal: openModal, openWorkspace: openWorkspace, enterAdmin: enterAdminOnce,
+    countryName: countryName, countryByPhone: countryByPhone, countryFlag: countryFlag, fillCountrySelect: fillCountrySelect, COUNTRIES: COUNTRIES, openModal: openModal, openWorkspace: openWorkspace, enterAdmin: enterAdminOnce,
     fmtTime: fmtTime, state: state, WS_FIELDS: WS_FIELDS, APP_VERSION: APP_VERSION,
     num: num, cur: cur, fmtDate: fmtDate, fmtPhone: fmtPhone, cleanPhone: cleanPhone,
     photoUrl: photoUrl, thumbUrl: thumbUrl, photoThumbs: photoThumbs, shrinkImage: shrinkImage, openLightbox: openLightbox, showView: showView,

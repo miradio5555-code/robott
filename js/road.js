@@ -246,6 +246,9 @@
   // ---------- «Мои посылки»: все посылки клиента на одной дороге ----------
   // d: { n: [5 чисел], trucks: [доли пути], names: [5 подписей или null], label }; на телефоне карту листают пальцем
   function parcels(el, d, anim) {
+    var solid = U.scene3d && !d.flat && U.scene3d.road(el, d, function () { d.flat = true; if (el.isConnected) parcels(el, d); });   // 3D-остров; не умеет устройство — картинка ниже
+    el.classList.toggle("is-3d", !!solid);
+    if (solid) return;
     el.innerHTML = '<div class="rd-free rd-scene rd-w" role="img" aria-label="' + esc(d.label || "") + '">' + world(WIDE, { n: d.n, trucks: d.trucks.slice(0, 4) }) +
       d.names.map(function (s, i) { return s ? '<span class="rd-stop' + (d.n[i] ? i === 4 ? " ok" : "" : " none") + '" data-i="' + i + '">' + (d.n[i] ? "<b>" + d.n[i] + "</b>" : "") + "<span>" + esc(s) + "</span></span>" : ""; }).join("") + "</div>";
     var sc = el.firstChild, best = [4, 3, 2, 0].filter(function (i) { return d.n[i]; })[0];

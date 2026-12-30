@@ -65,6 +65,7 @@
     var keep = {};
     $$("input", el).forEach(function (i) { if (i.id) keep[i.id] = i.value; });
     el.innerHTML = pg.kind === "join" ? joinHtml() : clientHtml();
+    if (pg.kind !== "join") solid();
     Object.keys(keep).forEach(function (k) { var i = document.getElementById(k); if (i && keep[k]) i.value = keep[k]; });
   }
 
@@ -84,16 +85,44 @@
     var due = ready.reduce(function (a, p) { return a + (+p.due || 0); }, 0) + (+d.debt || 0);
     var pts = d.points.filter(function (p) { return ready.some(function (r) { return r.point_id === p.id; }); });
     var qr = window.qrcode ? U.tools.qrSvg(location.origin + location.pathname.replace(/index\.html$/, "") + "?k=" + pg.token) : "";
-    var cn = (d.cn_address ? '<section class="cp-card cn-card"><h2>' + esc(t("cp_cn_t")) + "</h2><p>" + esc(t("cp_cn_h")) + "</p>" + U.cnAddr.html(U.cnAddr.make({ raw: d.cn_raw || d.cn_address, phone: d.cn_phone, code: d.code, name: d.name })) + "</section>" : "");
+    var cna = U.cnAddr.make({ raw: d.cn_raw || d.cn_address, phone: d.cn_phone, code: d.code, name: d.name });
+    var cn = (d.cn_address ? '<section class="cp-card cn-card"><h2>' + esc(t("cp_cn_t")) + "</h2><p>" + esc(t("cp_cn_h")) + "</p>" + U.cnAddr.html(cna) + "</section>" + U.cnGuide.html(cna, d.code, !d.parcels.length) : "");
     return '<div class="cp-head"><p>' + esc(d.cargo) + "</p><h1>" + esc(t(ready.length ? "cp_ready" : act.length ? "cp_way" : "cp_hello", { n: ready.length || act.length, name: d.name })) + "</h1></div>" +
+      '<div class="cp-3d" id="cp-3d"></div>' +
       '<section class="cp-pass' + (ready.length ? " is-ready" : "") + '"><div class="cp-pass-l"><small>' + esc(t("cp_code")) + "</small><b>" + esc(d.code) + "</b><p>" + esc(d.name) + "</p>" + (due > 0 ? '<p class="cp-due">' + esc(t("cp_due", { n: sum(due) })) + "</p>" : "") + '</div><div class="cp-pass-r">' + qr + "</div>" +
         '<div class="cp-pass-b">' + U.barcode.svg(d.code, { height: 44 }) + "<small>" + esc(t("cp_show")) + "</small></div>" + (ready.length && d.pin ? '<p class="cp-pin"><span>' + esc(t("cp_pin")) + "</span><b>" + esc(d.pin) + "</b></p>" : "") + (ready.length ? pointsHtml(pts.length ? pts : d.points) + (d.delivery ? "" : U.my.comingHtml(d, pg.token)) : "") + "</section>" + (ready.length ? deliveryHtml(d) : "") + U.payCard({ info: pg.pay, sum: sum, open: pg.payOpen, qr: pg.payQr }) +
       (act.length || ready.length || done.length ? "" : cn) +   // новому клиенту первым делом нужен адрес склада
-      '<form id="cp-add" class="cp-card cp-add" novalidate><h2>' + esc(t("cp_add_t")) + "</h2><p>" + esc(t("cp_add_h")) + '</p><div class="cp-add-r"><input id="cp-track" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="80" placeholder="' + esc(t("cp_track_ph")) + '" aria-label="' + esc(t("cp_track_ph")) + '"><input id="cp-title" type="text" autocomplete="off" maxlength="160" placeholder="' + esc(t("cp_title_ph")) + '" aria-label="' + esc(t("cp_title_ph")) + '"><button type="submit" class="btn btn-primary">' + esc(t("cp_add_btn")) + "</button></div></form>" +
+      '<form id="cp-add" class="cp-card cp-add" novalidate><h2>' + esc(t("cp_add_t")) + "</h2><p>" + esc(t("cp_add_h")) + '</p><div class="cp-add-r"><input id="cp-track" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="6000" placeholder="' + esc(t("cp_track_ph")) + '" aria-label="' + esc(t("cp_track_ph")) + '"><input id="cp-title" type="text" autocomplete="off" maxlength="160" placeholder="' + esc(t("cp_title_ph")) + '" aria-label="' + esc(t("cp_title_ph")) + '"><button type="submit" class="btn btn-primary">' + esc(t("cp_add_btn")) + "</button></div></form>" +
       U.cargoPush.card([pg.token]) + tgHtml() +
+      (act.length || ready.length ? '<div class="my-road cp-road" id="cp-road"></div>' : "") +
       group(t("cp_g_ready"), ready) + group(t("cp_g_way"), act) + group(t("cp_g_done"), done) +
       (act.length || ready.length || done.length ? cn : "") +
       (ready.length ? "" : '<section class="cp-card"><h2>' + esc(t("cp_points")) + "</h2>" + pointsHtml(d.points) + "</section>");
+  }
+  // 3D: коробка с кодом клиента (пришла — открывается) и дорога с его посылками (js/scene3d.js)
+  function solid() {
+    var d = pg.data, el = $("#cp-3d"), road = $("#cp-road"), n = [0, 0, 0, 0, 0], tr = [], ready;
+    if (!el || !d) return;
+    d.parcels.forEach(function (p) {
+      var i = { expected: 0, cn: 2, transit: 3, arrived: 4 }[p.status]; if (i == null) return;
+      n[i]++; if (i !== 3) return;
+      var a = +new Date(p.sent_at), b = p.eta ? +new Date(p.eta + "T12:00") : NaN, k = (Date.now() - a) / Math.max(1, b - a); k = isFinite(k) && p.sent_at ? Math.max(0, Math.min(.98, k)) : .5;
+      if (tr.every(function (q) { return Math.abs(q - k) > .12; })) tr.push(k);
+    });
+    ready = n[4] > 0;
+    if (!U.scene3d || !U.scene3d.parcel(el, { code: d.code, name: d.name, cargo: d.cargo, open: ready, label: t("w3_box", { n: d.code }) }, function () { el.remove(); })) el.remove();
+    if (road) U.road.parcels(road, { n: n, trucks: tr, names: [t("my_s0"), null, t("cg_china"), t("cg_st_transit"), t("my_s3")], label: t("my_road", { a: n[0] + n[2], b: n[3], c: n[4] }) });
+  }
+  // вставили текст с несколькими номерами: добавляем все, по одному
+  async function addMany(l) {
+    var ok = 0, was = 0, bad = [];
+    for (var i = 0; i < Math.min(l.length, 60); i++) {
+      try { if (await call("cargo_client_add", { p_token: pg.token, p_track: l[i], p_title: null }) === "known") was++; else ok++; }
+      catch (e) { if (U.cargoScan.isNetErr(e)) { bad = bad.concat(l.slice(i)); break; } bad.push(l[i]); }
+    }
+    $("#cp-track").value = bad.join(" ");   // что не добавилось, остаётся в поле
+    toast([t("cp_many", { n: ok }), was ? t("cp_many_was", { n: was }) : "", bad.length ? t("cp_many_bad", { n: bad.length }) : ""].filter(Boolean).join(" "), ok || was ? "ok" : "error");
+    await load();
   }
   // ---------- доставка до двери ----------
   function deliveryHtml(d) {
@@ -181,6 +210,9 @@
       }
       var tr = $("#cp-track").value;
       if (!tr.trim()) { $("#cp-track").focus(); return; }
+      var many = U.cnGuide.tracks(tr);
+      if (many.length > 1) return await addMany(many);
+      if (many.length === 1 && /\s/.test(tr.trim())) tr = many[0];   // вставили сообщение, а не номер
       var res = await call("cargo_client_add", { p_token: pg.token, p_track: tr, p_title: $("#cp-title").value.trim() || null });
       $("#cp-track").value = ""; $("#cp-title").value = "";
       toast(t("cp_add_" + res), "ok");

@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_scripts_diagnose_supabase_readonly_sql", "label": "diagnose_supabase_readonly.sql", "file_type": "code", "source_file": "scripts/diagnose_supabase_readonly.sql", "source_location": null}], "edges": []}

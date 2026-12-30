@@ -3,7 +3,7 @@ import fs from "fs"; import vm from "vm"; import assert from "assert";
 const U = { core: { esc: String } }, w = { ULA: U };
 let now = 1000; const D = class extends Date { static now() { return now; } };
 const ctx = vm.createContext({ window: w, ULA: U, navigator: {}, document: { addEventListener() {} }, console, setTimeout, clearTimeout, Date: D, t: String });
-for (const f of ["cargoaddr", "cargosticker", "cargoscale"]) vm.runInContext(fs.readFileSync(new URL("../js/" + f + ".js", import.meta.url), "utf8"), ctx);
+for (const f of ["cargoaddr", "cargosticker", "cargoscale", "cargoguide"]) vm.runInContext(fs.readFileSync(new URL("../js/" + f + ".js", import.meta.url), "utf8"), ctx);
 const kg = (s) => Array.from(U.scale.parse(s).list, (x) => Math.round(x.kg * 1000) / 1000), codes = (s) => Array.from(U.sticker.codes(s));
 // весы
 assert.deepEqual(kg("ST,GS,+  2.450kg\r\nUS,GS,+  2.4"), [2.45], "обычная строка, хвост ждёт продолжения");
@@ -31,4 +31,10 @@ put(0); U.scale.take(); assert.equal(got.length, 3, "пустые весы ни�
 assert.deepEqual(codes("OSH-101 AIBEK"), ["OSH-101"]); assert.ok(codes("收货人 0SH 1O1 X").length <= 1); assert.ok(codes("0SH-1O1").includes("0SH-101")); assert.ok(codes("OSH101").includes("OSH-101"));
 assert.deepEqual(codes("YT7512345678998\nSF1390001234567\n13800001234"), [], "трек-номера и телефоны — не коды");
 assert.equal(U.sticker.sure("OSH-101 A1BEK T0KTOSUNOV", { name: "Айбек Токтосунов" }), true); assert.equal(U.sticker.sure("OSH-101 NURLAN", { name: "Айбек Токтосунов" }), false); assert.equal(U.sticker.sure("OSH-101 ALI", { name: "Али" }), false, "короткое имя — спросить");
+// инструкция: регион адреса и номера из вставленного текста
+const tr = (x) => Array.from(U.cnGuide.tracks(x)), rg = U.cnGuide.region;
+assert.equal(rg("广东省广州市白云区石井街道 88号"), "广东省 广州市 白云区"); assert.equal(rg("浙江省 金华市 义乌市 稠城街道5号"), "浙江省 金华市 义乌市"); assert.equal(rg("Guangzhou 88"), ""); assert.equal(rg("88号仓库"), "");
+assert.deepEqual(tr("YT7512345678998\nSF1234567890123, 773123456789012"), ["YT7512345678998", "SF1234567890123", "773123456789012"]);
+assert.deepEqual(tr("快递单号：JDVA12345678901 订单编号: 3315522887766554433"), ["JDVA12345678901"], "номер заказа не берём");
+assert.deepEqual(tr("ORDER NO. 1234567890123 тел 13800001234, 2026-12-30"), []); assert.deepEqual(tr("yt7512345678998 YT7512345678998"), ["YT7512345678998"], "повтор"); assert.deepEqual(tr("привет"), []);
 console.log("✅ Карго: весы и наклейки");
