@@ -772,7 +772,7 @@
   // Приглашение для клиента, который сам торгует: ссылка помнит, с чьей страницы он пришёл
   function promoHtml() {
     var tok = String(cd.token || "").slice(0, 12);
-    var href = location.pathname + (tok ? "?ref=o" + tok : "") + "#/join";
+    var href = location.pathname + (tok ? "?ref=o" + tok : "?as=buyer") + "#/join";
     return '<section class="client-block promo-ref"><h2>' + esc(t("ref_promo_t")) + "</h2><p>" + esc(t("ref_promo_b")) + "</p>" +
       '<a class="btn btn-primary" href="' + esc(href) + '">' + esc(t("ref_promo_btn")) + "</a></section>";
   }

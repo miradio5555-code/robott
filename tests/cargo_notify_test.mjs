@@ -7,6 +7,8 @@ const s = buildCargoMessage(it, "ru");
 assert.ok(s.includes("посылок: 7") && s.includes("и ещё 5") && s.includes("1 250,5 KGS") && s.includes("Ленина 1") && s.includes("?k=" + it.token) && s.endsWith("— Ош Карго"), s);
 const tr = buildCargoMessage({ ...it, kind: "transit", eta: "2027-01-15", n: 2 }, "xx");
 assert.ok(tr.includes("Выехали из Китая") && tr.includes("15.01.2027") && !tr.includes("К оплате") && !tr.includes("Ленина"), tr);
+const cn = buildCargoMessage({ ...it, kind: "cn", n: 2 }, "ru");
+assert.ok(cn.includes("Приняты на складе в Китае") && !cn.includes("К оплате") && !cn.includes("Ленина"), cn);
 assert.ok(buildCargoMessage(it, "zh").includes("可以取货了"));
 assert.equal(buildCargoMessage({ ...it, kind: "?" }, "ru"), null);
 const fin = {};

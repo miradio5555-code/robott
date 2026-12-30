@@ -1,5 +1,5 @@
 // =====================================================
-// ULA FACTORY — сообщения клиентам карго в Telegram (файл 95): «посылка выехала», «можно забирать».
+// ULA FACTORY — сообщения клиентам карго в Telegram (файлы 95 и 97): «принята в Китае», «посылка выехала», «можно забирать».
 // Чистый JavaScript без зависимостей: его запускает order-notify-worker (Deno) и тест tests/cargo_notify_test.mjs (Node).
 // Одно сообщение на все посылки клиента, а не по одному на каждый «пик» сканера (группирует база, cargo_tell_claim).
 // =====================================================
@@ -7,11 +7,11 @@
 export const SITE_URL = "https://ulafactory.com/";
 
 const T = {
-  ru: { arrived: (n) => "📦 Можно забирать! Прибыло посылок: " + n, transit: (n) => "🚚 Выехали из Китая, посылок: " + n,
+  ru: { arrived: (n) => "📦 Можно забирать! Прибыло посылок: " + n, cn: (n) => "🏭 Приняты на складе в Китае, посылок: " + n, transit: (n) => "🚚 Выехали из Китая, посылок: " + n,
     code: "Ваш код: ", due: "К оплате: ", eta: "Ждём: ", more: (n) => "и ещё " + n, link: "Показать код и посылки:" },
-  en: { arrived: (n) => "📦 Ready to collect! Parcels arrived: " + n, transit: (n) => "🚚 Left China, parcels: " + n,
+  en: { arrived: (n) => "📦 Ready to collect! Parcels arrived: " + n, cn: (n) => "🏭 Received at the China warehouse, parcels: " + n, transit: (n) => "🚚 Left China, parcels: " + n,
     code: "Your code: ", due: "To pay: ", eta: "Expected: ", more: (n) => "and " + n + " more", link: "Show your code and parcels:" },
-  zh: { arrived: (n) => "📦 可以取货了！到货包裹：" + n, transit: (n) => "🚚 已从中国发出，包裹：" + n,
+  zh: { arrived: (n) => "📦 可以取货了！到货包裹：" + n, cn: (n) => "🏭 中国仓库已收货，包裹：" + n, transit: (n) => "🚚 已从中国发出，包裹：" + n,
     code: "您的编号：", due: "应付：", eta: "预计到达：", more: (n) => "另有 " + n + " 件", link: "查看编号和包裹：" },
 };
 

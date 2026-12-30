@@ -1,5 +1,6 @@
 // =====================================================
 // ULA FACTORY — ПРИЛОЖЕНИЕ КАРГО (пункт выдачи). База — migration_95_cargo.sql.
+// Общий склад в Китае (вкладка «Склад») — js/cargohub.js.
 // Разделы: Сканер · Стеллаж · Посылки · Рейсы · Клиенты, настройки — в окне.
 // Главное — экран сканера: «пик» → из прорези выезжает этикетка с номером ячейки, голос называет ячейку,
 // посылка уезжает на ленту. Одно и то же поле принимает трек-номер, код клиента и QR клиента.
@@ -14,6 +15,9 @@
   var TABS = [["scan", "barcode"], ["shelf", "rack"], ["parcels", "package"], ["trips", "truck"], ["clients", "users"]];
   var MODES = [["cn", "factory"], ["send", "truck"], ["arrive", "store"], ["issue", "check"]];
   var ST = ["expected", "cn", "transit", "arrived", "issued"];
+  var hub = U.cargoHub({ call: function (n, a) { return call(n, a); }, fail: fail, btn: btn, field: field, val: val, sheet: sheet, closeSheet: closeSheet, form: form, coarse: coarse, go: go, head: function () { nav(); head(); },
+    settings: function () { settings(); }, owner: function () { return S.owner; }, code: function () { return prof().code; }, address: function () { return prof().cn_address; } });
+  function tabs() { return hub.on() ? [["hub", "factory"]].concat(TABS) : TABS; }
   var S = null;   // состояние открытого кабинета
 
   function fresh(me) {
@@ -25,7 +29,7 @@
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
 
   // ---------- связь с базой ----------
-  var KNOWN = /different_clients|no_client|not_ready|duplicate|bad_phone|bad_name|bad_code|point_busy|last_point|trip_busy|too_late|nothing|already_issued|bad_payment|too_many|bad_weight|bad_point/;
+  var KNOWN = /no_hub|hub_has|hub_self|hub_busy|prefix_taken|different_clients|no_client|not_ready|duplicate|bad_phone|bad_name|bad_code|point_busy|last_point|trip_busy|too_late|nothing|already_issued|bad_payment|too_many|bad_weight|bad_point/;
   async function call(name, args) {
     var res;
     try { res = await c.db().rpc(name, Object.assign({ p_ws: S.ws }, args || {})); }
@@ -75,11 +79,15 @@
         '<label class="cg-point">' + I("pin", 18) + '<select id="cg-point" aria-label="' + esc(t("cg_point")) + '"></select></label>' +
         '<div class="cg-top-act"><button type="button" class="icon-btn" data-cg="sound" id="cg-sound"></button>' +
         '<button type="button" class="btn btn-ghost cg-set-btn" data-cg="settings">' + I("dots", 20) + "<span>" + esc(t("cg_settings")) + "</span></button></div></header>" +
-      '<nav class="cg-nav" aria-label="' + esc(t("cg_app")) + '">' + TABS.map(function (x) {
-        return '<button type="button" data-cg-tab="' + x[0] + '">' + I(x[1], 24) + "<span>" + esc(t("cg_tab_" + x[0])) + '</span><i class="cg-dot hidden"></i></button>';
-      }).join("") + "</nav>" +
+      '<nav class="cg-nav" aria-label="' + esc(t("cg_app")) + '"></nav>' +
       '<main id="cg-main" class="cg-main"></main>';
-    head();
+    nav(); head();
+  }
+  function nav() {
+    var l = tabs(), el = $(".cg-nav");
+    if (el.children.length === l.length) return;
+    el.innerHTML = l.map(function (x) { return '<button type="button" data-cg-tab="' + x[0] + '">' + I(x[1], 24) + "<span>" + esc(t("cg_tab_" + x[0])) + '</span><i class="cg-dot hidden"></i></button>'; }).join("");
+    el.classList.toggle("six", l.length > 5);
   }
   function head() {
     $("#cg-name").textContent = S.home.name;
@@ -92,16 +100,17 @@
       var id = b.getAttribute("data-cg-tab"), on = id === S.tab;
       b.classList.toggle("active", on);
       if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
-      b.querySelector(".cg-dot").classList.toggle("hidden", !(id === "clients" && S.home.tell > 0));
+      b.querySelector(".cg-dot").classList.toggle("hidden", !((id === "clients" && S.home.tell > 0) || (id === "hub" && hub.asks())));
     });
   }
   function go(tab) {
-    if (tab !== "scan") X.stopCamera();
+    if (tab === "hub" && !hub.on()) tab = "scan";
+    if (tab !== S.tab) X.stopCamera();
     S.tab = tab;
     head();
     var m = $("#cg-main");
     m.className = "cg-main cg-in t-" + tab;
-    ({ scan: scanView, shelf: shelfView, parcels: parcelsView, trips: tripsView, clients: clientsView })[tab]();
+    ({ hub: hub.view, scan: scanView, shelf: shelfView, parcels: parcelsView, trips: tripsView, clients: clientsView })[tab]();
     window.scrollTo(0, 0);
   }
   // «Я иду» от клиента: кто идёт в этот пункт и из какой ячейки достать
@@ -142,16 +151,19 @@
   // =====================================================
   //  СКАНЕР
   // =====================================================
+  // поле «пика» с камерой: одно и то же у сканера и у склада
+  function form(ph) {
+    return '<form class="cg-form" id="cg-form" autocomplete="off"><span class="cg-form-ic">' + I("barcode", 24) + '</span><input id="cg-code" data-scan type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="200" enterkeyhint="go" aria-label="' + esc(ph) + '" placeholder="' + esc(ph) + '">' +
+        '<button type="button" class="cg-cam-btn" data-cg="camera">' + I("camera", 22) + "<span>" + esc(t("cg_camera")) + "</span></button></form>" +
+        '<div class="cg-cam hidden" id="cg-cam"><video id="cg-video" muted playsinline></video><i class="cg-laser" aria-hidden="true"></i><button type="button" class="btn" data-cg="camera">' + esc(t("cg_camera_off")) + "</button></div>";
+  }
   function scanView() {
     $("#cg-main").innerHTML = '<h1 class="sr-only">' + esc(t("cg_tab_scan")) + '</h1><div class="cg-route" id="cg-route" role="group" aria-label="' + esc(t("cg_modes")) + '"></div><section id="cg-coming" class="cg-coming hidden" aria-live="polite"></section>' +
       '<div class="cg-desk"><section class="cg-machine" id="cg-machine">' +
-        '<form class="cg-form" id="cg-form" autocomplete="off"><span class="cg-form-ic">' + I("barcode", 24) + '</span><input id="cg-code" data-scan type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="200" enterkeyhint="go" aria-label="' + esc(t("cg_code_ph")) + '" placeholder="' + esc(t("cg_code_ph")) + '">' +
-        '<button type="button" class="cg-cam-btn" data-cg="camera">' + I("camera", 22) + "<span>" + esc(t("cg_camera")) + "</span></button></form>" +
-        '<div id="cg-tripline"></div>' +
-        '<div class="cg-cam hidden" id="cg-cam"><video id="cg-video" muted playsinline></video><i class="cg-laser" aria-hidden="true"></i><button type="button" class="btn" data-cg="camera">' + esc(t("cg_camera_off")) + "</button></div>" +
+        form(t("cg_code_ph")) + '<div id="cg-found" class="cg-found" aria-live="polite"></div><div id="cg-tripline"></div>' +
         '<div class="cg-slot" aria-hidden="true"></div><div class="cg-stage" id="cg-stage" aria-live="polite"></div>' +
       '</section><aside class="cg-side" id="cg-side"></aside></div><section class="cg-belt" id="cg-belt" aria-label="' + esc(t("cg_belt")) + '"></section>';
-    routeView(); tripLine(); stageView(); beltView(); sideView(); comingView();
+    routeView(); tripLine(); stageView(); beltView(); sideView(); comingView(); finder();
     if (!coarse()) $("#cg-code").focus();
   }
   function coarse() { return window.matchMedia && matchMedia("(pointer: coarse)").matches; }
@@ -187,9 +199,9 @@
       el.innerHTML = '<div class="cg-idle"><b>' + esc(t("cg_idle_" + S.mode)) + "</b><p>" + esc(t("cg_idle_hint")) + "</p></div>" + startSteps();
       return;
     }
-    var p = r.parcel || {}, cl = r.client, cell = p.status === "arrived" ? p.shelf : null;
+    var p = r.parcel || {}, cl = r.client, cell = p.status === "arrived" ? p.shelf || p.place : null;
     el.className = "cg-stage is-" + r.kind;
-    var left = cell ? '<div class="cg-cell"><small>' + esc(t("cg_cell")) + "</small><b>" + cell + "</b></div>"
+    var left = cell ? '<div class="cg-cell"><small>' + esc(t(p.shelf ? "cg_cell" : "cg_spot")) + "</small><b" + (p.shelf ? "" : ' class="many"') + ">" + esc(cell) + "</b></div>"
       : '<div class="cg-cell cg-cell-ic">' + I(r.kind === "bad" ? "x" : r.kind === "warn" ? "alert" : r.kind === "wait" ? "clock" : "check", 64) + "</div>";
     var who = cl ? '<button type="button" class="cg-who" data-cg="client" data-id="' + esc(cl.id) + '">' + esc(cl.name) + "</button>" +
         '<p class="cg-sub">' + esc(cl.code) + (cl.buyer ? ", " + esc(t("cg_buyer", { n: cl.buyer })) : "") + (p.title ? ". " + esc(p.title) : "") + "</p>"
@@ -200,7 +212,7 @@
     var acts = p.id ? '<div class="cg-acts">' +
       (!cl && p.status !== "issued" ? btn("owner", t("cg_owner_set"), "btn-primary", "users", p.id) : "") +
       (r.result === "ok" && r.prev !== undefined ? btn("undo", t("cg_undo"), "btn-ghost", "back", p.id) : "") +
-      btn("parcel", t("cg_more"), "btn-ghost", "", p.id) + "</div>" : "";
+      (p.status === "arrived" && cl ? btn("place", t("cg_place"), "btn-ghost", "box", p.id) : "") + btn("parcel", t("cg_more"), "btn-ghost", "", p.id) + "</div>" : "";
     var trip = r.trip ? '<div class="cg-prog"><span>' + esc(t("cg_trip_left", { t: r.trip.name, a: r.trip.done, b: r.trip.total })) + '</span><i><u style="width:' + Math.round(r.trip.done / r.trip.total * 100) + '%"></u></i></div>' : "";
     el.innerHTML = '<article class="cg-label"' + (r.seen ? "" : ' data-new="1"') + ">" + left + '<div class="cg-label-b"><p class="cg-verdict">' + esc(verdict(r)) + "</p>" + who + bar + weigh + trip + acts + "</div></article>";
     r.seen = true;
@@ -213,7 +225,7 @@
   function startSteps() {
     var h = S.home, total = ST.reduce(function (a, s) { return a + (h.counts[s] || 0); }, 0);
     if (total > 5 || !S.owner) return "";
-    var steps = [[+prof().tariff > 0, "cg_s_tariff", "settings"], [!!prof().cn_address, "cg_s_cn", "settings"], [get("cg_printed", "") === "1", "cg_s_cells", "print-cells"], [get("cg_shared", "") === "1", "cg_s_share", "share"]];
+    var steps = [[+prof().tariff > 0, "cg_s_tariff", "settings"], [!!prof().cn_address || hub.linked(), "cg_s_cn", "settings"], [get("cg_printed", "") === "1", "cg_s_cells", "print-cells"], [get("cg_shared", "") === "1", "cg_s_share", "share"]];
     if (steps.every(function (s) { return s[0]; })) return "";
     return '<ul class="cg-steps">' + steps.map(function (s) {
       return '<li><button type="button" data-cg="' + s[2] + '" class="' + (s[0] ? "done" : "") + '"><i>' + (s[0] ? I("check", 16) : "") + "</i>" + esc(t(s[1])) + "</button></li>";
@@ -252,11 +264,12 @@
     if ($("#modal-cargo").classList.contains("open")) c.closeModal("modal-cargo");
     var cell = /^CELL-(\d{1,3})$/i.exec(code);
     if (cell) return onCell(+cell[1]);
+    if (S.tab === "hub") return hub.scan(code);
     if (S.tab !== "scan") return findCode(code);   // в любом разделе «пик» просто открывает посылку или клиента
     // посылка из открытой выдачи: отмечаем «снята с полки», сервер не нужен
     if (S.mode === "issue" && S.issue) {
       var tr = code.toUpperCase().replace(/[^A-Z0-9-]/g, ""), hit = S.issue.list.filter(function (p) { return p.track === tr; })[0];
-      if (hit) { S.issue.got[hit.id] = S.issue.sel[hit.id] = true; X.beep("ok"); stageView(); return; }
+      if (hit) return gotOne(hit);
     }
     var job = { n: ++S.n, mode: S.mode, code: code, point: S.point || null, trip: (S.mode === "cn" || S.mode === "send") && S.trip ? S.trip : null };
     S.belt.unshift({ n: job.n, kind: "wait", track: code, fresh: true });
@@ -282,15 +295,32 @@
     X.beep(r.kind === "wait" ? "ok" : r.kind);
     if (r.result === "client" || (r.result === "ok" && job.mode === "issue" && r.client)) {
       item.kind = "ok"; item.name = r.client.name; item.id = r.parcel && r.parcel.id;
+      var own = S.cur && S.cur.parcel;
+      if (job.mode !== "issue" && own && !S.cur.client && own.status !== "issued") {   // сначала коробка, потом код клиента на ней: хозяин найден
+        try {
+          S.cur = { result: "ok", kind: "ok", prev: S.cur.prev, client: r.client, parcel: await call("cargo_parcel_save", { p_id: own.id, p_data: { client_id: r.client.id } }) };
+          S.belt = S.belt.filter(function (b) { return b.n !== job.n; });
+          S.belt.forEach(function (b) { if (b.id === own.id) { b.kind = "ok"; b.name = r.client.name; b.cell = S.cur.parcel.status === "arrived" ? S.cur.parcel.shelf : ""; } });
+          X.say(S.cur.parcel.shelf ? t("cg_say_cell", { n: S.cur.parcel.shelf }) : r.client.name);
+        } catch (e) { fail(e); }
+        stageView(); beltView(); refreshSoon();
+        return;
+      }
       if (job.mode !== "issue") { S.cur = null; beltView(); return clientSheet(r.client.id); }
       beltView();
       return openIssue(r.client.id, r.parcel);
+    }
+    if (job.mode === "issue" && !r.parcel && (r.result === "unknown" || r.result === "bad")) {   // не трек-номер: ищем по телефону, коду, концу трека
+      S.belt = S.belt.filter(function (b) { return b.n !== job.n; }); S.cur = null;
+      stageView(); beltView();
+      return find(job.code, true);
     }
     var p = r.parcel || {};
     item.kind = r.kind; item.track = p.track || job.code; item.id = p.id; item.name = r.client ? r.client.name : ""; item.cell = p.status === "arrived" ? p.shelf : "";
     S.cur = r;
     if (r.result === "ok" || r.result === "again") {
       if (p.status === "arrived" && p.shelf) X.say(t("cg_say_cell", { n: p.shelf }));
+      else if (p.status === "arrived" && p.place) X.say(p.place);
       else if (!r.client) X.say(t("cg_say_owner"));
     } else if (r.result !== "wait") X.say(verdict(r));
     if (S.tab === "scan") {
@@ -313,6 +343,11 @@
   }
   // отсканирована наклейка на ячейке: положить туда последнюю посылку или показать, что в ячейке
   async function onCell(n) {
+    if (S.tab === "scan" && S.mode === "issue" && S.issue) {   // выдача: та ли это ячейка
+      var need = cellsOf(S.issue.list.filter(function (p) { return !S.issue.got[p.id]; })), ok = need.indexOf(n) >= 0;
+      X.beep(ok ? "ok" : "bad"); X.say(t(ok ? "cg_cell_yes" : "cg_cell_not")); toast(t(ok ? "cg_cell_yes" : "cg_cell_not"), ok ? "ok" : "error");
+      return;
+    }
     var p = S.tab === "scan" && S.cur && S.cur.parcel;
     if (!p || p.status !== "arrived") { X.beep("ok"); return cellSheet(n); }
     try {
@@ -372,21 +407,89 @@
       list.forEach(function (p) { iss.sel[p.id] = true; });
       if (parcel) iss.got[parcel.id] = true;
       S.issue = iss; S.mode = "issue"; put("cg_mode", "issue");
-      if (S.tab !== "scan") go("scan"); else { routeView(); tripLine(); stageView(); }
+      if (S.tab !== "scan") go("scan"); else { routeView(); tripLine(); stageView(); finder(); }
       var cells = cellsOf(list);
       if (cells.length) X.say(t("cg_say_cell", { n: cells.join(", ") }));
       if (matchMedia("(max-width: 767px)").matches) $("#cg-stage").scrollIntoView({ block: "start", behavior: "smooth" });
     } catch (e) { fail(e); }
   }
-  function cellsOf(list) { return list.map(function (p) { return p.shelf; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }); }
+  function cellsOf(list) { return list.map(function (p) { return p.shelf || p.place; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }); }
+  // где стоит: ряд стеллажа и нужная ячейка горит; снятая с полки гаснет
+  function rackMap(q, left) {
+    var pt = point(), rl = pt.row_len || 10, need = {}, had = {}, top = pt.cells || 40;
+    q.list.forEach(function (p) { if (p.shelf && (!p.point_id || p.point_id === S.point)) { had[p.shelf] = 1; top = Math.max(top, p.shelf); } });
+    left.forEach(function (p) { if (p.shelf) need[p.shelf] = 1; });
+    var keys = Object.keys(had).map(Number), rows = {};
+    if (!keys.length) return "";
+    keys.forEach(function (n) { rows[Math.ceil(n / rl)] = 1; });
+    var all = Math.ceil(top / rl), html = "";
+    for (var r = 1; r <= all; r++) {
+      if (!rows[r] && all > 6) continue;
+      html += '<div class="cg-map-r' + (rows[r] ? " on" : "") + '"><small>' + r + "</small>";
+      for (var i = (r - 1) * rl + 1; i <= Math.min(top, r * rl); i++) html += '<i class="' + (need[i] ? "need" : had[i] ? "done" : "") + '">' + (had[i] ? i : "") + "</i>";
+      html += "</div>";
+    }
+    return '<div class="cg-map" role="img" aria-label="' + esc(keys.map(function (n) { return t("cg_where", { r: Math.ceil(n / rl), n: (n - 1) % rl + 1 }); }).join("; ")) + '">' + html + "</div>" +
+      '<p class="cg-where">' + keys.map(function (n) { return "<span" + (need[n] ? "" : ' class="done"') + "><b>" + n + "</b>" + esc(t("cg_where", { r: Math.ceil(n / rl), n: (n - 1) % rl + 1 })) + "</span>"; }).join("") + "</p>";
+  }
+  function gotOne(p) {
+    var q = S.issue;
+    q.got[p.id] = q.sel[p.id] = true;
+    X.beep("ok"); stageView();
+    var left = q.list.filter(function (x) { return !q.got[x.id]; });
+    X.say(left.length ? t("cg_say_cell", { n: cellsOf(left)[0] || "" }) : t("cg_got_all"));
+  }
+
+  // ---------- найти клиента за секунду: имя, код, конец телефона или трек-номера ----------
+  var findN = 0;
+  function finder() {
+    var el = $("#cg-code"), on = S.mode === "issue";
+    if (!el || !$("#cg-found")) return;
+    el.toggleAttribute("data-free", on);   // на выдаче набирают имя русскими буквами
+    el.placeholder = t(on ? "cg_find_ph" : "cg_code_ph");
+    el.setAttribute("aria-label", el.placeholder);
+    findN++; $("#cg-found").innerHTML = "";
+  }
+  async function find(q, enter) {
+    var my = ++findN, box = $("#cg-found");
+    if (!box) return;
+    if (q.length < 2) { box.innerHTML = ""; return; }
+    try {
+      var l = await call("cargo_find", { p_q: q, p_point: S.point || null });
+      if (my !== findN || !(box = $("#cg-found")) || S.mode !== "issue") return;
+      if (enter && l.length === 1) return openFound(l[0].id);
+      box.innerHTML = l.length ? l.map(function (x) {
+        var at = (x.shelves || []).concat(x.places || []);
+        return '<button type="button" data-cg="found" data-id="' + esc(x.id) + '"><b' + (at.length > 1 || (x.places || []).length ? ' class="many"' : "") + ">" + (esc(at.join(", ")) || "—") + "</b><span>" + esc(x.name) + "<small>" + esc([x.code, phone(x.phone)].filter(Boolean).join(", ")) + "</small></span><em>" + esc(x.n ? t("cg_n_parcels", { n: x.n }) : t("cg_elsewhere")) + "</em></button>";
+      }).join("") : '<p>' + esc(t("cg_find_none")) + "</p>";
+      if (enter) X.beep(l.length ? "ok" : "bad");
+    } catch (e) { if (enter) fail(e); }
+  }
+  function openFound(id) { $("#cg-code").value = ""; openIssue(id); }
+
+  // ---------- крупная коробка: место вне стеллажа ----------
+  function placeSheet(id) {
+    sheet(t("cg_place"), '<p class="cg-hint">' + esc(t("cg_place_h")) + '</p><div class="cg-places">' + ["door", "floor", "desk", "back"].map(function (k) { return btn("place-set", t("cg_pl_" + k), "btn-ghost", "", id + "|" + t("cg_pl_" + k)); }).join("") + "</div>" + field("cg-place", t("cg_place_own"), "", 'maxlength="40"'), btn("place-own", t("cg_save"), "btn-primary", "", id));
+  }
+  async function setPlace(id, v) {
+    if (!v) return;
+    try {
+      var p = await call("cargo_place", { p_id: id, p_place: v });
+      if (S.cur && S.cur.parcel && S.cur.parcel.id === id) S.cur.parcel = p;
+      S.belt.forEach(function (b) { if (b.id === id) b.cell = "↓"; });
+      closeSheet(); toast(t("cg_saved"), "ok");
+      if (S.tab === "scan") { stageView(); beltView(); } else go(S.tab);
+    } catch (e) { fail(e); }
+  }
   function issuePicked() { return S.issue.list.filter(function (p) { return S.issue.sel[p.id]; }); }
   function issueHtml() {
-    var q = S.issue, cl = q.client, cells = cellsOf(q.list);
+    var q = S.issue, cl = q.client, left = q.list.filter(function (p) { return !q.got[p.id]; }), got = q.list.length - left.length, cells = cellsOf(left);
     if (!q.list.length) return '<article class="cg-label"><div class="cg-cell cg-cell-ic">' + I("box", 64) + '</div><div class="cg-label-b"><p class="cg-verdict">' + esc(t("cg_is_none")) + '</p><button type="button" class="cg-who" data-cg="client" data-id="' + esc(cl.id) + '">' + esc(cl.name) + '</button><p class="cg-sub">' + esc(cl.code) + (cl.coming ? ". " + esc(t("cg_is_coming", { n: cl.coming })) : "") + '</p><div class="cg-acts">' + btn("issue-close", t("cg_next_client"), "btn-primary") + "</div></div></article>";
-    return '<article class="cg-label cg-issue"><div class="cg-cell"><small>' + esc(t(cells.length > 1 ? "cg_cells" : "cg_cell")) + "</small><b" + (cells.length > 1 ? ' class="many"' : "") + ">" + (cells.join(", ") || "—") + '</b></div><div class="cg-label-b">' +
+    return '<article class="cg-label cg-issue"><div class="cg-cell' + (left.length ? "" : " cg-cell-ic") + '">' + (left.length ? "<small>" + esc(t(cells.length > 1 ? "cg_cells" : "cg_cell")) + "</small><b" + (cells.length > 1 || typeof cells[0] === "string" ? ' class="many"' : "") + ">" + (esc(cells.join(", ")) || "—") + "</b>" : I("check", 64) + "<small>" + esc(t("cg_got_all")) + "</small>") + '</div><div class="cg-label-b">' +
+      rackMap(q, left) + '<p class="cg-got-n"><i style="--p:' + Math.round(got / q.list.length * 100) + '%"></i><span>' + esc(t("cg_got_n", { a: got, b: q.list.length })) + "</span></p>" +
       '<button type="button" class="cg-who" data-cg="client" data-id="' + esc(cl.id) + '">' + esc(cl.name) + '</button><p class="cg-sub">' + esc(cl.code) + (cl.phone ? ", " + esc(phone(cl.phone)) : "") + "</p>" +
       '<ul class="cg-pick">' + q.list.map(function (p) {
-        return '<li><label class="' + (q.got[p.id] ? "got" : "") + '"><input type="checkbox" data-cg-sel="' + esc(p.id) + '"' + (q.sel[p.id] ? " checked" : "") + '><span class="cg-pick-c">' + (p.shelf || "—") + "</span><span><b>" + esc(p.title || p.track) + "</b><small>" + esc([p.title ? p.track : "", kg(p.weight), p.claimed ? t("cg_claimed") : ""].filter(Boolean).join(", ")) + "</small></span><em>" + (p.due > 0 ? esc(sum(p.due)) : "") + "</em></label></li>";
+        return '<li><label class="' + (q.got[p.id] ? "got" : "") + '"><input type="checkbox" data-cg-sel="' + esc(p.id) + '"' + (q.sel[p.id] ? " checked" : "") + '><button type="button" class="cg-pick-c" data-cg="got" data-id="' + esc(p.id) + '" aria-label="' + esc(t("cg_got")) + '">' + (q.got[p.id] ? I("check", 20) : p.shelf || "↓") + "</button><span><b>" + esc(p.title || p.track) + "</b><small>" + esc([p.title ? p.track : "", p.place, kg(p.weight), p.claimed ? t("cg_claimed") : ""].filter(Boolean).join(", ")) + "</small></span><em>" + (p.due > 0 ? esc(sum(p.due)) : "") + "</em></label></li>";
       }).join("") + "</ul>" +
       (cl.debt > 0 ? '<p class="cg-old-debt">' + esc(t("cg_old_debt", { n: sum(cl.debt) })) + "</p>" : "") +
       '<div class="cg-pay"><div class="cg-pay-m" role="group" aria-label="' + esc(t("cg_pay_how")) + '">' + ["cash", "transfer", "debt"].map(function (m) {
@@ -512,13 +615,13 @@
     var m = $("#cg-main");
     m.innerHTML = '<div class="page-head obj obj-shelf"><div><h1 class="page-title">' + esc(t("cg_tab_shelf")) + '</h1><p class="page-sub">' + esc(point().name || "") + "</p></div>" + btn("print-cells", t("cg_print_cells"), "btn-ghost", "receipt") + '</div><div id="cg-shelf"><p class="muted">' + esc(t("loading")) + "</p></div>";
     try {
-      var d = S.shelf = await call("cargo_shelves", { p_point: S.point }), by = {}, top = d.cells;
+      var d = S.shelf = await call("cargo_shelves", { p_point: S.point }), rl = point().row_len || 10, by = {}, top = d.cells;
       if (S.tab !== "shelf") return;
       d.used.forEach(function (u) { by[u.shelf] = u; top = Math.max(top, u.shelf); });
       var html = "";
-      for (var r = 0; r * 10 < top; r++) {
-        html += '<div class="cg-shelf-row">';
-        for (var i = r * 10 + 1; i <= Math.min(top, r * 10 + 10); i++) {
+      for (var r = 0; r * rl < top; r++) {
+        html += '<div class="cg-shelf-row" style="--rl:' + rl + '">';
+        for (var i = r * rl + 1; i <= Math.min(top, r * rl + rl); i++) {
           var u = by[i], age = u ? daysIn(u.since) : 0, cls = !u ? "free" : age >= d.free_days ? "old" : age >= Math.ceil(d.free_days / 2) ? "mid" : "ok";
           var boxes = "";
           for (var b = 0; u && b < Math.min(u.n, 6); b++) boxes += "<i></i>";
@@ -546,7 +649,7 @@
   // =====================================================
   function parcelRow(p) {
     var age = p.status === "arrived" ? daysIn(p.arrived_at) : 0;
-    return '<button type="button" class="cg-item" data-cg="parcel" data-id="' + esc(p.id) + '"><span class="cg-item-c s-' + p.status + '">' + (p.status === "arrived" && p.shelf ? p.shelf : I({ expected: "clock", cn: "factory", transit: "truck", arrived: "alert", issued: "check" }[p.status], 20)) + "</span><span class=\"cg-item-b\"><b>" + esc(p.client_name || t("cg_owner_no")) + "</b><small>" + esc([p.track, p.title, kg(p.weight)].filter(Boolean).join(", ")) + '</small></span><span class="cg-item-e">' + pill(p.status) + "<small>" + esc(p.status === "arrived" && age > 0 ? t("cg_days", { n: age }) : day(p.issued_at || p.arrived_at || p.sent_at || p.cn_at || p.created_at)) + "</small></span></button>";
+    return '<button type="button" class="cg-item" data-cg="parcel" data-id="' + esc(p.id) + '"><span class="cg-item-c s-' + p.status + '">' + (p.status === "arrived" && p.shelf ? p.shelf : I({ expected: "clock", cn: "factory", transit: "truck", arrived: "alert", issued: "check" }[p.status], 20)) + "</span><span class=\"cg-item-b\"><b>" + esc(p.client_name || t("cg_owner_no")) + "</b><small>" + esc([p.place, p.track, p.title, kg(p.weight)].filter(Boolean).join(", ")) + '</small></span><span class="cg-item-e">' + pill(p.status) + "<small>" + esc(p.status === "arrived" && age > 0 ? t("cg_days", { n: age }) : day(p.issued_at || p.arrived_at || p.sent_at || p.cn_at || p.created_at)) + "</small></span></button>";
   }
   function parcelsView() {
     var f = S.p, chips = [["", "cg_all"]].concat(ST.map(function (s) { return [s, "cg_st_" + s]; }), [["!unknown", "cg_f_unknown"], ["!stale", "cg_f_stale"]]);
@@ -714,7 +817,7 @@
         '<label class="cg-check"><input type="checkbox" id="cg-s-transit"' + (p.tell_transit ? " checked" : "") + dis + "><span>" + esc(t("cg_set_transit")) + '</span></label><label class="cg-check"><input type="checkbox" id="cg-s-self"' + (p.self_signup ? " checked" : "") + dis + "><span>" + esc(t("cg_set_self")) + "</span></label></section>" +
       '<section class="cg-setg"><h3>' + esc(t("cg_set_points")) + "</h3>" + S.home.points.map(function (x) { return '<button type="button" class="cg-row-btn" data-cg="' + (S.owner ? "point" : "") + '" data-id="' + esc(x.id) + '"' + dis + ">" + I("pin", 20) + "<span><b>" + esc(x.name) + "</b><small>" + esc([x.address, x.hours, t("cg_set_cells_n", { n: x.cells })].filter(Boolean).join(", ")) + "</small></span>" + I("chevron", 18) + "</button>"; }).join("") + (S.owner ? btn("point", t("cg_point_new"), "btn-ghost btn-sm", "plus") : "") + "</section>" +
       (S.owner ? '<section class="cg-setg"><h3>' + esc(t("cg_set_staff")) + '</h3><div id="cg-staff"><p class="muted">' + esc(t("loading")) + "</p></div>" + btn("staff-add", t("cg_staff_add"), "btn-ghost btn-sm", "plus") + "</section>" : "") +
-      '<section class="cg-setg"><h3>' + esc(t("cg_set_buyers")) + "</h3><p>" + esc(t("cg_set_buyers_h")) + '</p><p class="cg-bigcode"><b>' + esc(p.code) + "</b>" + btn("copy-code", t("cg_copy"), "btn-ghost btn-sm", "copy") + "</p>" + (S.home.buyers.length ? '<p class="cg-hint">' + esc(t("cg_set_buyers_n", { n: S.home.buyers.join(", ") })) + "</p>" : "") + "</section>" +
+      hub.settings() + '<section class="cg-setg"><h3>' + esc(t("cg_set_buyers")) + "</h3><p>" + esc(t("cg_set_buyers_h")) + '</p><p class="cg-bigcode"><b>' + esc(p.code) + "</b>" + btn("copy-code", t("cg_copy"), "btn-ghost btn-sm", "copy") + "</p>" + (S.home.buyers.length ? '<p class="cg-hint">' + esc(t("cg_set_buyers_n", { n: S.home.buyers.join(", ") })) + "</p>" : "") + "</section>" +
       '<section class="cg-setg"><h3>' + esc(t("cg_set_app")) + '</h3><label class="cg-check"><input type="checkbox" data-cg-pref="cg_sound"' + (X.on("cg_sound") ? " checked" : "") + "><span>" + esc(t("cg_set_sound")) + '</span></label><label class="cg-check"><input type="checkbox" data-cg-pref="cg_voice"' + (X.on("cg_voice") ? " checked" : "") + "><span>" + esc(t("cg_set_voice")) + "</span></label>" +
         '<div class="cg-seg" role="group" aria-label="Language">' + [["ru", "Русский"], ["en", "English"], ["zh", "中文"], ["vi", "Tiếng Việt"]].map(function (l) { return '<button type="button" data-lang="' + l[0] + '" class="' + (getLang() === l[0] ? "active" : "") + '">' + l[1] + "</button>"; }).join("") + "</div>" +
         '<div class="cg-seg" role="group" aria-label="' + esc(t("cg_set_theme")) + '">' + ["auto", "light", "dark"].map(function (x) { return '<button type="button" data-cg-theme="' + x + '" class="' + (th === x ? "active" : "") + '">' + esc(t("cg_th_" + x)) + "</button>"; }).join("") + "</div></section>",
@@ -746,14 +849,15 @@
     } catch (e) { fail(e); }
   }
   function pointSheet(id) {
-    var p = id ? point(id) : { cells: 40 };
-    sheet(t(id ? "cg_point" : "cg_point_new"), field("cg-pt-name", t("cg_pt_name"), p.name, 'maxlength="80"') + field("cg-pt-city", t("cg_pt_city"), p.city, 'maxlength="80"') + field("cg-pt-address", t("cg_pt_address"), p.address, 'maxlength="200"') + field("cg-pt-hours", t("cg_pt_hours"), p.hours, 'maxlength="80" placeholder="' + esc(t("cg_pt_hours_ph")) + '"') + field("cg-pt-phone", t("cg_set_phone"), p.phone, 'inputmode="tel" maxlength="30"') + field("cg-pt-cells", t("cg_pt_cells"), p.cells, 'inputmode="numeric"', t("cg_pt_cells_h")),
+    var p = id ? point(id) : { cells: 40, row_len: 10 };
+    sheet(t(id ? "cg_point" : "cg_point_new"), field("cg-pt-name", t("cg_pt_name"), p.name, 'maxlength="80"') + field("cg-pt-city", t("cg_pt_city"), p.city, 'maxlength="80"') + field("cg-pt-address", t("cg_pt_address"), p.address, 'maxlength="200"') + field("cg-pt-hours", t("cg_pt_hours"), p.hours, 'maxlength="80" placeholder="' + esc(t("cg_pt_hours_ph")) + '"') + field("cg-pt-phone", t("cg_set_phone"), p.phone, 'inputmode="tel" maxlength="30"') + field("cg-pt-cells", t("cg_pt_cells"), p.cells, 'inputmode="numeric"', t("cg_pt_cells_h")) + field("cg-pt-row", t("cg_pt_row"), p.row_len || 10, 'inputmode="numeric"', t("cg_pt_row_h")),
       (id ? btn("point-off", t("cg_pt_off"), "btn-ghost cg-danger", "", id) : "") + btn("point-save", t("cg_save"), "btn-primary", "", id || ""));
   }
   async function savePoint(id) {
     var d = {}; ["name", "city", "address", "hours", "phone", "cells"].forEach(function (k) { d[k] = val("cg-pt-" + k); });
     d.cells = parseInt(d.cells, 10) || 40;
-    try { await call("cargo_point_save", { p_id: id || null, p_data: d }); await loadHome(); head(); go(S.tab); settings(); toast(t("cg_saved"), "ok"); } catch (e) { fail(e); }
+    var rl = Math.min(20, Math.max(1, parseInt(val("cg-pt-row"), 10) || 10)), was = id ? point(id).row_len || 10 : 10;
+    try { var pid = await call("cargo_point_save", { p_id: id || null, p_data: d }); if (rl !== was) await call("cargo_row_len", { p_id: pid, p_n: rl }); await loadHome(); head(); go(S.tab); settings(); toast(t("cg_saved"), "ok"); } catch (e) { fail(e); }
   }
 
   // ссылка и плакат с QR: клиент записывается сам
@@ -789,6 +893,8 @@
   var ACT = {
     settings: settings, camera: toggleCamera, flush: flush, share: share, expect: expectSheet, give: give,
     sound: function () { X.set("cg_voice", !X.on("cg_voice")); head(); if (X.on("cg_voice")) X.say(t("cg_say_cell", { n: 12 })); },
+    got: function (id) { var p = S.issue.list.filter(function (x) { return x.id === id; })[0]; if (S.issue.got[id]) { delete S.issue.got[id]; stageView(); } else gotOne(p); },
+    found: openFound, place: placeSheet, "place-own": function (id) { setPlace(id, val("cg-place")); }, "place-set": function (x) { setPlace(x.split("|")[0], x.split("|")[1]); },
     undo: undo, parcel: parcelSheet, client: clientSheet, owner: ownerSheet, "owner-pick": setOwner, cell: function (n) { cellSheet(+n); },
     belt: function (n) { var b = S.belt.filter(function (x) { return x.n === +n; })[0]; if (b && b.id) parcelSheet(b.id); },
     issue: function (id) { closeSheet(); openIssue(id); }, "issue-close": function () { S.issue = null; S.cur = null; stageView(); },
@@ -823,7 +929,7 @@
   function setMode(m) {
     S.mode = m; put("cg_mode", m); S.cur = null; S.issue = null;
     if (S.tab !== "scan") return go("scan");
-    routeView(); tripLine(); stageView();
+    routeView(); tripLine(); stageView(); finder();
     if (!coarse()) $("#cg-code").focus();
   }
 
@@ -835,7 +941,7 @@
     document.addEventListener("click", function (e) {
       if (!inApp(e)) return;
       var b = e.target.closest("[data-cg]"), x;
-      if (b && !b.disabled) { var f = ACT[b.getAttribute("data-cg")]; if (f) f(b.getAttribute("data-id") || undefined); return; }
+      if (b && !b.disabled) { var k = b.getAttribute("data-cg"), f = ACT[k] || hub.act[k]; if (f) f(b.getAttribute("data-id") || undefined); return; }
       if ((x = e.target.closest("[data-cg-tab]"))) { S.pick = null; return go(x.getAttribute("data-cg-tab")); }
       if ((x = e.target.closest("[data-cg-mode]"))) return setMode(x.getAttribute("data-cg-mode"));
       if ((x = e.target.closest("[data-cg-st]"))) { var v = x.getAttribute("data-cg-st"); S.p.flag = v[0] === "!" ? v.slice(1) : ""; S.p.status = v[0] === "!" ? "" : v; S.p.trip = ""; return parcelsView(); }
@@ -850,6 +956,8 @@
       e.preventDefault();
       var i = $("#cg-code"), v = i.value;
       i.value = "";
+      clearTimeout(typing);
+      if (S.tab === "scan" && S.mode === "issue" && (/[^\x00-\x7f]|\s/.test(v.trim()) || v.trim().length < 5)) { i.value = v; return find(v.trim(), true); }
       if (v.trim()) onCode(v);
     });
     document.addEventListener("change", function (e) {
@@ -870,7 +978,8 @@
       if (el.id === "cg-paid") { S.issue.paid = el.value; S.issue.touched = true; return; }
       if (el.id === "cg-e-text") { $("#cg-e-n").textContent = t("cg_add_n", { n: parseRows(el.value).length }); return; }
       clearTimeout(typing);
-      if (el.id === "cg-p-q") typing = setTimeout(function () { S.p.q = el.value.trim(); loadParcels(); }, 250);
+      if (el.id === "cg-code" && S.tab === "scan" && S.mode === "issue") typing = setTimeout(function () { find(el.value.trim()); }, 220);
+      else if (el.id === "cg-p-q") typing = setTimeout(function () { S.p.q = el.value.trim(); loadParcels(); }, 250);
       else if (el.id === "cg-c-q") typing = setTimeout(function () { S.cl.q = el.value.trim(); loadClients(); }, 250);
       else if (el.id === "cg-pick-q") pickTimer = typing = setTimeout(function () { pickList(el.value.trim()); }, 250);
     });
@@ -888,11 +997,11 @@
   async function start(me) {
     S = fresh(me);
     bind();
-    try { await loadHome(); await loadTrips(); }
+    try { await loadHome(); await Promise.all([loadTrips(), hub.load()]); }
     catch (e) { S = null; throw e; }
     if (!MODES.some(function (m) { return m[0] === S.mode; })) S.mode = "arrive";
     document.body.classList.add("is-cargo");
-    shell(); go("scan");
+    shell(); go(hub.on() ? "hub" : "scan");
     c.showView("cargo");
     flush();
   }

@@ -1,8 +1,8 @@
 // =====================================================
 // ULA FACTORY — главная страница для гостя (#view-home в index.html, стили — блок «ГЛАВНАЯ» в style.css).
 //
-//   • Кто открыл сайт без входа, сначала видит, что это и кому подходит: байеру — кабинет, клиентам — отслеживание
-//     заказа, бизнесу — учёт и прибыль. Кнопки ведут в регистрацию (#/join) и вход (#/login).
+//   • Главная (#view-home) — для клиента: найти посылку по ссылке байера или коду карго, регистрация клиента (#/join).
+//   • Байерам и карго — отдельная страница #/business (#view-biz): инструменты, экраны кабинета, гостевой вход.
 //   • Сразу форма входа (без главной): адрес #/login или любой другой #/…, приглашение помощника,
 //     приложение на главном экране телефона, и тот, кто уже входил на этом устройстве (ula_signed_in).
 //   • «Я клиент»: человек вставляет ссылку от байера — открывается его заказ (?order=…) или кабинет (?c=…)
@@ -28,13 +28,14 @@
     try { return localStorage.getItem(SEEN_KEY) === "1"; } catch (e) { return false; }
   }
   // главная — только для «#», «#/» и якорей главной (#lp-…); любой другой #/… — это вход или раздел кабинета
-  function isHomeHash(h) { return h === "" || h === "#" || h === "#/" || /^#lp-[a-z]+$/.test(h); }
+  function isBiz(h) { return h === "#/business"; }
+  function isHomeHash(h) { return h === "" || h === "#" || h === "#/" || isBiz(h) || /^#lp-[a-z]+$/.test(h); }
 
   function loginFirst() {
     if (!isHomeHash(location.hash)) return true;
     if (U.team && U.team.pendingCode && U.team.pendingCode()) return true;
     // явно открыл главную (#/) — показываем её даже вернувшемуся
-    if (location.hash === "#/") return false;
+    if (location.hash === "#/" || isBiz(location.hash)) return false;
     return isApp() || signedInBefore();
   }
 
@@ -45,9 +46,10 @@
     if (f && !f.value && window.matchMedia && window.matchMedia("(pointer: fine)").matches) f.focus({ preventScroll: true });
   }
   function showHome() {
-    U.core.showView("home");
+    var biz = isBiz(location.hash);
+    U.core.showView(biz ? "biz" : "home");
     window.scrollTo(0, 0);
-    loadRate(false);
+    if (!biz) loadRate(false);
   }
 
   // ---------- «Я клиент»: ссылка от байера → страница заказа на этом сайте ----------
@@ -68,6 +70,12 @@
     if (!kind || !TOKEN.test(tok)) return "";
     // всегда наш адрес: открываем только страницу заказа ULA Factory, а не сайт из вставленной ссылки
     return location.pathname.replace(/index\.html$/, "") + "?" + kind + "=" + encodeURIComponent(tok);
+  }
+
+  // ссылка — страница заказа или карго; короткий код с плаката — запись в карго
+  function findUrl(raw) {
+    var u = trackUrl(raw), p = u ? null : U.my._parse(raw);
+    return u || (p && p.cargo ? "?cargo=" + encodeURIComponent(p.cargo) : "");
   }
 
   // ---------- вкладки «Так выглядит кабинет» ----------
@@ -248,7 +256,7 @@
 
   // «Обменять юани»: страница обмена с суммой из калькулятора или регистрация
   function goUrl(cny) {
-    if (!fx.link) return "#/join";
+    if (!fx.link) return "?as=buyer#/join";
     return location.pathname.replace(/index\.html$/, "") + "?fx=" + fx.link + (cny > 0 ? "&cny=" + Math.round(cny * 100) / 100 : "");
   }
   function goLink(cny) {
@@ -310,21 +318,21 @@
     var wa = String(c.CONTACT_WHATSAPP || "").replace(/\D/g, "");
     var tg = String(c.CONTACT_TELEGRAM || "").replace(/^@/, "").trim();
     var mail = String(c.CONTACT_EMAIL || "").trim();
-    var a;
-    if (wa.length >= 8 && (a = $("#lp-c-wa"))) { a.href = "https://wa.me/" + wa; a.classList.remove("hidden"); }
-    if (/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(tg) && (a = $("#lp-c-tg"))) { a.href = "https://t.me/" + tg; a.classList.remove("hidden"); }
-    if (/^[^\s@"<>]+@[^\s@"<>]+\.[a-z]{2,}$/i.test(mail) && (a = $("#lp-c-mail"))) a.href = "mailto:" + mail;
+    function set(k, href) { document.querySelectorAll('[data-lp-c="' + k + '"]').forEach(function (a) { a.href = href; a.classList.remove("hidden"); }); }
+    if (wa.length >= 8) set("wa", "https://wa.me/" + wa);
+    if (/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(tg)) set("tg", "https://t.me/" + tg);
+    if (/^[^\s@"<>]+@[^\s@"<>]+\.[a-z]{2,}$/i.test(mail)) set("mail", "mailto:" + mail);
   }
 
   function bind() {
-    var view = document.getElementById("view-home");
+    var view = document.getElementById("view-home"), biz = document.getElementById("view-biz");
     if (!view) return;
-    bindTabs(view);
+    bindTabs(biz);
     bindContacts();
     bindRate();
 
     // плавный переход к разделам главной (без смены адреса: #… занят входом и кабинетом)
-    view.addEventListener("click", function (e) {
+    [view, biz].forEach(function (v) { v.addEventListener("click", function (e) {
       var go = e.target.closest("[data-lp-go]");
       var top = e.target.closest("[data-lp-top]");
       if (!go && !top) return;
@@ -334,17 +342,13 @@
       var target = document.getElementById(go.getAttribute("data-lp-go"));
       if (!target) return;
       target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-      if (go.getAttribute("data-lp-go") === "lp-track") {
-        var inp = $("#lp-track-input");
-        if (inp) setTimeout(function () { inp.focus({ preventScroll: true }); }, reduce ? 0 : 450);
-      }
-    });
+    }); });
 
     var form = $("#lp-track-form"), input = $("#lp-track-input"), err = $("#lp-track-error");
     if (form) {
       form.addEventListener("submit", function (e) {
         e.preventDefault();
-        var url = trackUrl(input.value);
+        var url = findUrl(input.value);
         err.classList.toggle("hidden", !!url || !input.value.trim());
         input.setAttribute("aria-invalid", url || !input.value.trim() ? "false" : "true");
         if (url) location.href = url;
@@ -357,17 +361,17 @@
     }
 
     // тень у шапки, когда страница прокручена
-    var nav = view.querySelector(".lp-nav");
+    var navs = document.querySelectorAll(".lp-nav");
     window.addEventListener("scroll", function () {
-      if (nav && shown("view-home")) nav.classList.toggle("lp-nav-scrolled", window.scrollY > 8);
+      navs.forEach(function (n) { n.classList.toggle("lp-nav-scrolled", window.scrollY > 8); });
     }, { passive: true });
 
     // главная ↔ вход без перезагрузки — только пока человек не вошёл (виден один из этих экранов)
     window.addEventListener("hashchange", function () {
-      if (!shown("view-home") && !shown("view-login") && !shown("view-start")) return;
+      if (!shown("view-home") && !shown("view-biz") && !shown("view-login") && !shown("view-start")) return;
       var h = location.hash;
       if (h === "#/login" && !shown("view-login")) showLogin();
-      else if ((h === "#/" || h === "") && shown("view-login")) showHome();
+      else if (h === "#/" ? !shown("view-home") : isBiz(h) ? !shown("view-biz") : h === "" && !shown("view-home") && !shown("view-start")) showHome();
     });
   }
 
@@ -375,7 +379,7 @@
     showGuest: function () {
       if (!document.getElementById("view-home")) return false;
       // приложение с экрана «Домой» или из магазина: клиенту — его посылки, новому человеку — «Кто вы?»
-      if (isApp() && isHomeHash(location.hash) && !signedInBefore() && !(U.team && U.team.pendingCode && U.team.pendingCode())) {
+      if (isApp() && isHomeHash(location.hash) && !isBiz(location.hash) && !signedInBefore() && !(U.team && U.team.pendingCode && U.team.pendingCode())) {
         var role = "";
         try { role = localStorage.getItem("ula_role") || ""; } catch (e) { /* ignore */ }
         if (role === "client") location.replace("?my=1"); else U.core.showView("start");
@@ -389,6 +393,8 @@
       try { localStorage.setItem(SEEN_KEY, "1"); } catch (e) { /* ignore */ }
     },
     trackUrl: trackUrl,
+    // курс юаня одной строкой — для кабинета клиента (js/clienthub.js): { rate, url } или null
+    rate: async function () { await loadRate(false); var x = tiersOf(fx.data)[0]; return x ? { rate: rateStr(x.rate), url: fx.link ? goUrl(0) : "" } : null; },
     onLang: function () { if (fx.data) renderRate(); }
   };
 

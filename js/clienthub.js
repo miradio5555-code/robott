@@ -1,19 +1,21 @@
 // =====================================================
-// ULA FACTORY — «МОИ ПОСЫЛКИ» (?my=1): приложение клиента без регистрации.
+// ULA FACTORY — «МОИ ПОСЫЛКИ»: кабинет клиента. Без регистрации — ?my=1; с аккаунтом клиента (файл 96) — сразу после входа.
 // Все карго (?k=), байеры (?c=) и отдельные заказы (?order=), чьи ссылки человек открывал, — на одном экране:
 //   • дорога из Китая: каждая посылка — коробка на своём месте пути;
 //   • код для выдачи на весь экран (работает и без интернета: последние данные лежат на устройстве);
 //   • «Я иду» — пункт выдачи заранее достаёт посылки (cargo_coming, файл 95);
 //   • что изменилось с прошлого раза.
-// Список ссылок хранится только на этом устройстве. Данные — теми же функциями по токену, что и страницы по ссылке.
+// Без регистрации список ссылок хранится только на этом устройстве, с аккаунтом — ещё и в базе (client_links): один на всех устройствах.
+// U.my для входа: whoami() → аккаунт или null, open(), enter(аккаунт), leave(), fromWork(), signedOut(), hasAccount(), adminList().
+// Данные — теми же функциями по токену, что и страницы по ссылке.
 // =====================================================
 (function (U) {
   "use strict";
   var c = U.core, $ = c.$, esc = c.esc, toast = c.toast;
-  var KEY = "ula_my", CACHE = "ula_my_data", SEEN = "ula_my_seen", ROLE = "ula_role";
+  var KEY = "ula_my", CACHE = "ula_my_data", SEEN = "ula_my_seen", ROLE = "ula_role", ACC = "ula_client_acc";
   var STAGE = { expected: 0, new: 0, awaiting_payment: 0, purchasing: 0, cn: 1, china_warehouse: 1, transit: 2, in_transit: 2, arrived: 3, issued: 4, delivered: 4 };
   var LAB = ["expected", "cn", "transit", "arrived", "issued"];
-  var noLink = false, on = false, S = { data: {}, old: false, lost: {}, busy: false, news: {}, scan: false };
+  var acc = null, fx = null, noLink = false, on = false, S = { data: {}, old: false, lost: {}, busy: false, news: {}, scan: false };
   function I(n, s) { return U.icon(n, s || 20); }
   function read(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
   function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* память устройства закрыта — работаем без неё */ } }
@@ -25,15 +27,92 @@
   function remember(k, t, name, white) {
     noLink = !!white;   // страница под брендом байера (VIP): ссылку на ULA не показываем
     var l = list(), old = l.filter(function (x) { return x.k === k && x.t === t; })[0], buyer = false;
-    try { buyer = localStorage.getItem("ula_signed_in") === "1"; } catch (e) { /* ignore */ }
+    try { buyer = localStorage.getItem("ula_signed_in") === "1" && !hasAccount(); } catch (e) { /* ignore */ }
     if (!old && buyer && !on) return;
     if (old) old.name = name || old.name; else l.unshift({ k: k, t: t, name: name || "" });
-    write(KEY, l.slice(0, 40));
+    write(KEY, l.slice(0, 100));
     links();
   }
   function links() {
     var show = !on && !noLink && list().length > 0;
     c.$$("[data-my-link]").forEach(function (a) { a.classList.toggle("hidden", !show); });
+  }
+
+  // =====================================================
+  //  АККАУНТ КЛИЕНТА (файл 96)
+  // =====================================================
+  function hasAccount() { try { return localStorage.getItem(ACC) === "1"; } catch (e) { return false; } }
+  // null — не клиент (или база без файла 96); { error: true } — спросить не удалось
+  async function whoami() {
+    var want = "";
+    try { want = sessionStorage.getItem("ula_account_type") || ""; } catch (e) { /* ignore */ }
+    try {
+      var r = await c.db().rpc("client_me");
+      if (r.error) return r.error.code === "PGRST202" ? null : { error: true };
+      if (r.data || want !== "client") return r.data || null;
+      sessionStorage.removeItem("ula_account_type");
+      return await open(true);   // регистрация клиента через Google
+    } catch (e) { return { error: true }; }
+  }
+  // сделать вошедшего клиентом. Кабинет, где уже работали, база не отдаст (has_own_data) — тогда откроется он
+  async function open(quiet) {
+    var r = await c.db().rpc("client_open");
+    if (!r.error) return r.data;
+    if (/has_own_data/.test(r.error.message || "")) { if (!quiet) toast(t("tc_own"), "error"); return null; }
+    if (!quiet) toast(t("error_generic"), "error");
+    return { error: true };
+  }
+  async function leave() { var r = await c.db().rpc("client_to_work"); if (r.error) throw r.error; signedOut(); }
+  async function fromWork(btn) {
+    btn.disabled = true;
+    try { var a = await open(); if (a && !a.error) { location.replace(location.pathname + "#/"); location.reload(); } } finally { btn.disabled = false; }
+  }
+  async function toWork(kind) {
+    if (!window.confirm(t("tc_work_q"))) return;
+    try {
+      await leave();
+      if (kind === "cargo") sessionStorage.setItem("ula_account_type", "cargo");
+      location.replace(location.pathname + "#/"); location.reload();
+    } catch (e) { console.error(e); toast(t("error_generic"), "error"); }
+  }
+  // вышел из аккаунта: его посылки на этом устройстве не остаются. Ссылки, которые не успели сохраниться в базе, не теряем
+  function signedOut() {
+    if (!hasAccount()) return;
+    acc = null; on = false; S.data = {};
+    try { [ACC, ROLE, CACHE, SEEN].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { /* ignore */ }
+    write(KEY, list().filter(function (x) { return !x.s; }));
+  }
+  async function enter(a) {
+    acc = a;
+    try { localStorage.setItem(ACC, "1"); if (U.home) U.home.rememberSignedIn(); } catch (e) { /* ignore */ }
+    take(a.links, true);
+    U.home.rate().then(function (r) { fx = r; if (acc) render(); }, function () { /* без курса */ });
+    await sync();
+    await init();
+  }
+  // список из базы + ссылки этого устройства, которых в базе ещё нет (s — уже сохранена)
+  function take(srv, first) {
+    var has = {}; srv.forEach(function (x) { has[id(x)] = true; });
+    var mine = list().filter(function (x) { return !has[id(x)] && (!first || !x.s); });
+    write(KEY, mine.concat(srv.map(function (x) { return { k: x.k, t: x.t, name: x.name || "", s: 1 }; })).slice(0, 100));
+  }
+  async function sync() {
+    if (!acc || !list().some(function (x) { return !x.s; })) return;
+    try { take(await rpc("client_links_add", { p_links: list().map(function (x) { return { k: x.k, t: x.t, name: x.name || "" }; }) })); }
+    catch (e) { console.warn("client links", e); }   // нет сети — сохраним в следующий раз
+  }
+  async function logout() { try { await sync(); } catch (e) { /* ignore */ } await c.db().auth.signOut(); signedOut(); location.href = location.pathname + "#/login"; location.reload(); }
+
+  // администратор: сколько обычных клиентов и кто они. Их пустые кабинеты убираем из списка байеров
+  async function adminList() {
+    var el = $("#adm-clients"), r = await c.db().rpc("admin_clients");
+    el.classList.toggle("hidden", !!r.error || !r.data);
+    if (r.error || !r.data) return;
+    var d = r.data;
+    c.state.buyers = c.state.buyers.filter(function (w) { return d.hide.indexOf(w.id) === -1; });
+    el.innerHTML = "<details><summary><b>" + esc(t("ac_t")) + "</b><span>" + esc(t("ac_n", { n: d.n, w: d.week })) + "</span></summary>" + (d.rows.length ? "<ul>" + d.rows.map(function (x) {
+      return "<li><b>" + esc(x.name || t("ac_noname")) + "</b>" + (x.phone ? '<a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + "</a>" : "<span></span>") + "<small>" + esc(day(x.at)) + ", " + esc(t("ac_links", { n: x.links })) + "</small></li>";
+    }).join("") + "</ul>" : "<p>" + esc(t("ac_none")) + "</p>") + "</details>";
   }
 
   // ---------- данные ----------
@@ -111,7 +190,7 @@
     if (!on || !el) return;
     var keep = $("#my-code") ? $("#my-code").value : "", l = list(), all = items();
     el.classList.add("my");
-    if (!l.length) el.innerHTML = '<div class="my-first"><div class="my-road"></div><h1>' + esc(t("my_first")) + "</h1><p>" + esc(t("my_first_h")) + "</p></div>" + addHtml() + foot();
+    if (!l.length) el.innerHTML = '<div class="my-first"><div class="my-road"></div><h1>' + esc(acc && acc.name ? t("cp_hello", { name: acc.name }) : t("my_first")) + "</h1><p>" + esc(t("my_first_h")) + "</p></div>" + addHtml() + whereHtml() + rateHtml() + saveHtml() + foot();
     else {
       var ready = all.filter(function (p) { return p.stage === 3; }), way = all.filter(function (p) { return p.stage < 3; }), done = all.filter(function (p) { return p.stage === 4; });
       way.sort(function (a, b) { return b.stage - a.stage || String(a.eta || "9").localeCompare(String(b.eta || "9")); });
@@ -121,8 +200,9 @@
           '<div class="my-road"></div></div>' + passes(l) +
         group(t("cp_g_ready"), ready) + group(t("cp_g_way"), way) +
         (done.length ? '<details class="my-done"><summary>' + esc(t("cp_g_done")) + " <span>" + done.length + "</span></summary>" + rows(done.slice(0, 60)) + "</details>" : "") +
-        addHtml() + sources(l) + foot();
+        addHtml() + rateHtml() + sources(l) + saveHtml() + foot();
     }
+    if (acc) el.insertAdjacentHTML("afterbegin", '<div class="my-acc"><b>' + esc(list().length && acc.name || t("my_t")) + '</b><button type="button" class="link-btn" data-my="out">' + esc(t("logout")) + "</button></div>");
     if (keep) $("#my-code").value = keep;
     drive(false);
   }
@@ -204,9 +284,22 @@
   function sources(l) {
     return '<section class="cp-card"><h2>' + esc(t("my_src")) + "</h2>" + l.map(function (x, i) {
       return '<div class="my-src"><i class="my-box h' + i % 4 + '"></i><a href="' + esc(url(x)) + '"><b>' + esc(x.name || t("my_src_" + x.k)) + "</b><small>" + esc(S.lost[id(x)] ? t("my_lost") : t("my_src_" + x.k)) + '</small></a><button type="button" class="icon-btn" data-my="del" data-id="' + esc(id(x)) + '" aria-label="' + esc(t("my_del", { n: x.name || "" })) + '">' + I("x", 18) + "</button></div>";
-    }).join("") + '<p class="my-note">' + esc(t("my_note")) + "</p></section>";
+    }).join("") + '<p class="my-note">' + esc(t(acc ? "my_note_acc" : "my_note")) + "</p></section>";
   }
-  function foot() { return '<p class="my-foot"><a href="./#/login">' + esc(t("my_work")) + "</a></p>"; }
+  function whereHtml() {
+    return '<section class="cp-card my-where"><h2>' + esc(t("mw_t")) + "</h2><dl><dt>" + esc(t("mw_1")) + "</dt><dd>" + esc(t("mw_1d")) + "</dd><dt>" + esc(t("mw_2")) + "</dt><dd>" + esc(t("mw_2d")) + "</dd></dl></section>";
+  }
+  function rateHtml() {
+    return fx ? '<section class="cp-card my-rate"><p>' + esc(t("lp_rate_h")) + "<b>1 ¥ = " + esc(fx.rate) + " " + esc(t("fx_som_short")) + "</b></p>" + (fx.url ? '<a class="btn" href="' + esc(fx.url) + '">' + esc(t("lp_rate_cta")) + "</a>" : "") + "</section>" : "";
+  }
+  // без аккаунта: предложить сохранить список
+  function saveHtml() {
+    return acc ? "" : '<section class="cp-card my-save"><h2>' + esc(t("ms_t")) + "</h2><p>" + esc(t("ms_h")) + '</p><a class="btn btn-primary" href="./#/join">' + esc(t("hc_join")) + '</a><a class="link-btn" href="./#/login">' + esc(t("login_btn")) + "</a></section>";
+  }
+  function foot() {
+    return acc ? '<details class="my-foot my-work"><summary>' + esc(t("my_work")) + "</summary><p>" + esc(t("tc_work_h")) + '</p><button type="button" class="btn" data-my="buyer">' + esc(t("jk_buyer")) + '</button><button type="button" class="btn" data-my="cargo">' + esc(t("jk_cargo")) + "</button></details>"
+      : '<p class="my-foot"><a href="./#/business">' + esc(t("my_work")) + "</a></p>";
+  }
 
   // из ссылки, кода карго или кода со штрих-кода плаката → { k, t } или { cargo }
   function parse(raw) {
@@ -232,6 +325,7 @@
         if (d) {
           S.data[id(tryIt[i])] = d;
           remember(tryIt[i].k, tryIt[i].t, nameOf(tryIt[i], d));
+          await sync();
           $("#my-code").value = "";
           stopScan(); write(CACHE, S.data); changes(); render(); drive(true);
           toast(t("my_added"), "ok"); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -257,8 +351,12 @@
     else if (a === "close") closePass();
     else if (a === "scan") scan();
     else if (a === "go") { b.disabled = true; coming(x, b.getAttribute("data-min") === "" ? null : +b.getAttribute("data-min")).then(function () { b.disabled = false; }); }
+    else if (a === "out") { b.disabled = true; logout().catch(function () { b.disabled = false; toast(t("error_generic"), "error"); }); }
+    else if (a === "buyer" || a === "cargo") toWork(a);
     else if (a === "del") {
       if (!window.confirm(t("my_del_q"))) return;
+      var gone = list().filter(function (q) { return id(q) === x; })[0];
+      if (acc && gone) rpc("client_link_remove", { p_kind: gone.k, p_token: gone.t }).catch(function () { toast(t("cg_e_net"), "error"); });
       write(KEY, list().filter(function (q) { return id(q) !== x; })); delete S.data[x]; write(CACHE, S.data); render();
     }
   });
@@ -269,5 +367,5 @@
     if (document.visibilityState === "hidden") stopScan(); else if (!S.busy) load();
   });
 
-  U.my = { init: init, active: function () { return on; }, render: render, remember: remember, links: links, comingHtml: comingHtml, _parse: parse, _place: place };
+  U.my = { whoami: whoami, open: open, enter: enter, leave: leave, fromWork: fromWork, signedOut: signedOut, hasAccount: hasAccount, adminList: adminList, init: init, active: function () { return on; }, render: render, remember: remember, links: links, comingHtml: comingHtml, _parse: parse, _place: place };
 })(window.ULA);

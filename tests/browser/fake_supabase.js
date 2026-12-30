@@ -57,6 +57,7 @@ var photoMem = {};
   var user = { id: scn === "staff" || scn === "teamstaff" ? "u-staff" : "u-owner", email: "test@example.test", user_metadata: { full_name: "Тест" }, app_metadata: { providers: ["email"] } };
   // anon — гостевой кабинет без регистрации (файл 94): анонимный пользователь без почты
   if (scn === "anon") user = { id: "u-owner", email: null, is_anonymous: true, user_metadata: {}, app_metadata: { providers: ["anonymous"] } };
+  if (scn === "client" || scn === "clientnew") user = { id: "u-client", email: "client@example.test", user_metadata: { full_name: "Айгуль", account_type: "client" }, app_metadata: { providers: ["email"] } };   // файл 96
   // капча Cloudflare на localhost не работает (ошибка 110200) — на стенде её нет, как без TURNSTILE_SITE_KEY
   if (window.CARGO_CONFIG) window.CARGO_CONFIG.TURNSTILE_SITE_KEY = "";
   // guestfx — гость, на главной ссылка обмена ULA (config.js → EXCHANGE_LINK): курс для клиентов и заявка без регистрации
@@ -70,6 +71,13 @@ var photoMem = {};
       getSession: function () { return Promise.resolve({ data: { session: session }, error: null }); },
       getUser: function () { return Promise.resolve({ data: { user: user }, error: null }); },
       onAuthStateChange: function (cb) { listeners.push(cb); return { data: { subscription: { unsubscribe: function () {} } } }; },
+      // регистрация: подтверждение почты выключено — сразу вход; кем стал человек, решает «база» (__signup)
+      signUp: function (o) {
+        user = { id: "u-client", email: o.email, user_metadata: o.options.data, app_metadata: { providers: ["email"] } };
+        session = { user: user, access_token: "fake" };
+        window.__signup = o.options.data;
+        return call({ op: "rpc", name: "__signup", args: o.options.data }).then(function () { return { data: { user: user, session: session }, error: null }; });
+      },
       signOut: function () { session = null; return Promise.resolve({ error: null }); },
       signInWithPassword: function () { return Promise.resolve({ data: null, error: { message: "fake" } }); },
       // «Попробовать без регистрации»: вход анонимным гостем — как настоящий Supabase, сообщаем SIGNED_IN
@@ -77,7 +85,7 @@ var photoMem = {};
         user = { id: "u-owner", email: null, is_anonymous: true, user_metadata: {}, app_metadata: { providers: ["anonymous"] } };
         session = { user: user, access_token: "fake" };
         setTimeout(function () { listeners.forEach(function (cb) { cb("SIGNED_IN", session); }); }, 0);
-        return Promise.resolve({ data: { session: session, user: user }, error: null });
+        return call({ op: "rpc", name: "__signup", args: {} }).then(function () { return { data: { session: session, user: user }, error: null }; });   // гость — не клиент
       },
       // сохранить гостевой кабинет: на стенде подтверждение почты включено — письмо «отправлено», гость остаётся гостем
       updateUser: function (attrs) {

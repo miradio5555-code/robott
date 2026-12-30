@@ -3,7 +3,7 @@
 //   ?k=ТОКЕН      — страница клиента карго: его посылки, код и QR для выдачи, адрес склада в Китае, Telegram
 //   ?cargo=КОД    — клиент записывается в карго сам
 //   «Моё карго»   — карточка у байера в разделе «Партии»: подключить карго по коду
-//   выбор «Байер / Карго» при регистрации и перевод пустого кабинета в карго после входа через Google
+//   регистрация: клиент, байер или карго, и перевод пустого кабинета в карго после входа через Google
 // Первые две работают без входа и без supabase.js (miniClient в app.js); доступ — только функции базы по токену.
 // =====================================================
 (function (U) {
@@ -191,30 +191,47 @@
   }
 
   // =====================================================
-  //  РЕГИСТРАЦИЯ: «БАЙЕР» ИЛИ «КАРГО»
+  //  РЕГИСТРАЦИЯ: КЛИЕНТ (#/join), БАЙЕР И КАРГО (?as=buyer, ?as=cargo)
   // =====================================================
-  var KEY = "ula_account_type";
-  function kind() { var r = document.querySelector('input[name="join-kind"]:checked'); return r ? r.value : ""; }
+  var KEY = "ula_account_type", client = false;
+  function kind() { if (client) return "client"; var r = document.querySelector('input[name="join-kind"]:checked'); return r ? r.value : ""; }
+  function label(el, k) { el.setAttribute("data-i18n", k); el.textContent = t(k); }   // переживает смену языка
   // вызывается из initJoin (app.js), когда нет кода приглашения
   function bindJoin() {
-    var box = $("#join-kinds"), form = $("#join-form");
+    var box = $("#join-kinds"), form = $("#join-form"), q = new URLSearchParams(location.search), want = q.get("as"), other = $("#join-other");
+    // приглашения байеров (?ref=) ведут в регистрацию байера; все остальные приходят за своей посылкой
+    client = want !== "buyer" && want !== "cargo" && !q.get("ref");
+    label(form.querySelector("h1"), client ? "hc_reg_t" : "jk_title");
+    other.classList.remove("hidden");
+    other.innerHTML = client ? '<span data-i18n="hc_work_q"></span> <a href="?as=buyer#/join" data-i18n="hc_work_a"></a>' : '<a href="' + esc(location.pathname) + '#/join" data-i18n="hc_client_a"></a>';
+    $$("[data-i18n]", other).forEach(function (e) { label(e, e.getAttribute("data-i18n")); });
+    if (client) {
+      form.classList.add("is-client-join");
+      label(form.querySelector(".jk-hint"), "hc_reg_h");
+      $$("[data-join-work]", form).forEach(function (e) { e.classList.add("hidden"); });
+      label($("#view-join .auth-tag"), "au_tag");
+      $$("#view-join .auth-points b").forEach(function (e, i) { label(e, "au_b" + (i + 1)); });
+      return;
+    }
     box.classList.remove("hidden");
-    form.querySelector("h1").textContent = t("jk_title");
     form.classList.add("pick");
     function apply() {
       var k = kind();
       form.classList.toggle("pick", !k);
       form.classList.toggle("is-cargo-join", k === "cargo");
       $$("[data-join-cargo]").forEach(function (e) { e.classList.toggle("hidden", k !== "cargo"); });
-      $("#join-ws-label").textContent = t(k === "cargo" ? "jk_cargo_ws" : "join_ws");
-      try { if (k) sessionStorage.setItem(KEY, k); } catch (e) { /* ignore */ }   // кнопка Google уводит со страницы
+      label($("#join-ws-label"), k === "cargo" ? "jk_cargo_ws" : "join_ws");
     }
     box.addEventListener("change", apply);
-    var want = new URLSearchParams(location.search).get("as");
-    if (want === "cargo" || want === "buyer") box.querySelector('[value="' + want + '"]').checked = true;
+    box.querySelector('[value="' + (want === "cargo" ? "cargo" : "buyer") + '"]').checked = true;
     apply();
   }
-  function joinMeta() { return kind() === "cargo" ? { account_type: "cargo", city: $("#join-city").value.trim(), address: $("#join-address").value.trim() } : {}; }
+  function joinMeta() {
+    if (kind() === "client") return { account_type: "client", workspace_name: undefined, country: undefined };
+    return kind() === "cargo" ? { account_type: "cargo", city: $("#join-city").value.trim(), address: $("#join-address").value.trim() } : {};
+  }
+  // кнопка Google уводит со страницы: запоминаем, кем человек регистрировался. Вход через Google ничего не меняет
+  function markGoogle(join) { try { if (join && kind()) sessionStorage.setItem(KEY, kind()); else sessionStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
 
   // какой кабинет открывать после входа: null — обычный (байер), иначе ответ cargo_me()
   async function whoami() {
@@ -230,6 +247,6 @@
     return r.data || null;
   }
 
-  U.cargoPub = { initClient: initClient, initJoin: initJoin, render: render, openLinks: openLinks, bindJoin: bindJoin, kind: kind, joinMeta: joinMeta, whoami: whoami,
+  U.cargoPub = { initClient: initClient, initJoin: initJoin, render: render, openLinks: openLinks, bindJoin: bindJoin, kind: kind, joinMeta: joinMeta, markGoogle: markGoogle, whoami: whoami,
     dataOf: function (tok) { return tok === pg.token ? pg.data : null; }, setComing: function (tok, at) { if (tok === pg.token && pg.data) { pg.data.coming = at; render(); } } };
 })(window.ULA);
