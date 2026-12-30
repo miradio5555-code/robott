@@ -420,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zzg"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zzh"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -2357,7 +2357,7 @@
       '<div class="pay-line"><b>' + cur(total, c) + "</b>" +
         (bal > 0 ? '<span class="pay-owe">' + esc(t("pay_owe", { s: cur(bal, c) })) + "</span>"
                  : '<span class="pay-ok">' + ULA.icon("check", 14) + esc(t("pay_full")) + "</span>") + "</div>" +
-      '<div class="pay-bar' + (pct >= 100 ? " full" : "") + '"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="dt-pay' + (pct >= 100 ? " full" : "") + '"><i style="width:' + pct + '%"></i></div>' +
       '<div class="pay-meta"><span>' + esc(t("l_paid")) + " " + cur(paid, c) + "</span>" +
         (o.profit_som != null ? '<span class="owner-only pay-profit' + (pr < 0 ? " loss" : "") + '">' + esc(t("l_profit")) + " " + cur(pr, c) + "</span>" : "") +
       "</div></div>";
@@ -3888,23 +3888,31 @@
     var phone = o.client_phone ? '<a href="tel:' + esc(o.client_phone) + '">' + esc(o.client_phone) + "</a>" : "—";
 
     $("#detail-title").textContent = t("detail_title", { n: o.order_number });
+    // Сверху — где посылка сейчас и что сделать; расчёты, контакты и история свёрнуты (раскрытое остаётся раскрытым)
+    var pa = primaryAction(o), was = {};
+    $$("#detail-body details[data-fold]").forEach(function (d) { was[d.getAttribute("data-fold")] = d.open; });
+    var same = $("#detail-body .detail") && $("#detail-body .detail").getAttribute("data-id") === String(o.id);
+    function fold(k, title, html) {
+      return !html ? "" : '<details class="dt-fold" data-fold="' + k + '"' + (same && was[k] ? " open" : "") + "><summary>" + esc(title) + "</summary>" + html + "</details>";
+    }
+    var road = ULA.road ? ULA.road.journeyHtml(o, t("status_" + o.status)) : "";
     $("#detail-body").innerHTML =
-      '<div data-id="' + esc(o.id) + '" class="detail">' +
-        '<div class="detail-top"><span class="pill st-' + o.status + '">' + esc(t("status_" + o.status)) + "</span>" +
-          '<span class="muted">' + fmtDate(o.order_date) + "</span></div>" +
+      '<div data-id="' + esc(o.id) + '" class="detail">' + road +
+        '<div class="dt-head">' + (urls.length ? '<button type="button" class="dt-pic" data-act="photo" data-i="0"><img src="' + esc(photoThumbs(o)[0]) + '" alt=""></button>' : "") +
+          '<div class="dt-name"><span class="pill st-' + o.status + '">' + esc(t("status_" + o.status)) + "</span>" +
+            '<div class="card-product"><h3>' + esc(o.product_ru) + "</h3>" + (o.product_zh ? '<p lang="zh-CN">' + esc(o.product_zh) + "</p>" : "") + "</div>" +
+            '<p class="muted">' + esc(o.client_name || "") + (o.client_name ? ", " : "") + fmtDate(o.order_date) + "</p></div></div>" +
+        payBarHtml(o) +
+        (pa.act === "open" ? "" : '<button type="button" class="btn btn-primary dt-next" data-act="' + pa.act + '" data-write>' + esc(pa.label) + "</button>") +
         // что не заполнено — одним блоком: полоска с кнопками «+ поле» (js/game.js), а если её нет — прежнее напоминание по заявке
         ((ULA.game && ULA.game.detailHtml(o)) || fillWarnHtml(o)) +
-        '<div class="card-product"><h3>' + esc(o.product_ru) + "</h3>" +
-          (o.product_zh ? '<p lang="zh-CN">' + esc(o.product_zh) + "</p>" : "") + "</div>" +
-        (urls.length ? '<div class="thumbs thumbs-large">' + thumbsHtml(urls, 0, photoThumbs(o)) + "</div>" : "") +
-        clientBoxHtml(o.client) +
-        (ULA.clientlinks && ULA.clientlinks.deliveryHtml ? ULA.clientlinks.deliveryHtml(o) : "") +
-        specsHtml(o) +
-        moneyHtml(o, true) +
-        (ULA.wallet ? ULA.wallet.orderHtml(o) : "") +
-        (ULA.deadlines ? ULA.deadlines.orderHtml(o) : "") +
-        (ULA.tracking ? ULA.tracking.buyerHtml(o) : "") +   // путь заказа для клиента (файл 64)
+        (urls.length > 1 ? '<div class="thumbs thumbs-large">' + thumbsHtml(urls, 0, photoThumbs(o)) + "</div>" : "") +
+        fold("plan", t("rd_f_plan"), (ULA.deadlines ? ULA.deadlines.orderHtml(o) : "") +
+        (ULA.tracking ? ULA.tracking.buyerHtml(o) : "")) +   // путь заказа для клиента (файл 64)
         (ULA.teamorders ? ULA.teamorders.detailHtml(o) : "") +   // команда заказа, этапы, задержки (файл 69)
+        fold("money", t("rd_f_money"), specsHtml(o) + moneyHtml(o, true) + (ULA.wallet ? ULA.wallet.orderHtml(o) : "")) +
+        fold("people", t("rd_f_people"), clientBoxHtml(o.client) +
+        (ULA.clientlinks && ULA.clientlinks.deliveryHtml ? ULA.clientlinks.deliveryHtml(o) : "") +
         '<dl class="info">' +
           "<div><dt>" + t("f_client") + "</dt><dd>" + esc(o.client_name) + "</dd></div>" +
           (o.shipment_id ? "<div><dt>" + t("sh_tag") + "</dt><dd>" + esc((ULA.shipments && ULA.shipments.name(o.shipment_id)) || "—") + "</dd></div>" : "") +
@@ -3917,8 +3925,8 @@
           (o.delivery_info ? "<div><dt>" + t("l_delivery_info") + "</dt><dd>" + esc(o.delivery_info) + "</dd></div>" : "") +
           (o.client_comment ? "<div><dt>" + t("l_comment_client") + "</dt><dd>" + esc(o.client_comment) + "</dd></div>" : "") +
           (o.admin_comment ? "<div><dt>" + t("l_comment_admin") + "</dt><dd>" + esc(o.admin_comment) + "</dd></div>" : "") +
-        "</dl>" +
-        statusHistoryHtml(o.status_history, o) +
+        "</dl>") +
+        fold("history", t("history_title"), statusHistoryHtml(o.status_history, o)) +
         '<div class="card-actions">' +
           '<button type="button" class="btn btn-primary" data-act="edit" data-write>' + t("edit") + "</button>" +
           '<button type="button" class="btn" data-act="status" data-write>' + t("change_status") + "</button>" +
@@ -3930,6 +3938,17 @@
           '<button type="button" class="btn btn-danger owner-only" data-act="delete" data-write>' + t("remove") + "</button>" +
         "</div>" +
       "</div>";
+    if (road) ULA.road.mount($("#detail-body"));
+  }
+
+  // оплата одной полосой: зелёное — получено, остальное — долг клиента
+  function payBarHtml(o) {
+    if (o.status === "cancelled") return "";
+    if (o.client_price == null) return '<div class="dt-pay none"><p><b>' + esc(t("ca_price_unknown")) + "</b></p></div>";
+    var paid = num(o.paid_amount), left = Math.max(0, num(o.balance_som)), all = paid + left, c = o.client_currency;
+    var p = all > 0 ? Math.min(100, Math.round(paid / all * 100)) : 100;
+    return '<div class="dt-pay' + (left ? "" : " full") + '"><p><b>' + esc(left ? t("ca_left", { s: cur(left, c) }) : t("pay_full")) + "</b><span>" + esc(t("rd_paid", { a: cur(paid, c), b: cur(all, c) })) +
+      '</span></p><i style="--p:' + p + '%"></i></div>';
   }
 
   // Здесь только история статусов, без внутренних заметок и расчётов.

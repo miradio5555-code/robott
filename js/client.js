@@ -805,7 +805,8 @@
     var idx = flow.indexOf(o.status);
 
     var TK = U.tracking;   // путь заказа из 10 этапов (js/tracking.js); без него — прежняя шкала статусов
-    var steps = TK ? TK.clientHtml(o) : o.status === "cancelled"
+    var road = U.road ? U.road.journeyHtml(o, t("status_" + o.status)) : "";   // живая дорога (js/road.js)
+    var steps = TK ? TK.clientHtml(o, !!road) : o.status === "cancelled"
       ? '<p class="cancelled-note">' + esc(t("cl_cancelled")) + "</p>"
       : '<ol class="steps" aria-label="' + esc(t("cl_status")) + '">' + flow.map(function (s, i) {
           return '<li class="' + (i < idx ? "done" : i === idx ? "current" : "") + '"' +
@@ -828,13 +829,14 @@
 
     box.innerHTML =
       (cab.token ? '<button type="button" class="btn cab-back" data-cab-back>← ' + esc(t("cab_back")) + "</button>" : "") +
+      '<div class="cl-journey' + (road ? " has-road" : "") + '">' + road +
       '<section class="client-hero' + (TK ? " tk-hero" : "") + '">' +
         // номер заказа не переносим посередине
         "<h1>" + esc(t("cl_order", { n: "\u0000" })).replace("\u0000", '<span class="num">' + esc(o.order_number) + "</span>") + "</h1>" +
         '<p class="client-hero-date">' + fmtDate(o.order_date) + "</p>" +
         (o.status === "cancelled" || TK ? "" : '<p class="client-hero-status">' + esc(t("status_" + o.status)) + "</p>") +
         steps + clientHistory +
-      "</section>" +
+      "</section>" + "</div>" +
 
       nextStepHtml(o) +
       tgTop +
@@ -875,6 +877,7 @@
       '<p class="fine-print">' + esc(t("cl_updated")) + ": " +
         esc(new Date(o.updated_at).toLocaleDateString(locale())) + "</p>";
     mountFx(o.brand);
+    if (road) U.road.mount(box);
 
     if (activeId) {
       var el = document.getElementById(activeId);

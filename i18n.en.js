@@ -4457,3 +4457,14 @@ I18N.en.cg_co_t = "Coming to collect";
 I18N.en.cg_co_now = "already here";
 I18N.en.cg_co_in = "in {n} min";
 I18N.en.cg_co_say = "{name} is coming. Cell {n}";
+// ---------- Живая дорога (js/road.js) ----------
+I18N.en.rd_whole = "Whole route";
+I18N.en.rd_near = "To the parcel";
+I18N.en.rd_all = "Open all: {n}";
+I18N.en.rd_aria = "Road from China to Bishkek. Parcel now: {s}";
+I18N.en.rd_paid = "Paid {a} of {b}";
+I18N.en.rd_f_money = "Price breakdown";
+I18N.en.rd_f_people = "Client and supplier";
+I18N.en.rd_owe = "Owes {s}";
+I18N.en.rd_f_plan = "Dates and stages";
+I18N.en.rd_steps = "All stages";

@@ -4457,3 +4457,14 @@ I18N.zh.cg_co_t = "正在来取件";
 I18N.zh.cg_co_now = "已到达";
 I18N.zh.cg_co_in = "{n} 分钟后";
 I18N.zh.cg_co_say = "{name} 来取件，{n}号货格";
+// ---------- Живая дорога (js/road.js) ----------
+I18N.zh.rd_whole = "全程";
+I18N.zh.rd_near = "回到包裹";
+I18N.zh.rd_all = "查看全部：{n}";
+I18N.zh.rd_aria = "从中国到比什凯克的路线。包裹当前：{s}";
+I18N.zh.rd_paid = "已付 {a}，共 {b}";
+I18N.zh.rd_f_money = "价格明细";
+I18N.zh.rd_f_people = "客户和供应商";
+I18N.zh.rd_owe = "欠款 {s}";
+I18N.zh.rd_f_plan = "日期和阶段";
+I18N.zh.rd_steps = "全部阶段";

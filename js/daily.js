@@ -190,22 +190,6 @@
       '<div class="hr-shore"><span>' + esc(t(same ? "hr_bishkek" : "hr_here")) + "</span><b>" + esc(same ? clock("Asia/Bishkek") : here) + "</b></div>";
   }
   setInterval(function () { var el = $("#home-route .hr-shores"); if (el && !document.hidden) el.innerHTML = shores(); }, 20000);
-  // Река: ширина на каждом этапе — доля заказов от самого полного этапа
-  function river(list) {
-    var max = Math.max.apply(null, list.concat([1])), X = [0, 100, 300, 500, 700, 900, 1000];
-    var w = list.map(function (n) { return 3 + 33 * n / max; });
-    w = [w[0]].concat(w, [w[w.length - 1]]);
-    function line(k, back) {   // k: −1 верхний берег, 1 нижний, между ними — течение
-      var ix = X.map(function (_, i) { return i; }); if (back) ix.reverse();
-      return ix.map(function (i, n) {
-        var y = 38 + w[i] * k; if (!n) return (back ? "L" : "M") + X[i] + " " + y.toFixed(1);
-        var p = ix[n - 1], m = (X[p] + X[i]) / 2;
-        return "C" + m + " " + (38 + w[p] * k).toFixed(1) + " " + m + " " + y.toFixed(1) + " " + X[i] + " " + y.toFixed(1);
-      }).join("");
-    }
-    return '<svg viewBox="0 0 1000 76" preserveAspectRatio="none" aria-hidden="true"><path class="hr-water" d="' + line(-1) + line(1, true) + 'Z"/>' +
-      [-0.55, 0, 0.55].map(function (k) { return '<path class="hr-flow" d="' + line(k) + '"/>'; }).join("") + "</svg>";
-  }
   function renderRoute() {
     var el = $("#home-route");
     if (!el) return;
@@ -220,13 +204,14 @@
     if (!state.me || state.me.role === "admin") { el.classList.add("hidden"); el.innerHTML = ""; return; }
     var top = ROUTE.reduce(function (a, k) { return (n[k] || 0) > (n[a] || 0) ? k : a; }, ROUTE[0]);
     el.classList.remove("hidden");
-    el.innerHTML = '<div class="hr-shores">' + shores() + "</div>" +
-      '<div class="hr-river">' + river(ROUTE.map(function (k) { return n[k] || 0; })) + '<div class="hr-route">' + ROUTE.map(function (k) {
-        var cls = (n[k] ? " has" : "") + (k === top && n[k] ? " now" : "");
-        return '<button type="button" class="hr-stop st-' + k + cls + '" data-hr-status="' + k + '" aria-label="' + esc(t("hr_s_" + k) + ": " + (n[k] || 0)) + '"><b>' + (n[k] || 0) + "</b><i></i><span>" + esc(t("hr_s_" + k)) + "</span></button>";
-      }).join("") + "</div></div>" +
-      '<p class="hr-note">' + (!total ? esc(t("hr_none")) : "<b>" + total + " " + esc(t("hr_orders", { n: total })) + ".</b> " + (total === (n["new"] || 0) ? esc(t("hr_all_new"))
-        : esc(t("hr_most", { s: t("hr_s_" + top), n: n[top] || 0 })) + (soon ? " " + esc(t("hr_soon", { d: c.fmtDate(soon) })) : ""))) + "</p>";
+    var note = (!total ? esc(t("hr_none")) : "<b>" + total + " " + esc(t("hr_orders", { n: total })) + ".</b> " + (total === (n["new"] || 0) ? esc(t("hr_all_new"))
+        : esc(t("hr_most", { s: t("hr_s_" + top), n: n[top] || 0 })) + (soon ? " " + esc(t("hr_soon", { d: c.fmtDate(soon) })) : "")));
+    // рисунок дороги, камера и полка с посылками — js/road.js; ближайшие по сроку посылки идут первыми
+    U.road.home(el, { n: ROUTE.map(function (k) { return n[k] || 0; }), top: shores(), note: note, orders: function (k) {
+      return state.orders.filter(function (o) { return STOP[o.status] === k; }).sort(function (a, b) {
+        return String(a.delivery_eta_from || a.delivery_eta_to || "9").localeCompare(String(b.delivery_eta_from || b.delivery_eta_to || "9"));
+      });
+    } });
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-hr-status]");
