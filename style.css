@@ -9850,3 +9850,16 @@ html[data-theme="dark"] .w3-road { background: radial-gradient(120% 90% at 50% 1
 .w3-box { height: clamp(250px, 66vw, 340px); }
 .w3-hint { position: absolute; left: 0; right: 0; bottom: 6px; margin: 0; text-align: center; color: var(--text-2); font-size: var(--fs-base); pointer-events: none; }
 @media (max-width: 760px) { .cg-chips.chips { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; } }   /* ровно по краю экрана карго */
+
+/* 3D для работы: «Сегодня», админ, сканер, стеллаж, склад (js/scene3dwork.js) */
+.hr-3d { position: relative; } .hr-3d .w3 { border-radius: 0; } .hr-3d.near .rd-top { opacity: 0; }
+.home-route .hr-3d .rd-back { top: 14px; bottom: auto; }
+.ak-road .my-road { margin: 0 0 16px; }
+.w3-rack, .w3-hub { background: radial-gradient(120% 90% at 50% 12%, #FFFFFF 0, #FBF1ED 46%, #F0DDD6 100%); }
+html[data-theme="dark"] .w3-rack, html[data-theme="dark"] .w3-hub { background: radial-gradient(120% 90% at 50% 12%, #4A3335 0, #33262A 55%, #241B1E 100%); }
+.w3-rack { min-height: 230px; max-height: 440px; width: 100%; } .w3-hub { height: clamp(280px, 40vw, 400px); }
+.cg-3d:not(:empty) { margin: 16px 0 0; } #cg-shelf .cg-3d:not(:empty) { margin: 0 0 16px; }
+.w3-hub .rd-stop:disabled { cursor: default; }
+.w3-cell { font-size: 20px; }
+.cg-machine.cam .cg-3d { display: none; }
+.cg-machine.has-3d .cg-stage.is-idle { min-height: 0; } .cg-machine.has-3d .cg-stage.is-idle .cg-idle { min-height: 0; padding: 30px 12px 4px; background: none; } .cg-machine.has-3d .cg-idle::before, .cg-machine.has-3d .cg-idle::after { display: none; }

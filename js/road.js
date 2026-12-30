@@ -160,6 +160,7 @@
   function whole(W) { return [0, 0, W.w, W.view || W.h]; }
   function home(el, d) {
     H.el = el; H.data = d;
+    if (solid(el, d)) return;
     var W = el.clientWidth && el.clientWidth < 620 ? TALL : WIDE, sig = W.id + d.n.join() + document.documentElement.lang + cnWorks();
     if (H.sel != null && !d.n[H.sel]) H.sel = null;
     if (sig === H.sig && el.querySelector(".rd-cam")) { el.querySelector(".rd-top").innerHTML = d.top; el.querySelector(".hr-note").innerHTML = d.note; shelf(); return; }
@@ -174,6 +175,18 @@
     var sc = el.querySelector(".rd-scene");
     aim(0); drive(sc, W); shelf();
     watch(sc, function () { if ((sc.clientWidth < 620 ? TALL : WIDE) !== W) { H.sig = ""; home(H.el, H.data); } else aim(0); });
+  }
+  // 3D-остров с заказами; не умеет устройство — рисованная дорога, как раньше
+  function solid(el, d) {
+    if (H.flat || !U.scene3d || !U.gl3.ok()) return false;
+    if (!el.querySelector(".hr-3d")) el.innerHTML = '<div class="hr-3d"><div class="hr-3d-in"></div><div class="hr-shores rd-top"></div></div><div class="rd-shelf" aria-live="polite"></div><p class="hr-note"></p>';
+    var n = d.n[3], tr = []; for (var i = 0; i < Math.min(4, n); i++) tr.push((i + 1) / (Math.min(4, n) + 1));
+    var ok = U.scene3d.road(el.querySelector(".hr-3d-in"), { n: d.n, trucks: tr, names: STOPS.map(function (k) { return t("hr_s_" + k); }), label: STOPS.map(function (k, i) { return t("hr_s_" + k) + ": " + d.n[i]; }).join(", "),
+      pick: function (i) { H.sel = i; shelf(true); } }, function () { H.flat = true; if (H.el && H.el.isConnected) { H.el.innerHTML = ""; H.sig = ""; home(H.el, H.data); } });
+    if (!ok) { H.flat = true; el.innerHTML = ""; H.sig = ""; return false; }
+    H.sel = U.scene3d.get().road.s.sel;
+    el.querySelector(".rd-top").innerHTML = d.top; el.querySelector(".hr-note").innerHTML = d.note; shelf();
+    return true;
   }
   function aim(ms) {
     var sc = H.el.querySelector(".rd-scene"), W = H.W, to = whole(W);
@@ -193,7 +206,7 @@
   function shelf(fresh) {
     var el = H.el.querySelector(".rd-shelf"), i = H.sel;
     H.el.querySelector(".rd-back").classList.toggle("hidden", i == null);
-    H.el.querySelector(".rd-scene").classList.toggle("near", i != null);
+    H.el.querySelector(".rd-scene, .hr-3d").classList.toggle("near", i != null);
     [].forEach.call(H.el.querySelectorAll(".rd-stop"), function (b, k) { b.setAttribute("aria-pressed", String(k === i)); });
     if (i == null) { el.innerHTML = ""; el.classList.remove("open"); return; }
     var k = STOPS[i], list = H.data.orders(k), row = el.querySelector(".rd-row"), left = row && !fresh ? row.scrollLeft : 0;

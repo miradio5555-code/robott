@@ -196,7 +196,6 @@
   function crate(m, x, y, z, s, a) { m.at(M.all(M.move(x, y, z), M.ry(a || 0)), function () { m.box(0, 0, 0, s, s * .8, s, CARD, .012); m.box(0, .001, 0, s * .2, s * .803, s * 1.006, "#E7CDA2", .004); m.box(s * .24, s * .45, s * .5, s * .26, s * .2, .008, WHITE, 0); }); }
   function pinMesh() { var m = new G.Mesh(), i; m.ball(0, .56, 0, .2, RED, 1, 18); m.cyl(0, 0, 0, 0, .172, .47, 18, RED, true); m.at(M.move(0, .56, 0), function () { for (i = 0; i < 2; i++) m.at(M.ry(i * PI), function () { m.at(M.all(M.move(0, 0, .185), M.rx(PI / 2)), function () { m.cyl(0, 0, 0, .085, .085, .025, 16, WHITE, true); }); }); }); return m; }
 
-  var road = null;
   function makeRoad() {
     var s = { yaw: .5, pitch: .6, min: .3, max: 1.1, z: 1, zTo: 1, look: [0, .1, .1], lookTo: [0, .1, .1], sel: null }, box = document.createElement("div"), D = null, g = {}, puffs = [], clouds = [];
     box.className = "w3 w3-road"; box.tabIndex = 0; box.setAttribute("role", "group");
@@ -231,7 +230,7 @@
         v.live = move && !v.weak; v.night = night(); s.turn(dt);
         if (!s.held && !s.used && move) s.sway = sin(t * .22) * .16; else s.sway = (s.sway || 0) * Math.pow(.02, dt);
         var k = move ? 1 - Math.pow(.012, dt) : 1; s.z += (s.zTo - s.z) * k; s.look = lerp3(s.look, s.lookTo, k); v.busy = Math.abs(s.zTo - s.z) > .002 || Math.abs(s.vy) > 0;
-        v.fov = .5; var dist = Math.max(21.4 / (.51 * W), 27) / s.z, a = s.yaw + (s.sway || 0), p = s.pitch;
+        v.fov = .5; var dist = Math.max(21.4 / (.51 * W), 29.5) / s.z, a = s.yaw + (s.sway || 0), p = s.pitch;
         v.to = s.look; v.eye = [v.to[0] + sin(a) * cos(p) * dist, v.to[1] + sin(p) * dist, v.to[2] + cos(a) * cos(p) * dist];
         list.push({ g: g.world }); if (D.cargo) list.push({ g: D.cargo });
         if (move) D.trucks.forEach(function (x) { x.d += dt * .42 * (x.auto ? 1 : 0); if (x.d > AT[4] - .9) x.d = AT[2] + .9; });
@@ -250,36 +249,39 @@
       },
       after: function (v) {   // подписи держатся за места
         var cw = v.el.clientWidth, ch = v.el.clientHeight;
-        D.tags.forEach(function (b) {
+        D.tags.map(function (b) {
           var i = b._i, tr = i === 3 && D.trucks[0], p = v.spot(tr ? [tr.at[0], tr.at[1] + 1.75, tr.at[2]] : TAG[i]), half = (b._w = b._w || b.offsetWidth) / 2 + 6;
-          b.style.transform = "translate(" + clamp(p[0], half, cw - half).toFixed(1) + "px," + clamp(p[1], 46, ch - 8).toFixed(1) + "px) translate(-50%,-100%)"; b.style.zIndex = String(100 - Math.round(p[2]));
+          return { b: b, h: half, x: clamp(p[0], half, cw - half), y: clamp(p[1], 46, ch - 8), z: p[2] };
+        }).sort(function (a, b) { return b.y - a.y; }).forEach(function (q, i, all) {
+          for (var n = 0; n < i && s.sel == null; n++) { var o = all[n]; if (Math.abs(o.x - q.x) < o.h + q.h - 6 && Math.abs(o.y - q.y) < 48) q.y = o.y - 48; }   // подписи не налезают друг на друга
+          q.b.style.transform = "translate(" + q.x.toFixed(1) + "px," + Math.max(46, q.y).toFixed(1) + "px) translate(-50%,-100%)"; q.b.style.zIndex = String(100 - Math.round(q.z));
         });
       },
-      lost: function () { road = null; if (D && D.back) D.back(); }
+      lost: function () { if (D && D.back) D.back(); }
     });
     if (!v) return null;
     function works() { var h = 12; try { h = +new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Shanghai", hour: "2-digit", hourCycle: "h23" }).format(new Date()); } catch (e) { /* считаем, что день */ } return h >= 9 && h < 18; }
     function go(i) {
       s.sel = i === s.sel ? null : i; s.used = true;
       var p = s.sel == null ? null : i === 3 && D.trucks[0] ? D.trucks[0].at : [TAG[i][0], .4, TAG[i][2]];
-      s.lookTo = p ? [p[0], p[1] + .3, p[2]] : [0, .1, .1]; s.zTo = p ? 2.5 : 1; draw(); v.wake();
+      s.lookTo = p ? [p[0], p[1] + .3, p[2]] : [0, .1, .1]; s.zTo = p ? 2.5 : 1; draw(); v.wake(); if (D.pick) D.pick(s.sel);
     }
     function draw() { D.tags.forEach(function (b) { b.setAttribute("aria-pressed", String(s.sel === b._i)); b.classList.toggle("off", s.sel != null && s.sel !== b._i); }); back.classList.toggle("hidden", s.sel == null && s.zTo <= 1.01); }
     s.wake = v.wake; s.zoom = function (k) { s.z = s.zTo = clamp(s.zTo * k, 1, 3.2); draw(); }; spin(v.el, s);
     v.el.addEventListener("dblclick", function () { s.zTo = s.zTo > 1.3 ? 1 : 1.8; if (s.zTo === 1) { s.sel = null; s.lookTo = [0, .1, .1]; } draw(); v.wake(); });
     box.addEventListener("keydown", function (e) { if (e.target === box) s.key(e); if (e.key === "Escape" && s.sel != null) go(s.sel); });
     var tags = document.createElement("div"), back = document.createElement("button"); tags.className = "w3-tags"; back.type = "button"; back.className = "rd-back hidden";
-    back.addEventListener("click", function () { s.sel = null; s.zTo = 1; s.lookTo = [0, .1, .1]; draw(); v.wake(); });
+    back.addEventListener("click", function () { var had = s.sel != null; s.sel = null; s.zTo = 1; s.lookTo = [0, .1, .1]; draw(); v.wake(); if (had && D.pick) D.pick(null); });
     box.appendChild(v.el); box.appendChild(tags); box.appendChild(back);
     new MutationObserver(function () { v.wake(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return {
       el: box, view: v, s: s,
       set: function (d, fail) {
-        var sig = JSON.stringify([d.n, d.trucks.map(function (k) { return Math.round(k * 50); }), d.names]); if (D && D.sig === sig) { D.back = fail; return; }   // те же данные — камера остаётся, где была
+        var sig = JSON.stringify([d.n, d.trucks.map(function (k) { return Math.round(k * 50); }), d.names]); if (D && D.sig === sig) { D.back = fail; D.pick = d.pick; return; }   // те же данные — камера остаётся, где была
         var m = new G.Mesh(), spot = [[-5.05, .05, 6.55], [-5.05, .05, 3.35], [-4.95, .06, .35], null, [6.75, .03, 7.0]];
         spot.forEach(function (p, i) { if (!p) return; var n = Math.min(12, d.n[i]), z = 0; for (var k = 0; k < n; k++) { var c = k < 6 ? k : k < 10 ? k - 6 : k - 10, L = k < 6 ? 0 : k < 10 ? 1 : 2, w = L ? 2 : 3; crate(m, p[0] + (Math.floor(c / w) - .5) * .3 + (hash(k, i) - .5) * .04, p[1] + L * .225, p[2] + (c % w - (w - 1) / 2) * .3, .28, (hash(i, k) - .5) * .35); z++; } });
-        var old = D && D.cargo; D = { sig: sig, n: d.n, cargo: m.p.length ? v.geo(m) : null, back: fail, tags: [], trucks: d.trucks.slice(0, 4).map(function (k) { return { d: AT[2] + .9 + (AT[4] - AT[2] - 1.8) * k, at: [0, 0, 0] }; }) };
-        if (old) v.gl.deleteVertexArray(old.a);
+        var old = D && D.cargo; D = { sig: sig, n: d.n, cargo: m.p.length ? v.geo(m) : null, back: fail, pick: d.pick, tags: [], trucks: d.trucks.slice(0, 4).map(function (k) { return { d: AT[2] + .9 + (AT[4] - AT[2] - 1.8) * k, at: [0, 0, 0] }; }) };
+        if (old) v.free(old);
         s.sel = null; s.lookTo = [0, .1, .1]; s.zTo = 1;
         box.setAttribute("aria-label", d.label || ""); back.textContent = window.t("rd_whole"); tags.textContent = "";
         d.names.forEach(function (n, i) {
@@ -296,7 +298,7 @@
   // =====================================================
   // КОРОБКА КЛИЕНТА
   // =====================================================
-  var pack = null, BW = 2.3, BH = 1.5, BD = 1.7;
+  var BW = 2.3, BH = 1.5, BD = 1.7;
   function art(d) {   // рисунок на картоне: 4 стенки в ряд, 1024 на стенку
     var W = 1024, H = 668, cv = document.createElement("canvas"), g, i, k; cv.width = 2048; cv.height = 1336; g = cv.getContext("2d");
     [[0, 0], [W, 0], [0, H], [W, H]].forEach(function (o, n) {
@@ -359,7 +361,7 @@
         list.push({ g: g.floor, mode: 3, m: M.move(0, .002, 0) });
         return list;
       },
-      lost: function () { pack = null; if (D.back) D.back(); }
+      lost: function () { if (D.back) D.back(); }
     });
     if (!v) return null;
     var hint = document.createElement("p"); hint.className = "w3-hint"; hint.setAttribute("aria-hidden", "true"); box.appendChild(v.el); box.appendChild(hint);
@@ -383,14 +385,21 @@
     };
   }
 
+  var made = {}, make = { road: makeRoad, parcel: makePack };
   function mount(kind, el, d, fail) {
     if (!G.ok()) return false;
     try {
-      var x = kind === "road" ? (road = road || makeRoad()) : (pack = pack || makePack());
+      var x = made[kind] = made[kind] || make[kind]();
       if (!x) return false;
-      x.set(d, fail); el.textContent = ""; el.appendChild(x.el); x.view.draw(); x.view.wake();
+      x.set(d, function () { made[kind] = null; if (fail) fail(); });
+      if (x.el.parentNode !== el) { el.textContent = ""; el.appendChild(x.el); x.view.draw(); }
+      x.view.wake();
       return true;
     } catch (e) { console.warn("3D", e); return false; }
   }
-  U.scene3d = { road: function (el, d, fail) { return mount("road", el, d, fail); }, parcel: function (el, d, fail) { return mount("parcel", el, d, fail); }, get: function () { return { road: road, parcel: pack }; } };
+  U.scene3d = {
+    road: function (el, d, fail) { return mount("road", el, d, fail); }, parcel: function (el, d, fail) { return mount("parcel", el, d, fail); },
+    mount: mount, add: function (kind, fn) { make[kind] = fn; }, get: function () { return made; },
+    kit: { still: still, night: night, clamp: clamp, soft: soft, hash: hash, spin: spin, round: round, fit: fit, crate: crate }
+  };
 })(window.ULA);

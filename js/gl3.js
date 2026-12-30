@@ -157,13 +157,14 @@
     var v = {
       el: cv, gl: g, night: 0, eye: [0, 8, 16], to: [0, 0, 0], fov: .5, sun: norm([-.55, .78, .5]), live: true,
       geo: function (m, uv) {
-        var a = g.createVertexArray(), n = m.p.length / 3; g.bindVertexArray(a);
+        var a = g.createVertexArray(), n = m.p.length / 3, bs = []; g.bindVertexArray(a);
         [[0, new Float32Array(m.p), 3, g.FLOAT, false], [1, new Float32Array(m.n), 3, g.FLOAT, false], [2, new Uint8Array(m.c.map(function (x, i) { return Math.max(0, Math.min(255, i % 4 === 3 ? x * 255 : x)); })), 4, g.UNSIGNED_BYTE, true]].concat(uv ? [[3, new Float32Array(uv), 2, g.FLOAT, false]] : []).forEach(function (x) {
-          g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, x[1], g.STATIC_DRAW); g.enableVertexAttribArray(x[0]); g.vertexAttribPointer(x[0], x[2], x[3], x[4], 0, 0);
+          bs.push(g.createBuffer()); g.bindBuffer(g.ARRAY_BUFFER, bs[bs.length - 1]); g.bufferData(g.ARRAY_BUFFER, x[1], g.STATIC_DRAW); g.enableVertexAttribArray(x[0]); g.vertexAttribPointer(x[0], x[2], x[3], x[4], 0, 0);
         });
         g.bindVertexArray(null);
-        return { a: a, n: n };
+        return { a: a, n: n, b: bs };
       },
+      free: function (x) { if (x) { g.deleteVertexArray(x.a); x.b.forEach(function (b) { g.deleteBuffer(b); }); } },   // сцена меняется весь день — память не копим
       tex: function (canvas, old) {
         var x = old || g.createTexture(); g.bindTexture(g.TEXTURE_2D, x); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, canvas); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
         g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);

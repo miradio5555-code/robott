@@ -52,7 +52,7 @@
     ["work", "quiet", "start", "blocked"].forEach(function (k) { cnt[k] = l.filter(function (x) { return x.state === k; }).length; });
     if (S.filter && !cnt[S.filter]) S.filter = "";
     $("#ak-body").innerHTML =
-      '<section class="ak-road" aria-label="' + esc(t("ak_road")) + '"><h2>' + esc(t("ak_road")) + '</h2><ol>' +
+      '<section class="ak-road" aria-label="' + esc(t("ak_road")) + '"><h2>' + esc(t("ak_road")) + '</h2><div id="ak-3d" class="my-road is-3d"></div><ol>' +
         step("factory", "ak_cn", sum("cn")) + step("truck", "ak_transit", sum("transit")) +
         step("box", "ak_arrived", sum("arrived"), stale ? t("ak_stale_n", { n: stale }) : "", stale > 0) + step("check", "ak_issued", sum("issued30")) + "</ol>" +
         (nobody ? "<p>" + esc(t("ak_nobody_n", { n: nobody })) + "</p>" : "") + "</section>" +
@@ -61,7 +61,13 @@
         '<div class="chips buyers-countries">' + ["", "need", "work", "quiet", "start", "blocked"].filter(function (k) { return !k || cnt[k]; }).map(function (k) {
           return '<button type="button" class="chip' + (S.filter === k ? " active" : "") + '" aria-pressed="' + (S.filter === k) + '" data-ak-f="' + k + '">' + esc(t(k ? k === "need" ? "ak_need" : "ak_s_" + k : "filter_all")) + " <b>" + cnt[k] + "</b></button>";
         }).join("") + '</div><div id="ak-rows" class="b-rows"></div></section>';
-    rows();
+    rows(); island();
+  }
+  // 3D-остров: посылки всех карго вместе (js/scene3d.js)
+  function island() {
+    var el = $("#ak-3d"), a = sum("cn"), b = sum("transit"), z = sum("arrived"), tr = [], i;
+    for (i = 0; i < Math.min(4, b); i++) tr.push((i + 1) / (Math.min(4, b) + 1));
+    if (!U.scene3d || !U.scene3d.road(el, { n: [0, 0, a, b, z], trucks: tr, names: [null, null, t("ak_cn"), t("ak_transit"), t("ak_arrived")], label: t("ak_road") }, function () { el.remove(); })) el.remove();
   }
   function rows() {
     var q = S.q.trim().toLowerCase(), qd = q.replace(/\D/g, "");
