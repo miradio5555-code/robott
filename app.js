@@ -262,7 +262,7 @@
   function showView(name) {
     var boot = document.getElementById("boot");
     if (boot) boot.parentNode.removeChild(boot); // страница ожила — убрать «Загрузка…»
-    ["config", "home", "login", "join", "admin", "client", "request", "shop", "cargo", "cargopub", "start"].forEach(function (v) {
+    ["config", "home", "biz", "login", "join", "admin", "client", "request", "shop", "cargo", "cargopub", "start"].forEach(function (v) {
       $("#view-" + v).classList.toggle("hidden", v !== name);
     });
     if (name !== shownView) {
@@ -411,7 +411,8 @@
     }
   }
 
-  async function signInWithGoogle() {
+  async function signInWithGoogle(e) {
+    ULA.cargoPub.markGoogle(!!(e && e.target.closest("#view-join")));
     var res = await db.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: location.origin + location.pathname }
@@ -420,7 +421,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zzi"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zzj"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -491,7 +492,9 @@
     }
 
     // «Мои посылки» (?my=1): всё, чьи ссылки человек открывал, на одном экране — js/clienthub.js
+    // Клиент с аккаунтом и так видит их после входа — открываем его кабинет
     if (new URLSearchParams(location.search).has("my")) {
+      if (ULA.my.hasAccount()) { location.replace(location.pathname + "#/"); return; }
       db = miniClient(url, key);
       mode = "cargopub";
       ULA.my.init();
@@ -530,6 +533,7 @@
 
     // Какая страница открыта:
     //   ?order=ТОКЕН     — страница клиента
+    //   #/join           — регистрация клиента; ?as=buyer, ?as=cargo — байера и карго (js/cargoclient.js)
     //   #/join/КОД       — регистрация байера по приглашению
     //   #/login          — форма входа (без входа и без #/login гость видит главную, js/home.js)
     //   иначе            — вход и кабинет
@@ -855,6 +859,7 @@
         adminEntryUserId = "";
         adminEntryPromise = null;
         state.orders = [];
+        ULA.my.signedOut();
         showView("login");
       } else if (event === "PASSWORD_RECOVERY" && session) {
         // Сначала покажем форму нового пароля, а код MFA спросим при сохранении.
@@ -876,6 +881,7 @@
     if (session && ULA.recovery.isRecoveryLink()) recover(session);
     else if (session && !recovering) await enterAdminOnce(session.user);
     else if (!session) {
+      ULA.my.signedOut();
       // гость: главная страница (что это и для кого) или сразу вход — решает js/home.js
       if (!loginFirst && ULA.home && ULA.home.showGuest()) return;
       showView("login"); ULA.passkey.onLoginView();
@@ -886,13 +892,34 @@
   async function enterAdmin(user) {
     // включён вход с кодом — сначала просим код (без него базе нельзя доверять, что это тот же человек)
     if (!(await ULA.mfa.gate())) { showView("login"); return; }
-    var PROFILE = "role, full_name, phone, is_active";
+    var PROFILE = "role, full_name, phone, is_active", clientAsk = ULA.my.whoami();   // клиент? (файл 96) — спрашиваем одновременно
     var prof = await db.from("profiles").select(PROFILE).eq("user_id", user.id).maybeSingle();
     var p = prof.data;
 
     // Профиля нет (кабинет при регистрации не создался) — создаём сейчас.
     // Регистрация свободная: любой вошедший получает свой кабинет байера.
     var meta = user.user_metadata || {};
+    // Клиент: ни профиля байера, ни рабочего кабинета — сразу его посылки
+    var client = await clientAsk;
+    if (!client && !prof.error && !p && meta.account_type === "client") client = await ULA.my.open();
+    if (client && !client.error && ULA.team.pendingCode()) {   // клиента позвали в команду байера
+      await ULA.my.leave();
+      prof = await db.from("profiles").select(PROFILE).eq("user_id", user.id).maybeSingle();
+      p = prof.data;
+      client = null;
+    }
+    if (client && client.error && !p) {   // нет связи: кабинет байера вместо кабинета клиента не создаём
+      showView("login");
+      setLoginError(t("cg_e_net"));
+      return;
+    }
+    if (client && !client.error) {
+      state.me = { id: user.id, email: user.email, role: "client", name: client.name || "" };
+      setLoginError("");
+      await ULA.my.enter(client);
+      return;
+    }
+    if (!client) ULA.my.signedOut();   // в этот браузер вошёл байер или карго — отметка прошлого клиента не нужна
     if (!prof.error && !p) {
       var name = meta.full_name || meta.name || null;
       var cl = meta.invite_code
@@ -1038,6 +1065,7 @@
     var ownWs = state.myRole === "owner" && !!state.myWs;
     $("#o-phone").value = state.me.phone || "";
     $("#o-phone-field").classList.toggle("hidden", !!state.me.phone);
+    $("#onboard-form .to-client").classList.toggle("hidden", !ownWs || state.me.role !== "buyer" || (ULA.guest && ULA.guest.on()));
     $("#o-ws").closest(".field").classList.toggle("hidden", !ownWs);
     $("#o-address").closest(".field").classList.toggle("hidden", !ownWs);
     $("#o-contacts").closest(".field").classList.toggle("hidden", !ownWs);
@@ -1348,6 +1376,7 @@
       if (e.target.name === "s-lang") setLang(e.target.value, onLangChange);
     });
     $("#onboard-form").addEventListener("submit", saveOnboard);
+    $("[data-to-client]").addEventListener("click", function () { ULA.my.fromWork(this); });
     $("[data-onboard-logout]").addEventListener("click", function () { $("#logout-btn").click(); closeModal("modal-onboard"); });
     $("#settings-form").addEventListener("submit", saveSettings);
     ["shipments", "suppliers"].forEach(function (k) {
@@ -3580,6 +3609,7 @@
       var ws = await db.rpc("admin_list_workspaces");
       if (ws.error) throw ws.error;
       state.buyers = ws.data || [];
+      await ULA.my.adminList();   // обычные клиенты (файл 96) — отдельно от байеров
       // только действующие приглашения: не использованы и не просрочены
       var inv = await db.from("invites").select("id, code, note, created_at, expires_at")
         .is("used_at", null)
@@ -3768,10 +3798,11 @@
       var cargo = !code && ULA.cargoPub.kind() === "cargo";
       if (cargo && wsName.length < 2) return setJoinError(t("jk_e_ws"), "#join-ws");
       if (cargo && $("#join-city").value.trim().length < 2) return setJoinError(t("jk_e_city"), "#join-city");
-      if (!country) return setJoinError(t("e_country"), "#join-country");
+      var client = !code && ULA.cargoPub.kind() === "client";   // клиенту — самая короткая форма
+      if (!client && !country) return setJoinError(t("e_country"), "#join-country");
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setJoinError(t("e_email"), "#join-email");
       if (pass.length < 8) return setJoinError(t("e_password"), "#join-password");
-      if (pass !== $("#join-password2").value) return setJoinError(t("e_password_match"), "#join-password2");
+      if (!client && pass !== $("#join-password2").value) return setJoinError(t("e_password_match"), "#join-password2");
       setJoinError("");
 
       var btn = $("#join-btn");

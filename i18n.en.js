@@ -1313,7 +1313,7 @@ I18N.en = {
 
   // Этап A: байеры, кабинеты, приглашения
   nav_buyers: "Buyers",
-  login_hint: "ULA Factory buyer workspace",
+  login_hint: "One sign-in for clients, buyers and cargo",
   account_blocked: "This account is blocked. Contact the administrator.",
   auto_number: "Assigned automatically",
   req_fields: "Fill in the client and product name.",
@@ -4468,3 +4468,67 @@ I18N.en.rd_f_people = "Client and supplier";
 I18N.en.rd_owe = "Owes {s}";
 I18N.en.rd_f_plan = "Dates and stages";
 I18N.en.rd_steps = "All stages";
+// файл 96: главная для клиента, регистрация и кабинет клиента
+I18N.en.hc_nav_see = "What you get";
+I18N.en.hc_join = "Sign up";
+I18N.en.hc_h1 = "Where is my parcel from China?";
+I18N.en.hc_lead = "Paste the link from your buyer or your cargo code. You will see where the goods are, when they arrive and how much is left to pay.";
+I18N.en.hc_ph = "Link or cargo code";
+I18N.en.hc_find = "Find";
+I18N.en.hc_err = "Enter a buyer's link or a short cargo code, for example OSH724. Tracking numbers are added on the cargo page.";
+I18N.en.hc_join_l = "Create a client account";
+I18N.en.hc_join_h = "Free. All your parcels stay on both phone and computer.";
+I18N.en.hc_noreg = "Open without signing up";
+I18N.en.hc_see_t = "No more asking your buyer for news";
+I18N.en.hc_a1_t = "Where the goods are";
+I18N.en.hc_a1_d = "Bought, at the China warehouse, on the way or already in your city. And when to expect it.";
+I18N.en.hc_a2_t = "How much to pay";
+I18N.en.hc_a2_d = "The total, what is already paid and what is left.";
+I18N.en.hc_a3_t = "How to collect";
+I18N.en.hc_a3_d = "Show your code at the pickup point. Say you are coming and they will get the parcel ready.";
+I18N.en.hc_how_t = "How to start";
+I18N.en.hc_how1_t = "Sign up";
+I18N.en.hc_how1_d = "Name, phone, email and password. Or one tap with Google.";
+I18N.en.hc_how2_t = "Add your buyer or cargo";
+I18N.en.hc_how2_d = "Paste the buyer's link or enter the code from the cargo poster.";
+I18N.en.hc_how3_t = "Follow and collect";
+I18N.en.hc_how3_d = "Your parcel moves along the road on screen. When it arrives, show the code and collect it.";
+I18N.en.hc_q1 = "Does it cost anything?";
+I18N.en.hc_qa1 = "No. Client accounts are free.";
+I18N.en.hc_q2 = "Where do I get the link or code?";
+I18N.en.hc_qa2 = "Your buyer sends the link in WhatsApp or Telegram. The cargo code is on the poster at the pickup point. Can't find it? Ask them to send it.";
+I18N.en.hc_q3 = "Can I use it without signing up?";
+I18N.en.hc_qa3 = "Yes, but the list stays on this phone only. With an account it is on every device.";
+I18N.en.hc_q4 = "Who can see my parcels?";
+I18N.en.hc_qa4 = "You, your buyer and your cargo. Also anyone you send the parcel link to, so don't post it publicly.";
+I18N.en.hc_q5 = "Does ULA Factory sell goods?";
+I18N.en.hc_qa5 = "No. Your buyer takes the order and the cargo hands over the parcel. Here you see what is happening with them.";
+I18N.en.hc_biz = "For buyers and cargo";
+I18N.en.hc_reg_t = "Sign up";
+I18N.en.hc_reg_h = "All your parcels from China on one screen.";
+I18N.en.hc_work_q = "Are you a buyer or a cargo?";
+I18N.en.hc_work_a = "Business sign-up";
+I18N.en.hc_client_a = "I'm a client waiting for a parcel";
+I18N.en.bz_client = "I'm a client waiting for a parcel";
+I18N.en.au_tag = "Parcels from China under control";
+I18N.en.au_b1 = "Where the goods are and when they arrive";
+I18N.en.au_b2 = "How much is left to pay";
+I18N.en.au_b3 = "Your pickup code at hand";
+I18N.en.my_note_acc = "The list is saved in your account and opens on any device.";
+I18N.en.mw_t = "Where do I get the link or code?";
+I18N.en.mw_1 = "From your buyer";
+I18N.en.mw_1d = "They send an order link in WhatsApp or Telegram.";
+I18N.en.mw_2 = "From your cargo";
+I18N.en.mw_2d = "The code is on the poster at the pickup point. You can scan it with the camera.";
+I18N.en.ms_t = "Save your parcels to an account";
+I18N.en.ms_h = "Right now the list is on this device only. With an account you won't lose it.";
+I18N.en.tc_q = "Not running orders, just waiting for a parcel?";
+I18N.en.tc_btn = "Open the client account";
+I18N.en.tc_own = "This account already has orders, clients or staff. To follow parcels, open My parcels without signing up.";
+I18N.en.tc_work_h = "We will open a business account with orders, clients and payments. Your parcel list is kept, and you can come back while the business account is empty.";
+I18N.en.tc_work_q = "Switch from the client account to a business account?";
+I18N.en.ac_t = "Clients";
+I18N.en.ac_n = "{n} total, {w} this week";
+I18N.en.ac_noname = "No name";
+I18N.en.ac_links = "linked: {n}";
+I18N.en.ac_none = "No one has signed up as a client yet.";

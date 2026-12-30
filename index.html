@@ -10,16 +10,16 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob: data:; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://open.er-api.com; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <!-- в ссылках есть секретные номера (?order=, ?xr=) — не передавать адрес страницы другим сайтам -->
   <meta name="referrer" content="no-referrer">
-  <script src="js/move.js?v=20261231zzi"></script>
-  <script src="js/head.js?v=20261231zzi"></script>
+  <script src="js/move.js?v=20261231zzj"></script>
+  <script src="js/head.js?v=20261231zzj"></script>
   <title>ULA Factory</title>
   <!-- Карточка ссылки в WhatsApp, Telegram и соцсетях (картинка — scripts/landing_shots.mjs → img/og.jpg).
        Общая для всех страниц, в том числе ссылок клиентов: ничего секретного в ней нет. -->
-  <meta name="description" content="ULA Factory — кабинет байера для заказов из Китая: заказы, оплаты, доставка и клиенты в одном месте. Клиент сам видит, где его товар.">
+  <meta name="description" content="ULA Factory: посылки и заказы из Китая на одном экране. Где товар, когда придёт, сколько платить и код для выдачи. Кабинеты для клиентов, байеров и карго.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="ULA Factory">
   <meta property="og:title" content="ULA Factory — заказы из Китая под контролем">
-  <meta property="og:description" content="Заказы, оплаты, доставка и клиенты в одном месте. Клиент сам видит, где его товар. Регистрация бесплатная.">
+  <meta property="og:description" content="Где товар, когда придёт, сколько платить и код для выдачи. Бесплатно для клиентов.">
   <meta property="og:url" content="https://ulafactory.com/">
   <meta property="og:image" content="https://ulafactory.com/img/og.jpg">
   <meta property="og:image:width" content="1200">
@@ -47,7 +47,7 @@
     #style-fallback div { max-width: 420px; }
     #style-fallback a { display: inline-block; padding: 10px 18px; border-radius: 10px; background: #1d1d1f; color: #fff; text-decoration: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261231zzi">
+  <link rel="stylesheet" href="style.css?v=20261231zzj">
 </head>
 <body>
   <div id="style-fallback" role="alert"><div><p>Не удалось загрузить оформление. Проверьте интернет и обновите страницу.</p><p>Could not load the page style. Check your connection and reload.</p><a href="">Обновить / Reload</a></div></div>
@@ -71,7 +71,7 @@
       </b>
     </div>
   </div>
-  <script src="js/boot.js?v=20261231zzi"></script>
+  <script src="js/boot.js?v=20261231zzj"></script>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -85,12 +85,164 @@
   </main>
 
   <!-- ============ ГЛАВНАЯ (для гостя без входа) ============
-       Новый человек сразу видит: что это, кому подходит, что он получит. Код — js/home.js, стили — блок «ГЛАВНАЯ» в style.css.
-       Вход — #/login, регистрация — #/join. Вернувшийся пользователь (уже входил на этом устройстве) сразу видит вход. -->
+       Большинство приходит за своей посылкой, поэтому главная — для клиента. Байерам и карго — отдельная страница #/business (#view-biz).
+       Код — js/home.js, стили — блок «ГЛАВНАЯ» в style.css.
+       Вход — #/login, регистрация клиента — #/join, байера и карго — ?as=buyer#/join, ?as=cargo#/join.
+       Вернувшийся пользователь (уже входил на этом устройстве) сразу видит вход. -->
   <main id="view-home" class="lp hidden">
     <header class="lp-nav">
       <div class="lp-wrap lp-nav-in">
         <a class="lp-logo" href="#/" data-lp-top aria-label="ULA Factory">
+          <img class="bm-on-light" src="img/ula-mark.png?r=10" alt="" width="36" height="36"><img class="bm-on-dark" src="img/ula-mark-dark.png?r=10" alt="" width="36" height="36">
+          <span class="brand-name"><b>ULA</b> Factory</span>
+        </a>
+        <nav class="lp-links" aria-label="ULA Factory">
+          <a href="#lp-see" data-lp-go="lp-see" data-i18n="hc_nav_see"></a>
+          <a href="#lp-start" data-lp-go="lp-start" data-i18n="lp_nav_how"></a>
+          <a href="#lp-ask" data-lp-go="lp-ask" data-i18n="lp_nav_faq"></a>
+        </nav>
+        <div class="lp-nav-act">
+          <a class="lp-rate-chip hidden" id="lp-rate-chip" href="#lp-rate" data-lp-go="lp-rate"><span class="lp-live" aria-hidden="true"></span><span class="lp-chip-y">¥</span><b id="lp-rate-chip-v"></b><i id="lp-rate-chip-d" aria-hidden="true"></i></a>
+          <div class="lang-switch lp-lang" role="group" aria-label="Language">
+            <button type="button" data-lang="ru" title="Русский">RU</button>
+            <button type="button" data-lang="en" title="English">EN</button>
+            <button type="button" data-lang="zh" title="中文">中文</button>
+          </div>
+          <a class="btn lp-btn-ghost" href="#/login" data-i18n="lp_login"></a>
+          <a class="btn lp-btn-main lp-hide-sm" href="#/join" data-i18n="hc_join"></a>
+        </div>
+      </div>
+    </header>
+
+    <!-- 1. Первый экран: найти посылку прямо здесь -->
+    <section class="lp-hero" id="lp-track">
+      <div class="lp-wrap lp-hero-in">
+        <div class="lp-hero-text">
+          <h1 class="lp-h1" data-i18n="hc_h1"></h1>
+          <p class="lp-lead" data-i18n="hc_lead"></p>
+          <form id="lp-track-form" class="lp-track lp-find" novalidate>
+            <label class="sr-only" for="lp-track-input" data-i18n="hc_ph"></label>
+            <input id="lp-track-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="300" data-i18n-placeholder="hc_ph">
+            <button class="btn lp-btn-main" type="submit" data-i18n="hc_find"></button>
+          </form>
+          <p id="lp-track-error" class="lp-track-error hidden" role="alert" data-i18n="hc_err"></p>
+          <p class="lp-find-or"><a class="btn lp-find-join" href="#/join" data-i18n="hc_join_l"></a><span data-i18n="hc_join_h"></span></p>
+        </div>
+
+        <!-- Что увидит клиент (картинка из разметки, не настоящие данные) -->
+        <div class="lp-demo lp-demo-c" aria-hidden="true">
+          <div class="lp-demo-card">
+            <div class="lp-demo-head">
+              <div>
+                <small data-i18n="lp_demo_label"></small>
+                <b data-i18n="lp_demo_item"></b>
+              </div>
+              <span class="lp-pill" data-i18n="lp_demo_status"></span>
+            </div>
+            <ol class="lp-route">
+              <li class="done"><i></i><span data-i18n="lp_demo_s1"></span></li>
+              <li class="done"><i></i><span data-i18n="lp_demo_s2"></span></li>
+              <li class="now"><i></i><span data-i18n="lp_demo_s3"></span></li>
+              <li><i></i><span data-i18n="lp_demo_s4"></span></li>
+            </ol>
+            <div class="lp-demo-rows">
+              <div><span data-i18n="lp_demo_eta"></span><b data-i18n="lp_demo_eta_v"></b></div>
+              <div><span data-i18n="lp_demo_left"></span><b class="lp-red" data-i18n="lp_demo_left_v"></b></div>
+            </div>
+          </div>
+          <div class="lp-demo-code"><small data-i18n="cp_code"></small><b>OSH-101</b></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Что видит клиент: настоящий экран и три ответа -->
+    <section class="lp-sec" id="lp-see">
+      <div class="lp-wrap lp-see">
+        <div class="lp-phone" aria-hidden="true"><div class="lp-shot"><img class="bm-on-light" src="img/lp/client-light.webp?r=6" width="390" height="844" loading="lazy" decoding="async" alt=""><img class="bm-on-dark" src="img/lp/client-dark.webp?r=6" width="390" height="844" loading="lazy" decoding="async" alt=""></div></div>
+        <div>
+          <h2 class="lp-h2" data-i18n="hc_see_t"></h2>
+          <ul class="lp-ans">
+            <li><img src="img/w/truck.webp?r=1" width="84" height="70" loading="lazy" decoding="async" alt=""><div><h3 data-i18n="hc_a1_t"></h3><p data-i18n="hc_a1_d"></p></div></li>
+            <li><img src="img/w/receipt.webp?r=1" width="84" height="70" loading="lazy" decoding="async" alt=""><div><h3 data-i18n="hc_a2_t"></h3><p data-i18n="hc_a2_d"></p></div></li>
+            <li><img src="img/w/shelf.webp?r=1" width="84" height="70" loading="lazy" decoding="async" alt=""><div><h3 data-i18n="hc_a3_t"></h3><p data-i18n="hc_a3_d"></p></div></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Как начать -->
+    <section class="lp-sec lp-sec-alt lp-how" id="lp-start">
+      <div class="lp-wrap">
+        <div class="lp-head"><h2 class="lp-h2" data-i18n="hc_how_t"></h2></div>
+        <ol class="lp-steps">
+          <li><span>1</span><h3 data-i18n="hc_how1_t"></h3><p data-i18n="hc_how1_d"></p></li>
+          <li><span>2</span><h3 data-i18n="hc_how2_t"></h3><p data-i18n="hc_how2_d"></p></li>
+          <li><span>3</span><h3 data-i18n="hc_how3_t"></h3><p data-i18n="hc_how3_d"></p></li>
+        </ol>
+        <p class="lp-how-go"><a class="btn lp-btn-main lp-btn-lg" href="#/join" data-i18n="hc_join"></a><a class="lp-my" href="?my=1" data-i18n="hc_noreg"></a></p>
+      </div>
+    </section>
+
+    <!-- 1½. Курс юаня ULA на сегодня — виден всем без входа (функция public_fx, файл 75; заполняет js/home.js).
+         Пока курс не загрузился или его нет — блок спрятан. -->
+    <section class="lp-rate hidden" id="lp-rate" aria-labelledby="lp-rate-h">
+      <div class="lp-wrap">
+        <div class="lp-rate-card">
+          <div class="lp-rate-main">
+            <p class="lp-rate-kicker"><span class="lp-live" id="lp-rate-live" aria-hidden="true"></span><span id="lp-rate-when"></span></p>
+            <h2 class="lp-rate-h" id="lp-rate-h" data-i18n="lp_rate_h"></h2>
+            <p class="lp-rate-big"><span class="lp-rate-one">1&nbsp;¥&nbsp;=</span> <b id="lp-rate-val"></b> <span class="lp-rate-cur" data-i18n="fx_som_short"></span></p>
+            <p class="lp-rate-move hidden" id="lp-rate-move"></p>
+            <div class="lp-rate-tiers" id="lp-rate-tiers"></div>
+            <div class="lp-rate-chart" id="lp-rate-chart"></div>
+          </div>
+          <form class="lp-rate-calc" id="lp-rate-form" novalidate>
+            <label class="lp-rate-label" for="lp-rate-cny" data-i18n="lp_rate_calc"></label>
+            <div class="lp-rate-in"><input id="lp-rate-cny" type="text" inputmode="decimal" autocomplete="off" maxlength="12"><span aria-hidden="true">¥</span></div>
+            <div class="lp-rate-out" aria-live="polite"><span data-i18n="lp_rate_pay"></span><b id="lp-rate-som">—</b></div>
+            <p class="lp-rate-at" id="lp-rate-at"></p>
+            <a class="btn lp-btn-main lp-btn-lg lp-rate-go" id="lp-rate-go" href="#/join" data-i18n="lp_rate_cta"></a>
+            <p class="lp-rate-note"><span id="lp-rate-note" data-i18n="lp_rate_note"></span> <span id="lp-rate-eta"></span></p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Вопросы клиента + связь (контакты — config.js: CONTACT_WHATSAPP, CONTACT_TELEGRAM, CONTACT_EMAIL) -->
+    <section class="lp-sec" id="lp-ask">
+      <div class="lp-wrap lp-faq-in">
+        <div class="lp-head lp-faq-head">
+          <h2 class="lp-h2" data-i18n="lp_faq_title"></h2>
+          <p class="lp-sub" data-i18n="lp_faq_sub"></p>
+          <div class="lp-contact">
+            <a data-lp-c="wa" class="btn lp-btn-wa hidden" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>WhatsApp</a>
+            <a data-lp-c="tg" class="btn lp-btn-tg hidden" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.5 4.5-19 7.3 6.2 2.1 2.3 6.6 3.4-4.3 4.6 3.4z"/><path d="m8.7 13.9 9.6-6.9"/></svg>Telegram</a>
+            <a data-lp-c="mail" class="btn lp-btn-ghost" href="mailto:miradio.5555@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg><span data-i18n="lp_c_mail"></span></a>
+          </div>
+        </div>
+        <div class="lp-faq">
+            <details><summary data-i18n="hc_q1"></summary><p data-i18n="hc_qa1"></p></details>
+            <details><summary data-i18n="hc_q2"></summary><p data-i18n="hc_qa2"></p></details>
+            <details><summary data-i18n="hc_q3"></summary><p data-i18n="hc_qa3"></p></details>
+            <details><summary data-i18n="hc_q4"></summary><p data-i18n="hc_qa4"></p></details>
+            <details><summary data-i18n="hc_q5"></summary><p data-i18n="hc_qa5"></p></details>
+        </div>
+      </div>
+    </section>
+
+    <footer class="lp-foot">
+      <div class="lp-wrap lp-foot-in">
+        <span>© 2026 ULA Factory</span>
+        <span class="lp-foot-links"><a class="lp-biz-l" href="#/business" data-i18n="hc_biz"></a> · <a href="terms.html" target="_blank" rel="noopener" data-i18n="legal_terms"></a> · <a href="privacy.html" target="_blank" rel="noopener" data-i18n="legal_privacy"></a></span>
+      </div>
+    </footer>
+  </main>
+
+  <!-- ============ БАЙЕРАМ И КАРГО (#/business) ============ -->
+  <main id="view-biz" class="lp hidden">
+    <header class="lp-nav">
+      <div class="lp-wrap lp-nav-in">
+        <a class="lp-logo" href="#/" aria-label="ULA Factory">
           <img class="bm-on-light" src="img/ula-mark.png?r=10" alt="" width="36" height="36"><img class="bm-on-dark" src="img/ula-mark-dark.png?r=10" alt="" width="36" height="36">
           <span class="brand-name"><b>ULA</b> Factory</span>
         </a>
@@ -101,14 +253,13 @@
           <a href="#lp-faq" data-lp-go="lp-faq" data-i18n="lp_nav_faq"></a>
         </nav>
         <div class="lp-nav-act">
-          <a class="lp-rate-chip hidden" id="lp-rate-chip" href="#lp-rate" data-lp-go="lp-rate"><span class="lp-live" aria-hidden="true"></span><span class="lp-chip-y">¥</span><b id="lp-rate-chip-v"></b><i id="lp-rate-chip-d" aria-hidden="true"></i></a>
           <div class="lang-switch lp-lang" role="group" aria-label="Language">
             <button type="button" data-lang="ru" title="Русский">RU</button>
             <button type="button" data-lang="en" title="English">EN</button>
             <button type="button" data-lang="zh" title="中文">中文</button>
           </div>
           <a class="btn lp-btn-ghost" href="#/login" data-i18n="lp_login"></a>
-          <a class="btn lp-btn-main lp-hide-sm" href="#/join" data-i18n="lp_start"></a>
+          <a class="btn lp-btn-main lp-hide-sm" href="?as=buyer#/join" data-i18n="lp_start"></a>
         </div>
       </div>
     </header>
@@ -121,8 +272,8 @@
           <h1 class="lp-h1"><span data-i18n="lp_h1_a"></span> <em data-i18n="lp_h1_b"></em></h1>
           <p class="lp-lead" data-i18n="lp_lead"></p>
           <div class="lp-cta">
-            <a class="btn lp-btn-main lp-btn-lg" href="#/join" data-i18n="lp_cta_start"></a>
-            <a class="btn lp-btn-ghost lp-btn-lg" href="#lp-track" data-lp-go="lp-track" data-i18n="lp_cta_track"></a>
+            <a class="btn lp-btn-main lp-btn-lg" href="?as=buyer#/join" data-i18n="lp_cta_start"></a>
+            <a class="btn lp-btn-ghost lp-btn-lg" href="?as=cargo#/join" data-i18n="lp_cargo_btn"></a>
           </div>
           <!-- гостевой кабинет без регистрации (js/guest.js, файл 94) -->
           <p class="lp-try"><button type="button" class="lp-try-btn" data-guest-start><span data-i18n="guest_try"></span> →</button></p>
@@ -164,51 +315,14 @@
       </div>
     </section>
 
-    <!-- 1½. Курс юаня ULA на сегодня — виден всем без входа (функция public_fx, файл 75; заполняет js/home.js).
-         Пока курс не загрузился или его нет — блок спрятан. -->
-    <section class="lp-rate hidden" id="lp-rate" aria-labelledby="lp-rate-h">
-      <div class="lp-wrap">
-        <div class="lp-rate-card">
-          <div class="lp-rate-main">
-            <p class="lp-rate-kicker"><span class="lp-live" id="lp-rate-live" aria-hidden="true"></span><span id="lp-rate-when"></span></p>
-            <h2 class="lp-rate-h" id="lp-rate-h" data-i18n="lp_rate_h"></h2>
-            <p class="lp-rate-big"><span class="lp-rate-one">1&nbsp;¥&nbsp;=</span> <b id="lp-rate-val"></b> <span class="lp-rate-cur" data-i18n="fx_som_short"></span></p>
-            <p class="lp-rate-move hidden" id="lp-rate-move"></p>
-            <div class="lp-rate-tiers" id="lp-rate-tiers"></div>
-            <div class="lp-rate-chart" id="lp-rate-chart"></div>
-          </div>
-          <form class="lp-rate-calc" id="lp-rate-form" novalidate>
-            <label class="lp-rate-label" for="lp-rate-cny" data-i18n="lp_rate_calc"></label>
-            <div class="lp-rate-in"><input id="lp-rate-cny" type="text" inputmode="decimal" autocomplete="off" maxlength="12"><span aria-hidden="true">¥</span></div>
-            <div class="lp-rate-out" aria-live="polite"><span data-i18n="lp_rate_pay"></span><b id="lp-rate-som">—</b></div>
-            <p class="lp-rate-at" id="lp-rate-at"></p>
-            <a class="btn lp-btn-main lp-btn-lg lp-rate-go" id="lp-rate-go" href="#/join" data-i18n="lp_rate_cta"></a>
-            <p class="lp-rate-note"><span id="lp-rate-note" data-i18n="lp_rate_note"></span> <span id="lp-rate-eta"></span></p>
-          </form>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. Кто вы: байер или клиент -->
-    <section class="lp-sec lp-who" id="lp-track">
-      <div class="lp-wrap lp-who-in">
+    <!-- 2. Байер или карго -->
+    <section class="lp-sec lp-who" id="lp-who">
+      <div class="lp-wrap lp-who-in two">
         <article class="lp-who-card lp-who-buyer">
           <span class="lp-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span>
           <h2 data-i18n="lp_buyer_t"></h2>
           <p data-i18n="lp_buyer_d"></p>
-          <a class="btn lp-btn-main" href="#/join" data-i18n="lp_buyer_btn"></a>
-        </article>
-        <article class="lp-who-card">
-          <span class="lp-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
-          <h2 data-i18n="lp_client_t"></h2>
-          <p data-i18n="lp_client_d"></p>
-          <form id="lp-track-form" class="lp-track" novalidate>
-            <label class="sr-only" for="lp-track-input" data-i18n="lp_track_ph"></label>
-            <input id="lp-track-input" type="url" inputmode="url" autocomplete="off" spellcheck="false" data-i18n-placeholder="lp_track_ph">
-            <button class="btn lp-btn-dark" type="submit" data-i18n="lp_track_btn"></button>
-          </form>
-          <p id="lp-track-error" class="lp-track-error hidden" role="alert" data-i18n="lp_track_err"></p>
-          <a class="lp-my" href="?my=1" data-i18n="lp_my"></a>
+          <a class="btn lp-btn-main" href="?as=buyer#/join" data-i18n="lp_buyer_btn"></a>
         </article>
         <article class="lp-who-card">
           <span class="lp-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14M8 5v14M11 5v14M15 5v14M20 5v14"/></svg></span>
@@ -337,9 +451,9 @@
           <h2 class="lp-h2" data-i18n="lp_faq_title"></h2>
           <p class="lp-sub" data-i18n="lp_faq_sub"></p>
           <div class="lp-contact">
-            <a id="lp-c-wa" class="btn lp-btn-wa hidden" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>WhatsApp</a>
-            <a id="lp-c-tg" class="btn lp-btn-tg hidden" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.5 4.5-19 7.3 6.2 2.1 2.3 6.6 3.4-4.3 4.6 3.4z"/><path d="m8.7 13.9 9.6-6.9"/></svg>Telegram</a>
-            <a id="lp-c-mail" class="btn lp-btn-ghost" href="mailto:miradio.5555@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg><span data-i18n="lp_c_mail"></span></a>
+            <a data-lp-c="wa" class="btn lp-btn-wa hidden" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>WhatsApp</a>
+            <a data-lp-c="tg" class="btn lp-btn-tg hidden" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.5 4.5-19 7.3 6.2 2.1 2.3 6.6 3.4-4.3 4.6 3.4z"/><path d="m8.7 13.9 9.6-6.9"/></svg>Telegram</a>
+            <a data-lp-c="mail" class="btn lp-btn-ghost" href="mailto:miradio.5555@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg><span data-i18n="lp_c_mail"></span></a>
           </div>
         </div>
         <div class="lp-faq">
@@ -363,7 +477,7 @@
           <h2 data-i18n="lp_final_t"></h2>
           <p data-i18n="lp_final_d"></p>
           <div class="lp-cta lp-cta-center">
-            <a class="btn lp-btn-main lp-btn-lg" href="#/join" data-i18n="lp_cta_start"></a>
+            <a class="btn lp-btn-main lp-btn-lg" href="?as=buyer#/join" data-i18n="lp_cta_start"></a>
             <a class="btn lp-btn-onDark lp-btn-lg" href="#/login" data-i18n="lp_have_acc"></a>
           </div>
         </div>
@@ -373,7 +487,7 @@
     <footer class="lp-foot">
       <div class="lp-wrap lp-foot-in">
         <span>© 2026 ULA Factory</span>
-        <span class="lp-foot-links"><a href="terms.html" target="_blank" rel="noopener" data-i18n="legal_terms"></a> · <a href="privacy.html" target="_blank" rel="noopener" data-i18n="legal_privacy"></a></span>
+        <span class="lp-foot-links"><a href="#/" data-i18n="bz_client"></a> · <a href="terms.html" target="_blank" rel="noopener" data-i18n="legal_terms"></a> · <a href="privacy.html" target="_blank" rel="noopener" data-i18n="legal_privacy"></a></span>
       </div>
     </footer>
   </main>
@@ -399,11 +513,11 @@
       <div class="auth-aside-in">
         <img class="auth-mark bm-on-light" src="img/ula-mark.png?r=10" alt="" width="64" height="64"><img class="auth-mark bm-on-dark" src="img/ula-mark-dark.png?r=10" alt="" width="64" height="64">
         <div class="auth-brand"><b>ULA</b> FACTORY</div>
-        <p class="auth-tag" data-i18n="auth_tag"></p>
+        <p class="auth-tag" data-i18n="au_tag"></p>
         <ul class="auth-points">
-          <li><span>1</span><b data-i18n="auth_b1"></b></li>
-          <li><span>2</span><b data-i18n="auth_b2"></b></li>
-          <li><span>3</span><b data-i18n="auth_b3"></b></li>
+          <li><span>1</span><b data-i18n="au_b1"></b></li>
+          <li><span>2</span><b data-i18n="au_b2"></b></li>
+          <li><span>3</span><b data-i18n="au_b3"></b></li>
         </ul>
       </div>
     </aside>
@@ -440,7 +554,7 @@
         </button>
       </div>
       <p class="switch-auth"><span data-i18n="no_account"></span> <a href="#/join" data-i18n="signup_link"></a></p>
-      <p class="switch-auth"><button type="button" class="link-btn guest-try-link" data-guest-start data-cf="cf-login" data-i18n="guest_try"></button></p>
+      <p class="switch-auth"><a href="?my=1" data-i18n="hc_noreg"></a></p>
       <p class="switch-auth lp-about"><a href="#/" data-i18n="lp_about"></a></p>
       <p class="legal-links"><a href="terms.html" target="_blank" rel="noopener" data-i18n="legal_terms"></a> · <a href="privacy.html" target="_blank" rel="noopener" data-i18n="legal_privacy"></a></p>
 
@@ -452,7 +566,7 @@
     </form>
   </main>
 
-  <!-- ============ РЕГИСТРАЦИЯ БАЙЕРА ПО ПРИГЛАШЕНИЮ (#/join/КОД) ============ -->
+  <!-- ============ РЕГИСТРАЦИЯ: клиент (#/join), байер и карго (?as=…#/join), по приглашению (#/join/КОД) ============ -->
   <main id="view-join" class="center-screen auth-screen hidden">
     <aside class="auth-aside" aria-hidden="true">
       <div class="auth-aside-in">
@@ -493,9 +607,9 @@
         <label class="field"><span data-i18n="join_phone"></span>
           <input id="join-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="+__ ___ ___ ____" required>
           <p class="field-hint" data-i18n="cd_phone_hint"></p></label>
-        <label class="field"><span data-i18n="join_country"></span>
+        <label class="field" data-join-work><span data-i18n="join_country"></span>
           <select id="join-country" autocomplete="country" required></select></label>
-        <label class="field"><span id="join-ws-label" data-i18n="join_ws"></span>
+        <label class="field" data-join-work><span id="join-ws-label" data-i18n="join_ws"></span>
           <input id="join-ws" type="text" autocomplete="organization" maxlength="120"></label>
         <label class="field hidden" data-join-cargo><span data-i18n="jk_city"></span>
           <input id="join-city" type="text" autocomplete="address-level2" maxlength="80"></label>
@@ -505,7 +619,7 @@
           <input id="join-email" type="email" autocomplete="email" required></label>
         <label class="field"><span data-i18n="join_password"></span>
           <span class="pw-wrap"><input id="join-password" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="pw-eye" data-pw-eye data-i18n-title="pw_show"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
-        <label class="field"><span data-i18n="password_repeat"></span>
+        <label class="field" data-join-work><span data-i18n="password_repeat"></span>
           <input id="join-password2" type="password" autocomplete="new-password" minlength="8" required></label>
         <div id="cf-join" class="cf-box hidden"></div>
         <p id="join-error" class="form-error hidden" role="alert"></p>
@@ -517,6 +631,7 @@
             <span data-i18n="google_btn"></span>
           </button>
         </div>
+        <p id="join-other" class="switch-auth join-other hidden"></p>
         <p class="switch-auth"><span data-i18n="have_account"></span> <a href="./#/login" data-i18n="login_btn"></a></p>
         <p class="legal-links" data-i18n="legal_agree"></p>
         <p class="legal-links"><a href="terms.html" target="_blank" rel="noopener" data-i18n="legal_terms"></a> · <a href="privacy.html" target="_blank" rel="noopener" data-i18n="legal_privacy"></a></p>
@@ -669,6 +784,8 @@
       <div class="page-head"><div><h1 class="page-title" data-i18n="b_page_title"></h1><p class="page-sub" data-i18n="b_page_sub"></p></div><div class="head-actions"><button id="b-invite-open" class="btn btn-primary" type="button" data-i18n="b_invite_open"></button></div></div>
       <!-- пульт «Что требует внимания» (js/adminhub.js) -->
       <section id="adm-pult" class="adm-pult" aria-live="polite"></section>
+      <!-- обычные люди, которые зарегистрировались клиентами (файл 96) -->
+      <section id="adm-clients" class="adm-clients hidden"></section>
       <section id="buyers-tools" class="b-list">
         <div class="b-list-head"><h2 class="section-title" data-i18n="b_workspaces"></h2><span id="buyers-count" class="muted"></span></div>
         <label class="sr-only" for="buyers-search" data-i18n="b_search_ph"></label>
@@ -1830,6 +1947,7 @@
       <div class="modal-head"><h2 data-i18n="onboard_title"></h2></div>
       <div class="modal-body">
         <p class="muted b-lead" data-i18n="onboard_text"></p>
+        <p class="to-client"><span data-i18n="tc_q"></span> <button type="button" class="link-btn" data-to-client data-i18n="tc_btn"></button></p>
         <label id="o-phone-field" class="field"><span data-i18n="join_phone"></span>
           <input id="o-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="+__ ___ ___ ____" required>
           <p class="field-hint" data-i18n="cd_phone_hint"></p></label>
@@ -2681,87 +2799,87 @@
 
   <!-- ?v=… — номер версии. При каждом обновлении сайта меняйте его (например на дату),
        чтобы браузеры сразу брали новые файлы, а не старые из кэша. -->
-  <script src="config.js?v=20261231zzi"></script>
-  <script src="js/errors.js?v=20261231zzi"></script>
-  <script src="i18n.js?v=20261231zzi"></script>
+  <script src="config.js?v=20261231zzj"></script>
+  <script src="js/errors.js?v=20261231zzj"></script>
+  <script src="i18n.js?v=20261231zzj"></script>
   <script src="supabase.js"></script>
-  <script src="app.js?v=20261231zzi"></script>
+  <script src="app.js?v=20261231zzj"></script>
   <!-- части сайта в отдельных файлах (после app.js) -->
-  <script src="js/fx.js?v=20261231zzi"></script>
-  <script src="js/alerts.js?v=20261231zzi"></script>
-  <script src="js/device.js?v=20261231zzi"></script>
-  <script src="js/adminedit.js?v=20261231zzi"></script>
-  <script src="js/live.js?v=20261231zzi"></script>
-  <script src="js/support.js?v=20261231zzi"></script>
-  <script src="js/notify.js?v=20261231zzi"></script>
-  <script src="js/icons.js?v=20261231zzi"></script>
-  <script src="js/xlsx.js?v=20261231zzi"></script>
-  <script src="js/analytics.js?v=20261231zzi"></script>
-  <script src="js/inbox.js?v=20261231zzi"></script>
-  <script src="js/msghub.js?v=20261231zzi"></script>
-  <script src="js/chat.js?v=20261231zzi"></script>
-  <script src="js/gsearch.js?v=20261231zzi"></script>
-  <script src="js/guest.js?v=20261231zzi"></script>
-  <script src="js/business.js?v=20261231zzi"></script>
-  <script src="js/bulk.js?v=20261231zzi"></script>
-  <script src="js/onboarding.js?v=20261231zzi"></script>
-  <script src="js/tgws.js?v=20261231zzi"></script>
-  <script src="js/notifyq.js?v=20261231zzi"></script>
-  <script src="js/deadlines.js?v=20261231zzi"></script>
-  <script src="js/tracking.js?v=20261231zzi"></script>
-  <script src="js/road.js?v=20261231zzi"></script>
-  <script src="js/daily.js?v=20261231zzi"></script>
-  <script src="js/mfa.js?v=20261231zzi"></script>
-  <script src="js/passkey.js?v=20261231zzi"></script>
-  <script src="js/captcha.js?v=20261231zzi"></script>
-  <script src="js/tour.js?v=20261231zzi"></script>
-  <script src="js/recovery.js?v=20261231zzi"></script>
-  <script src="js/shop.js?v=20261231zzi"></script>
-  <script src="js/broadcast.js?v=20261231zzi"></script>
-  <script src="js/tools.js?v=20261231zzi"></script>
-  <script src="js/expenses.js?v=20261231zzi"></script>
-  <script src="js/exchange.js?v=20261231zzi"></script>
-  <script src="js/board.js?v=20261231zzi"></script>
-  <script src="js/plans.js?v=20261231zzi"></script>
-  <script src="js/buyercard.js?v=20261231zzi"></script>
-  <script src="js/adminhub.js?v=20261231zzi"></script>
-  <script src="js/jarvisorb.js?v=20261231zzi"></script>
-  <script src="js/jarvisline.js?v=20261231zzi"></script>
-  <script src="js/jarvisviews.js?v=20261231zzi"></script>
-  <script src="js/jarvisvad.js?v=20261231zzi"></script>
-  <script src="js/jarvis.js?v=20261231zzi"></script>
-  <script src="js/jarvisear.js?v=20261231zzi"></script>
-  <script src="js/import.js?v=20261231zzi"></script>
-  <script src="js/requests.js?v=20261231zzi"></script>
-  <script src="js/team.js?v=20261231zzi"></script>
-  <script src="js/teamwork.js?v=20261231zzi"></script>
-  <script src="js/teamtasks.js?v=20261231zzi"></script>
-  <script src="js/teamorders.js?v=20261231zzi"></script>
-  <script src="js/teamops.js?v=20261231zzi"></script>
-  <script src="js/teamreports.js?v=20261231zzi"></script>
-  <script src="js/goalsquare.js?v=20261231zzi"></script>
-  <script src="js/goals.js?v=20261231zzi"></script>
-  <script src="js/shipments.js?v=20261231zzi"></script>
-  <script src="js/report.js?v=20261231zzi"></script>
-  <script src="js/debts.js?v=20261231zzi"></script>
-  <script src="js/wallet.js?v=20261231zzi"></script>
-  <script src="js/clientlinks.js?v=20261231zzi"></script>
-  <script src="js/crop.js?v=20261231zzi"></script>
-  <script src="js/profile.js?v=20261231zzi"></script>
-  <script src="js/game.js?v=20261231zzi"></script>
-  <script src="js/templates.js?v=20261231zzi"></script>
-  <script src="js/clientcard.js?v=20261231zzi"></script>
-  <script src="js/formsteps.js?v=20261231zzi"></script>
-  <script src="js/memory.js?v=20261231zzi"></script>
-  <script src="js/quote.js?v=20261231zzi"></script>
-  <script src="js/client.js?v=20261231zzi"></script>
-  <script src="js/clientchat.js?v=20261231zzi"></script>
-  <script src="js/barcode.js?v=20261231zzi"></script>
-  <script src="js/cargoscan.js?v=20261231zzi"></script>
-  <script src="js/cargo.js?v=20261231zzi"></script>
-  <script src="js/cargoclient.js?v=20261231zzi"></script>
-  <script src="js/clienthub.js?v=20261231zzi"></script>
-  <script src="js/pwa.js?v=20261231zzi"></script>
-  <script src="js/home.js?v=20261231zzi"></script>
+  <script src="js/fx.js?v=20261231zzj"></script>
+  <script src="js/alerts.js?v=20261231zzj"></script>
+  <script src="js/device.js?v=20261231zzj"></script>
+  <script src="js/adminedit.js?v=20261231zzj"></script>
+  <script src="js/live.js?v=20261231zzj"></script>
+  <script src="js/support.js?v=20261231zzj"></script>
+  <script src="js/notify.js?v=20261231zzj"></script>
+  <script src="js/icons.js?v=20261231zzj"></script>
+  <script src="js/xlsx.js?v=20261231zzj"></script>
+  <script src="js/analytics.js?v=20261231zzj"></script>
+  <script src="js/inbox.js?v=20261231zzj"></script>
+  <script src="js/msghub.js?v=20261231zzj"></script>
+  <script src="js/chat.js?v=20261231zzj"></script>
+  <script src="js/gsearch.js?v=20261231zzj"></script>
+  <script src="js/guest.js?v=20261231zzj"></script>
+  <script src="js/business.js?v=20261231zzj"></script>
+  <script src="js/bulk.js?v=20261231zzj"></script>
+  <script src="js/onboarding.js?v=20261231zzj"></script>
+  <script src="js/tgws.js?v=20261231zzj"></script>
+  <script src="js/notifyq.js?v=20261231zzj"></script>
+  <script src="js/deadlines.js?v=20261231zzj"></script>
+  <script src="js/tracking.js?v=20261231zzj"></script>
+  <script src="js/road.js?v=20261231zzj"></script>
+  <script src="js/daily.js?v=20261231zzj"></script>
+  <script src="js/mfa.js?v=20261231zzj"></script>
+  <script src="js/passkey.js?v=20261231zzj"></script>
+  <script src="js/captcha.js?v=20261231zzj"></script>
+  <script src="js/tour.js?v=20261231zzj"></script>
+  <script src="js/recovery.js?v=20261231zzj"></script>
+  <script src="js/shop.js?v=20261231zzj"></script>
+  <script src="js/broadcast.js?v=20261231zzj"></script>
+  <script src="js/tools.js?v=20261231zzj"></script>
+  <script src="js/expenses.js?v=20261231zzj"></script>
+  <script src="js/exchange.js?v=20261231zzj"></script>
+  <script src="js/board.js?v=20261231zzj"></script>
+  <script src="js/plans.js?v=20261231zzj"></script>
+  <script src="js/buyercard.js?v=20261231zzj"></script>
+  <script src="js/adminhub.js?v=20261231zzj"></script>
+  <script src="js/jarvisorb.js?v=20261231zzj"></script>
+  <script src="js/jarvisline.js?v=20261231zzj"></script>
+  <script src="js/jarvisviews.js?v=20261231zzj"></script>
+  <script src="js/jarvisvad.js?v=20261231zzj"></script>
+  <script src="js/jarvis.js?v=20261231zzj"></script>
+  <script src="js/jarvisear.js?v=20261231zzj"></script>
+  <script src="js/import.js?v=20261231zzj"></script>
+  <script src="js/requests.js?v=20261231zzj"></script>
+  <script src="js/team.js?v=20261231zzj"></script>
+  <script src="js/teamwork.js?v=20261231zzj"></script>
+  <script src="js/teamtasks.js?v=20261231zzj"></script>
+  <script src="js/teamorders.js?v=20261231zzj"></script>
+  <script src="js/teamops.js?v=20261231zzj"></script>
+  <script src="js/teamreports.js?v=20261231zzj"></script>
+  <script src="js/goalsquare.js?v=20261231zzj"></script>
+  <script src="js/goals.js?v=20261231zzj"></script>
+  <script src="js/shipments.js?v=20261231zzj"></script>
+  <script src="js/report.js?v=20261231zzj"></script>
+  <script src="js/debts.js?v=20261231zzj"></script>
+  <script src="js/wallet.js?v=20261231zzj"></script>
+  <script src="js/clientlinks.js?v=20261231zzj"></script>
+  <script src="js/crop.js?v=20261231zzj"></script>
+  <script src="js/profile.js?v=20261231zzj"></script>
+  <script src="js/game.js?v=20261231zzj"></script>
+  <script src="js/templates.js?v=20261231zzj"></script>
+  <script src="js/clientcard.js?v=20261231zzj"></script>
+  <script src="js/formsteps.js?v=20261231zzj"></script>
+  <script src="js/memory.js?v=20261231zzj"></script>
+  <script src="js/quote.js?v=20261231zzj"></script>
+  <script src="js/client.js?v=20261231zzj"></script>
+  <script src="js/clientchat.js?v=20261231zzj"></script>
+  <script src="js/barcode.js?v=20261231zzj"></script>
+  <script src="js/cargoscan.js?v=20261231zzj"></script>
+  <script src="js/cargo.js?v=20261231zzj"></script>
+  <script src="js/cargoclient.js?v=20261231zzj"></script>
+  <script src="js/clienthub.js?v=20261231zzj"></script>
+  <script src="js/pwa.js?v=20261231zzj"></script>
+  <script src="js/home.js?v=20261231zzj"></script>
 </body>
 </html>

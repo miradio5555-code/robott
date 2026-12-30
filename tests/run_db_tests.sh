@@ -137,6 +137,8 @@ echo "▶ Гостевой кабинет без регистрации (фай�
 bash tests/guest_test.sh
 echo "▶ Приложение для карго (файл 95)…"
 bash tests/cargo_test.sh
+echo "▶ Аккаунт клиента (файл 96)…"
+bash tests/clients_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

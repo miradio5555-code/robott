@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { teamRpc } from "./team_model.mjs";
 import { chatSeed, chatRpc, clientChatRpc } from "./fake_chat.mjs";
-import { cargoRpc } from "./cargo_mock.mjs";
+import { cargoRpc, CARGO_TOKEN } from "./cargo_mock.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PORT = Number(process.argv[2] || 8765);
@@ -483,6 +483,15 @@ function publicFx(db) {
 function rpc(db, name, a) {
   { const r = cargoRpc(db, name, a); if (r) return r; }   // файл 95: сценарии cargo, cargonew
   if (name === "public_fx") return ok(publicFx(db));
+  // файл 96: аккаунт клиента. client — с посылками, clientnew — только что зарегистрировался
+  if (db.clientAcc === undefined) db.clientAcc = db.scn === "client" ? { name: "Айгуль Асанова", phone: "+996555000111", links: [{ k: "k", t: CARGO_TOKEN, name: "Ош Экспресс Карго" }] } : db.scn === "clientnew" ? { name: "Айгуль Асанова", phone: null, links: [] } : null;
+  if (name === "__signup") { db.clientAcc = a.account_type === "client" ? { name: a.full_name, phone: a.phone, links: [] } : null; return ok(null); }
+  if (name === "client_me") return ok(db.clientAcc);
+  if (name === "client_open") return db.orders.length > 3 ? err("has_own_data", "P0001") : ok(db.clientAcc = { name: "Тест", phone: null, links: [] });
+  if (name === "client_to_work") { db.clientAcc = null; return ok(null); }
+  if (name === "client_links_add") { a.p_links.forEach((x) => { if (!db.clientAcc.links.some((y) => y.k === x.k && y.t === x.t)) db.clientAcc.links.unshift(x); }); return ok(db.clientAcc.links); }
+  if (name === "client_link_remove") { db.clientAcc.links = db.clientAcc.links.filter((x) => x.k !== a.p_kind || x.t !== a.p_token); return ok(null); }
+  if (name === "admin_clients") return ok({ n: 128, week: 17, hide: [], rows: [["Айгуль Асанова", "+996555000111", 1, 2], ["Нурлан", null, 2, 0], ["Мээрим Жолдошева", "+996700222333", 5, 1]].map((x) => ({ name: x[0], phone: x[1], at: days(-x[2]), links: x[3] })) });
   // файл 94: гостевой кабинет (сценарий anon; после «Попробовать без регистрации» на loggedout — тоже гость)
   if (name === "guest_status") return ok(db.scn === "anon" || db.scn === "loggedout"
     ? { guest: true, orders: db.orders.filter((o) => o.workspace_id === "ws1").length, limit: 5, delete_at: iso(new Date(NOW().getTime() + 29 * 86400000)) }

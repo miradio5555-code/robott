@@ -1285,7 +1285,7 @@ I18N.vi = {
   e_pickup: "Nhập điểm nhận hàng, từ 2 đến 200 ký tự",
   e_form: "Hãy kiểm tra các ô được đánh dấu",
   nav_buyers: "Người mua",
-  login_hint: "Tài khoản người mua ULA Factory",
+  login_hint: "Một cửa đăng nhập cho khách, người mua hộ và cargo",
   account_blocked: "Tài khoản này đã bị khóa. Hãy liên hệ quản trị viên.",
   auto_number: "Được gán tự động",
   req_fields: "Hãy điền khách hàng và tên sản phẩm.",
@@ -4440,3 +4440,67 @@ I18N.vi.rd_f_people = "Khách và nhà cung cấp";
 I18N.vi.rd_owe = "Nợ {s}";
 I18N.vi.rd_f_plan = "Thời hạn và các bước";
 I18N.vi.rd_steps = "Tất cả các bước";
+// файл 96: главная для клиента, регистрация и кабинет клиента
+I18N.vi.hc_nav_see = "Bạn sẽ thấy gì";
+I18N.vi.hc_join = "Đăng ký";
+I18N.vi.hc_h1 = "Hàng từ Trung Quốc của tôi ở đâu?";
+I18N.vi.hc_lead = "Dán liên kết của người mua hộ hoặc mã cargo. Bạn sẽ thấy ngay hàng đang ở đâu, khi nào đến và còn phải trả bao nhiêu.";
+I18N.vi.hc_ph = "Liên kết hoặc mã cargo";
+I18N.vi.hc_find = "Tìm";
+I18N.vi.hc_err = "Hãy nhập liên kết của người mua hộ hoặc mã cargo ngắn, ví dụ OSH724. Mã vận đơn được nhập ở trang cargo.";
+I18N.vi.hc_join_l = "Tạo tài khoản khách hàng";
+I18N.vi.hc_join_h = "Miễn phí. Mọi bưu kiện được lưu trên cả điện thoại và máy tính.";
+I18N.vi.hc_noreg = "Mở không cần đăng ký";
+I18N.vi.hc_see_t = "Không cần nhắn hỏi người mua hộ nữa";
+I18N.vi.hc_a1_t = "Hàng đang ở đâu";
+I18N.vi.hc_a1_d = "Đã mua, ở kho Trung Quốc, đang đi hay đã đến thành phố của bạn. Và khi nào sẽ đến.";
+I18N.vi.hc_a2_t = "Phải trả bao nhiêu";
+I18N.vi.hc_a2_d = "Tổng tiền, đã trả bao nhiêu và còn lại bao nhiêu.";
+I18N.vi.hc_a3_t = "Nhận hàng thế nào";
+I18N.vi.hc_a3_d = "Đưa mã tại điểm nhận hàng. Báo trước giờ đến để họ lấy sẵn bưu kiện.";
+I18N.vi.hc_how_t = "Bắt đầu thế nào";
+I18N.vi.hc_how1_t = "Đăng ký";
+I18N.vi.hc_how1_d = "Tên, điện thoại, email và mật khẩu. Hoặc một chạm với Google.";
+I18N.vi.hc_how2_t = "Thêm người mua hộ hoặc cargo";
+I18N.vi.hc_how2_d = "Dán liên kết của người mua hộ hoặc nhập mã trên áp phích cargo.";
+I18N.vi.hc_how3_t = "Theo dõi và nhận hàng";
+I18N.vi.hc_how3_d = "Bưu kiện chạy trên con đường trên màn hình. Khi đến nơi, đưa mã và nhận hàng.";
+I18N.vi.hc_q1 = "Có mất phí không?";
+I18N.vi.hc_qa1 = "Không. Tài khoản khách hàng miễn phí.";
+I18N.vi.hc_q2 = "Lấy liên kết hoặc mã ở đâu?";
+I18N.vi.hc_qa2 = "Người mua hộ gửi liên kết qua WhatsApp hoặc Telegram. Mã cargo ghi trên áp phích ở điểm nhận hàng. Không thấy? Hãy nhờ họ gửi.";
+I18N.vi.hc_q3 = "Có thể dùng không cần đăng ký không?";
+I18N.vi.hc_qa3 = "Được, nhưng danh sách chỉ nằm trên điện thoại này. Có tài khoản thì xem được trên mọi thiết bị.";
+I18N.vi.hc_q4 = "Ai xem được bưu kiện của tôi?";
+I18N.vi.hc_qa4 = "Bạn, người mua hộ và cargo của bạn. Ai có liên kết bưu kiện cũng xem được, nên đừng đăng công khai.";
+I18N.vi.hc_q5 = "ULA Factory có bán hàng không?";
+I18N.vi.hc_qa5 = "Không. Người mua hộ nhận đơn, cargo giao bưu kiện. Ở đây bạn theo dõi tình trạng.";
+I18N.vi.hc_biz = "Dành cho người mua hộ và cargo";
+I18N.vi.hc_reg_t = "Đăng ký";
+I18N.vi.hc_reg_h = "Mọi bưu kiện từ Trung Quốc trên một màn hình.";
+I18N.vi.hc_work_q = "Bạn là người mua hộ hoặc cargo?";
+I18N.vi.hc_work_a = "Đăng ký để làm việc";
+I18N.vi.hc_client_a = "Tôi là khách đang chờ bưu kiện";
+I18N.vi.bz_client = "Tôi là khách đang chờ bưu kiện";
+I18N.vi.au_tag = "Kiểm soát bưu kiện từ Trung Quốc";
+I18N.vi.au_b1 = "Hàng ở đâu và khi nào đến";
+I18N.vi.au_b2 = "Còn phải trả bao nhiêu";
+I18N.vi.au_b3 = "Mã nhận hàng luôn sẵn";
+I18N.vi.my_note_acc = "Danh sách đã lưu trong tài khoản và mở được trên mọi thiết bị.";
+I18N.vi.mw_t = "Lấy liên kết hoặc mã ở đâu?";
+I18N.vi.mw_1 = "Từ người mua hộ";
+I18N.vi.mw_1d = "Họ gửi liên kết đơn hàng qua WhatsApp hoặc Telegram.";
+I18N.vi.mw_2 = "Từ cargo";
+I18N.vi.mw_2d = "Mã ghi trên áp phích ở điểm nhận hàng. Có thể quét bằng camera.";
+I18N.vi.ms_t = "Lưu bưu kiện vào tài khoản";
+I18N.vi.ms_h = "Hiện danh sách chỉ có trên thiết bị này. Có tài khoản thì không lo mất.";
+I18N.vi.tc_q = "Bạn không bán hàng mà chỉ chờ bưu kiện?";
+I18N.vi.tc_btn = "Mở tài khoản khách hàng";
+I18N.vi.tc_own = "Tài khoản này đã có đơn hàng, khách hoặc nhân viên. Để theo dõi bưu kiện, hãy mở “Bưu kiện của tôi” không cần đăng ký.";
+I18N.vi.tc_work_h = "Chúng tôi sẽ mở tài khoản làm việc: đơn hàng, khách, tính toán. Danh sách bưu kiện được giữ lại, bạn có thể quay lại khi tài khoản làm việc còn trống.";
+I18N.vi.tc_work_q = "Chuyển từ tài khoản khách sang tài khoản làm việc?";
+I18N.vi.ac_t = "Khách hàng";
+I18N.vi.ac_n = "tổng {n}, tuần này {w}";
+I18N.vi.ac_noname = "Không tên";
+I18N.vi.ac_links = "đã kết nối: {n}";
+I18N.vi.ac_none = "Chưa có ai đăng ký làm khách hàng.";
