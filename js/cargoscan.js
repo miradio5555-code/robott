@@ -62,7 +62,7 @@
   function set(key, v) { try { localStorage.setItem(key, v ? "1" : "0"); } catch (e) { /* ignore */ } }
 
   function beep(kind) {
-    if (navigator.vibrate) { try { navigator.vibrate(kind === "bad" ? [90, 60, 90] : 35); } catch (e) { /* ignore */ } }
+    if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) { try { navigator.vibrate(kind === "bad" ? [90, 60, 90] : 35); } catch (e) { /* ignore */ } }
     if (!on("cg_sound")) return;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();

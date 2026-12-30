@@ -198,6 +198,7 @@
   function bindJoin() {
     var box = $("#join-kinds"), form = $("#join-form");
     box.classList.remove("hidden");
+    form.querySelector("h1").textContent = t("jk_title");
     form.classList.add("pick");
     function apply() {
       var k = kind();

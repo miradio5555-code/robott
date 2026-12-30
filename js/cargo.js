@@ -11,7 +11,7 @@
   var $ = c.$, $$ = c.$$, esc = c.esc, toast = c.toast;
   function I(n, s) { return U.icon(n, s || 20); }
 
-  var TABS = [["scan", "qr"], ["shelf", "grid"], ["parcels", "package"], ["trips", "truck"], ["clients", "users"]];
+  var TABS = [["scan", "barcode"], ["shelf", "rack"], ["parcels", "package"], ["trips", "truck"], ["clients", "users"]];
   var MODES = [["cn", "factory"], ["send", "truck"], ["arrive", "store"], ["issue", "check"]];
   var ST = ["expected", "cn", "transit", "arrived", "issued"];
   var S = null;   // состояние открытого кабинета
@@ -48,7 +48,8 @@
 
   // ---------- мелочи ----------
   function prof() { return S.home.profile; }
-  function sum(n) { return c.money(n || 0) + " " + prof().currency; }
+  function sum(n) { return c.money(n || 0) + "\u00a0" + prof().currency; }
+  function phone(p) { var d = String(p || "").replace(/\D/g, ""); return d ? "+" + (d.length === 12 ? d.replace(/(...)(...)(...)(...)/, "$1 $2 $3 $4") : d.length === 11 ? d.replace(/(.)(...)(...)(..)(..)/, "$1 $2 $3 $4 $5") : d) : ""; }
   function kg(n) { return n ? c.money(n) + " " + t("kg") : ""; }
   function point(id) { return S.home.points.filter(function (p) { return p.id === (id || S.point); })[0] || {}; }
   function day(s) { return s ? c.fmtDate(new Date(s).toLocaleDateString("sv")) : ""; }
@@ -84,7 +85,7 @@
     $("#cg-name").textContent = S.home.name;
     $("#cg-point").innerHTML = S.home.points.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === S.point ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("");
     var on = X.on("cg_voice");
-    $("#cg-sound").innerHTML = I(on ? "bell" : "belloff", 20);
+    $("#cg-sound").innerHTML = I(on ? "volume" : "mute", 20);
     $("#cg-sound").title = t(on ? "cg_voice_off" : "cg_voice_on");
     $("#cg-sound").setAttribute("aria-label", $("#cg-sound").title);
     $$("[data-cg-tab]").forEach(function (b) {
@@ -118,7 +119,7 @@
   function scanView() {
     $("#cg-main").innerHTML = '<h1 class="sr-only">' + esc(t("cg_tab_scan")) + '</h1><div class="cg-route" id="cg-route" role="group" aria-label="' + esc(t("cg_modes")) + '"></div>' +
       '<div class="cg-desk"><section class="cg-machine" id="cg-machine">' +
-        '<form class="cg-form" id="cg-form" autocomplete="off"><span class="cg-form-ic">' + I("qr", 24) + '</span><input id="cg-code" data-scan type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="200" enterkeyhint="go" aria-label="' + esc(t("cg_code_ph")) + '" placeholder="' + esc(t("cg_code_ph")) + '">' +
+        '<form class="cg-form" id="cg-form" autocomplete="off"><span class="cg-form-ic">' + I("barcode", 24) + '</span><input id="cg-code" data-scan type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="200" enterkeyhint="go" aria-label="' + esc(t("cg_code_ph")) + '" placeholder="' + esc(t("cg_code_ph")) + '">' +
         '<button type="button" class="cg-cam-btn" data-cg="camera">' + I("camera", 22) + "<span>" + esc(t("cg_camera")) + "</span></button></form>" +
         '<div id="cg-tripline"></div>' +
         '<div class="cg-cam hidden" id="cg-cam"><video id="cg-video" muted playsinline></video><i class="cg-laser" aria-hidden="true"></i><button type="button" class="btn" data-cg="camera">' + esc(t("cg_camera_off")) + "</button></div>" +
@@ -247,6 +248,7 @@
       if (X.isNetErr(err) && job.mode !== "issue") {   // интернета нет: код ждёт на устройстве и уйдёт сам
         X.saveQueue(S.ws, X.queue(S.ws).concat([{ mode: job.mode, code: job.code, point: job.point, trip: job.trip }]));
         r = { result: "wait", track: job.code };
+        sideView();
       } else { fail(err); r = { result: "error", track: job.code }; }
     }
     r.kind = { ok: "ok", client: "ok", again: "warn", wait: "wait" }[r.result] || "bad";
@@ -347,7 +349,7 @@
       if (S.tab !== "scan") go("scan"); else { routeView(); tripLine(); stageView(); }
       var cells = cellsOf(list);
       if (cells.length) X.say(t("cg_say_cell", { n: cells.join(", ") }));
-      $("#cg-stage").scrollIntoView({ block: "nearest", behavior: "smooth" });
+      if (matchMedia("(max-width: 767px)").matches) $("#cg-stage").scrollIntoView({ block: "start", behavior: "smooth" });
     } catch (e) { fail(e); }
   }
   function cellsOf(list) { return list.map(function (p) { return p.shelf; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }); }
@@ -356,7 +358,7 @@
     var q = S.issue, cl = q.client, cells = cellsOf(q.list);
     if (!q.list.length) return '<article class="cg-label"><div class="cg-cell cg-cell-ic">' + I("box", 64) + '</div><div class="cg-label-b"><p class="cg-verdict">' + esc(t("cg_is_none")) + '</p><button type="button" class="cg-who" data-cg="client" data-id="' + esc(cl.id) + '">' + esc(cl.name) + '</button><p class="cg-sub">' + esc(cl.code) + (cl.coming ? ". " + esc(t("cg_is_coming", { n: cl.coming })) : "") + '</p><div class="cg-acts">' + btn("issue-close", t("cg_next_client"), "btn-primary") + "</div></div></article>";
     return '<article class="cg-label cg-issue"><div class="cg-cell"><small>' + esc(t(cells.length > 1 ? "cg_cells" : "cg_cell")) + "</small><b" + (cells.length > 1 ? ' class="many"' : "") + ">" + (cells.join(", ") || "—") + '</b></div><div class="cg-label-b">' +
-      '<button type="button" class="cg-who" data-cg="client" data-id="' + esc(cl.id) + '">' + esc(cl.name) + '</button><p class="cg-sub">' + esc(cl.code) + (cl.phone ? ", " + esc(c.fmtPhone ? c.fmtPhone(cl.phone) : cl.phone) : "") + "</p>" +
+      '<button type="button" class="cg-who" data-cg="client" data-id="' + esc(cl.id) + '">' + esc(cl.name) + '</button><p class="cg-sub">' + esc(cl.code) + (cl.phone ? ", " + esc(phone(cl.phone)) : "") + "</p>" +
       '<ul class="cg-pick">' + q.list.map(function (p) {
         return '<li><label class="' + (q.got[p.id] ? "got" : "") + '"><input type="checkbox" data-cg-sel="' + esc(p.id) + '"' + (q.sel[p.id] ? " checked" : "") + '><span class="cg-pick-c">' + (p.shelf || "—") + "</span><span><b>" + esc(p.title || p.track) + "</b><small>" + esc([p.title ? p.track : "", kg(p.weight), p.claimed ? t("cg_claimed") : ""].filter(Boolean).join(", ")) + "</small></span><em>" + (p.due > 0 ? esc(sum(p.due)) : "") + "</em></label></li>";
       }).join("") + "</ul>" +
@@ -432,7 +434,7 @@
         '<div class="cg-sheet-acts">' + (p.status !== "issued" ? btn("owner", t("cg_owner_change"), "btn-ghost btn-sm", "users", p.id) : "") + btn("print-parcel", t("cg_print_label"), "btn-ghost btn-sm", "receipt", p.id) +
         (p.events.length && p.status !== "expected" ? btn("undo", t(p.status === "issued" ? "cg_undo_issue" : "cg_undo"), "btn-ghost btn-sm", "back", p.id) : "") +
         (p.status !== "issued" && (p.status === "expected" || S.owner) ? btn("parcel-del", t("remove"), "btn-ghost btn-sm cg-danger", "trash", p.id) : "") + "</div>",
-        p.status !== "issued" ? (p.status === "arrived" && p.client_id ? btn("issue", t("cg_to_issue"), "btn-ghost", "check", p.client_id) : "") + btn("parcel-save", t("save"), "btn-primary", "", p.id) : "");
+        p.status !== "issued" ? (p.status === "arrived" && p.client_id ? btn("issue", t("cg_to_issue"), "btn-ghost", "check", p.client_id) : "") + btn("parcel-save", t("cg_save"), "btn-primary", "", p.id) : "");
     } catch (e) { fail(e); }
   }
   async function saveParcel(id) {
@@ -585,8 +587,8 @@
       '<div class="cg-road" aria-hidden="true"><span>' + esc(t("cg_china")) + '</span><div><u style="width:' + pos + '%"></u><i style="left:' + pos + '%">' + I("truck", 20) + "</i></div><span>" + esc(pt.city || pt.name || "") + "</span></div>" +
       '<p class="cg-trip-n">' + esc([t("cg_n_parcels", { n: x.n }), kg(x.weight), x.unknown ? t("cg_tr_unknown", { n: x.unknown }) : "", x.eta && x.status !== "arrived" ? t("cg_tr_eta", { d: c.fmtDate(x.eta) }) : ""].filter(Boolean).join(", ")) + "</p>" +
       (x.status !== "open" && x.n ? '<div class="cg-prog"><span>' + esc(t("cg_tr_done", { a: x.done, b: x.n })) + "</span><i><u style=\"width:" + Math.round(x.done / x.n * 100) + '%"></u></i></div>' : "") +
-      '<div class="cg-acts">' + (x.status === "open" ? btn("trip-load", t("cg_tr_load"), x.n ? "btn-ghost" : "btn-primary", "qr", x.id) + (x.n ? btn("trip-send", t("cg_tr_send"), "btn-primary", "truck", x.id) : btn("trip-del", t("remove"), "btn-ghost cg-danger", "trash", x.id)) : "") +
-      (x.status === "sent" ? btn("trip-unload", t("cg_tr_unload"), "btn-primary", "qr", x.id) : "") + (x.status !== "open" && left ? btn("trip-miss", t("cg_tr_miss", { n: left }), "btn-ghost", "alert", x.id) : "") + (x.status === "sent" && x.done ? btn("trip-done", t("cg_tr_close"), "btn-ghost", "check", x.id) : "") +
+      '<div class="cg-acts">' + (x.status === "open" ? btn("trip-load", t("cg_tr_load"), x.n ? "btn-ghost" : "btn-primary", "barcode", x.id) + (x.n ? btn("trip-send", t("cg_tr_send"), "btn-primary", "truck", x.id) : btn("trip-del", t("remove"), "btn-ghost cg-danger", "trash", x.id)) : "") +
+      (x.status === "sent" ? btn("trip-unload", t("cg_tr_unload"), "btn-primary", "barcode", x.id) : "") + (x.status !== "open" && left ? btn("trip-miss", t("cg_tr_miss", { n: left }), "btn-ghost", "alert", x.id) : "") + (x.status === "sent" && x.done ? btn("trip-done", t("cg_tr_close"), "btn-ghost", "check", x.id) : "") +
       (x.n ? btn("trip-list", t("cg_tr_list"), "btn-ghost", "package", x.id) : "") + "</div></article>";
   }
   function tripSheet() {
@@ -611,7 +613,7 @@
   //  КЛИЕНТЫ
   // =====================================================
   function clientRow(cl, act) {
-    return '<button type="button" class="cg-item" data-cg="' + act + '" data-id="' + esc(cl.id) + '"><span class="cg-item-c' + (cl.ready ? " s-arrived" : "") + '">' + (cl.ready || esc(cl.name.slice(0, 1).toUpperCase())) + '</span><span class="cg-item-b"><b>' + esc(cl.name) + "</b><small>" + esc([cl.code, cl.buyer ? t("cg_buyer", { n: cl.buyer }) : cl.phone].filter(Boolean).join(", ")) + '</small></span><span class="cg-item-e">' + (cl.ready ? "<small>" + esc(t("cg_cl_ready", { n: cl.ready })) + "</small>" : cl.coming ? "<small>" + esc(t("cg_cl_coming", { n: cl.coming })) + "</small>" : "") + (cl.debt > 0 ? '<em class="cg-debt-t">' + esc(sum(cl.debt)) + "</em>" : "") + "</span></button>";
+    return '<button type="button" class="cg-item" data-cg="' + act + '" data-id="' + esc(cl.id) + '"><span class="cg-item-c' + (cl.ready ? " s-arrived" : "") + '">' + (cl.ready || esc(cl.name.slice(0, 1).toUpperCase())) + '</span><span class="cg-item-b"><b>' + esc(cl.name) + "</b><small>" + esc([cl.code, cl.buyer ? t("cg_buyer", { n: cl.buyer }) : phone(cl.phone)].filter(Boolean).join(", ")) + '</small></span><span class="cg-item-e">' + (cl.ready ? "<small>" + esc(t("cg_cl_ready", { n: cl.ready })) + "</small>" : cl.coming ? "<small>" + esc(t("cg_cl_coming", { n: cl.coming })) + "</small>" : "") + (cl.debt > 0 ? '<em class="cg-debt-t">' + esc(sum(cl.debt)) + "</em>" : "") + "</span></button>";
   }
   function clientsView() {
     var f = S.cl;
@@ -651,7 +653,7 @@
     try {
       var d = await call("cargo_client_get", { p_id: id });
       S.client = d;
-      sheet(d.name, '<div class="cg-cl-top"><div class="cg-cl-code"><small>' + esc(t("cg_cl_code")) + "</small><b>" + esc(d.code) + "</b></div><div>" + (d.phone ? '<a href="tel:' + esc(d.phone) + '">' + esc(c.fmtPhone ? c.fmtPhone(d.phone) : d.phone) + "</a>" : "") + "<p>" + esc(d.buyer ? t("cg_buyer_h", { n: d.buyer }) : t(d.tg ? "cg_tg_on" : "cg_tg_off")) + "</p>" + (d.note ? "<p>" + esc(d.note) + "</p>" : "") + "</div></div>" +
+      sheet(d.name, '<div class="cg-cl-top"><div class="cg-cl-code"><small>' + esc(t("cg_cl_code")) + "</small><b>" + esc(d.code) + "</b></div><div>" + (d.phone ? '<a href="tel:' + esc(d.phone) + '">' + esc(phone(d.phone)) + "</a>" : "") + "<p>" + esc(d.buyer ? t("cg_buyer_h", { n: d.buyer }) : t(d.tg ? "cg_tg_on" : "cg_tg_off")) + "</p>" + (d.note ? "<p>" + esc(d.note) + "</p>" : "") + "</div></div>" +
         (d.buyer ? "" : '<div class="cg-sheet-acts">' + btn("client-link", t("cg_cl_link"), "btn-ghost btn-sm", "copy", d.id) + (d.phone ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" data-cg-wa="' + esc(d.id) + '" href="' + esc(waLink(d)) + '">' + I("send", 18) + "<span>WhatsApp</span></a>" : "") + btn("client-edit", t("edit"), "btn-ghost btn-sm", "edit", d.id) + "</div>") +
         (d.debt > 0 ? '<div class="cg-debtbox"><span>' + esc(t("cg_debt")) + "<b>" + esc(sum(d.debt)) + '</b></span><input id="cg-debt-n" type="text" inputmode="decimal" autocomplete="off" aria-label="' + esc(t("cg_paid")) + '" value="' + esc(String(d.debt)) + '">' + btn("debt-pay", t("cg_debt_pay"), "btn-primary btn-sm", "", d.id) + "</div>" : "") +
         '<h3 class="cg-h3">' + esc(t("cg_tab_parcels")) + "</h3>" + (d.parcels.map(parcelRow).join("") || '<p class="muted">' + esc(t("cg_cl_no_parcels")) + "</p>") +
@@ -661,7 +663,7 @@
   }
   function clientForm(cl) {
     cl = cl || {};
-    sheet(t(cl.id ? "edit" : "cg_cl_new"), field("cg-c-name", t("cg_cl_name"), cl.name, 'maxlength="120"') + field("cg-c-phone", t("cg_cl_phone"), cl.phone, 'type="tel" inputmode="tel" maxlength="24" placeholder="+996 ___ ___ ___"') + field("cg-c-code", t("cg_cl_code"), cl.code, 'maxlength="24" placeholder="' + esc(t("cg_cl_code_auto")) + '"') + field("cg-c-note", t("cg_note"), cl.note, 'maxlength="300"'), btn("client-save", t("save"), "btn-primary", "", cl.id || ""));
+    sheet(t(cl.id ? "edit" : "cg_cl_new"), field("cg-c-name", t("cg_cl_name"), cl.name, 'maxlength="120"') + field("cg-c-phone", t("cg_cl_phone"), cl.phone, 'type="tel" inputmode="tel" maxlength="24" placeholder="+996 ___ ___ ___"') + field("cg-c-code", t("cg_cl_code"), cl.code, 'maxlength="24" placeholder="' + esc(t("cg_cl_code_auto")) + '"') + field("cg-c-note", t("cg_note"), cl.note, 'maxlength="300"'), btn("client-save", t("cg_save"), "btn-primary", "", cl.id || ""));
   }
   async function saveClient(id) {
     try {
@@ -690,7 +692,7 @@
       '<section class="cg-setg"><h3>' + esc(t("cg_set_app")) + '</h3><label class="cg-check"><input type="checkbox" data-cg-pref="cg_sound"' + (X.on("cg_sound") ? " checked" : "") + "><span>" + esc(t("cg_set_sound")) + '</span></label><label class="cg-check"><input type="checkbox" data-cg-pref="cg_voice"' + (X.on("cg_voice") ? " checked" : "") + "><span>" + esc(t("cg_set_voice")) + "</span></label>" +
         '<div class="cg-seg" role="group" aria-label="Language">' + [["ru", "Русский"], ["en", "English"], ["zh", "中文"], ["vi", "Tiếng Việt"]].map(function (l) { return '<button type="button" data-lang="' + l[0] + '" class="' + (getLang() === l[0] ? "active" : "") + '">' + l[1] + "</button>"; }).join("") + "</div>" +
         '<div class="cg-seg" role="group" aria-label="' + esc(t("cg_set_theme")) + '">' + ["auto", "light", "dark"].map(function (x) { return '<button type="button" data-cg-theme="' + x + '" class="' + (th === x ? "active" : "") + '">' + esc(t("cg_th_" + x)) + "</button>"; }).join("") + "</div></section>",
-      btn("logout", t("logout"), "btn-ghost") + (S.owner ? btn("settings-save", t("save"), "btn-primary") : ""));
+      btn("logout", t("logout"), "btn-ghost") + (S.owner ? btn("settings-save", t("cg_save"), "btn-primary") : ""));
     if (S.owner) staff();
   }
   async function saveSettings() {
@@ -720,7 +722,7 @@
   function pointSheet(id) {
     var p = id ? point(id) : { cells: 40 };
     sheet(t(id ? "cg_point" : "cg_point_new"), field("cg-pt-name", t("cg_pt_name"), p.name, 'maxlength="80"') + field("cg-pt-city", t("cg_pt_city"), p.city, 'maxlength="80"') + field("cg-pt-address", t("cg_pt_address"), p.address, 'maxlength="200"') + field("cg-pt-hours", t("cg_pt_hours"), p.hours, 'maxlength="80" placeholder="' + esc(t("cg_pt_hours_ph")) + '"') + field("cg-pt-phone", t("cg_set_phone"), p.phone, 'inputmode="tel" maxlength="30"') + field("cg-pt-cells", t("cg_pt_cells"), p.cells, 'inputmode="numeric"', t("cg_pt_cells_h")),
-      (id ? btn("point-off", t("cg_pt_off"), "btn-ghost cg-danger", "", id) : "") + btn("point-save", t("save"), "btn-primary", "", id || ""));
+      (id ? btn("point-off", t("cg_pt_off"), "btn-ghost cg-danger", "", id) : "") + btn("point-save", t("cg_save"), "btn-primary", "", id || ""));
   }
   async function savePoint(id) {
     var d = {}; ["name", "city", "address", "hours", "phone", "cells"].forEach(function (k) { d[k] = val("cg-pt-" + k); });
