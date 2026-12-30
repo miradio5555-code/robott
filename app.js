@@ -262,7 +262,7 @@
   function showView(name) {
     var boot = document.getElementById("boot");
     if (boot) boot.parentNode.removeChild(boot); // страница ожила — убрать «Загрузка…»
-    ["config", "home", "login", "join", "admin", "client", "request", "shop"].forEach(function (v) {
+    ["config", "home", "login", "join", "admin", "client", "request", "shop", "cargo", "cargopub"].forEach(function (v) {
       $("#view-" + v).classList.toggle("hidden", v !== name);
     });
     if (name !== shownView) {
@@ -420,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zze"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zzf"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -487,6 +487,15 @@
       db = miniClient(url, key);
       mode = "fx";
       ULA.exchange.initPage(fxToken);
+      return;
+    }
+
+    // Карго (файл 95): ?k=ТОКЕН — страница клиента карго, ?cargo=КОД — клиент записывается сам
+    var cargoToken = new URLSearchParams(location.search).get("k"), cargoCode = new URLSearchParams(location.search).get("cargo");
+    if (cargoToken || cargoCode) {
+      db = miniClient(url, key);
+      mode = "cargopub";
+      if (cargoToken) ULA.cargoPub.initClient(cargoToken); else ULA.cargoPub.initJoin(cargoCode);
       return;
     }
 
@@ -683,6 +692,14 @@
     }
     if (mode === "fx") {
       ULA.exchange.renderPage();
+      return;
+    }
+    if (mode === "cargopub") {
+      ULA.cargoPub.render();
+      return;
+    }
+    if (!$("#view-cargo").classList.contains("hidden")) {
+      ULA.cargo.onLang();
       return;
     }
     applySimpleMode();
@@ -897,10 +914,20 @@
       else if (tj !== "none") teamMsg = tj;
     }
 
+    // кабинет карго (файл 95) — своё приложение, остальной сайт ему не нужен. Спрашиваем одновременно с кабинетами, чтобы вход не стал дольше
+    var cargoAsk = p.role === "admin" ? Promise.resolve(null) : ULA.cargoPub.whoami().catch(function () { return null; });
     var memSel = "role, created_at, deactivated_at, workspace:workspaces(" + WS_FIELDS + ")";
     var mem = await db.from("workspace_members").select(memSel).eq("user_id", user.id).order("created_at");
     if (mem.error) {   // база без файла 67: колонки deactivated_at ещё нет
       mem = await db.from("workspace_members").select("role, created_at, workspace:workspaces(" + WS_FIELDS + ")").eq("user_id", user.id).order("created_at");
+    }
+    var cargoMe = await cargoAsk;
+    if (cargoMe) {
+      state.me = { id: user.id, email: user.email, role: p.role, name: p.full_name || "" };
+      if (ULA.home) ULA.home.rememberSignedIn();
+      await ULA.cargo.start(cargoMe);
+      if (teamMsg) toast(t(teamMsg), teamMsg === "tm_joined" ? "ok" : "error");
+      return;
     }
     var allRows = mem.data || [];
     // отключённый сотрудник (файл 67): строка участия осталась для истории, но кабинета у него больше нет
@@ -2559,7 +2586,7 @@
     if (state.tab === "exchange" && db) ULA.exchange.open();
     if (ULA.jarvis) ULA.jarvis.sync();   // кнопка «Помощник ULA» в шапке (js/jarvis.js)
     if (state.tab === "shop" && db && state.ws) ULA.shop.open();
-    if (state.tab === "shipments") ULA.shipments.open();
+    if (state.tab === "shipments") { ULA.shipments.open(); ULA.cargoPub.openLinks(); }
     if (state.tab === "debts") ULA.debts.open();
     if (state.tab === "report") ULA.report.open();
     if (state.tab === "analytics") ULA.analytics.open();
@@ -3707,6 +3734,7 @@
     $("#join-invalid").classList.toggle("hidden", ok);
     $("#join-form").classList.toggle("hidden", !ok);
     if (!ok) return;
+    if (!code) ULA.cargoPub.bindJoin();   // «Байер» или «Карго»
 
     // страна: список на языке сайта; по коду телефона подставляем догадку, пока человек не выбрал сам
     var cSel = $("#join-country"), cPicked = false;
@@ -3729,6 +3757,9 @@
       if (name.length < 2) return setJoinError(t("e_name"), "#join-name");
       // телефон обязателен: от 9 до 15 цифр, можно с + в начале
       if (!/^\+?\d{9,15}$/.test(phone)) return setJoinError(t("e_phone"), "#join-phone");
+      var cargo = !code && ULA.cargoPub.kind() === "cargo";
+      if (cargo && wsName.length < 2) return setJoinError(t("jk_e_ws"), "#join-ws");
+      if (cargo && $("#join-city").value.trim().length < 2) return setJoinError(t("jk_e_city"), "#join-city");
       if (!country) return setJoinError(t("e_country"), "#join-country");
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setJoinError(t("e_email"), "#join-email");
       if (pass.length < 8) return setJoinError(t("e_password"), "#join-password");
@@ -3750,7 +3781,7 @@
             captchaToken: jTok || undefined,
             data: code
               ? { invite_code: code, full_name: name, workspace_name: wsName || name, phone: phone, country: country, ref: refCode || undefined }
-              : { full_name: name, workspace_name: wsName || name, phone: phone, country: country, ref: refCode || undefined },
+              : Object.assign({ full_name: name, workspace_name: wsName || name, phone: phone, country: country, ref: refCode || undefined }, ULA.cargoPub.joinMeta()),
             emailRedirectTo: location.origin + location.pathname
           }
         });

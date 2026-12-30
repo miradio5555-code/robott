@@ -24,6 +24,7 @@
 //   "client_connect"    — клиент нажал Start со ссылкой «o<токен>» → запомнить его чат для заказа.
 //   "client_disconnect" — отключить уведомления по этому заказу.
 //   Для страницы заявки на обмен (без входа, по секретному номеру заявки, файл 82):
+//   "cargo_client_info" / "cargo_client_connect" («/start k<токен>») / "cargo_client_disconnect" — клиент карго (файл 95).
 //   "fx_client_info" / "fx_client_connect" («/start x<номер>») / "fx_client_disconnect" — то же для заявки на обмен.
 //                      Сами сообщения (оплата подтверждена, юани отправлены…) отправляет очередь (order-notify-worker).
 //   Для байера:
@@ -285,6 +286,36 @@ Deno.serve(async (req) => {
     }
 
     // ---------- страница заявки на обмен (без входа, по секретному номеру заявки, файл 82) ----------
+    // Клиент карго (файл 95): токен его страницы ?k=…
+    if (action === "cargo_client_info" || action === "cargo_client_connect" || action === "cargo_client_disconnect") {
+      const tok = String(body.token ?? "").toLowerCase();
+      if (!/^[a-f0-9]{32}$/.test(tok)) return json({ ok: false, error: "bad_token" });
+      const { data: x } = await db.from("cargo_clients").select("id, code").eq("token", tok).maybeSingle();
+      if (!x) return json({ ok: false, error: "not_found" });
+      if (action === "cargo_client_info") {
+        const me = await tg("getMe");
+        const { count } = await db.from("cargo_tg_subs").select("chat_id", { count: "exact", head: true }).eq("client_id", x.id);
+        return json({ ok: true, bot: me.ok ? me.result?.username ?? null : null, subscribed: (count ?? 0) > 0 });
+      }
+      if (action === "cargo_client_disconnect") {
+        await db.from("cargo_tg_subs").delete().eq("client_id", x.id);
+        return json({ ok: true, subscribed: false });
+      }
+      if (!(await drain())) return json({ ok: false, error: "bad_bot" });
+      const hit = await lastStart("/start k" + tok);
+      if (!hit) return json({ ok: false, error: "no_start" });
+      const lang = langOf(hit.lang ?? "");
+      const { error } = await db.from("cargo_tg_subs").upsert({ client_id: x.id, chat_id: hit.chat_id, lang }, { onConflict: "client_id,chat_id" });
+      if (error) return json({ ok: false, error: "no_table" });
+      const hello = {
+        ru: "✅ Готово! Ваш код " + x.code + ". Я напишу, когда посылка выедет и когда её можно забрать.",
+        en: "✅ Done! Your code is " + x.code + ". I'll message you when a parcel leaves and when it is ready to collect.",
+        zh: "✅ 已开通！您的编号是 " + x.code + "。包裹发出和可取时我会通知您。",
+      }[lang];
+      await tg("sendMessage", { chat_id: hit.chat_id, text: hello });
+      return json({ ok: true, subscribed: true });
+    }
+
     if (action === "fx_client_info" || action === "fx_client_connect" || action === "fx_client_disconnect") {
       const id = String(body.id ?? "").toLowerCase();
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return json({ ok: false, error: "bad_token" });
@@ -377,7 +408,7 @@ Deno.serve(async (req) => {
       const { data: recent } = await db.from("tg_updates").select("chat_id, chat_name, text")
         .gte("created_at", new Date(Date.now() - 3600 * 1000).toISOString())
         .order("update_id", { ascending: false }).limit(50);
-      const last = (recent ?? []).find((m: any) => !/^\/start [wo][a-f0-9]{24,32}$/i.test(String(m.text ?? "")));
+      const last = (recent ?? []).find((m: any) => !/^\/start [woxk][a-f0-9]{24,32}$/i.test(String(m.text ?? "")));
       if (!last) return json({ error: "no_start" });
       const name = last.chat_name || last.chat_id;
       await setSetting("telegram_chat_id", String(last.chat_id));

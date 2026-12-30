@@ -1,0 +1,20 @@
+// Проверка: тексты и отправка клиентам карго (supabase/functions/_shared/cargo_notify.js, файл 95).
+//   node tests/cargo_notify_test.mjs     (входит в npm run check)
+import assert from "node:assert/strict";
+import { buildCargoMessage, processCargo } from "../supabase/functions/_shared/cargo_notify.js";
+const it = { client_id: "c1", kind: "arrived", ids: ["p1"], tracks: ["YT1", "YT2"], n: 7, code: "ULA-101", token: "f".repeat(32), brand: "Ош Карго", currency: "KGS", due: 1250.5, point: { name: "Ош", address: "Ленина 1", hours: "9–19" }, chats: [{ chat_id: "1", lang: "ru" }] };
+const s = buildCargoMessage(it, "ru");
+assert.ok(s.includes("посылок: 7") && s.includes("и ещё 5") && s.includes("1 250,5 KGS") && s.includes("Ленина 1") && s.includes("?k=" + it.token) && s.endsWith("— Ош Карго"), s);
+const tr = buildCargoMessage({ ...it, kind: "transit", eta: "2027-01-15", n: 2 }, "xx");
+assert.ok(tr.includes("Выехали из Китая") && tr.includes("15.01.2027") && !tr.includes("К оплате") && !tr.includes("Ленина"), tr);
+assert.ok(buildCargoMessage(it, "zh").includes("可以取货了"));
+assert.equal(buildCargoMessage({ ...it, kind: "?" }, "ru"), null);
+const fin = {};
+const items = [it, { ...it, client_id: "c2", chats: [{ chat_id: "2", lang: "ru" }] }, { ...it, client_id: "c3", chats: [{ chat_id: "3", lang: "ru" }, { chat_id: "1", lang: "en" }] }, { ...it, client_id: "c4", chats: [{ chat_id: "4", lang: "ru" }] }];
+const st = await processCargo({
+  rpc: async (n, a) => { if (n === "cargo_tell_claim") return items; fin[a.p_client] = [a.p_ok, a.p_dead]; },
+  send: async (id) => { if (id === "4") throw new Error("ECONNRESET"); return id === "1" ? { ok: true, status: 200, body: { ok: true } } : { ok: false, status: id === "2" ? 429 : 403, body: {} }; },
+});
+assert.deepEqual(fin, { c1: [true, []], c2: [false, []], c3: [true, ["3"]], c4: [false, []] });
+assert.deepEqual(st, { claimed: 4, sent: 2, retry: 2 });
+console.log("Карго в Telegram: проверки пройдены");

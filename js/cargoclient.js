@@ -1,0 +1,232 @@
+// =====================================================
+// ULA FACTORY — КАРГО: страницы снаружи приложения.
+//   ?k=ТОКЕН      — страница клиента карго: его посылки, код и QR для выдачи, адрес склада в Китае, Telegram
+//   ?cargo=КОД    — клиент записывается в карго сам
+//   «Моё карго»   — карточка у байера в разделе «Партии»: подключить карго по коду
+//   выбор «Байер / Карго» при регистрации и перевод пустого кабинета в карго после входа через Google
+// Первые две работают без входа и без supabase.js (miniClient в app.js); доступ — только функции базы по токену.
+// =====================================================
+(function (U) {
+  "use strict";
+  var c = U.core, $ = c.$, $$ = c.$$, esc = c.esc, toast = c.toast;
+  function I(n, s) { return U.icon(n, s || 20); }
+  var ST = ["expected", "cn", "transit", "arrived", "issued"];
+
+  // =====================================================
+  //  СТРАНИЦА КЛИЕНТА
+  // =====================================================
+  var pg = { kind: "", token: "", code: "", data: null, state: "loading", tg: { bot: null, on: false, opened: false }, busy: false };
+
+  function sum(n) { return c.money(n || 0) + " " + (pg.data.currency || ""); }
+  function day(s) { return s ? c.fmtDate(new Date(s).toLocaleDateString("sv")) : ""; }
+  function err(e) {
+    var m = /taken|too_many|bad_track|bad_name|bad_phone|exists/.exec(String((e && e.message) || ""));
+    toast(t(m ? "cp_e_" + m[0] : "error_generic"), "error");
+    if (!m) console.error(e);
+  }
+  async function call(name, args) { var r = await c.db().rpc(name, args); if (r.error) throw r.error; return r.data; }
+
+  async function initClient(token) {
+    c.showView("cargopub");
+    pg.kind = "client"; pg.token = String(token || "").toLowerCase();
+    render();
+    await load();
+    if (pg.state === "ok") { askTg("cargo_client_info"); U.tools.loadQr().then(render, function () { /* останется штрих-код */ }); }
+  }
+  async function load() {
+    try {
+      pg.data = /^[a-f0-9]{32}$/.test(pg.token) ? await call("cargo_client_page", { p_token: pg.token }) : null;
+      pg.state = pg.data ? "ok" : "none";
+    } catch (e) { console.error(e); if (!pg.data) pg.state = "error"; }
+    render();
+  }
+  async function initJoin(code) {
+    c.showView("cargopub");
+    pg.kind = "join"; pg.code = String(code || "").toUpperCase();
+    render();
+    try { pg.data = await call("cargo_public", { p_code: pg.code }); pg.state = pg.data ? "ok" : "none"; }
+    catch (e) { console.error(e); pg.state = "error"; }
+    render();
+  }
+
+  function render() {
+    var el = $("#cargopub-content");
+    if (!el) return;
+    if (pg.state === "loading") { el.innerHTML = '<div class="state-box">' + esc(t("loading")) + "</div>"; return; }
+    if (pg.state !== "ok") { el.innerHTML = '<div class="state-box"><strong>' + esc(t(pg.state === "none" ? "cp_nopage" : "cp_err")) + "</strong><p>" + esc(t(pg.state === "none" ? "cp_nopage_h" : "cp_err_h")) + "</p></div>"; return; }
+    // не терять то, что человек уже набрал
+    var keep = {};
+    $$("input", el).forEach(function (i) { if (i.id) keep[i.id] = i.value; });
+    el.innerHTML = pg.kind === "join" ? joinHtml() : clientHtml();
+    Object.keys(keep).forEach(function (k) { var i = document.getElementById(k); if (i && keep[k]) i.value = keep[k]; });
+  }
+
+  function pointsHtml(list) {
+    return list.map(function (p) { return '<p class="cp-point">' + I("pin", 20) + "<span><b>" + esc(p.name) + "</b>" + esc([p.city !== p.name ? p.city : "", p.address, p.hours].filter(Boolean).join(", ")) + (p.phone ? '<a href="tel:' + esc(p.phone) + '">' + esc(p.phone) + "</a>" : "") + "</span></p>"; }).join("");
+  }
+  function joinHtml() {
+    var d = pg.data;
+    return '<div class="cp-head"><p>' + esc(t("cp_join_sub")) + "</p><h1>" + esc(d.name) + "</h1></div>" +
+      (d.open ? '<form id="cp-join" class="cp-card" novalidate><label class="field"><span>' + esc(t("join_name")) + '</span><input id="cp-name" type="text" autocomplete="name" maxlength="120"></label><label class="field"><span>' + esc(t("join_phone")) + '</span><input id="cp-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="+___ ___ ___ ___"></label><button class="btn btn-primary btn-block" type="submit">' + esc(t("cp_join_btn")) + '</button><p class="fine-print">' + esc(t("cp_join_h")) + "</p></form>"
+        : '<div class="cp-card"><p>' + esc(t("cp_join_off")) + "</p>" + (d.phone ? '<a class="btn btn-primary" href="tel:' + esc(d.phone) + '">' + esc(d.phone) + "</a>" : "") + "</div>") +
+      '<section class="cp-card">' + pointsHtml(d.points) + "</section>";
+  }
+
+  function clientHtml() {
+    var d = pg.data, ready = d.parcels.filter(function (p) { return p.status === "arrived"; }), act = d.parcels.filter(function (p) { return p.status !== "issued" && p.status !== "arrived"; }), done = d.parcels.filter(function (p) { return p.status === "issued"; });
+    var due = ready.reduce(function (a, p) { return a + (+p.due || 0); }, 0) + (+d.debt || 0);
+    var pts = d.points.filter(function (p) { return ready.some(function (r) { return r.point_id === p.id; }); });
+    var qr = window.qrcode ? U.tools.qrSvg(location.origin + location.pathname.replace(/index\.html$/, "") + "?k=" + pg.token) : "";
+    return '<div class="cp-head"><p>' + esc(d.cargo) + "</p><h1>" + esc(t(ready.length ? "cp_ready" : act.length ? "cp_way" : "cp_hello", { n: ready.length || act.length, name: d.name })) + "</h1></div>" +
+      '<section class="cp-pass' + (ready.length ? " is-ready" : "") + '"><div class="cp-pass-l"><small>' + esc(t("cp_code")) + "</small><b>" + esc(d.code) + "</b><p>" + esc(d.name) + "</p>" + (due > 0 ? '<p class="cp-due">' + esc(t("cp_due", { n: sum(due) })) + "</p>" : "") + '</div><div class="cp-pass-r">' + qr + "</div>" +
+        '<div class="cp-pass-b">' + U.barcode.svg(d.code, { height: 44 }) + "<small>" + esc(t("cp_show")) + "</small></div>" + (ready.length ? pointsHtml(pts.length ? pts : d.points) : "") + "</section>" +
+      '<form id="cp-add" class="cp-card cp-add" novalidate><h2>' + esc(t("cp_add_t")) + "</h2><p>" + esc(t("cp_add_h")) + '</p><div class="cp-add-r"><input id="cp-track" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="80" placeholder="' + esc(t("cp_track_ph")) + '" aria-label="' + esc(t("cp_track_ph")) + '"><input id="cp-title" type="text" autocomplete="off" maxlength="160" placeholder="' + esc(t("cp_title_ph")) + '" aria-label="' + esc(t("cp_title_ph")) + '"><button type="submit" class="btn btn-primary">' + esc(t("cp_add_btn")) + "</button></div></form>" +
+      tgHtml() +
+      group(t("cp_g_ready"), ready) + group(t("cp_g_way"), act) + group(t("cp_g_done"), done) +
+      (d.cn_address ? '<section class="cp-card"><h2>' + esc(t("cp_cn_t")) + "</h2><p>" + esc(t("cp_cn_h")) + '</p><p class="cp-cn" lang="zh">' + esc(d.cn_address) + '</p><button type="button" class="btn btn-ghost" data-cp="copy-cn">' + I("copy", 18) + "<span>" + esc(t("cg_copy")) + "</span></button></section>" : "") +
+      (ready.length ? "" : '<section class="cp-card"><h2>' + esc(t("cp_points")) + "</h2>" + pointsHtml(d.points) + "</section>");
+  }
+  function group(title, list) {
+    if (!list.length) return "";
+    return '<section class="cp-list"><h2>' + esc(title) + " <span>" + list.length + "</span></h2>" + list.map(function (p) {
+      var step = ST.indexOf(p.status), at = p.issued_at || p.arrived_at || p.sent_at || p.cn_at || p.created_at;
+      return '<article class="cp-parcel"><div class="cp-parcel-h"><b>' + esc(p.title || p.track) + "</b>" + (p.due > 0 ? "<em>" + esc(sum(p.due)) + "</em>" : "") + "</div>" + (p.title ? "<small>" + esc(p.track) + (p.weight ? ", " + esc(c.money(p.weight) + " " + t("kg")) : "") + "</small>" : p.weight ? "<small>" + esc(c.money(p.weight) + " " + t("kg")) + "</small>" : "") +
+        '<ol class="cp-steps" aria-label="' + esc(t("cg_st_" + p.status)) + '">' + ST.map(function (s, i) { return '<li class="' + (i <= step ? "on" : "") + (i === step ? " now" : "") + '"></li>'; }).join("") + "</ol>" +
+        '<p class="cp-now"><b>' + esc(t("cg_st_" + p.status)) + "</b><span>" + esc(p.status === "transit" && p.eta ? t("cg_tr_eta", { d: c.fmtDate(p.eta) }) : day(at)) + "</span>" + (p.status === "expected" ? '<button type="button" class="link-btn" data-cp="del" data-id="' + esc(p.id) + '">' + esc(t("remove")) + "</button>" : "") + "</p></article>";
+    }).join("") + "</section>";
+  }
+
+  // ---------- Telegram ----------
+  function tgHtml() {
+    var g = pg.tg;
+    if (!g.bot) return "";
+    if (g.on) return '<section class="cp-card cp-tg on">' + I("check", 22) + "<p>" + esc(t("cp_tg_on")) + '</p><button type="button" class="link-btn" data-cp="tg-off">' + esc(t("cp_tg_off")) + "</button></section>";
+    return '<section class="cp-card cp-tg">' + I("bell", 22) + "<p><b>" + esc(t("cp_tg_t")) + "</b>" + esc(t(g.opened ? "cp_tg_back" : "cp_tg_h")) + "</p>" + (g.opened ? '<button type="button" class="btn btn-primary" data-cp="tg-check">' + esc(t("cp_tg_check")) + "</button>"
+      : '<a class="btn btn-primary" data-cp="tg-open" target="_blank" rel="noopener" href="https://t.me/' + esc(g.bot) + "?start=k" + esc(pg.token) + '">' + esc(t("cp_tg_btn")) + "</a>") + "</section>";
+  }
+  async function askTg(action, quiet) {
+    if (pg.busy) return;
+    pg.busy = true;
+    try {
+      var r = await c.db().functions.invoke("telegram-notify", { body: { action: action, token: pg.token } }), d = (r && r.data) || {};
+      if (d.ok) {
+        if (action === "cargo_client_info") pg.tg.bot = d.bot;
+        pg.tg.on = !!d.subscribed;
+        if (action !== "cargo_client_info") { pg.tg.opened = false; toast(t(pg.tg.on ? "cp_tg_done" : "cp_tg_offed"), "ok"); }
+        render();
+      } else if (!quiet && action !== "cargo_client_info") toast(t("cp_tg_e"), "error");
+    } catch (e) { if (!quiet && action !== "cargo_client_info") toast(t("cp_tg_e"), "error"); }
+    pg.busy = false;
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible" || pg.kind !== "client" || pg.state !== "ok") return;
+    if (pg.tg.opened && !pg.tg.on) askTg("cargo_client_connect", true);
+    load();   // вернулись на страницу — показать свежие статусы
+  });
+
+  document.addEventListener("submit", async function (e) {
+    if (e.target.id !== "cp-add" && e.target.id !== "cp-join") return;
+    e.preventDefault();
+    var b = e.target.querySelector("[type=submit]");
+    b.disabled = true;
+    try {
+      if (e.target.id === "cp-join") {
+        var r = await call("cargo_join", { p_code: pg.code, p_name: $("#cp-name").value.trim(), p_phone: c.cleanPhone($("#cp-phone").value) });
+        location.replace(location.pathname + "?k=" + r.token);
+        return;
+      }
+      var tr = $("#cp-track").value;
+      if (!tr.trim()) { $("#cp-track").focus(); return; }
+      var res = await call("cargo_client_add", { p_token: pg.token, p_track: tr, p_title: $("#cp-title").value.trim() || null });
+      $("#cp-track").value = ""; $("#cp-title").value = "";
+      toast(t("cp_add_" + res), "ok");
+      await load();
+    } catch (x) { err(x); } finally { b.disabled = false; }
+  });
+  document.addEventListener("click", async function (e) {
+    var b = e.target.closest && e.target.closest("[data-cp]");
+    if (!b) return;
+    var a = b.getAttribute("data-cp");
+    if (a === "copy-cn") { if (await c.copyText(pg.data.cn_address)) toast(t("cg_copied"), "ok"); }
+    else if (a === "tg-open") { pg.tg.opened = true; setTimeout(render, 300); }
+    else if (a === "tg-check") askTg("cargo_client_connect");
+    else if (a === "tg-off") askTg("cargo_client_disconnect");
+    else if (a === "del") { if (!window.confirm(t("cg_del_q"))) return; try { await call("cargo_client_remove", { p_token: pg.token, p_id: b.getAttribute("data-id") }); load(); } catch (x) { err(x); } }
+    else if (a === "link") linkAdd();
+    else if (a === "unlink") linkRemove(b.getAttribute("data-id"));
+  });
+
+  // =====================================================
+  //  У БАЙЕРА: «МОЁ КАРГО» (раздел «Партии»)
+  // =====================================================
+  async function openLinks() {
+    var el = $("#sh-mycargo"), ws = c.state.ws;
+    if (!el || !ws) return;
+    var r = await c.db().rpc("cargo_links_list", { p_ws: ws.id });
+    if (r.error) { el.innerHTML = ""; return; }   // база без файла 95
+    links(r.data || []);
+  }
+  function links(list) {
+    var el = $("#sh-mycargo"), can = c.state.myRole === "owner" && !c.state.readOnly;
+    if (!list.length && !can) { el.innerHTML = ""; return; }
+    el.innerHTML = '<section class="shc"><div class="shc-h">' + I("truck", 24) + "<div><h2>" + esc(t("shc_t")) + "</h2><p>" + esc(t(list.length ? "shc_h_on" : "shc_h")) + "</p></div></div>" +
+      list.map(function (x) {
+        var p = x.points[0] || {};
+        return '<div class="shc-row"><span><b>' + esc(x.name) + "</b><small>" + esc([p.city || p.name, p.address, p.hours, x.phone].filter(Boolean).join(", ")) + "</small></span><em>" + esc(t("shc_n", { n: x.n })) + "</em>" + (can ? '<button type="button" class="btn btn-ghost btn-sm" data-cp="unlink" data-id="' + esc(x.id) + '">' + esc(t("shc_off")) + "</button>" : "") + "</div>";
+      }).join("") + (can ? '<div class="shc-add"><input id="shc-code" type="text" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="' + esc(t("shc_ph")) + '" aria-label="' + esc(t("shc_ph")) + '"><button type="button" class="btn btn-primary" data-cp="link">' + esc(t("shc_btn")) + "</button></div>" : "") + "</section>";
+  }
+  async function linkAdd() {
+    var code = $("#shc-code").value.trim();
+    if (!code) return $("#shc-code").focus();
+    var r = await c.db().rpc("cargo_link_add", { p_ws: c.state.ws.id, p_code: code });
+    if (r.error) { if (/not_found/.test(r.error.message || "")) toast(t("shc_e"), "error"); else c.handleError(r.error); return; }
+    links(r.data); toast(t("shc_done"), "ok");
+    c.reloadOrders();   // уже принятые посылки могли сдвинуть статусы
+  }
+  async function linkRemove(id) {
+    if (!window.confirm(t("shc_off_q"))) return;
+    var r = await c.db().rpc("cargo_link_remove", { p_ws: c.state.ws.id, p_cargo: id });
+    if (r.error) c.handleError(r.error); else links(r.data);
+  }
+
+  // =====================================================
+  //  РЕГИСТРАЦИЯ: «БАЙЕР» ИЛИ «КАРГО»
+  // =====================================================
+  var KEY = "ula_account_type";
+  function kind() { var r = document.querySelector('input[name="join-kind"]:checked'); return r ? r.value : ""; }
+  // вызывается из initJoin (app.js), когда нет кода приглашения
+  function bindJoin() {
+    var box = $("#join-kinds"), form = $("#join-form");
+    box.classList.remove("hidden");
+    form.classList.add("pick");
+    function apply() {
+      var k = kind();
+      form.classList.toggle("pick", !k);
+      form.classList.toggle("is-cargo-join", k === "cargo");
+      $$("[data-join-cargo]").forEach(function (e) { e.classList.toggle("hidden", k !== "cargo"); });
+      $("#join-ws-label").textContent = t(k === "cargo" ? "jk_cargo_ws" : "join_ws");
+      try { if (k) sessionStorage.setItem(KEY, k); } catch (e) { /* ignore */ }   // кнопка Google уводит со страницы
+    }
+    box.addEventListener("change", apply);
+    var want = new URLSearchParams(location.search).get("as");
+    if (want === "cargo" || want === "buyer") box.querySelector('[value="' + want + '"]').checked = true;
+    apply();
+  }
+  function joinMeta() { return kind() === "cargo" ? { account_type: "cargo", city: $("#join-city").value.trim(), address: $("#join-address").value.trim() } : {}; }
+
+  // какой кабинет открывать после входа: null — обычный (байер), иначе ответ cargo_me()
+  async function whoami() {
+    var r = await c.db().rpc("cargo_me");
+    if (r.error) return null;   // база без файла 95
+    var want = "";
+    try { want = sessionStorage.getItem(KEY) || ""; sessionStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+    if (r.data || want !== "cargo") return r.data || null;
+    // нажали «Я карго» → «Войти через Google»: кабинет создан как байерский и пустой — переводим
+    var o = await c.db().rpc("cargo_open", { p_name: null, p_city: null });
+    if (o.error) { toast(t(/has_own_data/.test(o.error.message || "") ? "jk_e_own" : "error_generic"), "error"); return null; }
+    r = await c.db().rpc("cargo_me");
+    return r.data || null;
+  }
+
+  U.cargoPub = { initClient: initClient, initJoin: initJoin, render: render, openLinks: openLinks, bindJoin: bindJoin, kind: kind, joinMeta: joinMeta, whoami: whoami };
+})(window.ULA);
