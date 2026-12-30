@@ -24,9 +24,17 @@
     // ---------- экран ----------
     function view() {
       $("#cg-main").innerHTML = '<h1 class="sr-only">' + esc(t("cg_tab_hub")) + '</h1><div class="cg-desk"><section class="cg-machine" id="cg-machine">' + A.form(t("hb_ph")) + '<div class="cg-scale-w"></div>' +
-        '<div class="cg-slot" aria-hidden="true"></div><div class="cg-stage" id="cg-stage" aria-live="polite"></div></section><aside class="cg-side" id="hb-side"></aside></div><section class="cg-belt hidden" id="hb-belt" aria-label="' + esc(t("cg_belt")) + '"></section>';
+        '<div class="cg-slot" aria-hidden="true"></div><div class="cg-stage" id="cg-stage" aria-live="polite"></div><div id="hb-3d" class="cg-3d"></div></section><aside class="cg-side" id="hb-side"></aside></div><section class="cg-belt hidden" id="hb-belt" aria-label="' + esc(t("cg_belt")) + '"></section>';
       stage(); side(); beltView();
       if (!A.coarse()) $("#cg-code").focus();
+    }
+    // 3D-зал: ворота по городам (js/scene3dwork.js); на телефоне — четыре самых полных
+    function hall() {
+      var el = $("#hb-3d"); if (!el || !H || !H.cargos) return;
+      var l = H.cargos.filter(function (x) { return x.ok && !x.own || x.n > 0; }), max = el.clientWidth && el.clientWidth < 620 ? 4 : 6;
+      var on = l.length && U.scene3d.mount("hub", el, { max: max, bays: l.map(function (x) { return { id: x.id, name: x.city || x.name, n: x.n }; }), label: t("hb_out") }, function () { el.textContent = ""; $("#cg-machine").classList.remove("has-3d"); });
+      if (!on) el.textContent = "";
+      $("#cg-machine").classList.toggle("has-3d", !!on);
     }
     var KIND = { ok: "ok", again: "warn", who: "warn", choose: "warn", no_code: "bad", taken: "bad", bad: "bad", client: "warn", error: "bad" };
     function stage() {
@@ -55,6 +63,7 @@
     function side() {
       var el = $("#hb-side");
       if (!el || !H || !H.cargos) return;
+      hall();
       var ask = H.cargos.filter(function (x) { return !x.ok; }), on = H.cargos.filter(function (x) { return x.ok && !x.own || x.n > 0; });
       el.innerHTML = ask.map(function (x) {
         return '<div class="hb-ask"><b>' + esc(x.name) + "</b><p>" + esc(t("hb_ask", { c: x.city || "" })) + "</p>" + (A.owner() ? "<div>" + btn("hub-yes", t("hb_yes"), "btn-primary btn-sm", "", x.id) + btn("hub-no", t("hb_no"), "btn-ghost btn-sm", "", x.id) + "</div>" : "") + "</div>";
@@ -102,6 +111,7 @@
         belt = [{ track: r.track, kind: k, city: p && p.city, code: p && p.code, fresh: fresh }].concat(belt.filter(function (b) { return b.track !== r.track; })).slice(0, 40);
       }
       stage(); beltView(); soon();
+      if (p && p.cargo_id && k !== "bad" && U.scene3d.get().hub) U.scene3d.get().hub.hit(p.cargo_id, false);
       if (p && p.status === "cn" && p.weight == null) U.scale.take();   // коробка уже стояла на весах
     }
     // вес с весов → коробка на экране

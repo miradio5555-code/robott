@@ -173,10 +173,34 @@
     $("#cg-main").innerHTML = '<h1 class="sr-only">' + esc(t("cg_tab_scan")) + '</h1><div class="cg-route" id="cg-route" role="group" aria-label="' + esc(t("cg_modes")) + '"></div><div class="cg-bans"><div id="cg-pays" aria-live="polite"></div><div id="cg-dl" aria-live="polite"></div></div><section id="cg-coming" class="cg-coming hidden" aria-live="polite"></section>' +
       '<div class="cg-desk"><section class="cg-machine" id="cg-machine">' +
         form(t("cg_code_ph")) + '<div class="cg-scale-w" aria-live="off"></div><div id="cg-found" class="cg-found" aria-live="polite"></div><div id="cg-tripline"></div>' +
-        '<div class="cg-slot" aria-hidden="true"></div><div class="cg-stage" id="cg-stage" aria-live="polite"></div>' +
+        '<div class="cg-slot" aria-hidden="true"></div><div class="cg-stage" id="cg-stage" aria-live="polite"></div><div id="cg-3d" class="cg-3d"></div>' +
       '</section><aside class="cg-side" id="cg-side"></aside></div><section class="cg-belt" id="cg-belt" aria-label="' + esc(t("cg_belt")) + '"></section>';
     routeView(); tripLine(); stageView(); beltView(); sideView(); comingView(); finder(); payView(); scaleView();
     if (!coarse()) $("#cg-code").focus();
+  }
+  // 3D-стеллаж под этикеткой: куда положить и откуда снять (js/scene3dwork.js). Занятые ячейки берём не чаще раза в 20 секунд
+  var rackAt = 0, rackWait = null;
+  function boxesOf(d) {
+    var o = {}; d.used.forEach(function (u) { var a = daysIn(u.since); o[u.shelf] = { n: u.n, cls: a >= d.free_days ? "old" : a >= Math.ceil(d.free_days / 2) ? "mid" : "ok" }; }); return o;
+  }
+  function rackView() {
+    var el = $("#cg-3d"), m = $("#cg-machine"), need = {}, done = {}, p = !S.issue && S.cur && S.cur.parcel, d = S.shelf && S.shelfPoint === S.point ? S.shelf : null, on = false;
+    if (!el || S.tab !== "scan") return;
+    if (/^(arrive|issue)$/.test(S.mode) && U.gl3.ok()) {
+      if (S.issue) S.issue.list.forEach(function (q) { if (q.shelf && (!q.point_id || q.point_id === S.point)) (S.issue.got[q.id] ? done : need)[q.shelf] = 1; });
+      else if (p && p.status === "arrived" && p.shelf && (!p.point_id || p.point_id === S.point)) need[p.shelf] = 1;
+      on = U.scene3d.mount("rack", el, { cells: point().cells || 40, row: point().row_len || 10, name: point().name, boxes: d ? boxesOf(d) : {}, need: need, done: done, label: t("cg_tab_shelf") + (Object.keys(need).length ? ": " + Object.keys(need).join(", ") : ""), pick: cellSheet }, function () { el.textContent = ""; m.classList.remove("has-3d"); });
+      if (on && (!d || Date.now() - rackAt > 20000)) rackLoad();
+    }
+    if (!on) el.textContent = "";
+    m.classList.toggle("has-3d", !!on);
+  }
+  function rackLoad() {
+    clearTimeout(rackWait); rackAt = Date.now();
+    rackWait = setTimeout(async function () {
+      var my = S, pt = S.point;
+      try { var d = await call("cargo_shelves", { p_point: pt }); if (my !== S || pt !== S.point) return; S.shelf = d; S.shelfPoint = pt; rackView(); } catch (e) { /* нет сети: стеллаж останется прежним */ }
+    }, 500);
   }
   function payView() { var el = $("#cg-pays"); if (el) el.innerHTML = pay.banner(); }
   // весы подключены: живой вес рядом со сканером; нажать — записать вес в посылку на бирке
@@ -223,7 +247,8 @@
   }
 
   // этикетка — ответ на «пик»
-  function stageView() {
+  function stageView() { stageBody(); rackView(); }
+  function stageBody() {
     var el = $("#cg-stage"), r = S.cur;
     if (!el) return;
     if (S.mode === "issue" && S.issue) { el.className = "cg-stage"; el.innerHTML = issueHtml(); issueSum(); return; }
@@ -736,7 +761,8 @@
     var m = $("#cg-main");
     m.innerHTML = '<div class="page-head obj obj-shelf"><div><h1 class="page-title">' + esc(t("cg_tab_shelf")) + '</h1><p class="page-sub">' + esc(point().name || "") + "</p></div>" + btn("print-cells", t("cg_print_cells"), "btn-ghost", "receipt") + '</div><div id="cg-shelf"><p class="muted">' + esc(t("loading")) + "</p></div>";
     try {
-      var d = S.shelf = await call("cargo_shelves", { p_point: S.point }), rl = point().row_len || 10, by = {}, top = d.cells;
+      var pt = S.point, d = S.shelf = await call("cargo_shelves", { p_point: pt }), rl = point().row_len || 10, by = {}, top = d.cells;
+      S.shelfPoint = pt; rackAt = Date.now();
       if (S.tab !== "shelf") return;
       d.used.forEach(function (u) { by[u.shelf] = u; top = Math.max(top, u.shelf); });
       var html = "";
@@ -751,7 +777,9 @@
         html += "</div>";
       }
       $("#cg-shelf").innerHTML = '<p class="cg-legend"><span class="ok">' + esc(t("cg_lg_ok")) + '</span><span class="mid">' + esc(t("cg_lg_mid")) + '</span><span class="old">' + esc(t("cg_lg_old", { n: d.free_days })) + "</span><b>" + esc(t("cg_lg_used", { a: d.used.length, b: d.cells })) + "</b></p>" +
-        '<div class="cg-rack">' + html + "</div>" + (d.none ? '<button type="button" class="cg-need n-unknown" data-cg="need" data-id="unknown">' + I("alert", 20) + "<span>" + esc(t("cg_tray")) + "</span><b>" + d.none + "</b></button>" : "");
+        '<div id="cg-3d" class="cg-3d"></div><div class="cg-rack">' + html + "</div>" + (d.none ? '<button type="button" class="cg-need n-unknown" data-cg="need" data-id="unknown">' + I("alert", 20) + "<span>" + esc(t("cg_tray")) + "</span><b>" + d.none + "</b></button>" : "");
+      var el = $("#cg-3d");
+      if (!U.gl3.ok() || !U.scene3d.mount("rack", el, { cells: d.cells, row: rl, name: point().name, boxes: boxesOf(d), need: {}, pick: cellSheet, label: t("cg_tab_shelf") }, function () { el.remove(); })) el.remove();
     } catch (e) { fail(e); }
   }
   async function cellSheet(n) {
