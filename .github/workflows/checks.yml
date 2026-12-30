@@ -50,6 +50,7 @@ jobs:
   smoke:
     name: Экраны ${{ matrix.width }}
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:

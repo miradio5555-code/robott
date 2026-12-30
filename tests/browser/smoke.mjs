@@ -92,7 +92,12 @@ ws.onmessage = (m) => {
   if (d.id && waiting.has(d.id)) { const w = waiting.get(d.id); waiting.delete(d.id); d.error ? w.rej(new Error(d.error.message)) : w.res(d.result); }
   else if (d.method) events.push(d);
 };
-const send = (method, params = {}, sessionId) => new Promise((res, rej) => { const id = ++seq; waiting.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
+// Браузер обязан ответить за 30 секунд: без предела зависшая страница держит проверку часами и не видно, какой экран виноват
+const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+  const id = ++seq;
+  const to = setTimeout(() => { waiting.delete(id); reject(new Error("браузер не ответил за 30 секунд: " + method + " " + String(params.expression || params.url || "").slice(0, 120))); }, 30000);
+  const res = (v) => { clearTimeout(to); resolve(v); }, rej = (e) => { clearTimeout(to); reject(e); };
+  waiting.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
 
 const { targetId } = await send("Target.createTarget", { url: "about:blank" });
 const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
