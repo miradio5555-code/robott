@@ -9,7 +9,7 @@ const err = (message) => ({ error: { message, code: "P0001" } });
 export function cargoSeed(scn) {
   const empty = scn === "cargonew";
   const c = { name: "Ош Экспресс Карго",
-    profile: { code: "OSH724", prefix: "OSH", tariff: empty ? 0 : 280, currency: "KGS", free_days: 7, cn_address: empty ? "" : "广东省广州市白云区石井街道 88号 {code}", phone: "+996 555 010203", tell_transit: true, self_signup: true, remind: true, remind_debt: true, store_fee: empty ? 0 : 20, tariff_air: empty ? 0 : 650, vol_div: empty ? 0 : 6000, issue_pin: false },
+    profile: { code: "OSH724", prefix: "OSH", tariff: empty ? 0 : 280, currency: "KGS", free_days: 7, cn_address: empty ? "" : "广东省广州市白云区石井街道 88号 {code}", phone: "+996 555 010203", tell_transit: true, self_signup: true, remind: true, remind_debt: true, store_fee: empty ? 0 : 20, tariff_air: empty ? 0 : 650, vol_div: empty ? 0 : 6000, issue_pin: false, delivery: !empty, delivery_fee: empty ? 0 : 150 },
     points: [{ id: "pt1", name: "Ош, Масалиева", city: "Ош", address: "пр. Масалиева, 42", hours: "9:00–19:00", phone: "+996 555 010203", cells: 40 }],
     clients: [], trips: [], parcels: [], issues: [], buyers: empty ? [] : ["Байер Нурай"], links: [] };
   if (scn === "cargohub") c.hub = { asks: [{ id: "w3", name: "Нарын Карго", city: "Нарын" }], codes: { "OSH-101": ["w1", "Ош Экспресс Карго", "Ош"], "JAL-101": ["w2", "Жалал-Абад Карго", "Джалал-Абад"], "OSH-104": ["w1", "Ош Экспресс Карго", "Ош"] },
@@ -34,6 +34,7 @@ export function cargoSeed(scn) {
   add(++i, "expected", 0, { claimed: true }); add(++i, "expected", 3);
   [0, 1, 2, 5].forEach((k) => add(++i, "issued", k, { arrived_at: ago(12 * D), issued_at: ago(2 * H) }));
   c.issues.push({ at: ago(2 * H), client: "cl0", n: 1, due: 840, paid: 840 }, { at: ago(5 * D), client: "cl2", n: 2, due: 1450, paid: 0 });
+  c.dl = [["cl1", "new", "Ош, ул. Курманжан Датка, 118, кв. 24", "Домофон 24, после 18:00"], ["cl4", "out", "Ош, мкр. Анар, 7", null]].map((x, i) => ({ id: "dl" + i, client_id: x[0], status: x[1], address: x[2], note: x[3], phone: "+996 700 333 444", fee: 150, at: ago(2 * H) }));
   return c;
 }
 
@@ -48,7 +49,8 @@ export function cargoRpc(db, name, a) {
   const lost = (p) => p.status === "transit" && !p.lost_ok && p.id === "p19";
   const byHand = (k) => !k.tg && !k.buyer && !k.rem && !tell().includes(k) && (k.debt > 0 || C.parcels.some((p) => p.client_id === k.id && p.status === "arrived" && Date.now() - new Date(p.arrived_at) > 3 * D));
   const P = (p) => { const k = cl(p.client_id); return Object.assign({}, p, { due: due(p) + store(p), storage: store(p), free_until: freeUntil(p), lost: lost(p), trip: (C.trips.find((x) => x.id === p.trip_id) || {}).name || null, client_code: k ? k.code : null, client_name: k ? k.name : null, buyer: k ? k.buyer : null }); };
-  const K = (k) => k && Object.assign({}, k, { ready: C.parcels.filter((p) => p.client_id === k.id && p.status === "arrived").length, coming: C.parcels.filter((p) => p.client_id === k.id && /expected|cn|transit/.test(p.status)).length });
+  const DL = (id) => (C.dl || []).find((d) => d.client_id === id && /new|out/.test(d.status)) || null;
+  const K = (k) => k && Object.assign({}, k, { delivery: DL(k.id), ready: C.parcels.filter((p) => p.client_id === k.id && p.status === "arrived").length, coming: C.parcels.filter((p) => p.client_id === k.id && /expected|cn|transit/.test(p.status)).length });
   const T = (x) => { const l = C.parcels.filter((p) => p.trip_id === x.id); return Object.assign({}, x, { n: l.length, done: l.filter((p) => /arrived|issued/.test(p.status)).length, unknown: l.filter((p) => !p.client_id).length, weight: Math.round(l.reduce((s, p) => s + (p.weight || 0), 0) * 10) / 10 }); };
   const norm = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
   const place = (p) => {
@@ -109,7 +111,7 @@ export function cargoRpc(db, name, a) {
       return ok({ name: C.name, owner: true, profile: pr, points: C.points, counts,
         today: { arrived: C.parcels.filter((p) => is(p.arrived_at)).length, issued: C.parcels.filter((p) => is(p.issued_at)).length, cash: C.issues.filter((i) => is(i.at)).reduce((s, i) => s + i.paid, 0),
           week: [6, 5, 4, 3, 2, 1, 0].map((d) => ({ d: ago(d * D).slice(0, 10), n: d ? (C.parcels.length ? [0, 8, 14, 5, 11, 19, 7][d] : 0) : C.parcels.filter((p) => is(p.arrived_at)).length })) },
-        unknown: C.parcels.filter((p) => !p.client_id && p.status !== "issued").length, stale: C.parcels.filter(stale).length, tell: tell().length, lost: C.parcels.filter(lost).length, remind: C.clients.filter(byHand).length, debt: C.clients.reduce((s, k) => s + k.debt, 0), buyers: C.buyers, coming: C.clients.filter((k) => k.coming && K(k).ready).map((k) => ({ id: k.id, name: k.name, code: k.code, at: k.coming, cells: C.parcels.filter((p) => p.client_id === k.id && p.status === "arrived").map((p) => ({ point: p.point_id, shelf: p.shelf })).slice(0, 1) })) });
+        unknown: C.parcels.filter((p) => !p.client_id && p.status !== "issued").length, stale: C.parcels.filter(stale).length, tell: tell().length, lost: C.parcels.filter(lost).length, remind: C.clients.filter(byHand).length, debt: C.clients.reduce((s, k) => s + k.debt, 0), buyers: C.buyers, deliveries: { new: (C.dl || []).filter((d) => d.status === "new").length, out: (C.dl || []).filter((d) => d.status === "out").length }, coming: C.clients.filter((k) => k.coming && K(k).ready).map((k) => ({ id: k.id, name: k.name, code: k.code, at: k.coming, cells: C.parcels.filter((p) => p.client_id === k.id && p.status === "arrived").map((p) => ({ point: p.point_id, shelf: p.shelf })).slice(0, 1) })) });
     }
     case "cargo_scan": {
       const code = norm(a.p_code), k = C.clients.find((x) => x.code === code || (/[?&]k=([a-f0-9]{32})/.exec(a.p_code) || [])[1] === x.token);
@@ -175,7 +177,8 @@ export function cargoRpc(db, name, a) {
     }
     case "cargo_issue": {
       if (pr.issue_pin && !cl(C.parcels.find((p) => a.p_ids.includes(p.id)).client_id).buyer && a.p_pin !== "skip" && a.p_pin !== "4071") return err(a.p_pin ? "pin_bad" : "pin_need");
-      const l = C.parcels.filter((p) => a.p_ids.includes(p.id)), sum = l.reduce((s, p) => s + due(p) + store(p), 0), k = cl(l[0].client_id);
+      const l = C.parcels.filter((p) => a.p_ids.includes(p.id)), k = cl(l[0].client_id), dl = DL(k.id), sum = l.reduce((s, p) => s + due(p) + store(p), 0) + (dl && dl.status === "out" ? dl.fee : 0);
+      if (dl && dl.status === "out") { dl.status = "done"; dl.done_at = ago(0); }
       l.forEach((p) => { p.status = "issued"; p.issued_at = ago(0); p.shelf = null; });
       k.debt = Math.max(0, k.debt + sum - a.p_paid); k.coming = null;
       C.issues.unshift({ at: ago(0), client: k.id, n: l.length, due: sum, paid: a.p_paid, method: a.p_method });
@@ -206,7 +209,13 @@ export function cargoRpc(db, name, a) {
     case "cargo_link_remove": C.links = []; return ok([]);
     case "cargo_public": return ok(norm(a.p_code) === pr.code ? { name: C.name, logo: null, phone: pr.phone, open: pr.self_signup, points: C.points } : null);
     case "cargo_join": return !a.p_name ? err("bad_name") : !a.p_phone ? err("bad_phone") : ok({ token: CARGO_TOKEN });
-    case "cargo_client_page": { const k = C.clients.find((x) => x.token === a.p_token); return ok(k ? { cargo: C.name, logo: null, phone: pr.phone, code: k.code, name: k.name, currency: pr.currency, tariff: pr.tariff, store_fee: pr.store_fee, pin: pr.issue_pin ? "4071" : null, cn_address: pr.cn_address.replace("{code}", k.code), tg: k.tg, debt: k.debt, coming: k.coming || null, points: C.points,
+    case "cargo_deliveries": return ok((C.dl || []).filter((d) => d.status !== "cancel").map((d) => { const k = cl(d.client_id), l = C.parcels.filter((p) => p.client_id === k.id && p.status === "arrived");
+      return Object.assign({}, d, { name: k.name, code: k.code, courier: d.status === "new" ? null : "Азамат", n: l.length, cells: l.map((p) => p.shelf).filter(Boolean), due: l.reduce((s, p) => s + due(p) + store(p), 0) + d.fee, debt: k.debt }); }));
+    case "cargo_delivery_set": { const d = C.dl.find((x) => x.id === a.p_id); if ((a.p_do === "back") !== (d.status === "out")) return err("delivery_changed"); d.status = { take: "out", back: "new", cancel: "cancel" }[a.p_do]; return ok(null); }
+    case "cargo_delivery_ask": { const k = C.clients.find((x) => x.token === a.p_token); let d = DL(k.id); if (!d) C.dl.push(d = { id: "dl" + ++seq, client_id: k.id, status: "new", fee: pr.delivery_fee, at: ago(0) }); Object.assign(d, { address: a.p_address, phone: a.p_phone, note: a.p_note }); return ok(d); }
+    case "cargo_delivery_cancel": { const k = C.clients.find((x) => x.token === a.p_token); DL(k.id).status = "cancel"; return ok(null); }
+    case "cargo_parcel_photo": { const p = C.parcels.find((x) => x.id === a.p_id); p.photos = (p.photos || []).filter((x) => x !== a.p_path); if (a.p_add !== false) p.photos.push(a.p_path); return ok(P(p)); }
+    case "cargo_client_page": { const k = C.clients.find((x) => x.token === a.p_token); return ok(k ? { cargo: C.name, logo: null, phone: pr.phone, code: k.code, name: k.name, currency: pr.currency, tariff: pr.tariff, store_fee: pr.store_fee, pin: pr.issue_pin ? "4071" : null, delivery_on: pr.delivery, delivery_fee: pr.delivery_fee, delivery: DL(k.id), my_phone: k.phone, cn_address: pr.cn_address.replace("{code}", k.code), tg: k.tg, debt: k.debt, coming: k.coming || null, points: C.points,
       parcels: C.parcels.filter((p) => p.client_id === k.id).map((p) => Object.assign(P(p), { eta: (C.trips.find((t) => t.id === p.trip_id) || {}).eta || null })) } : null); }
     case "cargo_client_add": { const k = C.clients.find((x) => x.token === a.p_token), tr = norm(a.p_track); if (tr.length < 5) return err("bad_track"); const p = C.parcels.find((x) => x.track === tr); if (p) { if (p.client_id && p.client_id !== k.id) return err("taken"); if (p.client_id) return ok("known"); p.client_id = k.id; return ok("found"); }
       C.parcels.push({ id: "p" + ++seq, track: tr, status: "expected", weight: null, price: null, title: a.p_title, claimed: true, client_id: k.id, created_at: ago(0), point_id: "pt1" }); return ok("added"); }

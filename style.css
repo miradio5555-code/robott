@@ -9643,3 +9643,47 @@ button.cm-row { cursor: pointer; }
 .cp-pin b { font-size: 30px; letter-spacing: .16em; font-variant-numeric: tabular-nums; }
 .my-full .cp-pin { width: min(100%, 320px); background: var(--surface-2); color: var(--text); }
 .my-full .cp-pin b { margin: 0; font-size: 30px; }
+
+/* Карго: фото посылки и доставка (файл 105) */
+.cg-snap { position: relative; cursor: pointer; }
+.cg-snap input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cg-snap:focus-within { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.cg-photos { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.cg-photos span { position: relative; }
+.cg-photos button[data-ph] { display: block; width: 88px; height: 88px; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: var(--surface-2); cursor: zoom-in; }
+.cg-photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cg-ph-x { position: absolute; top: -10px; right: -10px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 2px solid var(--surface); border-radius: 50%; background: var(--error-tint); color: var(--error-text); cursor: pointer; }
+.cdl-ban { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; margin-bottom: 16px; padding: 10px 18px; border: 0; border-radius: 22px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cdl-ban.new { background: var(--accent-tint); color: var(--accent-text); }
+.cdl-ban span { flex: 1; }
+.cdl-ban small { display: block; }
+.cdl-g { margin-bottom: 26px; }
+.cdl-g h2 { margin: 0 0 12px; font-size: 22px; font-weight: 700; }
+.cdl-g h2 span { color: var(--text-2); font-weight: 400; }
+.cdl-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.cdl-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 22px; background: var(--surface); }
+.cdl-card.on { box-shadow: inset 0 4px 0 var(--success-text); }
+.cdl-card h3 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.cdl-card p { margin: 0; }
+.cdl-note { color: var(--text-2); overflow-wrap: anywhere; }
+.cdl-who b, .cdl-who span { display: block; overflow-wrap: anywhere; }
+.cdl-who span { color: var(--text-2); }
+.cdl-n { display: grid; grid-template-columns: auto auto 1fr; gap: 18px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.cdl-n small { display: block; color: var(--text-2); }
+.cdl-n b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.cdl-n p:last-child { text-align: right; }
+.cdl-go, .cdl-act { display: flex; flex-wrap: wrap; gap: 10px; }
+.cdl-act { margin-top: auto; }
+.cdl-act .btn-primary { flex: 1; }
+.cdl-line { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); overflow-wrap: anywhere; }
+.cdl-line svg { flex: none; }
+.cp-dl { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.cp-dl > svg { flex: none; align-self: flex-start; color: var(--accent-text); }
+.cp-dl.on { background: var(--success-tint); }
+.cp-dl.on > svg, .cp-dl.on h2 { color: var(--success-text); }
+.cp-dl > div { flex: 1 1 180px; min-width: 0; }
+.cp-dl p { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.cp-dl .cp-dl-a { margin-top: 12px; }
+.cp-dl-a { display: flex; flex-wrap: wrap; gap: 10px; }
+.my-dl { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 22px; color: inherit; font-weight: 600; text-decoration: none; border-top: 1px dashed rgba(255, 255, 255, .4); }
+.my-dl span { flex: 1; }

@@ -242,7 +242,7 @@
     ks.sort(function (a, b) { return b.n - a.n; });
     if (!ks.length) return "";
     return '<section class="my-passes' + (ks.length > 1 ? " many" : "") + '" aria-label="' + esc(t("my_passes")) + '">' + ks.map(function (k) {
-      return '<article class="my-pass' + (k.n ? " is-ready" : "") + '"><button type="button" class="my-pass-b" data-my="pass" data-id="' + esc(k.x.t) + '"><span>' + esc(k.d.cargo) + "</span><b>" + esc(k.d.code) + "</b><small>" + I("qr", 18) + esc(t("my_show")) + "</small></button>" + (k.n ? comingHtml(k.d, k.x.t) : "") + "</article>";
+      return '<article class="my-pass' + (k.n ? " is-ready" : "") + '"><button type="button" class="my-pass-b" data-my="pass" data-id="' + esc(k.x.t) + '"><span>' + esc(k.d.cargo) + "</span><b>" + esc(k.d.code) + "</b><small>" + I("qr", 18) + esc(t("my_show")) + "</small></button>" + (k.n ? (k.d.delivery ? "" : comingHtml(k.d, k.x.t)) + (k.d.delivery || k.d.delivery_on ? '<a class="my-dl" href="' + esc(location.pathname) + "?k=" + esc(k.x.t) + '">' + I("truck", 20) + "<span>" + esc(t(!k.d.delivery ? "cdv_c_t" : k.d.delivery.status === "out" ? "cdv_c_out" : "cdv_c_new")) + "</span>" + I("chevron", 18) + "</a>" : "") : "") + "</article>";
     }).join("") + "</section>";
   }
   // «Я иду» — общий блок для этого экрана и страницы ?k=

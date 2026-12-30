@@ -107,7 +107,7 @@ var photoMem = {};
     storage: { from: function () { return {
       // загруженные на стенде фото живут в памяти вкладки: по ним выдаются «временные ссылки» (фото мест в карте фабрик)
       upload: function (p, blob) { try { if (blob instanceof Blob) photoMem[p] = URL.createObjectURL(blob); } catch (e) { /* ignore */ } return Promise.resolve({ data: { path: p }, error: null }); }, remove: function () { return Promise.resolve({ data: [], error: null }); },
-      getPublicUrl: function (p) { return { data: { publicUrl: "/img/" + p } }; }, createSignedUrl: function () { return Promise.resolve({ data: { signedUrl: "" }, error: null }); },
+      getPublicUrl: function (p) { return { data: { publicUrl: photoMem[p] || "/img/" + p } }; }, createSignedUrl: function () { return Promise.resolve({ data: { signedUrl: "" }, error: null }); },
         createSignedUrls: function (ps) { return Promise.resolve({ data: (ps || []).filter(function (p) { return photoMem[p]; }).map(function (p) { return { path: p, signedUrl: photoMem[p], error: null }; }), error: null }); } }; } },
     // «Помощник ULA» (supabase/functions/jarvis): на стенде отвечаем заготовкой, чтобы проверить окно и действия
     functions: { invoke: function (name, opt) {

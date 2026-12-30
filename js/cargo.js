@@ -19,6 +19,8 @@
     settings: function () { settings(); }, owner: function () { return S.owner; }, code: function () { return prof().code; }, address: function () { return prof().cn_address; } });
   var money = U.cargoMoney({ call: function (n, a) { return call(n, a); }, fail: fail, btn: btn, field: field, val: val, sheet: sheet, closeSheet: closeSheet, go: go, sum: function (n) { return sum(n); }, time: function (d) { return time(d); },
     owner: function () { return S.owner; }, cur: function () { return prof().currency; }, name: function () { return S.home.name; } });   // касса и отчёт — js/cargomoney.js
+  var dlv = U.cargoDelivery({ call: function (n, a) { return call(n, a); }, fail: fail, btn: btn, closeSheet: closeSheet, go: go, sum: function (n) { return sum(n); }, time: function (d) { return time(d); }, owner: function () { return S.owner; }, ws: function () { return S.ws; },
+    on: function () { return !!prof().delivery; }, home: function () { return S.home; }, refresh: function () { refreshSoon(); }, parcel: function (id) { parcelSheet(id); } });   // доставка и фото — js/cargodelivery.js
   function tabs() { return hub.on() ? [["hub", "factory"]].concat(TABS) : TABS; }
   var S = null;   // состояние открытого кабинета
 
@@ -31,7 +33,7 @@
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
 
   // ---------- связь с базой ----------
-  var KNOWN = /no_hub|hub_has|hub_self|hub_busy|prefix_taken|different_clients|no_client|not_ready|duplicate|bad_phone|bad_name|bad_code|point_busy|last_point|trip_busy|too_late|nothing|already_issued|bad_payment|cash_changed|cash_empty|cash_closed|pin_need|pin_bad|bad_dims|too_many|bad_weight|bad_point/;
+  var KNOWN = /no_hub|hub_has|hub_self|hub_busy|prefix_taken|different_clients|no_client|not_ready|duplicate|bad_phone|bad_name|bad_code|point_busy|last_point|trip_busy|too_late|nothing|already_issued|bad_payment|cash_changed|cash_empty|cash_closed|pin_need|pin_bad|bad_dims|photo_max|bad_photo|delivery_changed|too_many|bad_weight|bad_point/;
   async function call(name, args) {
     var res;
     try { res = await c.db().rpc(name, Object.assign({ p_ws: S.ws }, args || {})); }
@@ -114,7 +116,7 @@
     head();
     var m = $("#cg-main");
     m.className = "cg-main cg-in t-" + tab;
-    ({ hub: hub.view, scan: scanView, shelf: shelfView, parcels: parcelsView, trips: tripsView, clients: clientsView, money: money.view })[tab]();
+    ({ hub: hub.view, scan: scanView, shelf: shelfView, parcels: parcelsView, trips: tripsView, clients: clientsView, money: money.view, delivery: dlv.view })[tab]();
     window.scrollTo(0, 0);
   }
   // «Я иду» от клиента: кто идёт в этот пункт и из какой ячейки достать
@@ -124,8 +126,9 @@
     }).filter(function (x) { return x.here; });
   }
   function comingView() {
-    var el = $("#cg-coming"), l = comers();
+    var el = $("#cg-coming"), l = comers(), bn = $("#cg-dl");
     if (!el) return;
+    bn.innerHTML = dlv.banner();
     el.classList.toggle("hidden", !l.length);
     el.innerHTML = l.length ? "<h2>" + esc(t("cg_co_t")) + '</h2><div class="cg-co-l">' + l.map(function (x) {
       var m = Math.round((new Date(x.at) - Date.now()) / 60000);
@@ -137,9 +140,11 @@
     if (!S || !S.home || document.visibilityState !== "visible" || navigator.onLine === false) return;
     var my = S, had = {};
     comers().forEach(function (x) { had[x.id] = x.at; });
+    var asked = (S.home.deliveries || {})["new"] || 0;
     try { await loadHome(); } catch (e) { return; }
     if (my !== S) return;
     head();
+    if (((S.home.deliveries || {})["new"] || 0) > asked) { X.beep("ok"); X.say(t("cdv_say")); }
     comers().forEach(function (x) { if (had[x.id] !== x.at) { X.beep("ok"); X.say(t("cg_co_say", { name: x.name, n: x.shelf.join(", ") })); } });
     if (S.tab === "scan") { routeView(); sideView(); comingView(); }
   }
@@ -162,7 +167,7 @@
         '<div class="cg-cam hidden" id="cg-cam"><video id="cg-video" muted playsinline></video><i class="cg-laser" aria-hidden="true"></i><button type="button" class="btn" data-cg="camera">' + esc(t("cg_camera_off")) + "</button></div>";
   }
   function scanView() {
-    $("#cg-main").innerHTML = '<h1 class="sr-only">' + esc(t("cg_tab_scan")) + '</h1><div class="cg-route" id="cg-route" role="group" aria-label="' + esc(t("cg_modes")) + '"></div><section id="cg-coming" class="cg-coming hidden" aria-live="polite"></section>' +
+    $("#cg-main").innerHTML = '<h1 class="sr-only">' + esc(t("cg_tab_scan")) + '</h1><div class="cg-route" id="cg-route" role="group" aria-label="' + esc(t("cg_modes")) + '"></div><div id="cg-dl" aria-live="polite"></div><section id="cg-coming" class="cg-coming hidden" aria-live="polite"></section>' +
       '<div class="cg-desk"><section class="cg-machine" id="cg-machine">' +
         form(t("cg_code_ph")) + '<div id="cg-found" class="cg-found" aria-live="polite"></div><div id="cg-tripline"></div>' +
         '<div class="cg-slot" aria-hidden="true"></div><div class="cg-stage" id="cg-stage" aria-live="polite"></div>' +
@@ -216,9 +221,9 @@
     var acts = p.id ? '<div class="cg-acts">' +
       (!cl && p.status !== "issued" ? btn("owner", t("cg_owner_set"), "btn-primary", "users", p.id) : "") +
       (r.result === "ok" && r.prev !== undefined ? btn("undo", t("cg_undo"), "btn-ghost", "back", p.id) : "") +
-      (p.status === "arrived" && cl ? btn("place", t("cg_place"), "btn-ghost", "box", p.id) : "") + btn("parcel", t("cg_more"), "btn-ghost", "", p.id) + "</div>" : "";
+      (p.status === "arrived" && cl ? btn("place", t("cg_place"), "btn-ghost", "box", p.id) : "") + (p.status !== "issued" ? dlv.snap(p) : "") + btn("parcel", t("cg_more"), "btn-ghost", "", p.id) + "</div>" : "";
     var trip = r.trip ? '<div class="cg-prog"><span>' + esc(t("cg_trip_left", { t: r.trip.name, a: r.trip.done, b: r.trip.total })) + '</span><i><u style="width:' + Math.round(r.trip.done / r.trip.total * 100) + '%"></u></i></div>' : "";
-    el.innerHTML = '<article class="cg-label"' + (r.seen ? "" : ' data-new="1"') + ">" + left + '<div class="cg-label-b"><p class="cg-verdict">' + esc(verdict(r)) + "</p>" + who + bar + weigh + trip + acts + "</div></article>";
+    el.innerHTML = '<article class="cg-label"' + (r.seen ? "" : ' data-new="1"') + ">" + left + '<div class="cg-label-b"><p class="cg-verdict">' + esc(verdict(r)) + "</p>" + who + bar + weigh + trip + dlv.photos(p) + acts + "</div></article>";
     r.seen = true;
   }
   function verdict(r) {
@@ -258,7 +263,7 @@
         '<div class="cg-week" role="img" aria-label="' + esc(t("cg_week")) + '">' + h.today.week.map(function (d, i) {
           return '<i class="' + (i === 6 ? "now" : "") + '"><u style="height:' + Math.max(4, Math.round(d.n / max * 100)) + '%"></u><small>' + esc(new Date(d.d + "T12:00").toLocaleDateString(c.locale(), { weekday: "short" })) + "</small></i>";
         }).join("") + "</div>" +
-        '<button type="button" class="cg-cash cg-debt" data-cg="money"><span>' + esc(t("cg_cash")) + "</span><b>" + esc(sum(h.today.cash)) + "</b></button>" + (h.debt > 0 ? '<button type="button" class="cg-cash cg-debt" data-cg="need" data-id="debt"><span>' + esc(t("cg_debts")) + "</span><b>" + esc(sum(h.debt)) + "</b></button>" : "") + "</div>";
+        '<button type="button" class="cg-cash cg-debt" data-cg="money"><span>' + esc(t("cg_cash")) + "</span><b>" + esc(sum(h.today.cash)) + "</b></button>" + (prof().delivery ? '<button type="button" class="cg-cash cg-debt" data-cg="delivery"><span>' + esc(t("cdv_title")) + "</span><b>" + (((h.deliveries || {})["new"] || 0) + ((h.deliveries || {}).out || 0)) + "</b></button>" : "") + (h.debt > 0 ? '<button type="button" class="cg-cash cg-debt" data-cg="need" data-id="debt"><span>' + esc(t("cg_debts")) + "</span><b>" + esc(sum(h.debt)) + "</b></button>" : "") + "</div>";
   }
 
   // ---------- «пик» ----------
@@ -495,7 +500,7 @@
       '<ul class="cg-pick">' + q.list.map(function (p) {
         return '<li><label class="' + (q.got[p.id] ? "got" : "") + '"><input type="checkbox" data-cg-sel="' + esc(p.id) + '"' + (q.sel[p.id] ? " checked" : "") + '><button type="button" class="cg-pick-c" data-cg="got" data-id="' + esc(p.id) + '" aria-label="' + esc(t("cg_got")) + '">' + (q.got[p.id] ? I("check", 20) : p.shelf || "↓") + "</button><span><b>" + esc(p.title || p.track) + "</b><small>" + esc([p.title ? p.track : "", p.place, kg(p.weight), p.claimed ? t("cg_claimed") : ""].filter(Boolean).join(", ")) + "</small></span><em>" + (p.due > 0 ? esc(sum(p.due)) : "") + "</em></label></li>";
       }).join("") + "</ul>" +
-      (cl.debt > 0 ? '<p class="cg-old-debt">' + esc(t("cg_old_debt", { n: sum(cl.debt) })) + "</p>" : "") + storeLine(q.list, "i") +
+      (cl.debt > 0 ? '<p class="cg-old-debt">' + esc(t("cg_old_debt", { n: sum(cl.debt) })) + "</p>" : "") + storeLine(q.list, "i") + dlv.line(cl) +
       '<div class="cg-pay"><div class="cg-pay-m" role="group" aria-label="' + esc(t("cg_pay_how")) + '">' + ["cash", "transfer", "debt"].map(function (m) {
         return '<button type="button" data-cg-pay="' + m + '" aria-pressed="' + (q.method === m) + '" class="' + (q.method === m ? "active" : "") + '">' + esc(t("cg_pay_" + m)) + "</button>";
       }).join("") + '</div><label class="cg-paid' + (q.method === "debt" ? " hidden" : "") + '"><span>' + esc(t("cg_paid")) + '</span><input id="cg-paid" type="text" inputmode="decimal" autocomplete="off" value="' + esc(q.paid) + '"></label></div>' + (needPin(cl) ? '<div class="cg-pin"><label for="cg-pin"><b>' + esc(t("cg_pin")) + "</b><small>" + esc(t("cg_pin_h")) + '</small></label><input id="cg-pin" data-scan type="text" inputmode="numeric" autocomplete="off" maxlength="4" value="' + esc(q.pin || "") + '">' + btn("give-nopin", t("cg_pin_skip"), "btn-ghost btn-sm") + "</div>" : "") +
@@ -504,7 +509,7 @@
   function issueSum() {
     var b = $(".cg-give");
     if (!b) return;
-    var l = issuePicked(), due = l.reduce(function (a, p) { return a + (+p.due || 0); }, 0);
+    var l = issuePicked(), due = l.reduce(function (a, p) { return a + (+p.due || 0); }, 0) + (l.length ? dlv.fee(S.issue.client) : 0);
     b.disabled = !l.length;
     b.textContent = t("cg_give", { n: l.length }) + (due > 0 ? ", " + sum(due) : "");
     if (!S.issue.touched) { S.issue.paid = due ? String(Math.round(due * 100) / 100) : ""; $("#cg-paid").value = S.issue.paid; }
@@ -568,13 +573,21 @@
         '<button type="button" class="cg-row-btn" data-cg="' + (p.client_id ? "client" : "owner") + '" data-id="' + esc(p.client_id || p.id) + '">' + I("users", 20) + "<span><b>" + esc(p.client_name || t("cg_owner_no")) + "</b><small>" + esc(p.client_code ? p.client_code + (p.buyer ? ", " + t("cg_buyer", { n: p.buyer }) : "") : t("cg_owner_set")) + "</small></span>" + I("chevron", 18) + "</button>" +
         (p.claimed ? '<p class="cg-claimed">' + esc(t("cg_claimed_h")) + "</p>" : "") +
         (p.status !== "issued" ? '<div class="grid-3 cg-edit">' + field("cg-p-weight", t("cg_weight"), p.weight, 'inputmode="decimal"') + field("cg-p-price", t("cg_price"), p.price, 'inputmode="decimal" placeholder="' + esc(c.money(p.due - (p.storage || 0))) + '"') + (p.status === "arrived" ? field("cg-p-shelf", t("cg_cell"), p.shelf, 'inputmode="numeric"') : "") + "</div>" + (prof().vol_div > 0 ? field("cg-p-dims", t("cg_dims"), p.dims, 'maxlength="40" placeholder="60x40x50"', p.pay_kg > (p.weight || 0) ? t("cg_dims_pay", { n: kg(p.pay_kg) }) : t("cg_dims_h")) : "") + field("cg-p-title", t("cg_what"), p.title, 'maxlength="160"') : "") +
-        storeLine([p], "p") +
+        dlv.photos(p, true) + storeLine([p], "p") +
         (p.told_at ? '<p class="cg-told">' + I("check", 16) + esc(t("cg_told_at", { d: time(p.told_at) })) + "</p>" : "") +
-        '<div class="cg-sheet-acts">' + (p.status !== "issued" ? btn("owner", t("cg_owner_change"), "btn-ghost btn-sm", "users", p.id) : "") + btn("print-parcel", t("cg_print_label"), "btn-ghost btn-sm", "receipt", p.id) +
+        '<div class="cg-sheet-acts">' + (p.status !== "issued" ? dlv.snap(p, "btn-sm") + btn("owner", t("cg_owner_change"), "btn-ghost btn-sm", "users", p.id) : "") + btn("print-parcel", t("cg_print_label"), "btn-ghost btn-sm", "receipt", p.id) +
         (p.events.length && p.status !== "expected" ? btn("undo", t(p.status === "issued" ? "cg_undo_issue" : "cg_undo"), "btn-ghost btn-sm", "back", p.id) : "") +
         (p.status !== "issued" && (p.status === "expected" || S.owner) ? btn("parcel-del", t("remove"), "btn-ghost btn-sm cg-danger", "trash", p.id) : "") + "</div>",
         p.status !== "issued" ? (p.status === "arrived" && p.client_id ? btn("issue", t("cg_to_issue"), "btn-ghost", "check", p.client_id) : "") + btn("parcel-save", t("cg_save"), "btn-primary", "", p.id) : "");
     } catch (e) { fail(e); }
+  }
+  // сняли фото: у сканера — на бирке, в карточке — в карточке
+  async function snapped(id, el) {
+    var sheetOpen = !!el.closest("#modal-cargo"), my = S, p = await dlv.upload(id, el.files[0]);
+    el.value = "";
+    if (!p || my !== S) return;
+    if (S.cur && S.cur.parcel && S.cur.parcel.id === id) { S.cur.parcel = Object.assign({}, S.cur.parcel, { photos: p.photos }); if (S.tab === "scan" && !S.issue) stageView(); }
+    if (sheetOpen && $("#modal-cargo").classList.contains("open") && S.open && S.open.id === id) parcelSheet(id);
   }
   // плата за хранение: сколько набежало, до какого дня бесплатно, «не брать»
   function storeLine(list, where) {
@@ -864,7 +877,8 @@
         '<label class="cg-check"><input type="checkbox" id="cg-s-transit"' + (p.tell_transit ? " checked" : "") + dis + "><span>" + esc(t("cg_set_transit")) + '</span></label><label class="cg-check"><input type="checkbox" id="cg-s-self"' + (p.self_signup ? " checked" : "") + dis + "><span>" + esc(t("cg_set_self")) + "</span></label></section>" +
       '<section class="cg-setg"><h3>' + esc(t("cg_set_price")) + "</h3>" + field("cg-s-air", t("cg_set_air"), p.tariff_air > 0 ? p.tariff_air : "", 'inputmode="decimal" placeholder="0"' + dis, t("cg_set_air_h")) +
         '<label class="field"><span>' + esc(t("cg_set_vol")) + '</span><select id="cg-s-vol"' + dis + ">" + [0, 6000, 5000].map(function (x) { return '<option value="' + x + '"' + (x === (p.vol_div || 0) ? " selected" : "") + ">" + esc(x ? t("cg_set_vol_n", { n: x }) : t("cg_set_vol_0")) + "</option>"; }).join("") + '</select><p class="field-hint">' + esc(t("cg_set_vol_h")) + "</p></label>" +
-        '<label class="cg-check"><input type="checkbox" id="cg-s-pin"' + (p.issue_pin ? " checked" : "") + dis + "><span>" + esc(t("cg_set_pin")) + '</span></label><p class="field-hint">' + esc(t("cg_set_pin_h")) + "</p></section>" +
+        '<label class="cg-check"><input type="checkbox" id="cg-s-pin"' + (p.issue_pin ? " checked" : "") + dis + "><span>" + esc(t("cg_set_pin")) + '</span></label><p class="field-hint">' + esc(t("cg_set_pin_h")) + '</p><label class="cg-check"><input type="checkbox" id="cg-s-dl"' + (p.delivery ? " checked" : "") + dis + "><span>" + esc(t("cdv_set")) + '</span></label><p class="field-hint">' + esc(t("cdv_set_h")) + "</p>" +
+        field("cg-s-dlfee", t("cdv_set_fee"), p.delivery_fee > 0 ? p.delivery_fee : "", 'inputmode="decimal" placeholder="0"' + dis) + "</section>" +
       '<section class="cg-setg"><h3>' + esc(t("cg_set_rem")) + '</h3><label class="cg-check"><input type="checkbox" id="cg-s-remind"' + (p.remind ? " checked" : "") + dis + "><span>" + esc(t("cg_set_rem_pick")) + '</span></label><label class="cg-check"><input type="checkbox" id="cg-s-remdebt"' + (p.remind_debt ? " checked" : "") + dis + "><span>" + esc(t("cg_set_rem_debt")) + '</span></label><p class="field-hint">' + esc(t("cg_set_rem_h")) + "</p>" +
         field("cg-s-store", t("cg_set_store", { c: p.currency }), p.store_fee > 0 ? p.store_fee : "", 'inputmode="decimal" placeholder="0"' + dis, t("cg_set_store_h", { n: p.free_days })) + "</section>" +
       '<section class="cg-setg"><h3>' + esc(t("cg_set_points")) + "</h3>" + S.home.points.map(function (x) { return '<button type="button" class="cg-row-btn" data-cg="' + (S.owner ? "point" : "") + '" data-id="' + esc(x.id) + '"' + dis + ">" + I("pin", 20) + "<span><b>" + esc(x.name) + "</b><small>" + esc([x.address, x.hours, t("cg_set_cells_n", { n: x.cells })].filter(Boolean).join(", ")) + "</small></span>" + I("chevron", 18) + "</button>"; }).join("") + (S.owner ? btn("point", t("cg_point_new"), "btn-ghost btn-sm", "plus") : "") + "</section>" +
@@ -877,11 +891,11 @@
     if (S.owner) staff();
   }
   async function saveSettings() {
-    var tar = c.parseNum(val("cg-s-tariff") || "0"), store = c.parseNum(val("cg-s-store") || "0"), air = c.parseNum(val("cg-s-air") || "0"), d = parseInt(val("cg-s-days"), 10);
-    if (!(tar >= 0) || !(store >= 0) || !(air >= 0)) return toast(t("cg_e_tariff"), "error");
+    var tar = c.parseNum(val("cg-s-tariff") || "0"), store = c.parseNum(val("cg-s-store") || "0"), air = c.parseNum(val("cg-s-air") || "0"), dfee = c.parseNum(val("cg-s-dlfee") || "0"), d = parseInt(val("cg-s-days"), 10);
+    if (!(tar >= 0) || !(store >= 0) || !(air >= 0) || !(dfee >= 0)) return toast(t("cg_e_tariff"), "error");
     if (!/^[a-z0-9]{2,6}$/i.test(val("cg-s-prefix"))) return toast(t("cg_e_prefix"), "error");
     try {
-      await call("cargo_profile_save", { p_data: { name: val("cg-s-name"), tariff: tar, currency: val("cg-s-cur"), free_days: d > 0 ? d : 7, prefix: val("cg-s-prefix"), phone: val("cg-s-phone"), cn_address: $("#cg-s-cn").value, tell_transit: $("#cg-s-transit").checked, remind: $("#cg-s-remind").checked, remind_debt: $("#cg-s-remdebt").checked, store_fee: store, tariff_air: air, vol_div: +val("cg-s-vol"), issue_pin: $("#cg-s-pin").checked, self_signup: $("#cg-s-self").checked } });
+      await call("cargo_profile_save", { p_data: { name: val("cg-s-name"), tariff: tar, currency: val("cg-s-cur"), free_days: d > 0 ? d : 7, prefix: val("cg-s-prefix"), phone: val("cg-s-phone"), cn_address: $("#cg-s-cn").value, tell_transit: $("#cg-s-transit").checked, remind: $("#cg-s-remind").checked, remind_debt: $("#cg-s-remdebt").checked, store_fee: store, tariff_air: air, vol_div: +val("cg-s-vol"), issue_pin: $("#cg-s-pin").checked, delivery: $("#cg-s-dl").checked, delivery_fee: dfee, self_signup: $("#cg-s-self").checked } });
       await loadHome(); closeSheet(); head(); go(S.tab); toast(t("cg_saved"), "ok");
     } catch (e) { fail(e); }
   }
@@ -1002,7 +1016,7 @@
     document.addEventListener("click", function (e) {
       if (!inApp(e)) return;
       var b = e.target.closest("[data-cg]"), x;
-      if (b && !b.disabled) { var k = b.getAttribute("data-cg"), f = ACT[k] || hub.act[k] || money.act[k]; if (f) f(b.getAttribute("data-id") || undefined); return; }
+      if (b && !b.disabled) { var k = b.getAttribute("data-cg"), f = ACT[k] || hub.act[k] || money.act[k] || dlv.act[k]; if (f) f(b.getAttribute("data-id") || undefined); return; }
       if ((x = e.target.closest("[data-cg-tab]"))) { S.pick = null; return go(x.getAttribute("data-cg-tab")); }
       if ((x = e.target.closest("[data-cg-mode]"))) return setMode(x.getAttribute("data-cg-mode"));
       if ((x = e.target.closest("[data-cg-st]"))) { var v = x.getAttribute("data-cg-st"); S.p.flag = v[0] === "!" ? v.slice(1) : ""; S.p.status = v[0] === "!" ? "" : v; S.p.trip = ""; return parcelsView(); }
@@ -1025,6 +1039,7 @@
     document.addEventListener("change", function (e) {
       if (!inApp(e)) return;
       var el = e.target, x;
+      if ((x = el.getAttribute("data-cg-snap"))) return snapped(x, el);
       if (el.id === "cg-point") { S.point = el.value; put("cg_point_" + S.ws, S.point); if (S.tab === "shelf") shelfView(); }
       else if (el.id === "cg-trip") { S.trip = el.value; put("cg_trip_" + S.ws, S.trip); }
       else if (el.id === "cg-weight") saveWeight(el.value);

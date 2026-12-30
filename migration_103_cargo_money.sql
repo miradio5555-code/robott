@@ -52,6 +52,7 @@ create index if not exists cargo_costs_trip_idx on public.cargo_costs (trip_id) 
 
 alter table public.cargo_issues   add column if not exists close_id uuid references public.cargo_cash_closes(id) on delete set null;
 alter table public.cargo_issues   add column if not exists no_pin boolean not null default false;   -- выдали без кода получения (файл 104)
+alter table public.cargo_issues   add column if not exists delivery numeric(14,2) not null default 0;   -- сколько из суммы — доставка до двери (файл 105)
 alter table public.cargo_profiles add column if not exists cash_from timestamptz not null default now();
 create index if not exists cargo_issues_open_cash_idx on public.cargo_issues (workspace_id, by_user) where close_id is null and method = 'cash';
 
@@ -175,6 +176,7 @@ begin
   return jsonb_build_object('month', d1, 'income', v_due, 'cost', v_cost, 'profit', v_due - v_cost,
     'debt', (select coalesce(sum(greatest(q.d, 0)), 0) from (select sum(due - paid) d from public.cargo_issues where workspace_id = p_ws group by client_id) q),
     'no_pin', (select count(*) from public.cargo_issues where workspace_id = p_ws and no_pin and created_at >= a and created_at < b),
+    'delivery', (select coalesce(sum(delivery), 0) from public.cargo_issues where workspace_id = p_ws and created_at >= a and created_at < b),
     'storage', (select coalesce(sum(p.storage), 0) from public.cargo_parcels p join public.cargo_issues i on i.id = p.issue_id where i.workspace_id = p_ws and i.created_at >= a and i.created_at < b),
     'days', (select coalesce(jsonb_agg(jsonb_build_object('d', q.d, 'due', q.due, 'paid', q.paid, 'n', q.n) order by q.d), '[]') from (
         select (created_at at time zone tz)::date d, sum(due) due, sum(paid) paid, sum(n) n from public.cargo_issues where workspace_id = p_ws and created_at >= a and created_at < b group by 1) q),

@@ -151,6 +151,8 @@ echo "▶ Карго: касса, расходы, отчёт (файл 103)…"
 bash tests/cargo_money_test.sh
 echo "▶ Карго: цены и код получения (файл 104)…"
 bash tests/cargo_price_test.sh
+echo "▶ Карго: фото и доставка (файл 105)…"
+bash tests/cargo_delivery_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

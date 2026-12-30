@@ -20,7 +20,7 @@
   function sum(n) { return c.money(n || 0) + " " + (pg.data.currency || ""); }
   function day(s) { return s ? c.fmtDate(new Date(s).toLocaleDateString("sv")) : ""; }
   function err(e) {
-    var m = /taken|too_many|bad_track|bad_name|bad_phone|exists/.exec(String((e && e.message) || ""));
+    var m = /taken|too_many|bad_track|bad_name|bad_phone|exists|delivery_out/.exec(String((e && e.message) || ""));
     toast(t(m ? "cp_e_" + m[0] : "error_generic"), "error");
     if (!m) console.error(e);
   }
@@ -80,19 +80,39 @@
     var qr = window.qrcode ? U.tools.qrSvg(location.origin + location.pathname.replace(/index\.html$/, "") + "?k=" + pg.token) : "";
     return '<div class="cp-head"><p>' + esc(d.cargo) + "</p><h1>" + esc(t(ready.length ? "cp_ready" : act.length ? "cp_way" : "cp_hello", { n: ready.length || act.length, name: d.name })) + "</h1></div>" +
       '<section class="cp-pass' + (ready.length ? " is-ready" : "") + '"><div class="cp-pass-l"><small>' + esc(t("cp_code")) + "</small><b>" + esc(d.code) + "</b><p>" + esc(d.name) + "</p>" + (due > 0 ? '<p class="cp-due">' + esc(t("cp_due", { n: sum(due) })) + "</p>" : "") + '</div><div class="cp-pass-r">' + qr + "</div>" +
-        '<div class="cp-pass-b">' + U.barcode.svg(d.code, { height: 44 }) + "<small>" + esc(t("cp_show")) + "</small></div>" + (ready.length && d.pin ? '<p class="cp-pin"><span>' + esc(t("cp_pin")) + "</span><b>" + esc(d.pin) + "</b></p>" : "") + (ready.length ? pointsHtml(pts.length ? pts : d.points) + U.my.comingHtml(d, pg.token) : "") + "</section>" +
+        '<div class="cp-pass-b">' + U.barcode.svg(d.code, { height: 44 }) + "<small>" + esc(t("cp_show")) + "</small></div>" + (ready.length && d.pin ? '<p class="cp-pin"><span>' + esc(t("cp_pin")) + "</span><b>" + esc(d.pin) + "</b></p>" : "") + (ready.length ? pointsHtml(pts.length ? pts : d.points) + (d.delivery ? "" : U.my.comingHtml(d, pg.token)) : "") + "</section>" + (ready.length ? deliveryHtml(d) : "") +
       '<form id="cp-add" class="cp-card cp-add" novalidate><h2>' + esc(t("cp_add_t")) + "</h2><p>" + esc(t("cp_add_h")) + '</p><div class="cp-add-r"><input id="cp-track" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="80" placeholder="' + esc(t("cp_track_ph")) + '" aria-label="' + esc(t("cp_track_ph")) + '"><input id="cp-title" type="text" autocomplete="off" maxlength="160" placeholder="' + esc(t("cp_title_ph")) + '" aria-label="' + esc(t("cp_title_ph")) + '"><button type="submit" class="btn btn-primary">' + esc(t("cp_add_btn")) + "</button></div></form>" +
       tgHtml() +
       group(t("cp_g_ready"), ready) + group(t("cp_g_way"), act) + group(t("cp_g_done"), done) +
       (d.cn_address ? '<section class="cp-card"><h2>' + esc(t("cp_cn_t")) + "</h2><p>" + esc(t("cp_cn_h")) + '</p><p class="cp-cn" lang="zh">' + esc(d.cn_address) + '</p><button type="button" class="btn btn-ghost" data-cp="copy-cn">' + I("copy", 18) + "<span>" + esc(t("cg_copy")) + "</span></button></section>" : "") +
       (ready.length ? "" : '<section class="cp-card"><h2>' + esc(t("cp_points")) + "</h2>" + pointsHtml(d.points) + "</section>");
   }
+  // ---------- доставка до двери ----------
+  function deliveryHtml(d) {
+    var x = d.delivery;
+    if (x && x.status === "out") return '<section class="cp-card cp-dl on">' + I("truck", 28) + "<div><h2>" + esc(t("cdv_c_out")) + "</h2><p>" + esc(x.address) + "</p>" + (+x.fee ? "<p>" + esc(t("cdv_c_fee", { n: sum(x.fee) })) + "</p>" : "") + "</div></section>";
+    if (x && !pg.dlEdit) return '<section class="cp-card cp-dl">' + I("check", 28) + "<div><h2>" + esc(t("cdv_c_new")) + "</h2><p>" + esc(x.address) + "</p>" + (+x.fee ? "<p>" + esc(t("cdv_c_fee", { n: sum(x.fee) })) + "</p>" : "") + '<p class="cp-dl-a"><button type="button" class="btn btn-ghost btn-sm" data-cp="dl-edit">' + esc(t("cdv_c_edit")) + '</button><button type="button" class="btn btn-ghost btn-sm" data-cp="dl-off">' + esc(t("cdv_c_off")) + "</button></p></div></section>";
+    if (!d.delivery_on) return "";
+    if (!x && !pg.dlEdit) return '<section class="cp-card cp-dl">' + I("truck", 28) + "<div><h2>" + esc(t("cdv_c_t")) + "</h2><p>" + esc(+d.delivery_fee ? t("cdv_c_fee", { n: sum(d.delivery_fee) }) : t("cdv_c_free")) + '</p></div><button type="button" class="btn btn-primary" data-cp="dl-edit">' + esc(t("cdv_c_btn")) + "</button></section>";
+    x = x || { address: "", phone: d.my_phone, note: "" };
+    return '<form id="cp-dl" class="cp-card cp-dl-f" novalidate><h2>' + esc(t("cdv_c_t")) + "</h2><p>" + esc(+(x.fee != null ? x.fee : d.delivery_fee) ? t("cdv_c_fee", { n: sum(x.fee != null ? x.fee : d.delivery_fee) }) : t("cdv_c_free")) + "</p>" +
+      '<label class="field"><span>' + esc(t("cdv_c_addr")) + '</span><input id="cp-dl-a" type="text" autocomplete="street-address" maxlength="300" value="' + esc(x.address) + '" placeholder="' + esc(t("cdv_c_addr_ph")) + '"></label>' +
+      '<label class="field"><span>' + esc(t("join_phone")) + '</span><input id="cp-dl-p" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="' + esc(x.phone || "") + '"></label>' +
+      '<label class="field"><span>' + esc(t("cdv_c_note")) + '</span><input id="cp-dl-n" type="text" maxlength="300" value="' + esc(x.note || "") + '" placeholder="' + esc(t("cdv_c_note_ph")) + '"></label>' +
+      '<div class="cp-dl-a"><button type="submit" class="btn btn-primary">' + esc(t("cdv_c_send")) + '</button><button type="button" class="btn btn-ghost" data-cp="dl-close">' + esc(t("cancel")) + "</button></div></form>";
+  }
+  function photosHtml(p) {
+    var l = p.photos || [];
+    return l.length ? '<div class="cg-photos">' + l.map(function (x, i) {
+      return '<span><button type="button" data-ph="' + esc(l.join("|")) + '" data-i="' + i + '" aria-label="' + esc(t("ph_open", { n: i + 1 })) + '"><img src="' + esc(c.db().storage.from("cargo-photos").getPublicUrl(x.replace(/_m\.(webp|jpg)$/, "_t.jpg")).data.publicUrl) + '" alt="" loading="lazy" width="96" height="96"></button></span>';
+    }).join("") + "</div>" : "";
+  }
   function group(title, list) {
     if (!list.length) return "";
     return '<section class="cp-list"><h2>' + esc(title) + " <span>" + list.length + "</span></h2>" + list.map(function (p) {
       var step = ST.indexOf(p.status), at = p.issued_at || p.arrived_at || p.sent_at || p.cn_at || p.created_at;
       return '<article class="cp-parcel"><div class="cp-parcel-h"><b>' + esc(p.title || p.track) + "</b>" + (p.due > 0 ? "<em>" + esc(sum(p.due)) + "</em>" : "") + "</div>" + (p.title ? "<small>" + esc(p.track) + (p.weight ? ", " + esc(c.money(p.weight) + " " + t("kg")) : "") + "</small>" : p.weight ? "<small>" + esc(c.money(p.weight) + " " + t("kg")) + "</small>" : "") +
-        '<ol class="cp-steps" aria-label="' + esc(t("cg_st_" + p.status)) + '">' + ST.map(function (s, i) { return '<li class="' + (i <= step ? "on" : "") + (i === step ? " now" : "") + '"></li>'; }).join("") + "</ol>" +
+        photosHtml(p) + '<ol class="cp-steps" aria-label="' + esc(t("cg_st_" + p.status)) + '">' + ST.map(function (s, i) { return '<li class="' + (i <= step ? "on" : "") + (i === step ? " now" : "") + '"></li>'; }).join("") + "</ol>" +
         '<p class="cp-now"><b>' + esc(t("cg_st_" + p.status)) + "</b><span>" + esc(p.status === "transit" && p.eta ? t("cg_tr_eta", { d: c.fmtDate(p.eta) }) : day(at)) + "</span>" + (p.status === "expected" ? '<button type="button" class="link-btn" data-cp="del" data-id="' + esc(p.id) + '">' + esc(t("remove")) + "</button>" : "") + "</p>" + (p.free_until ? '<p class="cp-store' + (p.storage > 0 ? " on" : "") + '">' + esc(p.storage > 0 ? t("cp_store_n", { n: sum(p.storage) }) : t("cp_store_free", { d: c.fmtDate(p.free_until), n: sum(pg.data.store_fee) })) + "</p>" : "") + "</article>";
     }).join("") + "</section>";
   }
@@ -126,7 +146,7 @@
   });
 
   document.addEventListener("submit", async function (e) {
-    if (e.target.id !== "cp-add" && e.target.id !== "cp-join") return;
+    if (e.target.id !== "cp-add" && e.target.id !== "cp-join" && e.target.id !== "cp-dl") return;
     e.preventDefault();
     var b = e.target.querySelector("[type=submit]");
     b.disabled = true;
@@ -134,6 +154,14 @@
       if (e.target.id === "cp-join") {
         var r = await call("cargo_join", { p_code: pg.code, p_name: $("#cp-name").value.trim(), p_phone: c.cleanPhone($("#cp-phone").value) });
         location.replace(location.pathname + "?k=" + r.token);
+        return;
+      }
+      if (e.target.id === "cp-dl") {
+        var f = e.target.elements;
+        if (f["cp-dl-a"].value.trim().length < 3) { f["cp-dl-a"].focus(); toast(t("cdv_c_e"), "error"); return; }
+        await call("cargo_delivery_ask", { p_token: pg.token, p_address: f["cp-dl-a"].value, p_phone: f["cp-dl-p"].value, p_note: f["cp-dl-n"].value });
+        pg.dlEdit = false; toast(t("cdv_c_ok"), "ok");
+        await load();
         return;
       }
       var tr = $("#cp-track").value;
@@ -153,6 +181,9 @@
     else if (a === "tg-check") askTg("cargo_client_connect");
     else if (a === "tg-off") askTg("cargo_client_disconnect");
     else if (a === "del") { if (!window.confirm(t("cg_del_q"))) return; try { await call("cargo_client_remove", { p_token: pg.token, p_id: b.getAttribute("data-id") }); load(); } catch (x) { err(x); } }
+    else if (a === "dl-edit") { pg.dlEdit = true; render(); document.querySelector("#cp-dl input").focus(); }
+    else if (a === "dl-close") { pg.dlEdit = false; render(); }
+    else if (a === "dl-off") { if (!window.confirm(t("cdv_c_off_q"))) return; try { await call("cargo_delivery_cancel", { p_token: pg.token }); } catch (x) { err(x); } load(); }
     else if (a === "link") linkAdd();
     else if (a === "unlink") linkRemove(b.getAttribute("data-id"));
   });
