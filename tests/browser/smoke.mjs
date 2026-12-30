@@ -232,6 +232,9 @@ const SCREENS = [
       if (await ev('sessionStorage.getItem("__out")') !== "clean") throw new Error("после выхода посылки остались на устройстве");
       await open("?scn=loggedout#/login"); }, see: "#view-login" },
   { id: "admin-clients", name: "Админ: обычные клиенты отдельно", go: async () => { await open("?scn=admin"); await tab("buyers"); await waitFor(visible("#adm-clients summary"), "блок клиентов"); await click("#adm-clients summary"); }, see: "#adm-clients li" },
+  { id: "admin-cargos", name: "Админ: раздел «Карго»", go: async () => { await open("?scn=admin&n=ak"); await tab("cargos"); await waitFor(visible("#ak-rows .ak-row"), "список карго"); }, see: "#ak-body .ak-road" },
+  { id: "admin-cargo-card", name: "Админ: карточка карго", go: async () => { await click('[data-ak-open="kg1"]'); await waitFor(visible("#modal-akargo.open .ak-weeks"), "карточка карго"); }, see: "#modal-akargo.open .ak-todo" },
+  { id: "admin-cargo-new", name: "Админ: карго, который не начал", go: async () => { await open("?scn=admin&n=ak2"); await tab("cargos"); await click('[data-ak-f="start"]'); await click('[data-ak-open="kg4"]'); await waitFor(visible("#modal-akargo.open .ak-weeks"), "карточка карго"); }, see: "#modal-akargo.open .ak-todo" },
   { id: "home-rate", name: "Главная: курс юаня", go: async () => { await open("?scn=loggedout#/"); }, see: "#lp-rate .lp-rate-big b" },
   { id: "home-nofx", name: "Главная без курса", go: async () => { await open("?scn=nofx#/"); }, see: "#view-home .lp-h1" },
   { id: "home-guestfx", name: "Главная: обмен без регистрации", go: async () => { await open("?scn=guestfx#/"); }, see: "#lp-rate .lp-rate-big b" },
@@ -301,6 +304,7 @@ const SCREENS = [
   // раздел «Команда» (файлы 67–68): владелец — задачи, карточка задачи, сотрудники, роли; сотрудник — свои задачи
   { id: "cargo-new", name: "Карго: первый вход, шаги", go: async () => { await cargo("", "cargonew"); }, see: ".cg-steps" },
   { id: "cargo-scan", name: "Карго: сканер «Прибыло», этикетка с ячейкой", go: async () => { await cargo(); await cgMode("arrive"); await cgScan("YT7512345678998"); await waitFor(visible(".cg-label .cg-cell b"), "номер ячейки"); }, see: ".cg-label .cg-cell b" },
+  { id: "cargo-ula", name: "Карго: чат с поддержкой ULA", go: async () => { await cargo("", "cargo"); await click('[data-cg="ula"]'); await waitFor(visible("#modal-support.open"), "чат с ULA"); await click("#modal-support [data-close]"); await cargo(); }, see: "#cg-code" },
   { id: "cargo-unknown", name: "Карго: посылка без хозяина", go: async () => { await cgScan("SF1390001234567"); await waitFor(visible(".is-warn .cg-label [data-cg=owner]"), "кнопка «Указать клиента»"); }, see: ".is-warn .cg-label" },
   { id: "cargo-owner", name: "Карго: выбор клиента", go: async () => { await click(".cg-label [data-cg=owner]"); await waitFor(visible("#cg-pick-list .cg-item"), "список клиентов"); }, see: "#cg-pick-list .cg-item" },
   { id: "cargo-issue", name: "Карго: выдача клиенту", go: async () => { await cargo(); await cgMode("issue"); await cgScan("OSH-103"); await waitFor(visible(".cg-issue .cg-give"), "кнопка «Выдать»"); }, see: ".cg-issue .cg-give" },

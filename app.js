@@ -426,7 +426,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zzp"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zzq"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -1470,6 +1470,7 @@
     });
     $("#buyers-search").addEventListener("input", function (e) { state.buyersQ = e.target.value; renderBuyers(); });
     if (ULA.adminhub) ULA.adminhub.bind();
+    ULA.admincargo.bind();
 
     // поиск и фильтры
     $("#search").addEventListener("input", function (e) { state.q = e.target.value; state.limit = PAGE_SIZE; renderOrders(); });
@@ -2558,8 +2559,8 @@
     var chatOn = !!(ULA.chat && ULA.chat.isOn());
     if (state.limited && name !== "profile" && !(name === "chats" && chatOn)) name = "team";   // файл 69: сотрудник только со своими заказами (и «Чаты», файл 93)
     if (shownTab === "chats" && name !== "chats" && ULA.chat) ULA.chat.onLeave();
-    state.tab = name === "home" || name === "inbox" || name === "clients" || name === "shop" || name === "expenses" || name === "shipments" || name === "debts" || name === "report" || name === "analytics" || name === "suppliers" || name === "quote" || name === "exchange" || name === "profile" || (name === "goals" && !!ULA.goals) || (name === "chats" && chatOn) || (name === "team" && ULA.teamwork && ULA.teamwork.isOn()) || ((name === "buyers" || name === "support" || name === "business") && isAdmin) ? name : "orders";
-    if (!state.ws && state.tab !== "buyers" && state.tab !== "quote" && state.tab !== "exchange" && state.tab !== "support" && state.tab !== "business" && state.tab !== "goals") state.tab = isAdmin ? "buyers" : "orders";
+    state.tab = name === "home" || name === "inbox" || name === "clients" || name === "shop" || name === "expenses" || name === "shipments" || name === "debts" || name === "report" || name === "analytics" || name === "suppliers" || name === "quote" || name === "exchange" || name === "profile" || (name === "goals" && !!ULA.goals) || (name === "chats" && chatOn) || (name === "team" && ULA.teamwork && ULA.teamwork.isOn()) || ((name === "buyers" || name === "cargos" || name === "support" || name === "business") && isAdmin) ? name : "orders";
+    if (!state.ws && state.tab !== "buyers" && state.tab !== "cargos" && state.tab !== "quote" && state.tab !== "exchange" && state.tab !== "support" && state.tab !== "business" && state.tab !== "goals") state.tab = isAdmin ? "buyers" : "orders";
     $("#tab-home").classList.toggle("hidden", state.tab !== "home");
     $("#tab-orders").classList.toggle("hidden", state.tab !== "orders");
     $("#tab-clients").classList.toggle("hidden", state.tab !== "clients");
@@ -2572,6 +2573,7 @@
     $("#tab-expenses").classList.toggle("hidden", state.tab !== "expenses");
     $("#tab-suppliers").classList.toggle("hidden", state.tab !== "suppliers");
     $("#tab-buyers").classList.toggle("hidden", state.tab !== "buyers");
+    $("#tab-cargos").classList.toggle("hidden", state.tab !== "cargos");
     $("#tab-quote").classList.toggle("hidden", state.tab !== "quote");
     $("#tab-exchange").classList.toggle("hidden", state.tab !== "exchange");
     $("#tab-support").classList.toggle("hidden", state.tab !== "support");
@@ -2624,6 +2626,7 @@
     if (state.tab === "clients" && db && state.ws) loadClients();
     if (state.tab === "suppliers" && db && state.ws) loadSuppliers();
     if (state.tab === "buyers" && db) loadBuyers();
+    if (state.tab === "cargos") ULA.admincargo.open().catch(handleError);
     if (state.tab === "quote") ULA.quote.open();
     if (state.tab === "profile") ULA.profile.open();
     if (state.tab === "team" && ULA.teamwork) ULA.teamwork.open();
@@ -2658,7 +2661,7 @@
     if (ico && ULA.icon) {
       var tab = state.tab === "report" ? "analytics" : state.tab;
       var ICONS = { home: "home", exchange: "swap", orders: "package", clients: "users", shop: "store", debts: "wallet", analytics: "chart", expenses: "receipt", quote: "calc",
-        suppliers: "factory", shipments: "truck", buyers: "id", business: "pie", inbox: "message", support: "lifebuoy", profile: "id", goals: "target", chats: "message" };
+        suppliers: "factory", shipments: "truck", buyers: "id", cargos: "truck", business: "pie", inbox: "message", support: "lifebuoy", profile: "id", goals: "target", chats: "message" };
       ico.innerHTML = ULA.icon(ICONS[tab] || "package", 17);
       ico.className = "section-menu-ico g-" + ((active && active.getAttribute("data-group")) || "main");
     }
@@ -3542,6 +3545,7 @@
       else if (state.tab === "inbox") await ULA.inbox.load();
       else if (state.tab === "clients") await loadClients();
       else if (state.tab === "buyers") await loadBuyers();
+      else if (state.tab === "cargos") await ULA.admincargo.open();
       else if (state.tab === "expenses") { await loadOrders(); await ULA.expenses.reload(); }
       else if (state.tab === "exchange") await ULA.exchange.open();
       else await loadOrders(silent);
@@ -3617,9 +3621,10 @@
     if (!state.me || state.me.role !== "admin") return;
     $("#buyers-loading").classList.remove("hidden");
     try {
-      var ws = await db.rpc("admin_list_workspaces");
+      var both = await Promise.all([db.rpc("admin_list_workspaces"), ULA.admincargo.load()]), ws = both[0];
       if (ws.error) throw ws.error;
-      state.buyers = ws.data || [];
+      var cargoIds = (both[1] || []).map(function (x) { return x.id; });   // карго — в своём разделе (файл 101)
+      state.buyers = (ws.data || []).filter(function (w) { return cargoIds.indexOf(w.id) === -1; });
       await ULA.my.adminList();   // обычные клиенты (файл 96) — отдельно от байеров
       // только действующие приглашения: не использованы и не просрочены
       var inv = await db.from("invites").select("id, code, note, created_at, expires_at")

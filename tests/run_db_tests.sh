@@ -143,6 +143,8 @@ echo "▶ Общий склад карго (файл 97)…"
 bash tests/cargo_hub_test.sh
 echo "▶ Два кабинета на одной почте (файл 100)…"
 bash tests/two_cabinets_test.sh
+echo "▶ Раздел администратора «Карго» (файл 101)…"
+bash tests/admin_cargo_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

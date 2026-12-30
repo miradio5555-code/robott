@@ -73,11 +73,13 @@
   // =====================================================
   //  КАРКАС
   // =====================================================
+  // чат с поддержкой ULA — тот же, что у байера; администратор сам и есть поддержка
+  function ula() { return !!c.state.me && c.state.me.role !== "admin"; }
   function shell() {
     $("#view-cargo").innerHTML =
       '<header class="cg-top"><div class="cg-brand"><span class="cg-mark" aria-hidden="true">U</span><div><b id="cg-name"></b><small>' + esc(t("cg_app")) + "</small></div></div>" +
         '<label class="cg-point">' + I("pin", 18) + '<select id="cg-point" aria-label="' + esc(t("cg_point")) + '"></select></label>' +
-        '<div class="cg-top-act"><button type="button" class="icon-btn" data-cg="sound" id="cg-sound"></button>' +
+        '<div class="cg-top-act">' + (ula() ? '<button type="button" class="icon-btn badge-wrap" data-cg="ula" title="' + esc(t("ak_ask")) + '" aria-label="' + esc(t("ak_ask")) + '">' + I("message", 20) + '<span class="badge hidden" data-support-n></span></button>' : "") + '<button type="button" class="icon-btn" data-cg="sound" id="cg-sound"></button>' +
         '<button type="button" class="btn btn-ghost cg-set-btn" data-cg="settings">' + I("dots", 20) + "<span>" + esc(t("cg_settings")) + "</span></button></div></header>" +
       '<nav class="cg-nav" aria-label="' + esc(t("cg_app")) + '"></nav>' +
       '<main id="cg-main" class="cg-main"></main>';
@@ -917,6 +919,7 @@
     "point-off": async function (id) { if (!window.confirm(t("cg_pt_off_q"))) return; try { await call("cargo_point_off", { p_id: id }); await loadHome(); head(); go(S.tab); settings(); } catch (e) { fail(e); } },
     "copy-code": async function () { if (await c.copyText(prof().code)) toast(t("cg_copied"), "ok"); },
     "copy-join": async function () { if (await c.copyText(joinUrl())) toast(t("cg_copied"), "ok"); },
+    ula: function () { closeSheet(); U.support.open(null, null); },
     cabinet: function () { U.cabinets.go("buyer"); },   // второй кабинет этой же почты (файл 100)
     logout: async function () {
       if (X.queue(S.ws).length && !window.confirm(t("cg_logout_q", { n: X.queue(S.ws).length }))) return;
@@ -1004,6 +1007,7 @@
     document.body.classList.add("is-cargo");
     shell(); go(hub.on() ? "hub" : "scan");
     c.showView("cargo");
+    if (ula()) U.support.startPolling();   // цифра новых ответов в шапке
     flush();
   }
 
