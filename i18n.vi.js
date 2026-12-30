@@ -4429,3 +4429,14 @@ I18N.vi.cg_co_t = "Đang đến lấy hàng";
 I18N.vi.cg_co_now = "đã đến";
 I18N.vi.cg_co_in = "sau {n} phút";
 I18N.vi.cg_co_say = "{name} đang đến. Ô số {n}";
+// ---------- Живая дорога (js/road.js) ----------
+I18N.vi.rd_whole = "Toàn tuyến";
+I18N.vi.rd_near = "Đến kiện hàng";
+I18N.vi.rd_all = "Mở tất cả: {n}";
+I18N.vi.rd_aria = "Đường từ Trung Quốc đến Bishkek. Kiện hàng hiện: {s}";
+I18N.vi.rd_paid = "Đã trả {a} trên {b}";
+I18N.vi.rd_f_money = "Chi tiết giá";
+I18N.vi.rd_f_people = "Khách và nhà cung cấp";
+I18N.vi.rd_owe = "Nợ {s}";
+I18N.vi.rd_f_plan = "Thời hạn và các bước";
+I18N.vi.rd_steps = "Tất cả các bước";

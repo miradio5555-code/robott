@@ -146,14 +146,14 @@
   }
 
   // шапка заказа у клиента: текущий этап, описание, «срок увеличен», шкала из 10 этапов
-  function clientHtml(o) {
+  function clientHtml(o, fold) {
     if (o.status === "cancelled") return '<p class="cancelled-note">' + esc(t("cl_cancelled")) + "</p>";
     var idx = stageIndex(o), k = STAGES[idx];
     return '<div class="tk-now tk-now-' + k + '">' + nowIconHtml(idx) +
         '<div class="tk-now-text"><p class="tk-now-step">' + esc(t("tk_step_of", { n: idx + 1, total: STAGES.length })) + "</p>" +
         '<p class="client-hero-status">' + esc(stageName(idx)) + "</p>" +
         '<p class="tk-now-desc">' + esc(t("tk_d_" + k)) + "</p></div></div>" +
-      timelineHtml(idx) +
+      (fold ? '<details class="dt-fold"><summary>' + esc(t("rd_steps")) + "</summary>" + timelineHtml(idx) + "</details>" : timelineHtml(idx)) +
       (k === "received" ? confettiOnce(o) : "");
   }
 
