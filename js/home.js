@@ -49,7 +49,39 @@
     var biz = isBiz(location.hash);
     U.core.showView(biz ? "biz" : "home");
     window.scrollTo(0, 0);
-    if (!biz) loadRate(false);
+    if (!biz) { loadRate(false); showRoad(); }
+  }
+
+  // ---------- первый экран: посылка едет по дороге, карточка примера меняется вместе с ней ----------
+  var road = null, card = {};
+  function days(n) {   // дата через n дней: «12 января»
+    var d = new Date(); d.setDate(d.getDate() + n);
+    try { return new Intl.DateTimeFormat({ ru: "ru-RU", en: "en-US", zh: "zh-CN", vi: "vi-VN" }[document.documentElement.lang] || "ru-RU", { day: "numeric", month: "long" }).format(d); } catch (e) { return d.getDate() + "." + (d.getMonth() + 1); }
+  }
+  function showRoad(again) {
+    var el = document.getElementById("lp-world"), demo = document.getElementById("lp-demo");
+    if (!el || !demo || !U.road || !U.road.tour || (road && !again)) return;
+    var at = road ? road.at() : null, li = demo.querySelectorAll(".lp-route li");
+    card = {};
+    function put(id, v) { document.getElementById(id).textContent = v; }
+    el.closest(".lp-hero").classList.add("has-road");
+    road = U.road.tour(el, {
+      at: at, hint: t("hc_drag"), label: t("hc_drag_l"),
+      names: [t("hc_r_market"), t("hc_r_factory"), t("lp_demo_s2"), t("lp_demo_s3"), t("lp_demo_s4")],
+      say: function () { return card.st + ". " + card.when; },
+      go: function (i, p) {   // i — место 0…4, p — доля пути до Бишкека; true — на карточке что-то поменялось
+        var left = [16, 13, 10][i]; if (i === 3) left = Math.max(1, Math.round(9 - 8 * p)); if (i === 4) left = 0;
+        if (card.i === i && card.left === left) return false;
+        var n = i < 2 ? 0 : i - 1, fresh = card.i !== i;
+        card = { i: i, left: left, st: t(["hc_r_order", "lp_demo_s1", "lp_demo_s2", "lp_demo_status", "hc_r_here"][i]), when: i === 4 ? t("hc_r_take") : t("lp_demo_eta") + ": " + days(left) };
+        put("lp-demo-st", card.st);
+        put("lp-demo-eta-l", t(i === 4 ? "hc_r_take" : "lp_demo_eta")); put("lp-demo-eta", i === 4 ? t("hc_r_today") : days(left));
+        put("lp-demo-code-l", t(i === 4 ? "hc_r_say" : "cp_code"));
+        if (fresh) [].forEach.call(li, function (x, k) { x.className = i === 4 || (i > 0 && k < n) ? "done" : (i > 0 && k === n) || (!i && !k) ? "now" : ""; });
+        demo.classList.toggle("here", i === 4);
+        return true;
+      }
+    });
   }
 
   // ---------- «Я клиент»: ссылка от байера → страница заказа на этом сайте ----------
@@ -395,7 +427,7 @@
     trackUrl: trackUrl,
     // курс юаня одной строкой — для кабинета клиента (js/clienthub.js): { rate, url } или null
     rate: async function () { await loadRate(false); var x = tiersOf(fx.data)[0]; return x ? { rate: rateStr(x.rate), url: fx.link ? goUrl(0) : "" } : null; },
-    onLang: function () { if (fx.data) renderRate(); }
+    onLang: function () { if (fx.data) renderRate(); if (road) showRoad(true); }
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);

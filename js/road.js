@@ -13,6 +13,7 @@
 //
 // ULA.road: home(el, data) — дорога на главном; journeyHtml(o) + mount(root) — путь одной посылки; pos(o) — место 0…4;
 //           parcels(el, data) — «Мои посылки»: все посылки клиента на одной дороге
+//           tour(el, data) — главная для гостей: посылку ведут пальцем, мышью или стрелками от рынка до Бишкека
 // =====================================================
 (function (U) {
   "use strict";
@@ -259,6 +260,93 @@
     if (sc.clientWidth) place(); else requestAnimationFrame(function () { if (sc.isConnected) place(); });
   }
 
+  // ---------- главная для гостей: посылку ведёт сам посетитель ----------
+  // d: { names: [5 подписей мест], hint, label, say(место, доля пути) → строка для чтеца, go(место, доля пути) }
+  // Камера на телефоне едет за посылкой, поэтому палец сдвигает посылку на разницу движения, а не «в точку под пальцем».
+  function tour(el, d) {
+    var W = WIDE, a, z, cur = 0, stage = -1, touched = false, raf = 0, sc = document.createElement("div");
+    line(W); a = W.at[0]; z = W.at[4];
+    var s = [W.at[2] + (W.at[4] - W.at[2]) * .1, z - 14];   // участок, где посылка едет в машине
+    sc.className = "rd-scene rd-tour";
+    sc.innerHTML = world(W, { trucks: [], me: { d: a, drive: false } });
+    el.textContent = ""; el.appendChild(sc);
+    var cam = sc.querySelector(".rd-cam"), me = sc.querySelector(".rd-me"), path = sc.querySelector(".rd-line path"), stops = [];
+    me.remove();
+    me = document.createElement("div");
+    me.className = "rd-drag"; me.tabIndex = 0;
+    [["role", "slider"], ["aria-label", d.label], ["aria-valuemin", "0"], ["aria-valuemax", "100"]].forEach(function (x) { me.setAttribute(x[0], x[1]); });
+    me.innerHTML = '<span class="rd-hint">' + esc(d.hint) + '</span><span class="rd-grip"><i class="rd-ring"></i>' + pic("parcel", "rd-sp is-box") + pic("truck", "rd-sp is-truck") + "</span>";
+    cam.parentNode.appendChild(me);
+    d.names.forEach(function (n, i) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "rd-stop"; b.textContent = n; b.tabIndex = -1;   // с клавиатуры места проходят стрелками
+      b.addEventListener("click", function () { hold(); run(W.at[i], 900); });
+      sc.appendChild(b); stops.push(b);
+    });
+    function place(x) { return x < W.at[1] - 60 ? 0 : x < W.at[2] - 90 ? 1 : x < s[0] ? 2 : x < s[1] ? 3 : 4; }
+    function set(x) {
+      cur = Math.max(a, Math.min(z, x));
+      var q = on(W, cur), cw = sc.clientWidth, k = Math.max(cw, 1100) / W.w, vw = cw / k, vx = Math.max(0, Math.min(W.w - vw, q.x - vw / 2)), i = place(cur), p = (cur - a) / (z - a);
+      cam.style.transform = "translate(" + f(-vx * k) + "px,0) scale(" + k.toFixed(4) + ")";
+      path.setAttribute("d", trace(W, cur));
+      me.style.transform = "translate(" + f((q.x - vx) * k) + "px," + f((q.y + W.lane) * k) + "px)";
+      stops.forEach(function (b, n) {
+        b.style.transform = "translate(" + f((W.tag[n][0] - vx) * k) + "px," + f((n === 3 ? 262 : W.tag[n][1] + 6) * k) + "px) translate(-50%,-100%)";
+        b.classList.toggle("done", n < i); b.classList.toggle("now", n === i);
+      });
+      me.classList.toggle("drive", i === 3);
+      me.setAttribute("aria-valuenow", String(Math.round(p * 100)));
+      if (d.go(i, i === 3 ? (cur - s[0]) / (s[1] - s[0]) : 0) || i !== stage) { stage = i; me.setAttribute("aria-valuetext", d.say()); }
+    }
+    function run(to, ms) {
+      cancelAnimationFrame(raf);
+      var from = cur, t0 = 0;
+      if (still() || !ms) { set(to); return; }
+      raf = requestAnimationFrame(function step(now) {
+        if (!sc.isConnected) return;
+        if (!t0) t0 = now;
+        var u = Math.min(1, (now - t0) / ms), e = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        set(from + (to - from) * e);
+        if (u < 1) raf = requestAnimationFrame(step);
+      });
+    }
+    function hold() { touched = true; cancelAnimationFrame(raf); sc.classList.add("touched"); }
+    me.addEventListener("pointerdown", function (e) {
+      if (e.button) return;
+      hold(); e.preventDefault();
+      var x0 = e.clientX, from = cur, cw = sc.clientWidth, gain = cw < 1100 ? (z - a) / (cw * .78) : W.w / cw;
+      try { me.setPointerCapture(e.pointerId); } catch (er) { /* старый браузер */ }
+      me.classList.add("held");
+      function move(ev) { set(from + (ev.clientX - x0) * gain); }
+      function up() { me.classList.remove("held"); me.removeEventListener("pointermove", move); me.removeEventListener("pointerup", up); me.removeEventListener("pointercancel", up); }
+      me.addEventListener("pointermove", move); me.addEventListener("pointerup", up); me.addEventListener("pointercancel", up);
+    });
+    me.addEventListener("keydown", function (e) {
+      var i = place(cur), n = { ArrowRight: i + 1, ArrowUp: i + 1, ArrowLeft: i - 1, ArrowDown: i - 1, Home: 0, End: 4 }[e.key];
+      if (n == null) return;
+      e.preventDefault(); hold(); run(n === 3 ? (W.at[2] + z) / 2 : W.at[Math.max(0, Math.min(4, n))], 500);
+    });
+    watch(sc, function () { set(cur); if (sc.clientWidth > 1100) sharp(sc, W); });
+    var rest = s[0] + (s[1] - s[0]) * .42;
+    function start() {   // один раз показываем путь сами: рынок → перевал; дальше ведёт человек
+      if (sc.clientWidth * (window.devicePixelRatio || 1) > 1900) sharp(sc, W);
+      if (d.at != null) { hold(); set(a + (z - a) * d.at); return; }
+      set(still() ? rest : a);
+      if (still()) return;
+      function show() { setTimeout(function () { if (!touched && sc.isConnected) run(rest, 3600); }, 400); }
+      if (!window.IntersectionObserver) { show(); return; }
+      var io = new IntersectionObserver(function (e) { if (e[e.length - 1].isIntersecting) { io.disconnect(); show(); } }, { threshold: .55 });   // на телефоне дорога ниже первого экрана
+      io.observe(sc);
+    }
+    // мир появляется целиком: пока картинка грузится, таблички и посылка не висят в пустоте
+    var map = sc.querySelector(document.documentElement.getAttribute("data-theme") === "dark" ? ".rd-night" : ".rd-day"), gone = false;
+    [].forEach.call(sc.querySelectorAll("img"), function (im) { im.loading = "eager"; });
+    function ready() { if (gone || !sc.isConnected) return; gone = true; sc.classList.add("ready"); start(); }
+    if (map.complete && map.naturalWidth) requestAnimationFrame(ready); else { map.addEventListener("load", ready); map.addEventListener("error", ready); }
+    set(d.at != null ? a + (z - a) * d.at : a);
+    return { at: function () { return touched ? (cur - a) / (z - a) : null; } };
+  }
+
   document.addEventListener("click", function (e) {
     var q = function (s) { return e.target.closest && e.target.closest(s); }, b;
     if ((b = q("[data-rd-stop]"))) select(Number(b.getAttribute("data-rd-stop")));
@@ -271,5 +359,5 @@
     }
   });
 
-  U.road = { home: home, journeyHtml: journeyHtml, mount: mount, parcels: parcels, pos: pos, STOPS: STOPS };
+  U.road = { home: home, journeyHtml: journeyHtml, mount: mount, parcels: parcels, tour: tour, pos: pos, STOPS: STOPS };
 })(window.ULA);

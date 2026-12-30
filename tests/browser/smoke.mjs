@@ -203,6 +203,18 @@ const cgScan = (code) => ev(`(function(){var i=document.getElementById("cg-code"
 const cgMode = (m) => click('[data-cg-mode="' + m + '"]');
 const SCREENS = [
   { id: "home", name: "Главная (гость)", go: async () => { await open("?scn=loggedout#/"); }, see: "#view-home .lp-h1" },
+  { id: "home-road", name: "Главная: посылку довели до Бишкека", go: async () => { await open("?scn=loggedout#/"); await waitFor("!!document.querySelector('.rd-tour.ready')", "дорога появилась");
+      const phone = await ev("innerWidth<700"); await ev(`(function(){var r=document.querySelector(".rd-grip").getBoundingClientRect();window.scrollBy(0,r.top-innerHeight*.75);return true})()`); await sleep(120);
+      const p = await ev(`(function(){var r=document.querySelector(".rd-grip").getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`), n = 12, to = phone ? 380 : await ev("innerWidth-20");
+      for (let i = 0; i <= n + 1; i++) {   // настоящий палец или мышь, а не вызов функции
+        const x = p[0] + (to - p[0]) * Math.min(n, i) / n, y = p[1];
+        if (phone) await cdp("Input.dispatchTouchEvent", { type: i === 0 ? "touchStart" : i > n ? "touchEnd" : "touchMove", touchPoints: i > n ? [] : [{ x, y }] });
+        else await cdp("Input.dispatchMouseEvent", { type: i === 0 ? "mousePressed" : i > n ? "mouseReleased" : "mouseMoved", x, y, button: "left", buttons: i > n ? 0 : 1, clickCount: 1 });
+        await sleep(16);
+      }
+      await waitFor(`Number(document.querySelector(".rd-drag").getAttribute("aria-valuenow"))>=${phone ? 70 : 99}`, "посылка доехала");
+      if (phone) await ev(`document.querySelector(".rd-drag").dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true}))`);
+      await waitFor(`!!document.querySelector("#lp-demo.here")`, "карточка: можно забирать"); }, see: ".rd-tour .rd-stop.now" },
   { id: "home-biz", name: "Главная → «Байерам и карго»", go: async () => { await click("#view-home .lp-biz-l"); await waitFor(visible("#view-biz .lp-h1"), "страница для работы"); }, see: "#view-biz .lp-who-in" },
   { id: "home-find", name: "Главная: код карго сразу открывает карго", go: async () => { await open("?scn=loggedout#/"); await ev('(function(){document.getElementById("lp-track-input").value="OSH724";document.getElementById("lp-track-form").requestSubmit()})()'); await waitFor(visible("#cp-join"), "запись в карго"); }, see: "#cp-join" },
   { id: "join-client", name: "Регистрация клиента: короткая форма", go: async () => { await open("?scn=loggedout#/join"); await waitFor(visible("#join-other a"), "форма"); }, see: "#join-form.is-client-join" },
