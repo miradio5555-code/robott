@@ -25,7 +25,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Чтобы фотографировать товары, чеки и документы для заказов.</string>
+	<string>Чтобы сканировать штрих-коды посылок и фотографировать товары, чеки и документы.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Чтобы входить в ULA по Face ID без пароля.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

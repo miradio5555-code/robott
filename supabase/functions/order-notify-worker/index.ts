@@ -16,6 +16,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { processBatch, safeError } from "../_shared/order_notify.js";
 import { processFx } from "../_shared/fx_notify.js";
 import { processDigest } from "../_shared/digest.js";
+import { processCargo } from "../_shared/cargo_notify.js";
 
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
@@ -55,10 +56,12 @@ Deno.serve(async (req) => {
     const stats = await processBatch({ rpc, send, worker: "edge-" + crypto.randomUUID(), limit: 20 });
     // клиенты обмена (файл 82): своя очередь; без файла 82 или при её сбое заказы всё равно уходят
     const fx = await processFx({ rpc, send, limit: 20 }).catch(() => null);
+    // клиенты карго (файл 95): «выехала», «можно забирать»; без файла 95 или при сбое остальное всё равно уходит
+    const cargo = await processCargo({ rpc, send, limit: 20 }).catch(() => null);
     // утренняя сводка байеру (файл 84); без файла 84 или при её сбое остальное всё равно уходит
     const digest = await processDigest({ rpc, send, limit: 20 }).catch(() => null);
     await rpc("job_beat", { p_job: "order_notify_worker", p_ok: true, p_detail: null }).catch(() => {});   // «пульс» для администратора
-    return json({ ok: true, ...stats, fx, digest });
+    return json({ ok: true, ...stats, fx, cargo, digest });
   } catch (e) {
     await rpc("job_beat", { p_job: "order_notify_worker", p_ok: false, p_detail: "worker_error" }).catch(() => {});
     return json({ ok: false, error: safeError((e as Error).message) }, 500);

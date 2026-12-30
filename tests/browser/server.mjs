@@ -12,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { teamRpc } from "./team_model.mjs";
 import { chatSeed, chatRpc, clientChatRpc } from "./fake_chat.mjs";
+import { cargoRpc } from "./cargo_mock.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PORT = Number(process.argv[2] || 8765);
@@ -385,6 +386,7 @@ function fxReq(db, id) {
   return db.fxReqs[id];
 }
 function clientRpc(db, name, a) {
+  { const r = cargoRpc(db, name, a); if (r) return r; }
   { const r = clientChatRpc(db, name, a); if (r) return r; }
   const cab = (tok) => (typeof tok === "string" && /^[a-f0-9]{32}$/.test(tok) ? (db.cabinets || []).find((x) => x.token === tok) : null);
   switch (name) {
@@ -479,6 +481,7 @@ function publicFx(db) {
   return { tiers: [{ from: 1000, rate: 12.62 }, { from: 10000, rate: 12.55 }, { from: 50000, rate: 12.48 }], eta: 120, updated_at: day(0, 9), hist };
 }
 function rpc(db, name, a) {
+  { const r = cargoRpc(db, name, a); if (r) return r; }   // файл 95: сценарии cargo, cargonew
   if (name === "public_fx") return ok(publicFx(db));
   // файл 94: гостевой кабинет (сценарий anon; после «Попробовать без регистрации» на loggedout — тоже гость)
   if (name === "guest_status") return ok(db.scn === "anon" || db.scn === "loggedout"
@@ -816,7 +819,8 @@ const server = http.createServer(async (req, res) => {
       let b = ""; for await (const ch of req) b += ch;
       const q = JSON.parse(b || "{}"), db = get(new URLSearchParams(String(req.headers["x-stand-q"] || "")).get("scn") || "cab");
       db.fxTg = db.fxTg || {};
-      if (q.action === "fx_client_info") out = { ok: true, bot: "ula_test_bot", subscribed: !!db.fxTg[q.id] };
+      if (/^cargo_client_/.test(q.action)) { db.cgTg = q.action === "cargo_client_connect" || (q.action === "cargo_client_info" && !!db.cgTg); out = { ok: true, bot: "ula_test_bot", subscribed: db.cgTg }; }
+      else if (q.action === "fx_client_info") out = { ok: true, bot: "ula_test_bot", subscribed: !!db.fxTg[q.id] };
       else if (q.action === "fx_client_connect") { db.fxTg[q.id] = true; out = { ok: true, subscribed: true }; }
       else if (q.action === "fx_client_disconnect") { delete db.fxTg[q.id]; out = { ok: true, subscribed: false }; }
     }

@@ -605,7 +605,7 @@
       var prev = typing.length ? '<span class="ch-typing">' + esc(tr("ch_typing")) + "</span>"
         : failed ? '<span class="ch-draft">' + esc(tr("ch_failed")) + "</span>"
         : draft ? '<span class="ch-draft">' + esc(tr("ch_draft")) + "</span> " + esc(draft.replace(/\s+/g, " ").slice(0, 120))
-        : esc((mine ? tr("ch_you") + ": " : ch.kind !== "direct" && ch.last_author && ch.last_author !== "client" ? person(ch.last_author).name + ": " : "") + (ch.last_text || tr("ch_no_msgs")));
+        : esc((!ch.last_text ? "" : mine ? tr("ch_you") + ": " : ch.kind !== "direct" && ch.last_author && ch.last_author !== "client" ? person(ch.last_author).name + ": " : "") + (ch.last_text || tr("ch_no_msgs")));
       return { k: "c:" + ch.id, h: '<button type="button" class="ch-item' + (ch.id === S.open ? " on" : "") + (n ? " unread" : "") + '" data-open="' + esc(ch.id) + '" role="listitem">' +
         chatAva(ch) +
         '<span class="ch-item-t"><span class="ch-item-row"><b>' + esc(title(ch)) + "</b>" +

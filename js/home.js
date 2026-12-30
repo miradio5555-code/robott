@@ -63,6 +63,7 @@
       var p = new URLSearchParams(q);
       if (p.get("order")) { kind = "order"; tok = p.get("order"); }
       else if (p.get("c")) { kind = "c"; tok = p.get("c"); }
+      else if (p.get("k")) { kind = "k"; tok = p.get("k"); }
     }
     if (!kind || !TOKEN.test(tok)) return "";
     // всегда наш адрес: открываем только страницу заказа ULA Factory, а не сайт из вставленной ссылки
@@ -363,7 +364,7 @@
 
     // главная ↔ вход без перезагрузки — только пока человек не вошёл (виден один из этих экранов)
     window.addEventListener("hashchange", function () {
-      if (!shown("view-home") && !shown("view-login")) return;
+      if (!shown("view-home") && !shown("view-login") && !shown("view-start")) return;
       var h = location.hash;
       if (h === "#/login" && !shown("view-login")) showLogin();
       else if ((h === "#/" || h === "") && shown("view-login")) showHome();
@@ -372,7 +373,15 @@
 
   U.home = {
     showGuest: function () {
-      if (!document.getElementById("view-home") || loginFirst()) return false;
+      if (!document.getElementById("view-home")) return false;
+      // приложение с экрана «Домой» или из магазина: клиенту — его посылки, новому человеку — «Кто вы?»
+      if (isApp() && isHomeHash(location.hash) && !signedInBefore() && !(U.team && U.team.pendingCode && U.team.pendingCode())) {
+        var role = "";
+        try { role = localStorage.getItem("ula_role") || ""; } catch (e) { /* ignore */ }
+        if (role === "client") location.replace("?my=1"); else U.core.showView("start");
+        return true;
+      }
+      if (loginFirst()) return false;
       showHome();
       return true;
     },

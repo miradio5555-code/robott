@@ -424,5 +424,5 @@
     $("#lb-print").addEventListener("click", printLabels);
   }
 
-  U.tools = { bind: bind, volume: openVolume, invoice: openInvoice, labels: openLabels, _vol: volCalc, _qrText: qrText };
+  U.tools = { bind: bind, volume: openVolume, invoice: openInvoice, labels: openLabels, printDoc: printDoc, qrSvg: qrSvg, loadQr: loadQr, _vol: volCalc, _qrText: qrText };
 })(window.ULA);

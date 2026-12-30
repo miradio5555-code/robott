@@ -100,7 +100,7 @@ const cdp = (m, p) => send(m, p, sessionId);
 await cdp("Page.enable"); await cdp("Runtime.enable"); await cdp("Log.enable");
 // заставку и обучение показываем один раз в жизни — в проверке они только мешают
 // окно «Новый уровень» тоже: сценарии стенда с одним и тем же байером и разным числом заказов вызывали бы его на каждом экране
-await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "try{sessionStorage.setItem('ula_intro','1');localStorage.setItem('ula_game_seen_u-owner_ws1',JSON.stringify({lv:99,b:[\"first\",\"deliv1\",\"deliv10\",\"deliv50\",\"repeat\",\"clients10\",\"full10\",\"tracked\",\"paid\"]}))}catch(e){}" });
+await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "if(/[?&]app=1/.test(location.search))Object.defineProperty(navigator,'standalone',{value:true});try{sessionStorage.setItem('ula_intro','1');localStorage.setItem('ula_game_seen_u-owner_ws1',JSON.stringify({lv:99,b:[\"first\",\"deliv1\",\"deliv10\",\"deliv50\",\"repeat\",\"clients10\",\"full10\",\"tracked\",\"paid\"]}))}catch(e){}" });
 if (THEME) await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: THEME }] });
 
 async function ev(expression) {
@@ -192,6 +192,10 @@ const VIEWPORTS = [
 ].filter((v) => !ONLY || v.id === ONLY);
 
 // Экраны: что открыть и какой блок должен быть виден
+// карго (файл 95): открыть приложение, перейти в раздел, «пикнуть» код как сканером
+const cargo = async (tabName, scn = "cargo") => { await open("?scn=" + scn); await waitFor(visible("#view-cargo .cg-route"), "приложение карго"); if (tabName) await click('[data-cg-tab="' + tabName + '"]'); };
+const cgScan = (code) => ev(`(function(){var i=document.getElementById("cg-code");i.value=${JSON.stringify(code)};document.getElementById("cg-form").requestSubmit();return true})()`);
+const cgMode = (m) => click('[data-cg-mode="' + m + '"]');
 const SCREENS = [
   { id: "home", name: "Главная (гость)", go: async () => { await open("?scn=loggedout#/"); }, see: "#view-home .lp-h1" },
   { id: "home-rate", name: "Главная: курс юаня", go: async () => { await open("?scn=loggedout#/"); }, see: "#lp-rate .lp-rate-big b" },
@@ -259,6 +263,33 @@ const SCREENS = [
     after: async () => { await ev(`(function(){var b=document.querySelector("#wa-back");if(b&&b.offsetParent)b.click();return true})()`); } },
   { id: "track", name: "Путь доставки (байер)", go: async () => { await open("?scn=track"); await tab("orders"); await waitFor(visible("#orders [data-id]"), "заказы"); await click('#orders [data-id] [data-act="open"]'); await waitFor(visible("#modal-detail.open .detail"), "карточка заказа"); }, see: "#modal-detail.open .detail", after: closeModals },
   // раздел «Команда» (файлы 67–68): владелец — задачи, карточка задачи, сотрудники, роли; сотрудник — свои задачи
+  { id: "cargo-new", name: "Карго: первый вход, шаги", go: async () => { await cargo("", "cargonew"); }, see: ".cg-steps" },
+  { id: "cargo-scan", name: "Карго: сканер «Прибыло», этикетка с ячейкой", go: async () => { await cargo(); await cgMode("arrive"); await cgScan("YT7512345678998"); await waitFor(visible(".cg-label .cg-cell b"), "номер ячейки"); }, see: ".cg-label .cg-cell b" },
+  { id: "cargo-unknown", name: "Карго: посылка без хозяина", go: async () => { await cgScan("SF1390001234567"); await waitFor(visible(".is-warn .cg-label [data-cg=owner]"), "кнопка «Указать клиента»"); }, see: ".is-warn .cg-label" },
+  { id: "cargo-owner", name: "Карго: выбор клиента", go: async () => { await click(".cg-label [data-cg=owner]"); await waitFor(visible("#cg-pick-list .cg-item"), "список клиентов"); }, see: "#cg-pick-list .cg-item" },
+  { id: "cargo-issue", name: "Карго: выдача клиенту", go: async () => { await cargo(); await cgMode("issue"); await cgScan("OSH-103"); await waitFor(visible(".cg-issue .cg-give"), "кнопка «Выдать»"); }, see: ".cg-issue .cg-give" },
+  { id: "cargo-given", name: "Карго: выдано", go: async () => { await click(".cg-give"); await waitFor(visible(".cg-label .cg-cell-ic"), "этикетка «Выдано»"); }, see: ".cg-label .cg-cell-ic" },
+  { id: "cargo-shelf", name: "Карго: стеллаж", go: async () => { await cargo("shelf"); await waitFor(visible(".cg-rack .cg-c.ok"), "ячейки"); }, see: ".cg-rack" },
+  { id: "cargo-parcels", name: "Карго: посылки", go: async () => { await cargo("parcels"); await waitFor(visible("#cg-p-list .cg-item"), "список посылок"); }, see: "#cg-p-list .cg-item" },
+  { id: "cargo-parcel", name: "Карго: карточка посылки", go: async () => { await click("#cg-p-list .cg-item"); await waitFor(visible("#modal-cargo.open .cg-line"), "путь посылки"); }, see: "#modal-cargo.open .cg-line" },
+  { id: "cargo-list", name: "Карго: добавить список", go: async () => { await cargo("parcels"); await click("[data-cg=expect]"); await waitFor(visible("#cg-e-text"), "поле списка"); }, see: "#cg-e-text" },
+  { id: "cargo-trips", name: "Карго: рейсы", go: async () => { await cargo("trips"); await waitFor(visible(".cg-trip"), "рейсы"); }, see: ".cg-trip" },
+  { id: "cargo-clients", name: "Карго: клиенты", go: async () => { await cargo("clients"); await waitFor(visible("#cg-c-list .cg-item"), "клиенты"); }, see: "#cg-c-list .cg-item" },
+  { id: "cargo-client", name: "Карго: карточка клиента", go: async () => { await click('#cg-c-list [data-id="cl2"]'); await waitFor(visible("#modal-cargo.open .cg-cl-code"), "карточка клиента"); }, see: "#modal-cargo.open .cg-debtbox" },
+  { id: "cargo-tell", name: "Карго: кому сообщить", go: async () => { await cargo("clients"); await click('[data-cg-cf="tell"]'); await waitFor(visible(".cg-tell"), "список"); }, see: ".cg-tell" },
+  { id: "cargo-settings", name: "Карго: настройки", go: async () => { await cargo(); await click("[data-cg=settings]"); await waitFor(visible(".cg-staff-row"), "сотрудники"); }, see: "#cg-s-name" },
+  { id: "cargo-share", name: "Карго: ссылка и QR для клиентов", go: async () => { await cargo("clients"); await click("[data-cg=share]"); await waitFor(visible("#cg-qr svg"), "QR"); }, see: "#cg-qr svg" },
+  { id: "cargo-page", name: "Клиент карго: его страница", go: async () => { await open("?scn=cargo&k=" + "c".repeat(32)); await waitFor(visible(".cp-pass-r svg"), "QR клиента"); }, see: ".cp-pass.is-ready" },
+  { id: "cargo-join", name: "Клиент карго: запись самому", go: async () => { await open("?scn=cargo&cargo=OSH724"); await waitFor(visible("#cp-join"), "форма"); }, see: "#cp-join" },
+  { id: "cargo-buyer", name: "Байер: «Моё карго» в «Партиях»", go: async () => { await open("?scn=veteran"); await ev('window.ULA.core.switchTab("shipments")'); await waitFor(visible("#sh-mycargo .shc"), "карточка карго"); }, see: "#shc-code" },
+  { id: "cargo-reg", name: "Регистрация: байер или карго", go: async () => { await open("?scn=loggedout#/join"); await waitFor(visible("#join-kinds"), "выбор"); await click('#join-kinds [value="cargo"]'); await waitFor(visible("#join-city"), "город"); }, see: "#join-kinds" },
+  { id: "my-empty", name: "Мои посылки: первый вход", go: async () => { await open("?scn=cargo"); await ev('["ula_my","ula_my_data","ula_my_seen"].forEach(function(k){localStorage.removeItem(k)})'); await open("?scn=cargo&my=1"); await waitFor(visible("#my-form"), "форма"); }, see: ".my-first" },
+  { id: "my-list", name: "Мои посылки: карго добавлено по ссылке", go: async () => { await ev('(function(){var i=document.getElementById("my-code");i.value="https://ulafactory.com/?k=' + "c".repeat(32) + '";document.getElementById("my-form").requestSubmit();return true})()'); await waitFor(visible(".my-pass.is-ready"), "код для выдачи"); await sleep(1300); }, see: ".my-road .bx.ok" },
+  { id: "my-go", name: "Мои посылки: «Я иду»", go: async () => { await click('.my-go [data-min="15"]'); await waitFor(visible(".my-go.on"), "вас ждут"); }, see: ".my-go.on" },
+  { id: "my-pass", name: "Мои посылки: код на весь экран", go: async () => { await click("[data-my=pass]"); await waitFor(visible("#my-full .my-full-qr svg"), "QR"); }, see: "#my-full" },
+  { id: "cargo-coming", name: "Карго: кто идёт за посылками", go: async () => { await cargo(); await waitFor(visible("#cg-coming .cg-co"), "кто идёт"); }, see: "#cg-coming .cg-co" },
+  { id: "start", name: "Приложение, первый запуск: «Кто вы?»", go: async () => { await ev('["ula_role","ula_signed_in"].forEach(function(k){localStorage.removeItem(k)})'); await open("?scn=loggedout&app=1"); await waitFor(visible("#view-start .st-client"), "Кто вы?"); }, see: "#view-start .st-client" },
+  { id: "start-client", name: "Приложение: клиент выбрал один раз — сразу его посылки", go: async () => { await ev('localStorage.setItem("ula_role","client")'); await open("?scn=loggedout&app=1"); await waitFor(visible("#cargopub-content.my"), "Мои посылки"); await ev('localStorage.removeItem("ula_role")'); }, see: "#cargopub-content.my" },
   { id: "team", name: "Команда: задачи", go: async () => { await open("?scn=team"); await waitFor("document.body.classList.contains('tw-on')", "раздел «Команда» включился"); await tab("team"); await waitFor(visible('[data-tw-group="tasks"]'), "вкладки раздела «Команда»"); await click('[data-tw-group="tasks"]'); await waitFor(visible('[data-tw-view="all"]'), "подвкладки задач"); await click('[data-tw-view="all"]'); await waitFor(visible("#tw-body .tw-task"), "задачи команды"); }, see: "#tw-body .tw-task" },
   { id: "team-task", name: "Команда: карточка задачи", go: async () => { await click("#tw-body .tw-task"); await waitFor(visible("#modal-tw-task.open .tw-meta"), "карточка задачи"); }, see: "#modal-tw-task.open .tw-meta", after: closeModals },
   { id: "team-new", name: "Команда: новая задача", go: async () => { await click("#tw-new-task"); await waitFor(visible("#modal-tw-form.open #tw-form-fields input"), "форма задачи"); }, see: "#modal-tw-form.open #tw-form-fields", after: closeModals },
