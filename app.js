@@ -420,7 +420,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zzh"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zzi"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -4887,7 +4887,7 @@
     countryName: countryName, countryFlag: countryFlag, fillCountrySelect: fillCountrySelect, COUNTRIES: COUNTRIES, openModal: openModal, openWorkspace: openWorkspace, enterAdmin: enterAdminOnce,
     fmtTime: fmtTime, state: state, WS_FIELDS: WS_FIELDS, APP_VERSION: APP_VERSION,
     num: num, cur: cur, fmtDate: fmtDate, fmtPhone: fmtPhone, cleanPhone: cleanPhone,
-    photoUrl: photoUrl, thumbUrl: thumbUrl, shrinkImage: shrinkImage, openLightbox: openLightbox, showView: showView,
+    photoUrl: photoUrl, thumbUrl: thumbUrl, photoThumbs: photoThumbs, shrinkImage: shrinkImage, openLightbox: openLightbox, showView: showView,
     clientUrl: clientUrl, copyText: copyText, closeModal: closeModal, uid: uid,
     loadClients: loadClients, renderClients: renderClients,
     switchTab: switchTab, openSettings: openSettings, getTheme: getTheme, applyTheme: applyTheme, deliveryCurrencies: deliveryCurrencies, PURCHASE_CURRENCIES: PURCHASE_CURRENCIES,

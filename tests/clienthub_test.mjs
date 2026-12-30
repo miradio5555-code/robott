@@ -15,7 +15,8 @@ eq(parse(T), { any: T });
 for (const bad of ["", "a", "https://evil.example/", "?k=short", "привет", "javascript:alert(1)"]) eq(parse(bad), null);
 const now = Date.now(), d = (n) => new Date(now + n * 864e5).toISOString();
 const p = place([{ stage: 0 }, { stage: 1 }, { stage: 2, from: d(-1), eta: d(30).slice(0, 10) }, { stage: 2, from: d(-30), eta: d(1).slice(0, 10) }, { stage: 3 }]);
-assert.ok(p.every((x, i) => !i || x.pos > p[i - 1].pos), "чем дальше посылка, тем правее коробка");
-assert.equal(p[4].pos, 1);
-assert.equal(place(Array(9).fill({ stage: 3 })).length, 4, "стопка не выше четырёх");
+eq(p.n, [1, 0, 1, 2, 1]);
+assert.ok(p.trucks.length === 2 && p.trucks[0] < p.trucks[1] && p.trucks[1] < 1, "чем ближе срок, тем дальше машина");
+eq(place([{ stage: 4 }, { stage: 3 }]).n, [0, 0, 0, 0, 1]);   // забранные на дороге не стоят
+eq(place(Array(9).fill({ stage: 2 })).trucks, [.5]);   // без дат — одна машина посередине
 console.log("Мои посылки: проверки пройдены");

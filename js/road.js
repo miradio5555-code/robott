@@ -1,104 +1,68 @@
 // =====================================================
-// ULA FACTORY — «Живая дорога»: один нарисованный мир для главного экрана, окна заказа и страницы клиента.
+// ULA FACTORY — «Живая дорога»: один объёмный мир для главного экрана, окна заказа, страницы клиента и «Моих посылок».
 //
 // Рынок (заявки) → фабрика (закупка) → склад в Китае → перевал (в пути) → Бишкек (прибыл).
-// Всё в мире — настоящие данные: гора коробок растёт вместе с числом заказов на этапе, машин на перевале столько,
-// сколько заказов в пути (не больше четырёх), труба дымит только в рабочие часы Китая, окна светятся вечером.
+// Мир — готовые картинки макета (img/w): world — широкая, tall — для телефона, night/tall-night — те же места вечером
+// (тёмная тема). Поверх них — настоящие данные: коробок у места тем больше, чем больше заказов на этапе, машин на дороге
+// столько, сколько заказов в пути (не больше четырёх), труба дымит только в рабочие часы Китая.
 // Нажали на место — камера подлетает к нему, под картой появляются посылки; нажали на посылку — открывается заказ,
 // и камера в нём продолжает полёт с того же места.
 //
-// ULA.road: home(el, data) — дорога на главном; journeyHtml(o) + mount(root) — путь одной посылки; pos(o) — место 0…4
+// Все координаты — в точках картинки (WIDE 1800×648, TALL 680×920). Заменили картинку — разметьте заново pts (середина
+// дороги), stop, tag, pile, look и chim.
+//
+// ULA.road: home(el, data) — дорога на главном; journeyHtml(o) + mount(root) — путь одной посылки; pos(o) — место 0…4;
+//           parcels(el, data) — «Мои посылки»: все посылки клиента на одной дороге
 // =====================================================
 (function (U) {
   "use strict";
   var c = U.core, esc = c.esc, t = U.t || window.t;
-  var STOPS = ["new", "purchasing", "china_warehouse", "in_transit", "arrived"];
-  // две раскладки одного мира: широкая (компьютер, путь посылки) и высокая (телефон, главный экран)
-  var WIDE = { id: "w", w: 1200, h: 430, k: 1, s: [[140, 318], [385, 290], [630, 324], [872, 262], [1080, 312]],
-    path: "M-60 352C40 356 60 330 140 334S290 300 385 306S530 346 630 340S770 262 872 276S1000 336 1080 328S1210 300 1290 304" };
-  var TALL = { id: "t", w: 390, h: 530, y: 36, k: .74, s: [[104, 178], [296, 214], [98, 330], [296, 372], [236, 512]],
-    path: "M-40 196C20 200 50 186 104 192C180 206 230 214 296 228C410 252 380 298 280 306C200 312 150 328 98 344C10 366 50 412 150 404C210 398 240 382 296 386C404 396 392 470 300 494C240 508 190 526 128 530C70 534 20 530 -40 536" };
+  var STOPS = ["new", "purchasing", "china_warehouse", "in_transit", "arrived"], R = "?r=1";
+  var WIDE = { id: "w", w: 1800, h: 648, img: "world", night: "night", big: true, near: 800, truck: 76, box: 30, lane: 5,
+    pts: [[-40, 467], [0, 465], [100, 460], [200, 449], [300, 438], [400, 435], [500, 438], [600, 447], [665, 461], [750, 471], [850, 484], [950, 490], [1050, 491], [1150, 486], [1240, 476], [1350, 471], [1415, 475], [1480, 481], [1560, 492], [1650, 507], [1755, 520], [1850, 531]],
+    stop: [[200, 449], [560, 443], [930, 489], [1290, 473], [1610, 500]], tag: [[170, 258], [585, 254], [1000, 292], [1300, 300], [1640, 234]],
+    pile: [[352, 424], [668, 424], [985, 452], null, [1622, 480]], look: [[230, 360], [560, 350], [960, 390], [1300, 370], [1560, 390]], chim: [433, 210] };
+  var TALL = { id: "t", w: 680, h: 920, view: 850, img: "tall", night: "tall-night", near: 400, truck: 50, box: 21, lane: 4,
+    pts: [[-20, 208], [25, 221], [50, 231], [85, 240], [125, 243], [165, 244], [210, 241], [260, 241], [310, 247], [360, 253], [410, 260], [460, 268], [505, 276], [545, 283], [585, 289], [615, 296], [637, 306], [650, 320], [652, 336], [645, 350], [660, 420], [700, 520], [680, 561], [650, 565], [600, 567], [550, 566], [500, 564], [450, 559], [400, 551], [350, 540], [300, 525], [250, 509], [210, 495], [165, 481], [125, 475], [90, 474], [65, 479], [51, 492], [49, 507], [56, 522], [75, 537], [105, 553], [145, 568], [190, 582], [225, 594], [260, 609], [285, 627], [298, 650], [305, 675], [314, 697], [332, 716], [360, 732], [395, 746], [440, 760], [490, 773], [540, 784], [590, 793], [640, 800], [700, 807]],
+    stop: [[165, 244], [505, 276], [165, 481], [270, 615], [540, 784]], tag: [[145, 122], [505, 130], [215, 312], [300, 585], [468, 650]],
+    pile: [[276, 222], [470, 246], [216, 440], null, [548, 752]], look: [[190, 200], [470, 215], [210, 410], [290, 610], [480, 700]], chim: [410, 110], hid: [635, 352, 566] };
   var still = function () { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
   function f(n) { return Math.round(n * 10) / 10; }
-  function poly(cls, p) { return '<path class="' + cls + '" d="M' + p.map(function (q) { return f(q[0]) + " " + f(q[1]); }).join("L") + 'Z"/>'; }
-  function add(a, b, k) { return [a[0] + b[0] * (k == null ? 1 : k), a[1] + b[1] * (k == null ? 1 : k)]; }
-  var L = [-.87, -.5], R = [.87, -.5];   // изометрия: оси влево-вверх и вправо-вверх
 
-  // коробка: p — ближний нижний угол, w — влево, d — вправо, h — высота; m — материал (классы граней)
-  function box(p, w, d, h, m) {
-    var a = p, l = add(p, L, w), r = add(p, R, d), up = [0, -h], b = add(l, R, d);
-    return poly(m + " f1", [a, l, add(l, up), add(a, up)]) + poly(m + " f2", [a, r, add(r, up), add(a, up)]) +
-      poly(m + " f0", [add(a, up), add(l, up), add(b, up), add(r, up)]);
-  }
-  function gable(p, w, d, h, r, m) {   // двускатная крыша, конёк вдоль правой оси
-    var a = add(p, [0, -h]), l = add(a, L, w), m1 = add(add(a, L, w / 2), [0, -r]), m2 = add(m1, R, d);
-    return poly(m + " f1", [l, m1, m2, add(l, R, d)]) + poly("wall f1", [a, m1, l]) + poly(m + " f0", [add(a, [1, 2]), add(add(a, R, d), [1, 2]), m2, m1]);
-  }
-  function pane(p, axis, u, v, w, h, cls) {   // окно или ворота на грани
-    var a = add(add(p, axis, u), [0, -v]), b = add(a, axis, w);
-    return poly(cls, [a, b, add(b, [0, -h]), add(a, [0, -h])]);
-  }
-  function tree(x, y, s) { return '<g class="tree" transform="translate(' + x + " " + y + ") scale(" + s + ')"><ellipse class="shade" cx="3" cy="0" rx="11" ry="4"/><path class="tr1" d="M0-40L-10-2Q-5 1 0 1Z"/><path class="tr2" d="M0-40L10-2Q5 1 0 1Z"/></g>'; }
-  function peak(x, y, w, h) {
-    var a = [x, y - h], l = [x - w, y], r = [x + w * 1.05, y], b = [x + w * .16, y + 4], q = .34;
-    function on(p, k) { return [a[0] + (p[0] - a[0]) * k, a[1] + (p[1] - a[1]) * k]; }
-    return poly("mt1", [a, l, b]) + poly("mt2", [a, b, r]) +
-      poly("sn1", [a, on(l, q), on(l, q * .72).map(function (v, i) { return v + (i ? 16 : 9); }), on(b, q * 1.25)]) +
-      poly("sn2", [a, on(b, q * 1.25), on(r, q * .7).map(function (v, i) { return v + (i ? 15 : -7); }), on(r, q * .95)]);
-  }
-  // гора коробок: до шести — по одной на заказ, дальше растёт всё медленнее
-  function pile(x, y, n, s) {
-    var k = n <= 6 ? n : Math.min(21, Math.round(6 + Math.log(n / 6) / Math.LN2 * 2.6)), rows = Math.ceil((Math.sqrt(8 * k + 1) - 1) / 2), h = "", i = 0;
-    for (var lv = 0; i < k && rows > 0; lv++, rows--) for (var j = 0; j < rows && i < k; j++, i++)
-      h += '<g class="bx" style="--i:' + i + '">' + crate([x + (j - (rows - 1) / 2) * 19 * s, y - lv * 13 * s], s) + "</g>";
-    return h;
-  }
-  function crate(p, s) {
-    var w = 10 * s, h = 12 * s, a = add(p, [0, -h]);
-    return box(p, w, w, h, "crate") + poly("tape", [add(a, L, w * .38), add(a, L, w * .62), add(add(a, L, w * .62), R, w), add(add(a, L, w * .38), R, w)]);
-  }
-  function truck(hot) {
-    return '<g class="truck' + (hot ? " hot" : "") + '"><ellipse class="shade" cx="2" cy="3" rx="30" ry="5"/><rect class="tk1" x="-29" y="-24" width="37" height="22" rx="2"/><rect class="tk3" x="-29" y="-15" width="37" height="4"/>' +
-      '<path class="tk2" d="M10-18h10l8 8v8H10Z"/><path class="glass" d="M13-15h6l5 6H13Z"/><circle class="wh" cx="-19" cy="0" r="4.6"/><circle class="wh" cx="-6" cy="0" r="4.6"/><circle class="wh" cx="19" cy="0" r="4.6"/></g>';
-  }
-
-  // ---------- места ----------
-  var HOUSE = [
-    function () {   // рынок: лоток с полосатым навесом
-      var p = [6, 0], h = box(p, 62, 46, 34, "wall") + pane(p, L, 8, 8, 46, 18, "glass") + pane(p, R, 10, 0, 16, 24, "door"), a = add(p, [0, -34]);
-      for (var i = 0; i < 6; i++) {
-        var u = 62 / 6, e1 = add(a, L, u * i), e2 = add(a, L, u * (i + 1));
-        h += poly(i % 2 ? "awn2" : "awn1", [add(e1, [-9, 12]), add(e2, [-9, 12]), add(add(e2, R, 46), [0, -14]), add(add(e1, R, 46), [0, -14])]);
+  // ---------- дорога: точки разметки → плавная линия с длиной ----------
+  function line(W) {
+    if (W.L) return W.L;
+    var p = W.pts, L = [], d = 0;
+    for (var i = 0; i < p.length - 1; i++) {
+      var a = p[i - 1] || p[i], b = p[i], q = p[i + 1], e = p[i + 2] || q;
+      for (var k = 0; k < 8; k++) {
+        var u = k / 8, pt = [0, 1].map(function (j) {
+          return .5 * (2 * b[j] + (q[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * q[j] - e[j]) * u * u + (3 * b[j] - a[j] - 3 * q[j] + e[j]) * u * u * u);
+        });
+        if (L.length) d += Math.hypot(pt[0] - L[L.length - 1][0], pt[1] - L[L.length - 1][1]);
+        L.push([pt[0], pt[1], d]);
       }
-      return h + poly("roof f2", [add(a, [-9, 12]), add(a, R, 46), add(add(a, R, 46), [0, -14])]);
-    },
-    function (on) {   // фабрика: пилообразная крыша и труба
-      var p = [-4, 0], w = 58, d = 34, h = "";
-      h += '<g transform="translate(-40 -58)">' + box([0, 0], 11, 11, 66, "brick") + (on ? '<g class="smoke"><circle r="7" cy="-80"/><circle r="9" cy="-80"/><circle r="6" cy="-80"/></g>' : "") + "</g>";
-      for (var i = 2; i >= 0; i--) {
-        var q = add(p, R, d * i), e = add(add(p, R, d * (i + 1)), [0, -34]), a = add(q, [0, -34]), top = add(a, [0, -20]);
-        h += box(q, w, d, 34, "wall") + pane(q, R, 9, 10, 15, 13, "glass") +
-          poly("roof f0", [top, e, add(e, L, w), add(top, L, w)]) + poly("roof f2", [a, top, e]) + poly("glass", [a, add(a, L, w), add(top, L, w), top]);
-      }
-      return h + pane(p, L, 12, 0, 26, 24, "door");
-    },
-    function () {   // склад: ангар, ворота, контейнеры
-      var p = [-14, 0], h = box([84, -16], 26, 52, 24, "red") + box([84, -40], 26, 52, 22, "green") + box([96, 4], 24, 46, 22, "steel");
-      h += box(p, 78, 74, 36, "wall") + gable(p, 78, 74, 36, 22, "roof") + pane(p, L, 10, 0, 26, 27, "door") + pane(p, L, 44, 0, 26, 27, "door");
-      return h + pane(p, R, 12, 14, 12, 11, "glass") + pane(p, R, 32, 14, 12, 11, "glass") + pane(p, R, 52, 14, 12, 11, "glass");
-    },
-    function () { return ""; },
-    function () {   // Бишкек: дома и юрта
-      function flat(p, w, d, h, m) {
-        var s = box(p, w, d, h, m);
-        for (var y = 12; y < h - 10; y += 17) { for (var i = 0; i * 13 + 6 < w - 6; i++) s += pane(p, L, i * 13 + 5, y, 7, 9, "glass"); for (var j = 0; j * 13 + 6 < d - 6; j++) s += pane(p, R, j * 13 + 5, y, 7, 9, "glass"); }
-        return s;
-      }
-      return flat([44, -30], 32, 34, 92, "wall") + flat([88, -14], 28, 32, 62, "red") + box([-8, -20], 34, 40, 34, "wall") + gable([-8, -20], 34, 40, 34, 14, "green") + pane([-8, -20], L, 10, 0, 14, 20, "door") +
-        '<g transform="translate(-6 10)"><ellipse class="shade" cx="4" cy="2" rx="38" ry="10"/><path class="yu1" d="M-32-22v20a32 9 0 0 0 64 0v-20Z"/><path class="yu2" d="M6-22v26c14-1 26-4 26-8v-18Z"/>' +
-        '<path class="yu3" d="M-34-22C-26-42-12-50 0-50s26 8 34 28a34 9 0 0 1-68 0Z"/><path class="yub" d="M-32-15a32 9 0 0 0 64 0v-6a34 9 0 0 1-64 0Z"/><path class="door" d="M-7 6v-19h14V6Z"/><ellipse class="yub" cx="0" cy="-49" rx="8" ry="2.6"/></g>';
     }
-  ];
+    W.L = L;
+    W.at = W.stop.map(function (s) {
+      return L.reduce(function (m, q) { var r = Math.hypot(q[0] - s[0], q[1] - s[1]); return r < m[0] ? [r, q[2]] : m; }, [1e9, 0])[1];
+    });
+    return L;
+  }
+  function on(W, d) {   // место на дороге через d точек пути; left — дорога здесь ведёт влево
+    var L = line(W), a = 0, b = L.length - 1;
+    while (b - a > 1) { var m = (a + b) >> 1; if (L[m][2] <= d) a = m; else b = m; }
+    var k = Math.max(0, Math.min(1, (d - L[a][2]) / ((L[b][2] - L[a][2]) || 1)));
+    return { x: L[a][0] + (L[b][0] - L[a][0]) * k, y: L[a][1] + (L[b][1] - L[a][1]) * k, left: L[b][0] < L[a][0] };
+  }
+  function trace(W, d) {   // пройденный путь; участок за горой (W.hid) не рисуем
+    var pen = false, h = W.hid;
+    return line(W).filter(function (q) { return q[2] <= d; }).map(function (q) {
+      if (h && q[0] > h[0] && q[1] > h[1] && q[1] < h[2]) { pen = false; return ""; }
+      var s = (pen ? "L" : "M") + f(q[0]) + " " + f(q[1]); pen = true; return s;
+    }).join("");
+  }
+  function ride(W) { line(W); return [W.at[2] + (W.at[4] - W.at[2]) * .1, W.at[4] - (W.at[4] - W.at[2]) * .06]; }   // участок «в пути»
 
   function hourIn(tz) { try { return Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date())); } catch (e) { return 12; } }
   function cnWorks() {
@@ -107,121 +71,123 @@
   }
 
   // ---------- мир ----------
-  // o: { n: [5 чисел], trucks, one: доля пути 0…1 (одна посылка), id }
+  function pic(name, cls) { return '<img class="' + cls + '" src="img/w/' + name + ".webp" + R + '" alt="" loading="lazy" decoding="async" draggable="false">'; }
+  function at(x, y, w, inner, cls, more) {   // предмет стоит нижним краем в точке (x, y)
+    return '<span class="rd-it ' + cls + '" style="left:' + f(x) + "px;top:" + f(y) + "px;width:" + f(w) + 'px"' + (more || "") + ">" + inner + "</span>";
+  }
+  function pile(W, i, n) {
+    var p = W.pile[i], big = n > 9, w = W.box * (n === 1 ? 1 : big ? 2.6 + Math.min(1.1, Math.log(n / 9) * .32) : 1.7 + n * .07);
+    return p ? at(p[0], p[1], w, pic(n === 1 ? "parcel" : big ? "pile2" : "pile1", "rd-sp"), "rd-pile") : "";
+  }
+  // o: { n: [5 чисел], trucks: число или [доли пути 0…1], me: { d, drive } }
   function world(W, o) {
-    var k = W.k, s = W.s, tall = W.id === "t", cn = hourIn("Asia/Shanghai"), kg = hourIn("Asia/Bishkek"), move = !still(), id = "rd-p-" + W.id + (o.one != null ? "1" : "");
-    function eve(h) { return h < 8 || h >= 18 ? " eve" : ""; }
-    var pass = s[3], h = '<rect class="sky" x="-1500" y="-1500" width="4200" height="3400"/>';
-    h += '<circle class="sun" cx="' + (tall ? 330 : 700) + '" cy="' + (tall ? 92 : 78) + '" r="' + (tall ? 20 : 30) + '"/>';
-    // дальние холмы и земля
-    h += tall ? '<path class="hill" d="M-600 150C-100 120 40 150 130 128S300 132 390 116S800 110 1000 130V900H-600Z"/><path class="land" d="M-600 176C-60 172 60 150 200 160S360 150 460 158S900 150 1000 160V1500H-600Z"/>'
-      : '<path class="hill" d="M-1500 230C-200 240 40 200 210 214S420 170 560 196S760 214 900 190S1100 214 1260 196S2000 220 2700 210V1200H-1500Z"/><path class="land" d="M-1500 262C-200 260 60 238 260 244S540 262 700 240S1040 228 1300 250S2200 250 2700 250V1900H-1500Z"/>';
-    var far = tall ? [[240, 366, 44, 70], [354, 368, 50, 82], [298, 362, 60, 108]] : [[742, 262, 70, 104], [1000, 262, 74, 112], [806, 258, 84, 158], [938, 256, 90, 176], [872, 262, 72, 128]];
-    h += far.map(function (m) { return peak(m[0], m[1], m[2], m[3]); }).join("");
-    // дорога
-    h += '<path class="rd-edge" d="' + W.path + '" stroke-width="' + f(34 * k) + '"/><path class="rd-bed" d="' + W.path + '" stroke-width="' + f(28 * k) + '"/><path class="rd-dash" id="' + id + '" d="' + W.path + '" stroke-width="' + f(2.4 * k) + '"/>';
-    if (o.one != null) h += '<path class="rd-done" d="' + W.path + '" stroke-width="' + f(5 * k) + '"/>';
-    var trees = tall ? [[30, 172, .6], [180, 184, .55], [214, 196, .5], [20, 262, .7], [44, 272, .55], [368, 330, .5], [214, 356, .6], [230, 362, .5], [366, 536, .7], [30, 482, .8], [54, 492, .6], [100, 474, .65], [120, 482, .5], [18, 300, .5]]
-      : [[28, 316, .9], [50, 306, .7], [250, 306, .8], [272, 298, .65], [498, 316, .75], [520, 322, .9], [728, 306, .8], [752, 296, .65], [966, 300, .7], [986, 312, .9], [1188, 300, .8], [330, 392, 1.2], [360, 404, 1], [780, 396, 1.2], [812, 410, .95], [60, 404, 1.1], [1130, 404, 1.15], [560, 408, .9]];
-    trees.sort(function (a, b) { return a[1] - b[1]; });
-    h += trees.filter(function (q) { return tall || q[1] < 330; }).map(function (q) { return tree(q[0], q[1], q[2]); }).join("");
-    HOUSE.forEach(function (fn, i) {
-      var p = s[i], on = o.one != null || (o.n && o.n[i]);
-      h += '<g class="place p' + i + (on ? "" : " idle") + eve(i < 3 ? cn : kg) + '" transform="translate(' + p[0] + " " + (p[1] - 6 * k) + ") scale(" + k + ')">' + fn(cnWorks()) + "</g>";
-    });
-    if (o.n) o.n.forEach(function (n, i) { if (i !== 3 && n) h += '<g class="pile">' + pile(s[i][0] - (i === 4 ? -58 : 50) * k, s[i][1] + 14 * k, n, k * 1.05) + "</g>"; });
-    // машины: каждая — заказы в пути; едут от склада до Бишкека
-    var a = tall ? .43 : .47, b = tall ? .84 : .9;
-    for (var i = 0; i < (o.trucks || 0); i++) {
-      var from = a + (b - a) * (i + .5) / o.trucks;
-      h += '<g class="ride" data-at="' + f(from * 100) / 100 + '" data-a="' + a + '" data-b="' + b + '"' + (move ? ' data-move="1"' : "") + "><g transform=\"scale(" + f(k * 10) / 10 + ')">' + truck() + "</g></g>";
+    var s = ride(W), list = Array.isArray(o.trucks) ? o.trucks : [], h = pic(W.img, "rd-map rd-day") + pic(W.night, "rd-map rd-night");
+    if (typeof o.trucks === "number") for (var i = 0; i < o.trucks; i++) list.push((i + .5) / o.trucks);
+    if (cnWorks()) h += '<i class="rd-smoke" style="left:' + W.chim[0] + "px;top:" + W.chim[1] + 'px"><i></i><i></i><i></i></i>';
+    if (o.me) h += '<svg class="rd-line" viewBox="0 0 ' + W.w + " " + W.h + '" aria-hidden="true"><path d="' + trace(W, o.me.d) + '"/></svg>';
+    (o.n || []).forEach(function (n, i) { if (n) h += pile(W, i, n); });
+    list.forEach(function (k) { h += at(0, 0, W.truck, pic("truck", "rd-sp"), "rd-truck", ' data-d="' + f(s[0] + (s[1] - s[0]) * k) + '"'); });
+    if (o.me) {
+      var q = on(W, o.me.d);
+      h += at(q.x, q.y + W.lane, o.me.drive ? W.truck * 1.1 : W.box * 1.5, (o.me.drive ? "" : '<i class="rd-ring"></i>') + pic(o.me.drive ? "truck" : "parcel", "rd-sp" + (q.left ? " flip" : "")) +
+        '<svg class="rd-pin" viewBox="-15 -73 30 41" aria-hidden="true"><path d="M0-34C-5-43-13-49-13-58a13 13 0 0 1 26 0c0 9-8 15-13 24Z"/><circle cy="-58" r="5"/></svg>', "rd-me");
     }
-    h += trees.filter(function (q) { return !tall && q[1] >= 330; }).map(function (q) { return tree(q[0], q[1], q[2]); }).join("");
-    if (o.one != null) h += '<g class="me" data-one="' + o.one + '">' + (o.drive ? truck(true) : '<circle class="ring" r="20" cy="-10"/>' + '<g transform="scale(1.9)">' + crate([0, 2], 1) + "</g>") + '<g class="pin"><path d="M0-34C-5-43-13-49-13-58a13 13 0 0 1 26 0c0 9-8 15-13 24Z"/><circle cy="-58" r="5"/></g></g>';
-    return h;
+    return '<div class="rd-cam" style="width:' + W.w + "px;height:" + W.h + 'px">' + h + "</div>";
   }
 
-  // ---------- камера ----------
-  function vb(el, w, h, cx, cy, z) {   // окно мира шириной w/z вокруг точки, с пропорциями рамки
-    var r = el.clientWidth / Math.max(1, el.clientHeight), vw = w / z, vh = vw / r;
-    return [cx - vw / 2, cy - vh / 2, vw, vh];
+  // ---------- камера: какой кусок мира виден — [x, y, ширина, высота] ----------
+  function frame(sc, W, x, y, w) {   // окно шириной w вокруг точки, не выходя за край картинки
+    var r = sc.clientWidth / Math.max(1, sc.clientHeight), vw = Math.min(w, W.w, W.h * r), vh = vw / r;
+    return [Math.max(0, Math.min(W.w - vw, x - vw / 2)), Math.max(0, Math.min(W.h - vh, y - vh / 2)), vw, vh];
   }
-  function fly(svg, to, ms, tick, done) {
-    var from = svg._v || to, t0 = 0;
-    cancelAnimationFrame(svg._f || 0);
-    function set(v) { svg._v = v; svg.setAttribute("viewBox", v.map(f).join(" ")); if (tick) tick(v); }
-    if (still() || !ms) { set(to); if (done) done(); return; }
-    svg._f = requestAnimationFrame(function step(now) {
-      if (!svg.isConnected) return;
+  function look(sc, v) {
+    var cam = sc.querySelector(".rd-cam"), k = sc.clientWidth / v[2];
+    sc._v = v;
+    if (sc.clientWidth) cam.style.transform = "translate(" + f(-v[0] * k) + "px," + f(-v[1] * k) + "px) scale(" + k.toFixed(4) + ")";
+  }
+  function fly(sc, to, ms, tick) {
+    var from = sc._v || to, t0 = 0, cam = sc.querySelector(".rd-cam");
+    cancelAnimationFrame(sc._f || 0);
+    function set(v) { look(sc, v); if (tick) tick(v); }
+    if (still() || !ms) { cam.style.willChange = ""; set(to); return; }
+    cam.style.willChange = "transform";   // пока летим — двигает видеокарта; прилетели — картинка снова резкая
+    sc._f = requestAnimationFrame(function step(now) {
+      if (!sc.isConnected) return;
       if (!t0) t0 = now;
       var u = Math.min(1, (now - t0) / ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       set(from.map(function (q, i) { return q + (to[i] - q) * e; }));
-      if (u < 1) svg._f = requestAnimationFrame(step); else if (done) done();
+      if (u < 1) sc._f = requestAnimationFrame(step); else cam.style.willChange = "";
     });
   }
+  function sharp(sc, W) {   // вблизи нужна картинка вдвое крупнее; грузим её только при первом приближении
+    if (!W.big || sc._big) return;
+    sc._big = 1;
+    var name = (document.documentElement.getAttribute("data-theme") === "dark" ? W.night : W.img), im = new Image();
+    im.onload = function () { var el = sc.querySelector(name === W.img ? ".rd-day" : ".rd-night"); if (el) el.src = im.src; };
+    im.src = "img/w/" + name + "-2x.webp" + R;
+  }
   // машины едут только пока карту видно
-  function drive(svg) {
-    var path = svg.querySelector(".rd-dash"), len = path.getTotalLength(), list = [].slice.call(svg.querySelectorAll(".ride")), seen = true, last = 0;
-    list.forEach(function (g) { g._p = Number(g.dataset.at); put(g); });
+  function drive(sc, W) {
+    var s = ride(W), list = [].slice.call(sc.querySelectorAll(".rd-truck")), seen = true, last = 0;
     function put(g) {
-      var q = path.getPointAtLength(len * g._p), n = path.getPointAtLength(len * Math.min(1, g._p + .004));
-      var a = Number(g.dataset.a), b = Number(g.dataset.b), edge = Math.min(1, (g._p - a) / .03, (b - g._p) / .03);
-      g.setAttribute("transform", "translate(" + f(q.x) + " " + f(q.y + 2) + ")" + (n.x < q.x ? " scale(-1 1)" : ""));
-      g.style.opacity = Math.max(0, edge);
+      var q = on(W, g._d), edge = Math.min(1, (g._d - s[0]) / 40, (s[1] - g._d) / 40);
+      g.style.transform = "translate(" + f(q.x) + "px," + f(q.y + (q.left ? -1 : W.lane)) + "px) translate(-50%,-94%)" + (q.left ? " scaleX(-1)" : "");
+      g.style.opacity = Math.max(0, Math.min(1, edge + .001));
     }
-    if (!list.length || !list[0].dataset.move) return;
-    if (window.IntersectionObserver) new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; }).observe(svg);
+    list.forEach(function (g) { g._d = Number(g.dataset.d); put(g); });
+    if (!list.length || still()) return;
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; }).observe(sc);
     requestAnimationFrame(function step(now) {
-      if (!svg.isConnected) return;
+      if (!sc.isConnected) return;
       var dt = last ? Math.min(60, now - last) : 0; last = now;
-      if (seen && !document.hidden) list.forEach(function (g) { g._p += dt * .0000125; if (g._p >= Number(g.dataset.b)) g._p = Number(g.dataset.a); put(g); });
+      if (seen && !document.hidden) list.forEach(function (g) { g._d += dt * .011 * W.truck / 76; if (g._d >= s[1]) g._d = s[0]; put(g); });
       requestAnimationFrame(step);
+    });
+  }
+  // таблички держатся за свои места, пока камера летит, и не выходят за край карты
+  function tags(sc, W, v, sel) {
+    var cw = sc.clientWidth || 1, k = cw / v[2], ch = sc.clientHeight, top = sc.closest(".home-route") && sel == null ? (W === TALL ? 84 : 148) : 54;   // на обзоре сверху стоят часы
+    [].forEach.call(sc.querySelectorAll(".rd-stop"), function (b) {
+      var i = Number(b.dataset.i), p = W.tag[i], x = (p[0] - v[0]) * k, y = (p[1] - v[1]) * k, half = (b._w = b._w || b.offsetWidth) / 2 + 8;
+      b.style.transform = "translate(" + f(Math.max(half, Math.min(cw - half, x))) + "px," + f(Math.max(top, Math.min(ch - 8, y))) + "px) translate(-50%,-100%)";
+      b.classList.toggle("off", sel != null && sel !== i);
     });
   }
 
   // ---------- главный экран ----------
   var H = { sel: null, data: null, el: null, W: null, sig: "" }, lastCam = null;
+  function whole(W) { return [0, 0, W.w, W.view || W.h]; }
   function home(el, d) {
     H.el = el; H.data = d;
     var W = el.clientWidth && el.clientWidth < 620 ? TALL : WIDE, sig = W.id + d.n.join() + document.documentElement.lang + cnWorks();
     if (H.sel != null && !d.n[H.sel]) H.sel = null;
-    if (sig === H.sig && el.querySelector(".rd-svg")) { el.querySelector(".rd-top").innerHTML = d.top; el.querySelector(".hr-note").innerHTML = d.note; shelf(); return; }
+    if (sig === H.sig && el.querySelector(".rd-cam")) { el.querySelector(".rd-top").innerHTML = d.top; el.querySelector(".hr-note").innerHTML = d.note; shelf(); return; }
     H.sig = sig; H.W = W;
-    el.innerHTML = '<div class="rd-scene rd-' + W.id + '" style="aspect-ratio:' + W.w + "/" + W.h + '">' +
-        '<svg class="rd-svg" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" viewBox="0 ' + (W.y || 0) + " " + W.w + " " + W.h + '">' + world(W, { n: d.n, trucks: Math.min(4, d.n[3]) }) + "</svg>" +
+    el.innerHTML = '<div class="rd-scene rd-' + W.id + '" style="aspect-ratio:' + W.w + "/" + (W.view || W.h) + '">' + world(W, { n: d.n, trucks: Math.min(4, d.n[3]) }) +
         '<div class="hr-shores rd-top">' + d.top + "</div>" +
         STOPS.map(function (k, i) {
-          return '<button type="button" class="rd-stop' + (d.n[i] ? "" : " none") + '" data-rd-stop="' + i + '" aria-pressed="false" aria-label="' + esc(t("hr_s_" + k) + ": " + d.n[i]) + '"><b>' + d.n[i] + "</b><span>" + esc(t("hr_s_" + k)) + "</span></button>";
+          return '<button type="button" class="rd-stop' + (d.n[i] ? "" : " none") + '" data-i="' + i + '" data-rd-stop="' + i + '" aria-pressed="false" aria-label="' + esc(t("hr_s_" + k) + ": " + d.n[i]) + '"><b>' + d.n[i] + "</b><span>" + esc(t("hr_s_" + k)) + "</span></button>";
         }).join("") +
         '<button type="button" class="rd-back hidden" data-rd-back>' + esc(t("rd_whole")) + "</button></div>" +
       '<div class="rd-shelf" aria-live="polite"></div><p class="hr-note">' + d.note + "</p>";
-    var svg = el.querySelector(".rd-svg");
-    svg._v = null; aim(0); drive(svg); shelf();
-  }
-  // таблички у мест держатся за мир, пока камера летит
-  var TOP = { w: [92, 112, 104, 190, 132], t: [62, 78, 74, 96, 100] };
-  function labels(v) {
-    if (!H.el) return;
-    [].forEach.call(H.el.querySelectorAll(".rd-stop"), function (b, i) {
-      var p = H.W.s[i], x = (p[0] + (i === 4 ? 14 * H.W.k : 0) - v[0]) / v[2] * 100, y = (p[1] - TOP[H.W.id][i] - v[1]) / v[3] * 100;
-      b.style.left = x.toFixed(2) + "%"; b.style.top = y.toFixed(2) + "%";
-      b.classList.toggle("off", H.sel != null && H.sel !== i);
-    });
+    var sc = el.querySelector(".rd-scene");
+    aim(0); drive(sc, W); shelf();
+    watch(sc, function () { if ((sc.clientWidth < 620 ? TALL : WIDE) !== W) { H.sig = ""; home(H.el, H.data); } else aim(0); });
   }
   function aim(ms) {
-    var sc = H.el.querySelector(".rd-scene"), svg = H.el.querySelector(".rd-svg"), W = H.W, to = [0, W.y || 0, W.w, W.h];
-    if (!sc.clientWidth) { labels(to); return; }
-    if (H.sel != null) { var p = W.s[H.sel]; to = vb(sc, W.w, W.h, p[0] + 10, p[1] - (H.sel === 3 ? 60 : 40) * W.k, W.id === "t" ? 1.7 : 2.3); }
-    if (W === WIDE) lastCam = to;
-    fly(svg, to, ms, labels);
+    var sc = H.el.querySelector(".rd-scene"), W = H.W, to = whole(W);
+    if (!sc.clientWidth) return;   // раздел ещё скрыт — встанем на место, когда его покажут
+    if (H.sel != null) { var p = W.look[H.sel]; to = frame(sc, W, p[0], p[1], W.near); sharp(sc, W); }
+    if (W === WIDE) lastCam = H.sel == null ? null : to;
+    fly(sc, to, ms, function (v) { tags(sc, W, v, H.sel); });
   }
   function select(i) {
     H.sel = H.sel === i ? null : i;
-    shelf(true); aim(750);   // сначала полка: на телефоне она меняет высоту карты
+    shelf(true); aim(850);   // сначала полка: на телефоне она меняет высоту карты
   }
   function thumb(o) {
-    var ph = o.photos && o.photos[0];
-    return ph ? '<img src="' + esc(c.thumbUrl(ph)) + '" alt="" loading="lazy">' : '<svg viewBox="-14 -26 28 30" aria-hidden="true">' + crate([0, 0], 1.15) + "</svg>";
+    var ph = c.photoThumbs(o)[0];
+    return '<img src="' + (ph ? esc(ph) : "img/w/parcel.webp" + R) + '" alt="" loading="lazy"' + (ph ? "" : ' class="no"') + ">";
   }
   function shelf(fresh) {
     var el = H.el.querySelector(".rd-shelf"), i = H.sel;
@@ -237,57 +203,73 @@
     }).join("") + "</div>" + '<button type="button" class="rd-all" data-hr-status="' + k + '">' + esc(t("rd_all", { n: list.length })) + "</button>";
     el.classList.add("open"); el.firstChild.scrollLeft = left;
   }
-  window.addEventListener("resize", function () {
-    if (!H.el || !H.el.isConnected || !H.data || H.el.classList.contains("hidden")) return;
-    if ((H.el.clientWidth < 620 ? TALL : WIDE) !== H.W && H.el.clientWidth) { H.sig = ""; home(H.el, H.data); } else if (H.sel != null) aim(0);
-  });
+  // карту показали или поменяли её ширину (раздел открыли, телефон повернули) — ставим камеру заново
+  function watch(sc, fn) {
+    var w = sc.clientWidth;
+    if (!window.ResizeObserver) return;
+    new ResizeObserver(function () { if (sc.clientWidth && sc.clientWidth !== w) { w = sc.clientWidth; fn(); } }).observe(sc);
+  }
 
   // ---------- путь одной посылки ----------
-  // место на дороге: статус (или этап из js/tracking.js) → доля длины пути
-  var AT = [.142, .333, .52, .7, .868];
-  function pos(o) {
+  function pos(o) {   // место: 0…4 и доля участка «в пути»
     var i = STOPS.indexOf(o.status === "awaiting_payment" ? "new" : o.status === "delivered" ? "arrived" : o.status);
     if (i < 0) return null;
-    var at = AT[i];
-    if (i === 3) { var tr = U.tracking && U.tracking.transit ? U.tracking.transit(o).p : .5; at = AT[2] + .05 + (AT[4] - AT[2] - .1) * tr; }
-    return { i: i, at: at, drive: i === 3 };
+    return { i: i, p: i === 3 ? (U.tracking && U.tracking.transit ? U.tracking.transit(o).p : .5) : 0, drive: i === 3 };
   }
   function journeyHtml(o, title) {
     var p = pos(o);
     if (!p) return "";
-    return '<div class="rd-journey" data-at="' + p.at.toFixed(4) + '" data-key="' + esc(o.order_number || "") + '"><svg class="rd-svg" preserveAspectRatio="xMidYMid slice" role="img" aria-label="' + esc(t("rd_aria", { s: title || t("status_" + o.status) })) + '" viewBox="0 0 1200 430">' +
-      world(WIDE, { one: p.at, drive: p.drive }) + "</svg>" + '<button type="button" class="rd-back" data-rd-whole aria-pressed="false">' + esc(t("rd_whole")) + "</button></div>";
+    return '<div class="rd-journey rd-scene" data-i="' + p.i + '" data-p="' + p.p + '" data-key="' + esc(o.order_number || "") + '" role="group" aria-label="' + esc(t("rd_aria", { s: title || t("status_" + o.status) })) + '"></div>';
   }
   var shown = {};   // путь уже показан — при перерисовке камера не летит заново
   function mount(root) {
-    [].forEach.call((root || document).querySelectorAll(".rd-journey:not(.on)"), function (el) {
-      var svg = el.querySelector("svg"), path = svg.querySelector(".rd-dash"), me = svg.querySelector(".me"), len = path.getTotalLength(), at = Number(el.dataset.at);
-      el.classList.add("on");
-      var q = path.getPointAtLength(len * at), done = svg.querySelector(".rd-done"), key = el.dataset.key + at, again = shown[key];
+    [].forEach.call((root || document).querySelectorAll(".rd-journey:not(.on)"), function start(sc) {
+      if (!sc.clientWidth) { if (!sc._w) { sc._w = 1; requestAnimationFrame(function () { if (sc.isConnected) start(sc); }); } return; }
+      var W = sc.clientWidth < 520 ? TALL : WIDE, i = Number(sc.dataset.i), p = Number(sc.dataset.p), s = ride(W), d = i === 3 ? s[0] + (s[1] - s[0]) * Math.max(0, Math.min(1, p)) : W.at[i];
+      var q = on(W, d), key = sc.dataset.key + i + p, again = shown[key], full = false;
       shown[key] = 1;
-      me.setAttribute("transform", "translate(" + f(q.x) + " " + f(q.y + 4) + ")");
-      done.style.strokeDasharray = f(len * at) + " " + f(len);
-      el._near = function () { var z = el.clientWidth < 520 ? 3.1 : 1.95; return vb(el, 1200, 430, Math.max(600 / z, Math.min(1200 - 600 / z, q.x + 20)), q.y - 46, z); };
-      el._whole = function () { return vb(el, 1200, 430, 600, 236, 1); };
-      if (!el.clientWidth) { requestAnimationFrame(function () { if (el.isConnected) start(); }); } else start();
-      function start() {
-        svg._v = again ? el._near() : lastCam && root && root.id === "detail-body" ? lastCam : el._whole();
-        fly(svg, svg._v, 0);
-        if (!again) fly(svg, el._near(), 1500);
-      }
+      sc.classList.add("on");
+      sc.innerHTML = world(W, { me: { d: d, drive: i === 3 } }) + '<button type="button" class="rd-back" data-rd-whole aria-pressed="false">' + esc(t("rd_whole")) + "</button>";
+      sc._aim = function (ms, all) {
+        if (all != null) full = all;
+        sc.classList.toggle("tall", full && W === TALL);   // на телефоне весь путь виден, когда карта раскрыта
+        fly(sc, full ? (W === TALL ? whole(W) : frame(sc, W, 900, 400, 1800)) : frame(sc, W, q.x + (W === TALL ? 0 : 30), q.y - W.near * .09, W.near * (W === TALL ? .92 : .95)), ms);
+      };
+      sharp(sc, W); watch(sc, function () { sc._aim(0); });
+      if (again || still()) { sc._aim(0); return; }
+      sc._v = lastCam && W === WIDE && root && root.id === "detail-body" ? lastCam : frame(sc, W, W.w / 2, W.h * .55, W.w);
+      look(sc, sc._v); sc._aim(1500);
     });
   }
+
+  // ---------- «Мои посылки»: все посылки клиента на одной дороге ----------
+  // d: { n: [5 чисел], trucks: [доли пути], names: [5 подписей или null], label }; на телефоне карту листают пальцем
+  function parcels(el, d, anim) {
+    el.innerHTML = '<div class="rd-free rd-scene rd-w" role="img" aria-label="' + esc(d.label || "") + '">' + world(WIDE, { n: d.n, trucks: d.trucks.slice(0, 4) }) +
+      d.names.map(function (s, i) { return s ? '<span class="rd-stop' + (d.n[i] ? i === 4 ? " ok" : "" : " none") + '" data-i="' + i + '">' + (d.n[i] ? "<b>" + d.n[i] + "</b>" : "") + "<span>" + esc(s) + "</span></span>" : ""; }).join("") + "</div>";
+    var sc = el.firstChild, best = [4, 3, 2, 0].filter(function (i) { return d.n[i]; })[0];
+    sc._aim = function () { var v = whole(WIDE); look(sc, v); tags(sc, WIDE, v, null); };
+    watch(sc, function () { sc._aim(); });
+    function place() {
+      sc._aim(); drive(sc, WIDE);
+      if (el.scrollWidth <= el.clientWidth + 2) return;
+      var to = best == null ? 0 : WIDE.stop[best][0] / WIDE.w * el.scrollWidth - el.clientWidth / 2;
+      if (anim && !still()) { el.scrollLeft = 0; setTimeout(function () { el.scrollTo({ left: to, behavior: "smooth" }); }, 450); } else el.scrollLeft = to;
+    }
+    if (sc.clientWidth) place(); else requestAnimationFrame(function () { if (sc.isConnected) place(); });
+  }
+
   document.addEventListener("click", function (e) {
     var q = function (s) { return e.target.closest && e.target.closest(s); }, b;
     if ((b = q("[data-rd-stop]"))) select(Number(b.getAttribute("data-rd-stop")));
     else if (q("[data-rd-back]")) select(H.sel);
     else if ((b = q("[data-rd-order]"))) c.openDetail(b.getAttribute("data-rd-order"));
     else if ((b = q("[data-rd-whole]"))) {
-      var el = b.closest(".rd-journey"), whole = b.getAttribute("aria-pressed") !== "true";
-      b.setAttribute("aria-pressed", String(whole)); b.textContent = t(whole ? "rd_near" : "rd_whole");
-      fly(el.querySelector("svg"), whole ? el._whole() : el._near(), 900);
+      var sc = b.closest(".rd-journey"), all = b.getAttribute("aria-pressed") !== "true";
+      b.setAttribute("aria-pressed", String(all)); b.textContent = t(all ? "rd_near" : "rd_whole");
+      sc._aim(1000, all);
     }
   });
 
-  U.road = { home: home, journeyHtml: journeyHtml, mount: mount, pos: pos, STOPS: STOPS };
+  U.road = { home: home, journeyHtml: journeyHtml, mount: mount, parcels: parcels, pos: pos, STOPS: STOPS };
 })(window.ULA);

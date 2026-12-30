@@ -510,7 +510,7 @@
   // =====================================================
   async function shelfView() {
     var m = $("#cg-main");
-    m.innerHTML = '<div class="page-head"><div><h1 class="page-title">' + esc(t("cg_tab_shelf")) + '</h1><p class="page-sub">' + esc(point().name || "") + "</p></div>" + btn("print-cells", t("cg_print_cells"), "btn-ghost", "receipt") + '</div><div id="cg-shelf"><p class="muted">' + esc(t("loading")) + "</p></div>";
+    m.innerHTML = '<div class="page-head obj obj-shelf"><div><h1 class="page-title">' + esc(t("cg_tab_shelf")) + '</h1><p class="page-sub">' + esc(point().name || "") + "</p></div>" + btn("print-cells", t("cg_print_cells"), "btn-ghost", "receipt") + '</div><div id="cg-shelf"><p class="muted">' + esc(t("loading")) + "</p></div>";
     try {
       var d = S.shelf = await call("cargo_shelves", { p_point: S.point }), by = {}, top = d.cells;
       if (S.tab !== "shelf") return;
@@ -550,7 +550,7 @@
   }
   function parcelsView() {
     var f = S.p, chips = [["", "cg_all"]].concat(ST.map(function (s) { return [s, "cg_st_" + s]; }), [["!unknown", "cg_f_unknown"], ["!stale", "cg_f_stale"]]);
-    $("#cg-main").innerHTML = '<div class="page-head"><h1 class="page-title">' + esc(t("cg_tab_parcels")) + "</h1>" + btn("expect", t("cg_add_list"), "btn-primary", "plus") + "</div>" +
+    $("#cg-main").innerHTML = '<div class="page-head obj obj-parcel"><h1 class="page-title">' + esc(t("cg_tab_parcels")) + "</h1>" + btn("expect", t("cg_add_list"), "btn-primary", "plus") + "</div>" +
       '<input id="cg-p-q" type="search" class="cg-search-in" autocomplete="off" value="' + esc(f.q) + '" placeholder="' + esc(t("cg_p_search")) + '" aria-label="' + esc(t("cg_p_search")) + '">' +
       '<div class="chips cg-chips">' + chips.map(function (x) {
         var on = x[0] === (f.flag ? "!" + f.flag : f.status), n = x[0] === "!unknown" ? S.home.unknown : x[0] === "!stale" ? S.home.stale : S.home.counts[x[0]];
@@ -599,7 +599,7 @@
   //  РЕЙСЫ
   // =====================================================
   async function tripsView() {
-    $("#cg-main").innerHTML = '<div class="page-head"><h1 class="page-title">' + esc(t("cg_tab_trips")) + "</h1>" + btn("trip-new", t("cg_trip_new"), "btn-primary", "plus") + '</div><div id="cg-trips"><p class="muted">' + esc(t("loading")) + "</p></div>";
+    $("#cg-main").innerHTML = '<div class="page-head obj obj-truck"><h1 class="page-title">' + esc(t("cg_tab_trips")) + "</h1>" + btn("trip-new", t("cg_trip_new"), "btn-primary", "plus") + '</div><div id="cg-trips"><p class="muted">' + esc(t("loading")) + "</p></div>";
     try {
       await loadTrips();
       if (S.tab !== "trips") return;
@@ -643,7 +643,7 @@
   }
   function clientsView() {
     var f = S.cl;
-    $("#cg-main").innerHTML = '<div class="page-head"><h1 class="page-title">' + esc(t("cg_tab_clients")) + '</h1><div class="cg-head-acts">' + btn("share", t("cg_share"), "btn-ghost", "link") + btn("client-new", t("cg_cl_new"), "btn-primary", "plus") + "</div></div>" +
+    $("#cg-main").innerHTML = '<div class="page-head obj obj-clients"><h1 class="page-title">' + esc(t("cg_tab_clients")) + '</h1><div class="cg-head-acts">' + btn("share", t("cg_share"), "btn-ghost", "link") + btn("client-new", t("cg_cl_new"), "btn-primary", "plus") + "</div></div>" +
       '<input id="cg-c-q" type="search" class="cg-search-in" autocomplete="off" value="' + esc(f.q) + '" placeholder="' + esc(t("cg_cl_search")) + '" aria-label="' + esc(t("cg_cl_search")) + '">' +
       '<div class="chips cg-chips">' + [["", "cg_all"], ["ready", "cg_cf_ready"], ["tell", "cg_n_tell"], ["debt", "cg_cf_debt"]].map(function (x) {
         var on = x[0] === f.filter;

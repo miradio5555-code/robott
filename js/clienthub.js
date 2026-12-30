@@ -111,14 +111,14 @@
     if (!on || !el) return;
     var keep = $("#my-code") ? $("#my-code").value : "", l = list(), all = items();
     el.classList.add("my");
-    if (!l.length) el.innerHTML = '<div class="my-first"><div class="my-road">' + road([]) + "</div><h1>" + esc(t("my_first")) + "</h1><p>" + esc(t("my_first_h")) + "</p></div>" + addHtml() + foot();
+    if (!l.length) el.innerHTML = '<div class="my-first"><div class="my-road"></div><h1>' + esc(t("my_first")) + "</h1><p>" + esc(t("my_first_h")) + "</p></div>" + addHtml() + foot();
     else {
       var ready = all.filter(function (p) { return p.stage === 3; }), way = all.filter(function (p) { return p.stage < 3; }), done = all.filter(function (p) { return p.stage === 4; });
       way.sort(function (a, b) { return b.stage - a.stage || String(a.eta || "9").localeCompare(String(b.eta || "9")); });
       done.sort(function (a, b) { return String(b.at || "").localeCompare(String(a.at || "")); });
       el.innerHTML = '<div class="my-hero"><h1>' + esc(t(ready.length ? "cp_ready" : way.length ? "cp_way" : S.busy ? "loading" : "my_none", { n: ready.length || way.length })) + "</h1>" +
           (S.old ? '<p class="my-old">' + I("clock", 18) + esc(t("my_old")) + "</p>" : "") +
-          '<div class="my-road">' + road(way.concat(ready)) + "</div></div>" + passes(l) +
+          '<div class="my-road"></div></div>' + passes(l) +
         group(t("cp_g_ready"), ready) + group(t("cp_g_way"), way) +
         (done.length ? '<details class="my-done"><summary>' + esc(t("cp_g_done")) + " <span>" + done.length + "</span></summary>" + rows(done.slice(0, 60)) + "</details>" : "") +
         addHtml() + sources(l) + foot();
@@ -137,37 +137,23 @@
   }
 
   // ---------- дорога из Китая ----------
-  var PATH = "M22 118 C 70 118 62 44 118 44 S 176 112 232 112 S 286 52 338 52";
-  function road(arr) {
-    var stops = [[22, 118, "my_s0"], [118, 44, "cg_china"], [338, 52, "my_s3"]];
-    return '<svg viewBox="0 0 360 160" role="img" aria-label="' + esc(t("my_road", { a: arr.filter(function (p) { return p.stage < 2; }).length, b: arr.filter(function (p) { return p.stage === 2; }).length, c: arr.filter(function (p) { return p.stage === 3; }).length })) + '">' +
-      '<path class="r0" d="' + PATH + '"/><path class="r1" id="my-path" d="' + PATH + '"/>' +
-      stops.map(function (s, i) { return '<circle class="st' + (i === 2 ? " end" : "") + '" cx="' + s[0] + '" cy="' + s[1] + '" r="6"/><text x="' + (i === 0 ? 8 : i === 2 ? 352 : s[0]) + '" y="' + (s[1] + (i === 2 ? 48 : 26)) + '" text-anchor="' + ["start", "middle", "end"][i] + '">' + esc(t(s[2])) + "</text>"; }).join("") +
-      place(arr).map(function (p) { return '<g class="bx h' + p.hue % 4 + (p.stage === 3 ? " ok" : "") + '" data-to="' + p.pos + '" data-up="' + p.up + '"><rect x="-9" y="-18" width="18" height="18" rx="3.5"/><path d="M0-18v18"/></g>'; }).join("") + "</svg>";
-  }
-  // место на дороге: 0 — ждём, .33 — склад в Китае, дальше — по датам рейса, 1 — пункт выдачи. Рядом стоящие складываем стопкой
+  // Мир, коробки и машины рисует js/road.js. Место: 0 — ждём, 2 — склад в Китае, 3 — в пути (по датам рейса), 4 — можно забирать.
   function place(arr) {
-    var used = {};
-    return arr.slice(0, 24).map(function (p) {
-      var pos = p.stage === 0 ? 0 : p.stage === 1 ? .33 : p.stage === 3 ? 1 : .62;
-      if (p.stage === 2 && p.from && p.eta) { var a = +new Date(p.from), b = +new Date(p.eta + "T12:00"); pos = .4 + .5 * Math.max(0, Math.min(1, (Date.now() - a) / Math.max(1, b - a))); }
-      var slot = Math.round(pos * 14), n = used[slot] = (used[slot] || 0) + 1;
-      return { hue: p.hue, stage: p.stage, pos: n > 4 ? -1 : slot / 14, up: n - 1 };
-    }).filter(function (p) { return p.pos >= 0; });
+    var n = [0, 0, 0, 0, 0], trucks = [];
+    arr.forEach(function (p) {
+      if (p.stage > 3) return;
+      n[[0, 2, 3, 4][p.stage]]++;
+      if (p.stage !== 2) return;
+      var a = +new Date(p.from), b = p.eta ? +new Date(p.eta + "T12:00") : NaN, k = (Date.now() - a) / Math.max(1, b - a);
+      trucks.push(p.from && p.eta && isFinite(k) ? Math.max(0, Math.min(.98, k)) : .5);
+    });
+    trucks = trucks.filter(function (k, i) { return trucks.every(function (q, j) { return j >= i || Math.abs(q - k) > .12; }); });   // едут вместе — одна машина
+    return { n: n, trucks: trucks };
   }
-  var raf = 0;
   function drive(anim) {
-    var path = document.getElementById("my-path");
-    if (!path) return;
-    var len = path.getTotalLength(), g = c.$$(".my-road .bx"), t0 = 0;
-    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) anim = false;
-    cancelAnimationFrame(raf);
-    function put(k) {
-      g.forEach(function (b) { var q = path.getPointAtLength(len * b.getAttribute("data-to") * k); b.setAttribute("transform", "translate(" + q.x.toFixed(1) + " " + (q.y - 7 - 20 * b.getAttribute("data-up")).toFixed(1) + ")"); });
-    }
-    if (!anim) { put(1); return; }
-    put(0);
-    raf = requestAnimationFrame(function f(now) { t0 = t0 || now; var k = Math.min(1, (now - t0) / 1100); put(1 - Math.pow(1 - k, 3)); if (k < 1) raf = requestAnimationFrame(f); });
+    var el = $(".my-road"), p = place(items()), n = p.n;
+    if (el) U.road.parcels(el, { n: n, trucks: p.trucks, names: [t("my_s0"), null, t("cg_china"), t("cg_st_transit"), t("my_s3")],
+      label: t("my_road", { a: n[0] + n[2], b: n[3], c: n[4] }) }, anim);
   }
 
   // ---------- коды для выдачи ----------
