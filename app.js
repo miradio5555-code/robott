@@ -346,14 +346,19 @@
 
   // ---------- Вход через Google ----------
   // Кнопку показываем, только если Google включён в настройках Supabase
+  // Кнопка стоит сразу, по прошлому ответу Supabase: ответ идёт 1–3 секунды, и поля под кнопкой прыгали бы вниз
   async function showGoogleIfEnabled(url, key) {
+    var KEY = "ula_google_on", was = "1";
+    try { was = localStorage.getItem(KEY) || "1"; } catch (e) { /* ignore */ }
+    if (was === "1" && !isApp()) $$("[data-oauth]").forEach(function (el) { el.classList.remove("hidden"); });
     try {
       var r = await fetch(url.replace(/\/$/, "") + "/auth/v1/settings", { headers: { apikey: key } });
       var j = await r.json();
       // в приложении iPhone Google не пускает (вход внутри приложений запрещён) — кнопку не показываем
       var on = !!(j && j.external && j.external.google) && !isApp();
       $$("[data-oauth]").forEach(function (el) { el.classList.toggle("hidden", !on); });
-    } catch (e) { /* нет сети — кнопку не показываем */ }
+      try { if (j && j.external) localStorage.setItem(KEY, j.external.google ? "1" : "0"); } catch (e) { /* ignore */ }
+    } catch (e) { /* нет сети — остаётся прошлый ответ */ }
   }
 
   // глазок «показать пароль» — у каждого поля пароля на странице (кнопки в разметке и добавленные здесь)
@@ -421,7 +426,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zzn"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zzo"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
