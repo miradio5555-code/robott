@@ -36,7 +36,7 @@ echo "▶ Готовлю «рабочую» базу: все SQL-файлы пр
 q "$SRC" < tests/supabase_stub.sql >/dev/null
 q "$SRC" < supabase_schema.sql >/dev/null 2>&1
 echo "insert into public.admins (user_id) values ('00000000-0000-0000-0000-00000000000a') on conflict do nothing;" | q "$SRC" >/dev/null
-for f in $(ls migration_*.sql | sort); do q "$SRC" < "$f" >/dev/null 2>&1 || fail "Ошибка в $f"; done
+for f in $(ls migration_*.sql | sort -V); do q "$SRC" < "$f" >/dev/null 2>&1 || fail "Ошибка в $f"; done
 echo "insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a','owner@example.test'), ('00000000-0000-0000-0000-0000000000b1','buyer@example.test') on conflict do nothing;" | q "$SRC" >/dev/null
 q "$DST" < tests/supabase_stub.sql >/dev/null   # «новый проект»: роли, auth, storage, без наших таблиц
 echo "delete from auth.users; delete from storage.buckets;" | q "$DST" >/dev/null   # в новом проекте пользователей и хранилищ ещё нет

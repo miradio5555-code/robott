@@ -346,14 +346,19 @@
 
   // ---------- Вход через Google ----------
   // Кнопку показываем, только если Google включён в настройках Supabase
+  // Кнопка стоит сразу, по прошлому ответу Supabase: ответ идёт 1–3 секунды, и поля под кнопкой прыгали бы вниз
   async function showGoogleIfEnabled(url, key) {
+    var KEY = "ula_google_on", was = "1";
+    try { was = localStorage.getItem(KEY) || "1"; } catch (e) { /* ignore */ }
+    if (was === "1" && !isApp()) $$("[data-oauth]").forEach(function (el) { el.classList.remove("hidden"); });
     try {
       var r = await fetch(url.replace(/\/$/, "") + "/auth/v1/settings", { headers: { apikey: key } });
       var j = await r.json();
       // в приложении iPhone Google не пускает (вход внутри приложений запрещён) — кнопку не показываем
       var on = !!(j && j.external && j.external.google) && !isApp();
       $$("[data-oauth]").forEach(function (el) { el.classList.toggle("hidden", !on); });
-    } catch (e) { /* нет сети — кнопку не показываем */ }
+      try { if (j && j.external) localStorage.setItem(KEY, j.external.google ? "1" : "0"); } catch (e) { /* ignore */ }
+    } catch (e) { /* нет сети — остаётся прошлый ответ */ }
   }
 
   // глазок «показать пароль» — у каждого поля пароля на странице (кнопки в разметке и добавленные здесь)
@@ -421,7 +426,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zzn"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zzq"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -917,6 +922,7 @@
       state.me = { id: user.id, email: user.email, role: "client", name: client.name || "" };
       setLoginError("");
       await ULA.my.enter(client);
+      if (ULA.cabinets.wanted()) ULA.my.toWork("cargo");   // регистрировался как карго, а почта — клиента
       return;
     }
     if (!client) ULA.my.signedOut();   // в этот браузер вошёл байер или карго — отметка прошлого клиента не нужна
@@ -950,23 +956,24 @@
     }
 
     // кабинет карго (файл 95) — своё приложение, остальной сайт ему не нужен. Спрашиваем одновременно с кабинетами, чтобы вход не стал дольше
-    var cargoAsk = p.role === "admin" ? Promise.resolve(null) : ULA.cargoPub.whoami().catch(function () { return null; });
-    var memSel = "role, created_at, deactivated_at, workspace:workspaces(" + WS_FIELDS + ")";
+    var cargoAsk = ULA.cargoPub.whoami(user).catch(function () { return null; });
+    var memSel = "role, created_at, deactivated_at, workspace:workspaces(kind, " + WS_FIELDS + ")";
     var mem = await db.from("workspace_members").select(memSel).eq("user_id", user.id).order("created_at");
     if (mem.error) {   // база без файла 67: колонки deactivated_at ещё нет
       mem = await db.from("workspace_members").select("role, created_at, workspace:workspaces(" + WS_FIELDS + ")").eq("user_id", user.id).order("created_at");
     }
     var cargoMe = await cargoAsk;
-    if (cargoMe) {
+    var allRows = mem.data || [];
+    // отключённый сотрудник (файл 67): строка участия осталась для истории, но кабинета у него больше нет.
+    // Кабинет карго — отдельное приложение, среди кабинетов байера его нет (файл 100: на одной почте могут быть оба)
+    var memRows = allRows.filter(function (m) { return !m.deactivated_at && m.workspace && m.workspace.kind !== "cargo"; });
+    if (ULA.cabinets.choose({ user: user.id, buyer: memRows.length || p.role === "admin", cargo: cargoMe }) === "cargo") {
       state.me = { id: user.id, email: user.email, role: p.role, name: p.full_name || "" };
       if (ULA.home) ULA.home.rememberSignedIn();
       await ULA.cargo.start(cargoMe);
       if (teamMsg) toast(t(teamMsg), teamMsg === "tm_joined" ? "ok" : "error");
       return;
     }
-    var allRows = mem.data || [];
-    // отключённый сотрудник (файл 67): строка участия осталась для истории, но кабинета у него больше нет
-    var memRows = allRows.filter(function (m) { return !m.deactivated_at && m.workspace; });
     var revoked = !memRows.length && allRows.some(function (m) { return !!m.deactivated_at; });
     var memRow = memRows.filter(function (m) { return m.role === "staff"; })[0] || memRows[0] || null;
     var myWs = memRow ? memRow.workspace : null;
@@ -1022,10 +1029,13 @@
 
     // нет телефона (например, вход через Google) — попросить указать
     // и нет данных компании (адрес склада) — тоже обязательно заполнить
-    if (p.role === "buyer" && needsOnboard()) openOnboard();
+    var canCargo = (state.ownRole === "owner" || p.role === "admin") && !user.is_anonymous, wantCargo = canCargo && ULA.cabinets.wanted();
+    ULA.cabinets.menu(canCargo);
+    if (wantCargo) ULA.cabinets.offer();   // пришёл открыть карго на этой же почте — остальное подождёт
+    else if (p.role === "buyer" && needsOnboard()) openOnboard();
 
     // новому байеру один раз показываем обучение по шагам (сотруднику только со своими заказами — нет: там другие разделы)
-    if (!state.limited) ULA.tour.maybeStart();
+    if (!state.limited && !wantCargo) ULA.tour.maybeStart();
     // устройство — для поддержки; окно «уведомления и местоположение» — после обучения
     if (ULA.device) ULA.device.afterLogin();
     if (!state.limited) warmFactoryMap();
@@ -1460,6 +1470,7 @@
     });
     $("#buyers-search").addEventListener("input", function (e) { state.buyersQ = e.target.value; renderBuyers(); });
     if (ULA.adminhub) ULA.adminhub.bind();
+    ULA.admincargo.bind();
 
     // поиск и фильтры
     $("#search").addEventListener("input", function (e) { state.q = e.target.value; state.limit = PAGE_SIZE; renderOrders(); });
@@ -2548,8 +2559,8 @@
     var chatOn = !!(ULA.chat && ULA.chat.isOn());
     if (state.limited && name !== "profile" && !(name === "chats" && chatOn)) name = "team";   // файл 69: сотрудник только со своими заказами (и «Чаты», файл 93)
     if (shownTab === "chats" && name !== "chats" && ULA.chat) ULA.chat.onLeave();
-    state.tab = name === "home" || name === "inbox" || name === "clients" || name === "shop" || name === "expenses" || name === "shipments" || name === "debts" || name === "report" || name === "analytics" || name === "suppliers" || name === "quote" || name === "exchange" || name === "profile" || (name === "goals" && !!ULA.goals) || (name === "chats" && chatOn) || (name === "team" && ULA.teamwork && ULA.teamwork.isOn()) || ((name === "buyers" || name === "support" || name === "business") && isAdmin) ? name : "orders";
-    if (!state.ws && state.tab !== "buyers" && state.tab !== "quote" && state.tab !== "exchange" && state.tab !== "support" && state.tab !== "business" && state.tab !== "goals") state.tab = isAdmin ? "buyers" : "orders";
+    state.tab = name === "home" || name === "inbox" || name === "clients" || name === "shop" || name === "expenses" || name === "shipments" || name === "debts" || name === "report" || name === "analytics" || name === "suppliers" || name === "quote" || name === "exchange" || name === "profile" || (name === "goals" && !!ULA.goals) || (name === "chats" && chatOn) || (name === "team" && ULA.teamwork && ULA.teamwork.isOn()) || ((name === "buyers" || name === "cargos" || name === "support" || name === "business") && isAdmin) ? name : "orders";
+    if (!state.ws && state.tab !== "buyers" && state.tab !== "cargos" && state.tab !== "quote" && state.tab !== "exchange" && state.tab !== "support" && state.tab !== "business" && state.tab !== "goals") state.tab = isAdmin ? "buyers" : "orders";
     $("#tab-home").classList.toggle("hidden", state.tab !== "home");
     $("#tab-orders").classList.toggle("hidden", state.tab !== "orders");
     $("#tab-clients").classList.toggle("hidden", state.tab !== "clients");
@@ -2562,6 +2573,7 @@
     $("#tab-expenses").classList.toggle("hidden", state.tab !== "expenses");
     $("#tab-suppliers").classList.toggle("hidden", state.tab !== "suppliers");
     $("#tab-buyers").classList.toggle("hidden", state.tab !== "buyers");
+    $("#tab-cargos").classList.toggle("hidden", state.tab !== "cargos");
     $("#tab-quote").classList.toggle("hidden", state.tab !== "quote");
     $("#tab-exchange").classList.toggle("hidden", state.tab !== "exchange");
     $("#tab-support").classList.toggle("hidden", state.tab !== "support");
@@ -2614,6 +2626,7 @@
     if (state.tab === "clients" && db && state.ws) loadClients();
     if (state.tab === "suppliers" && db && state.ws) loadSuppliers();
     if (state.tab === "buyers" && db) loadBuyers();
+    if (state.tab === "cargos") ULA.admincargo.open().catch(handleError);
     if (state.tab === "quote") ULA.quote.open();
     if (state.tab === "profile") ULA.profile.open();
     if (state.tab === "team" && ULA.teamwork) ULA.teamwork.open();
@@ -2648,7 +2661,7 @@
     if (ico && ULA.icon) {
       var tab = state.tab === "report" ? "analytics" : state.tab;
       var ICONS = { home: "home", exchange: "swap", orders: "package", clients: "users", shop: "store", debts: "wallet", analytics: "chart", expenses: "receipt", quote: "calc",
-        suppliers: "factory", shipments: "truck", buyers: "id", business: "pie", inbox: "message", support: "lifebuoy", profile: "id", goals: "target", chats: "message" };
+        suppliers: "factory", shipments: "truck", buyers: "id", cargos: "truck", business: "pie", inbox: "message", support: "lifebuoy", profile: "id", goals: "target", chats: "message" };
       ico.innerHTML = ULA.icon(ICONS[tab] || "package", 17);
       ico.className = "section-menu-ico g-" + ((active && active.getAttribute("data-group")) || "main");
     }
@@ -3532,6 +3545,7 @@
       else if (state.tab === "inbox") await ULA.inbox.load();
       else if (state.tab === "clients") await loadClients();
       else if (state.tab === "buyers") await loadBuyers();
+      else if (state.tab === "cargos") await ULA.admincargo.open();
       else if (state.tab === "expenses") { await loadOrders(); await ULA.expenses.reload(); }
       else if (state.tab === "exchange") await ULA.exchange.open();
       else await loadOrders(silent);
@@ -3607,9 +3621,10 @@
     if (!state.me || state.me.role !== "admin") return;
     $("#buyers-loading").classList.remove("hidden");
     try {
-      var ws = await db.rpc("admin_list_workspaces");
+      var both = await Promise.all([db.rpc("admin_list_workspaces"), ULA.admincargo.load()]), ws = both[0];
       if (ws.error) throw ws.error;
-      state.buyers = ws.data || [];
+      var cargoIds = (both[1] || []).map(function (x) { return x.id; });   // карго — в своём разделе (файл 101)
+      state.buyers = (ws.data || []).filter(function (w) { return cargoIds.indexOf(w.id) === -1; });
       await ULA.my.adminList();   // обычные клиенты (файл 96) — отдельно от байеров
       // только действующие приглашения: не использованы и не просрочены
       var inv = await db.from("invites").select("id, code, note, created_at, expires_at")
@@ -4921,6 +4936,7 @@
   ULA.buyersRender = function () { renderBuyers(); };
   ULA.buyersToggle = function (wsId) { return toggleBuyer(wsId); };   // js/buyercard.js: блокировка из карточки   // js/buyercard.js: перерисовать после сохранения меток
   ULA.core = {
+    closeMenu: closeSectionMenu,
     $: $, $$: $$, esc: esc, toast: toast, handleError: handleError,
     money: money, numStr: numStr, parseNum: parseNum, locale: locale,
     curName: curName, fillCurrencySelect: fillCurrencySelect,

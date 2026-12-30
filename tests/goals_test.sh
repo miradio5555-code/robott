@@ -23,7 +23,7 @@ q() { docker exec -i "$NAME" psql -U postgres -q -v ON_ERROR_STOP=1 "$@"; }
 
 q < tests/supabase_stub.sql >/dev/null
 q < supabase_schema.sql >/dev/null 2>&1
-for f in $(ls migration_*.sql | sort | awk -F_ '{ if ($2+0 <= 71) print }'); do q < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; exit 1; }; done
+for f in $(ls migration_*.sql | sort -V | awk -F_ '{ if ($2+0 <= 71) print }'); do q < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; exit 1; }; done
 echo "▶ Файл 72 и повторный запуск…"
 q < migration_72_personal_goals.sql >/dev/null || { echo "❌ файл 72 не запустился"; exit 1; }
 q < migration_72_personal_goals.sql >/dev/null || { echo "❌ повторный запуск файла 72 упал"; exit 1; }

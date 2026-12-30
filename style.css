@@ -9534,3 +9534,49 @@ html[data-theme="dark"] .jn-scene { background-image: linear-gradient(var(--hero
   @keyframes jn-drop { from { transform: translateY(-36px) rotate(-7deg); opacity: 0; } }
   @keyframes jn-stamp { from { transform: scale(0); } }
 }
+
+/* =====================================================
+   АДМИНИСТРАТОР: РАЗДЕЛ «КАРГО» (js/admincargo.js, файл 101)
+   ===================================================== */
+.ak-road { margin: 6px 0 26px; padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--sh-1, 0 6px 18px rgba(80,30,20,.06)); }
+.ak-road h2 { margin: 0 0 14px; font-family: var(--font-display); font-size: var(--fs-xl); }
+.ak-road ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.ak-road li { position: relative; display: grid; justify-items: start; align-content: start; gap: 2px; padding-right: 12px; }
+.ak-road li::before { content: ""; position: absolute; left: 44px; right: 0; top: 21px; border-top: 2px dashed var(--border-strong); }
+.ak-road li:last-child::before { display: none; }
+.ak-road i { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 8px; border-radius: 50%; background: var(--accent-tint); color: var(--accent-text); }
+.ak-road li:last-child i { background: var(--success-tint); color: var(--success-text); }
+.ak-road b { font-family: var(--font-display); font-size: 30px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.ak-road span { font-size: var(--fs-md); color: var(--text-2); }
+.ak-road small, .ak-warn { font-size: var(--fs-sm); font-weight: 650; color: var(--warning-text); }
+.ak-road p { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: var(--fs-md); color: var(--text-2); }
+.ak-row { width: 100%; grid-template-columns: 44px minmax(0, 1fr) auto 20px; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.ak-row:hover { border-color: var(--border-field); }
+.ak-row .br-sub, .ak-row .br-why { display: block; }
+.ak-now { display: grid; gap: 2px; justify-items: end; font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
+.ak-now b { font-family: var(--font-display); font-size: var(--fs-lg); color: var(--text); }
+.ak-go { color: var(--text-3); }
+.ak-todo { display: grid; gap: 6px; margin: 0; padding: 12px 14px 12px 32px; border-radius: var(--r-md); background: var(--warning-tint, var(--surface-sunken)); font-size: var(--fs-md); }
+.ak-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.ak-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-md); }
+.ak-list li:last-child { border-bottom: 0; }
+.ak-list li > span { min-width: 0; display: grid; overflow-wrap: anywhere; } .ak-list small { color: var(--text-2); font-size: var(--fs-sm); } .ak-list em { flex: none; font-style: normal; font-weight: 650; }
+.ak-weeks { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.ak-weeks span { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 88px; border-bottom: 1px solid var(--border-strong); }
+.ak-weeks i { width: 40%; max-width: 16px; border-radius: 4px 4px 0 0; }
+.ak-weeks .a { background: var(--accent); } .ak-weeks .b { background: var(--success); }
+.ak-weeks small { display: block; margin-top: 4px; font-size: var(--fs-xs); color: var(--text-2); text-align: center; white-space: nowrap; }
+.ak-legend { display: flex; gap: 18px; margin: 10px 0 0; font-size: var(--fs-md); }
+.ak-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--accent); } .ak-legend .b::before { background: var(--success); }
+@media (max-width: 640px) {
+  .ak-road { padding: 16px 14px; }
+  .ak-road ol { grid-template-columns: 1fr; gap: 14px; }
+  .ak-road li { grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 0; }
+  .ak-road li::before { left: 21px; right: auto; top: 44px; bottom: -14px; border-top: 0; border-left: 2px dashed var(--border-strong); }
+  .ak-road i { grid-row: 1 / 3; margin: 0; }
+  .ak-road li b { grid-column: 3; grid-row: 1 / 3; font-size: 26px; }
+  .ak-road li span { grid-column: 2; grid-row: 1; align-self: end; color: var(--text); font-weight: 600; } .ak-road li small { grid-column: 2; grid-row: 2; align-self: start; }
+  .ak-road li span:last-child { grid-row: 1 / 3; align-self: center; }
+  .ak-row { grid-template-columns: 40px minmax(0, 1fr) 20px; } .ak-row .ak-go { grid-column: 3; grid-row: 1; align-self: center; }
+  .ak-now { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; white-space: normal; }
+}

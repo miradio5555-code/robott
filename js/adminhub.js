@@ -56,6 +56,8 @@
     if (hub.disputes != null) tiles.push(tile("disputes", t("ap_disputes"), hub.disputes, hub.disputes ? t("ap_disputes_sub") : t("ap_disputes_none"), hub.disputes ? "act" : "calm"));
     if (hub.rate != null) tiles.push(tile("rate", t("ap_rate"), t("ap_rate_" + hub.rate), t("ap_rate_" + hub.rate + "_sub"), hub.rate === "ok" ? "calm" : hub.rate === "none" ? "act" : "warn"));
     tiles.push(tile("buyers", t("ap_buyers"), buyers.length, fresh ? t("ap_buyers_new", { n: fresh }) : t("ap_buyers_none"), "info"));
+    var ak = U.admincargo.count();   // null — файл 101 ещё не запущен
+    if (ak != null) tiles.push(tile("cargos", t("nav_cargos"), ak, U.admincargo.needCount() ? t("ak_need") + ": " + U.admincargo.needCount() : t("ap_all_fine"), "info"));
     var todo = tiles.filter(function (h) { return h.indexOf("ap-act") !== -1 || h.indexOf("ap-warn") !== -1; }).length;
     box.innerHTML = '<div class="ap-head"><h2>' + esc(t("ap_title")) + "</h2>" +
       '<span class="ap-state' + (todo ? "" : " ok") + '">' + esc(todo ? t("ap_todo", { n: todo }) : t("ap_calm")) + "</span></div>" +
@@ -69,7 +71,7 @@
       if (U.buyersRender) U.buyersRender();
       var list = $("#buyers-tools");
       if (list) list.scrollIntoView({ block: "start", behavior: "smooth" });
-    } else if (key === "support") c.switchTab("support");
+    } else if (key === "support" || key === "cargos") c.switchTab(key);
     else if (U.exchange && U.exchange.openAdmin) U.exchange.openAdmin(key === "rate" ? "rate" : key);
   }
 

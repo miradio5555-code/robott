@@ -23,7 +23,7 @@ q() { docker exec -i "$NAME" psql -U postgres -q -v ON_ERROR_STOP=1 "$@"; }
 
 q < tests/supabase_stub.sql >/dev/null
 q < supabase_schema.sql >/dev/null 2>&1
-for f in $(ls migration_*.sql | sort | awk -F_ '{ if ($2+0 <= 94) print }'); do q < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; q < "$f" 2>&1 | grep -m3 ERROR; exit 1; }; done
+for f in $(ls migration_*.sql | sort -V | awk -F_ '{ if ($2+0 <= 94) print }'); do q < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; q < "$f" 2>&1 | grep -m3 ERROR; exit 1; }; done
 q < migration_94_guest.sql >/dev/null 2>&1 || { echo "❌ Файл 94 нельзя запустить повторно"; exit 1; }
 
 # G — гость (анонимный), R — обычный байер, OLD — гость, не заходивший 40 дней, NEW — гость, зашёл сегодня.

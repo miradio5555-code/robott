@@ -15,7 +15,7 @@ sleep 1
 q() { docker exec -i "$NAME" psql -U postgres -q -v ON_ERROR_STOP=1 "$@"; }
 q < tests/supabase_stub.sql >/dev/null
 q < supabase_schema.sql >/dev/null 2>&1
-for f in $(ls migration_*.sql | sort | awk -F_ '{ if ($2+0 <= 96) print }'); do q < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; q < "$f" 2>&1 | grep -m3 ERROR; exit 1; }; done
+for f in $(ls migration_*.sql | sort -V | awk -F_ '{ if ($2+0 <= 96) print }'); do q < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; q < "$f" 2>&1 | grep -m3 ERROR; exit 1; }; done
 q < migration_96_clients.sql >/dev/null 2>&1 || { echo "❌ Файл 96 нельзя запустить повторно"; exit 1; }
 q < tests/clients_checks.sql 2>&1 | sed -e 's/^NOTICE:  //'
 echo "✅ Файл 96: аккаунт клиента"

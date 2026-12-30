@@ -28,6 +28,7 @@ function build(scn) {
   const ws = { id: "ws1", name: "Тест-карго", order_prefix: "CN", warehouse_address: "Иу, склад 5", warehouse_contacts: "+86 100", logo_path: null, fx_on: false, fx_tiers: [], fx_note: null, fx_updated_at: null, fx_eta: null,
     default_purchase_currency: "CNY", default_client_currency: "KGS", default_delivery_currency: "USD", default_delivery_tariff: 3, custom_rates: null, request_token: "reqtok", profit_goals: null, country: "KG",
     time_zone: "Asia/Bishkek", time_zone_confirmed_at: null, module_shop: true, module_exchange: true };
+  ws.kind = /^cargo/.test(scn) ? "cargo" : "buyer";   // twocab — байер, который открывает второй кабинет (файл 100)
   const staff = scn === "staff" || scn === "teamstaff";   // teamstaff: закупщик в команде (файлы 67–68)
   const me = staff ? "u-staff" : "u-owner";
   const db = {
@@ -180,6 +181,13 @@ function build(scn) {
       B("ws-b3", "Канат Логистик", "u-b3", "kanat@test", "+77011234567", "KZ", "green", [], days(-1), ["Опт"], { orders: 96, clients: 31, age: 150 }),
     ];
     db.adminNotes = { "u-b1": { note: "Надёжный, просил скидку на доставку", tags: ["VIP"], updated_at: days(-2) }, "u-b3": { note: "", tags: ["Опт"], updated_at: days(-10) } };
+    const K = (id, name, owner, cities, state, last, x) => ({ id, name, at: days(-x.age), hub: !!x.hub, state, last: last == null ? null : days(last), cities, points: cities.length, clients: x.cl || 0,
+      owner: { id: "k-" + id, name: owner, email: id + "@test", phone: x.phone || null, role: "buyer", active: state !== "blocked", seen: last == null ? null : days(last) },
+      cn: x.cn || 0, transit: x.tr || 0, arrived: x.ar || 0, stale: x.st || 0, nobody: x.no || 0, issued30: x.is || 0 });
+    db.adminCargos = [K("kg1", "Ош Экспресс Карго", "Азиз Мамытов", ["Ош", "Джалал-Абад"], "work", 0, { age: 90, cl: 214, cn: 38, tr: 126, ar: 57, st: 6, no: 4, is: 312, phone: "+996555010203" }),
+      K("kg2", "Гуанчжоу Склад", "Чен Вэй", ["Бишкек"], "work", -1, { age: 60, cl: 48, cn: 91, tr: 44, ar: 12, is: 97, hub: 1 }),
+      K("kg3", "Нарын Карго", "Бакыт Осмонов", ["Нарын"], "quiet", -16, { age: 45, cl: 19, ar: 8, st: 8, is: 3, phone: "+996700445566" }),
+      K("kg4", "Баткен Экспресс", "Айбек Токтосунов", ["Баткен"], "start", null, { age: 2 })];
     db.invites = [];
     db.platform_news = [
       { id: 1, body: "С понедельника новый курс доставки авиа: 9 $/кг.", created_at: days(-1), audience_tag: null, important: true },
@@ -474,6 +482,16 @@ function clientRpc(db, name, a) {
   return null;
 }
 // файл 75: курс ULA для главной (гостю — только цифры курса, без заметки с реквизитами). Сценарий nofx — гость, курса нет.
+// карточка карго у администратора (файл 101)
+function cargoCard(db, id) {
+  const x = db.adminCargos.find((k) => k.id === id), big = id === "kg1", none = id === "kg4", mon = (n) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - n * 7); return d.toLocaleDateString("sv"); };
+  return { id, code: "OSH2026", tariff: none ? 0 : 280, currency: "KGS", free_days: 7, cn_address: !none, buyers: big ? 5 : 0, hub_name: big ? "Гуанчжоу Склад" : null, hub_ok: big, served: id === "kg2" ? 3 : 0,
+    points: x.cities.map((c, i) => ({ name: c + (i ? "" : ", центр"), city: c, address: i ? null : "ул. Масалиева, 42", phone: null, arrived: i ? 15 : x.arrived - (x.cities.length > 1 ? 15 : 0) })),
+    staff: big ? [{ name: "Гульзат", seen: new Date().toISOString() }, { name: "Эрлан", seen: null }] : [],
+    weeks: [7, 6, 5, 4, 3, 2, 1, 0].map((n, i) => ({ d: mon(n), arrived: none ? 0 : [22, 35, 41, 38, 60, 72, 81, 33][i], issued: none ? 0 : [18, 30, 44, 31, 52, 70, 76, 20][i] })),
+    money: none ? { n: 0, weight: 0, due: 0, paid: 0 } : { n: 118, weight: 640.5, due: 179340, paid: 164200 }, buyer_ws: big ? "ws-b1" : null, note: big ? { note: "Просит второй сканер", tags: [], updated_at: new Date().toISOString() } : null };
+}
+
 function publicFx(db) {
   if (db.scn === "nofx") return null;
   const day = (k, h) => { const d = NOW(); d.setDate(d.getDate() - k); d.setHours(h, 30, 0, 0); return iso(d); };
@@ -578,6 +596,8 @@ function rpc(db, name, a) {
     const tagsOf = (u) => (db.adminNotes[u] || { tags: [] }).tags;
     const aud = (tag) => db.adminWs.filter((w) => w.owner_active && (!tag || tagsOf(w.owner_id).includes(tag)));
     if (name === "admin_list_workspaces") return ok(db.adminWs.map(({ _o, ...w }) => w));
+    if (name === "admin_cargos_list") return ok(db.adminCargos);
+    if (name === "admin_cargo_card") return ok(cargoCard(db, a.p_ws));
     if (name === "admin_buyers_overview") return ok(db.adminWs.map((w) => ({ ws_id: w.id, health: w._o.health, reasons: w._o.reasons, last_seen: w._o.last_seen, tags: tagsOf(w.owner_id) })));
     if (name === "admin_buyer_tags") return ok([...new Set(Object.values(db.adminNotes).flatMap((n) => n.tags))].sort());
     if (name === "admin_buyer_card") {
@@ -595,6 +615,8 @@ function rpc(db, name, a) {
         note: db.adminNotes[w.owner_id] || { note: "", tags: [], updated_at: null } });
     }
     if (name === "admin_set_user_active") {
+      const k = db.adminCargos.find((x) => x.owner.id === a.p_user);
+      if (k) { k.owner.active = a.p_active; k.state = a.p_active ? "work" : "blocked"; return ok(null); }
       const w = db.adminWs.find((x) => x.owner_id === a.p_user); if (!w) return err("not_found", "P0002");
       w.owner_active = !!a.p_active; w._o.health = w.owner_active ? (w._o.was || "green") : (w._o.was = w._o.health, "blocked");
       db.writes.push("user_active:" + a.p_user + ":" + w.owner_active); return ok(null);
@@ -796,7 +818,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify(out)); return;
   }
   // сайт при входе спрашивает у Supabase, какие способы входа включены (app.js, «Войти через Google»)
-  if (u.pathname === "/auth/v1/settings") { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ external: {} })); return; }
+  if (u.pathname === "/auth/v1/settings") { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ external: { email: true, google: true } })); return; }
   const rest = u.pathname.match(/^\/rest\/v1\/rpc\/([a-z_0-9]+)$/);
   if (rest && req.method === "POST") {
     let b = ""; for await (const d of req) b += d;

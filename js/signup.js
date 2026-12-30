@@ -189,11 +189,15 @@
   // на этой почте кабинет уже есть
   function have(email) {
     $("#jh-mail").textContent = email;
+    // регистрировал карго: на этой же почте можно держать оба кабинета — после входа предложим (js/cabinets.js)
+    var cargo = U.cargoPub.kind() === "cargo";
+    U.cabinets.draft(cargo ? { name: $("#join-ws").value.trim(), city: $("#join-city").value.trim(), address: $("#join-address").value.trim(), phone: $("#join-phone").value.trim() } : null);
+    label($("#join-have [data-have-h]"), cargo ? "cb_have_h" : "jn_have_h");
     panel("join-have");
     function go(reset) { return function () { write(GO, { email: email, reset: reset }); location.hash = "#/login"; }; }
     $("#jh-login").onclick = go(false);
     $("#jh-reset").onclick = go(true);
-    $("#jh-other").onclick = function () { panel("join-form"); $("#join-email").value = ""; $("#join-email").focus(); };
+    $("#jh-other").onclick = function () { panel("join-form"); $("#join-email").value = ""; $("#join-email").focus(); U.cabinets.draft(null); };
   }
 
   // открыли #/join, а письмо уже ждём (телефон перезагрузил вкладку)

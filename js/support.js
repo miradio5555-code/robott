@@ -609,9 +609,10 @@
     if (res.error) return;
     var n = Number(res.data) || 0;
     var admin = isAdmin();
-    var badge = $(admin ? "#support-tab-badge" : "#support-badge");
-    badge.textContent = n > 99 ? "99+" : String(n);
-    badge.classList.toggle("hidden", n === 0);
+    c.$$(admin ? "#support-tab-badge" : "#support-badge, [data-support-n]").forEach(function (badge) {   // вторая — в шапке карго
+      badge.textContent = n > 99 ? "99+" : String(n);
+      badge.classList.toggle("hidden", n === 0);
+    });
     // окно с этой перепиской открыто — сообщение и так видно, всплывашка не нужна
     if (support.unread >= 0 && n > support.unread && !(isOpen() && !admin)) {
       toast(t(admin ? "support_new" : "support_reply_new"), "ok");

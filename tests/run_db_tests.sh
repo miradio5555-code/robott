@@ -31,7 +31,7 @@ sleep 1
 psql_run() { docker exec -i "$NAME" psql -U postgres -q -v ON_ERROR_STOP=1 "$@"; }
 
 # все SQL-файлы по номеру: supabase_schema.sql = 0, migration_NN_*.sql = NN
-FILES=(supabase_schema.sql $(ls migration_*.sql | sort))
+FILES=(supabase_schema.sql $(ls migration_*.sql | sort -V))
 
 echo "▶ Применяю SQL-файлы…"
 psql_run < tests/supabase_stub.sql >/dev/null
@@ -141,6 +141,10 @@ echo "▶ Аккаунт клиента (файл 96)…"
 bash tests/clients_test.sh
 echo "▶ Общий склад карго (файл 97)…"
 bash tests/cargo_hub_test.sh
+echo "▶ Два кабинета на одной почте (файл 100)…"
+bash tests/two_cabinets_test.sh
+echo "▶ Раздел администратора «Карго» (файл 101)…"
+bash tests/admin_cargo_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

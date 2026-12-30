@@ -20,7 +20,7 @@ echo "▶ Файлы 0–51 и старые данные…"
 run -v ON_ERROR_STOP=1 < tests/supabase_stub.sql >/dev/null
 run -v ON_ERROR_STOP=1 < supabase_schema.sql >/dev/null 2>&1
 echo "insert into public.admins (user_id) values ('00000000-0000-0000-0000-00000000000a') on conflict do nothing;" | run -v ON_ERROR_STOP=1 >/dev/null
-for f in $(ls migration_*.sql | sort | awk -F_ '{ if ($2+0 < 56) print }'); do
+for f in $(ls migration_*.sql | sort -V | awk -F_ '{ if ($2+0 < 56) print }'); do
   run -v ON_ERROR_STOP=1 < "$f" >/dev/null 2>&1 || { echo "❌ Ошибка в $f"; exit 1; }
 done
 run -v ON_ERROR_STOP=1 -o /dev/null < tests/client_identity_legacy.sql
