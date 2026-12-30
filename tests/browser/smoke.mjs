@@ -77,7 +77,7 @@ const chrome = spawn(CHROME, flags, { stdio: ["ignore", "ignore", "pipe"] });
 kids.push(chrome);
 const wsUrl = await new Promise((res, rej) => {
   let buf = "";
-  const to = setTimeout(() => rej(new Error("Chrome не ответил за 20 секунд")), 20000);
+  const to = setTimeout(() => rej(new Error("Chrome не ответил за 60 секунд")), 60000);
   chrome.stderr.on("data", (d) => { buf += d; const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf); if (m) { clearTimeout(to); res(m[1]); } });
   chrome.on("exit", () => rej(new Error("Chrome закрылся при запуске")));
 }).catch((e) => cannot(e.message));
