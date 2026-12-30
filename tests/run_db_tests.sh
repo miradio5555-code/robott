@@ -149,6 +149,8 @@ echo "▶ Карго: напоминания, хранение, потерянн
 bash tests/cargo_remind_test.sh
 echo "▶ Карго: касса, расходы, отчёт (файл 103)…"
 bash tests/cargo_money_test.sh
+echo "▶ Карго: цены и код получения (файл 104)…"
+bash tests/cargo_price_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"

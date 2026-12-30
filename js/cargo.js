@@ -31,7 +31,7 @@
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
 
   // ---------- связь с базой ----------
-  var KNOWN = /no_hub|hub_has|hub_self|hub_busy|prefix_taken|different_clients|no_client|not_ready|duplicate|bad_phone|bad_name|bad_code|point_busy|last_point|trip_busy|too_late|nothing|already_issued|bad_payment|cash_changed|cash_empty|cash_closed|too_many|bad_weight|bad_point/;
+  var KNOWN = /no_hub|hub_has|hub_self|hub_busy|prefix_taken|different_clients|no_client|not_ready|duplicate|bad_phone|bad_name|bad_code|point_busy|last_point|trip_busy|too_late|nothing|already_issued|bad_payment|cash_changed|cash_empty|cash_closed|pin_need|pin_bad|bad_dims|too_many|bad_weight|bad_point/;
   async function call(name, args) {
     var res;
     try { res = await c.db().rpc(name, Object.assign({ p_ws: S.ws }, args || {})); }
@@ -498,7 +498,7 @@
       (cl.debt > 0 ? '<p class="cg-old-debt">' + esc(t("cg_old_debt", { n: sum(cl.debt) })) + "</p>" : "") + storeLine(q.list, "i") +
       '<div class="cg-pay"><div class="cg-pay-m" role="group" aria-label="' + esc(t("cg_pay_how")) + '">' + ["cash", "transfer", "debt"].map(function (m) {
         return '<button type="button" data-cg-pay="' + m + '" aria-pressed="' + (q.method === m) + '" class="' + (q.method === m ? "active" : "") + '">' + esc(t("cg_pay_" + m)) + "</button>";
-      }).join("") + '</div><label class="cg-paid' + (q.method === "debt" ? " hidden" : "") + '"><span>' + esc(t("cg_paid")) + '</span><input id="cg-paid" type="text" inputmode="decimal" autocomplete="off" value="' + esc(q.paid) + '"></label></div>' +
+      }).join("") + '</div><label class="cg-paid' + (q.method === "debt" ? " hidden" : "") + '"><span>' + esc(t("cg_paid")) + '</span><input id="cg-paid" type="text" inputmode="decimal" autocomplete="off" value="' + esc(q.paid) + '"></label></div>' + (needPin(cl) ? '<div class="cg-pin"><label for="cg-pin"><b>' + esc(t("cg_pin")) + "</b><small>" + esc(t("cg_pin_h")) + '</small></label><input id="cg-pin" data-scan type="text" inputmode="numeric" autocomplete="off" maxlength="4" value="' + esc(q.pin || "") + '">' + btn("give-nopin", t("cg_pin_skip"), "btn-ghost btn-sm") + "</div>" : "") +
       '<div class="cg-acts"><button type="button" class="btn btn-primary cg-give" data-cg="give"></button>' + btn("issue-close", t("cancel")) + "</div></div></article>";
   }
   function issueSum() {
@@ -509,13 +509,18 @@
     b.textContent = t("cg_give", { n: l.length }) + (due > 0 ? ", " + sum(due) : "");
     if (!S.issue.touched) { S.issue.paid = due ? String(Math.round(due * 100) / 100) : ""; $("#cg-paid").value = S.issue.paid; }
   }
-  async function give() {
-    var q = S.issue, l = issuePicked(), paid = c.parseNum(q.paid || "0");
+  function needPin(cl) { return !!prof().issue_pin && !cl.buyer; }
+  async function give(skip) {
+    var q = S.issue, pin = {}, l = issuePicked(), paid = c.parseNum(q.paid || "0");
     if (!l.length) return;
     if (q.method !== "debt" && !(paid >= 0)) { toast(t("cg_e_bad_payment"), "error"); return; }
+    if (needPin(q.client)) {
+      pin = { p_pin: skip === "skip" ? "skip" : val("cg-pin") };
+      if (!pin.p_pin) { toast(t("cg_e_pin_need"), "error"); $('[id="cg-pin"]').focus(); return; }
+    }
     $(".cg-give").disabled = true;
     try {
-      var r = await call("cargo_issue", { p_ids: l.map(function (p) { return p.id; }), p_paid: q.method === "debt" ? 0 : paid, p_method: q.method });
+      var r = await call("cargo_issue", Object.assign(pin, { p_ids: l.map(function (p) { return p.id; }), p_paid: q.method === "debt" ? 0 : paid, p_method: q.method }));
       X.beep("ok");
       S.issue = null;
       S.cur = { result: "ok", kind: "ok", prev: "arrived", client: r.client, parcel: Object.assign({}, l[0], { status: "issued", shelf: null, title: t("cg_given", { n: r.n }) }) };
@@ -562,7 +567,7 @@
         '<ol class="cg-line">' + ST.map(function (s, i) { return '<li class="' + (i <= step ? "on" : "") + (i === step ? " now" : "") + '"><i></i><b>' + esc(t("cg_st_" + s)) + "</b><small>" + esc(at[s] && i <= step ? time(at[s]) : "") + "</small></li>"; }).join("") + "</ol>" +
         '<button type="button" class="cg-row-btn" data-cg="' + (p.client_id ? "client" : "owner") + '" data-id="' + esc(p.client_id || p.id) + '">' + I("users", 20) + "<span><b>" + esc(p.client_name || t("cg_owner_no")) + "</b><small>" + esc(p.client_code ? p.client_code + (p.buyer ? ", " + t("cg_buyer", { n: p.buyer }) : "") : t("cg_owner_set")) + "</small></span>" + I("chevron", 18) + "</button>" +
         (p.claimed ? '<p class="cg-claimed">' + esc(t("cg_claimed_h")) + "</p>" : "") +
-        (p.status !== "issued" ? '<div class="grid-3 cg-edit">' + field("cg-p-weight", t("cg_weight"), p.weight, 'inputmode="decimal"') + field("cg-p-price", t("cg_price"), p.price, 'inputmode="decimal" placeholder="' + esc(c.money(p.due - (p.storage || 0))) + '"') + (p.status === "arrived" ? field("cg-p-shelf", t("cg_cell"), p.shelf, 'inputmode="numeric"') : "") + "</div>" + field("cg-p-title", t("cg_what"), p.title, 'maxlength="160"') : "") +
+        (p.status !== "issued" ? '<div class="grid-3 cg-edit">' + field("cg-p-weight", t("cg_weight"), p.weight, 'inputmode="decimal"') + field("cg-p-price", t("cg_price"), p.price, 'inputmode="decimal" placeholder="' + esc(c.money(p.due - (p.storage || 0))) + '"') + (p.status === "arrived" ? field("cg-p-shelf", t("cg_cell"), p.shelf, 'inputmode="numeric"') : "") + "</div>" + (prof().vol_div > 0 ? field("cg-p-dims", t("cg_dims"), p.dims, 'maxlength="40" placeholder="60x40x50"', p.pay_kg > (p.weight || 0) ? t("cg_dims_pay", { n: kg(p.pay_kg) }) : t("cg_dims_h")) : "") + field("cg-p-title", t("cg_what"), p.title, 'maxlength="160"') : "") +
         storeLine([p], "p") +
         (p.told_at ? '<p class="cg-told">' + I("check", 16) + esc(t("cg_told_at", { d: time(p.told_at) })) + "</p>" : "") +
         '<div class="cg-sheet-acts">' + (p.status !== "issued" ? btn("owner", t("cg_owner_change"), "btn-ghost btn-sm", "users", p.id) : "") + btn("print-parcel", t("cg_print_label"), "btn-ghost btn-sm", "receipt", p.id) +
@@ -594,6 +599,7 @@
   async function saveParcel(id) {
     var d = { weight: val("cg-p-weight").replace(",", "."), price: val("cg-p-price").replace(",", ".").replace(/\s/g, ""), title: val("cg-p-title") };
     if ((d.weight && !(+d.weight >= 0 && +d.weight <= 5000)) || (d.price && !(+d.price >= 0))) return toast(t("cg_e_bad_weight"), "error");
+    if ($('[id="cg-p-dims"]')) d.dims = val("cg-p-dims");
     if ($('[id="cg-p-shelf"]')) {   // поле есть только у прибывшей посылки
       d.shelf = val("cg-p-shelf");
       if (d.shelf && !(/^\d{1,3}$/.test(d.shelf) && +d.shelf >= 1 && +d.shelf <= 500)) return toast(t("cg_e_cell"), "error");
@@ -739,18 +745,18 @@
     if (x.status === "sent" && x.eta && x.sent_at) { var a = +new Date(x.sent_at), b = +new Date(x.eta + "T12:00"); pos = Math.max(6, Math.min(94, (Date.now() - a) / Math.max(1, b - a) * 100)); }
     return '<article class="cg-trip st-' + x.status + '"><div class="cg-trip-h"><b>' + esc(x.name) + '</b><span class="cg-pill s-' + { open: "cn", sent: "transit", arrived: "arrived" }[x.status] + '">' + esc(t("cg_ts_" + x.status)) + "</span></div>" +
       '<div class="cg-road" aria-hidden="true"><span>' + esc(t("cg_china")) + '</span><div><u style="width:' + pos + '%"></u><i style="left:' + pos + '%">' + I("truck", 20) + "</i></div><span>" + esc(pt.city || pt.name || "") + "</span></div>" +
-      '<p class="cg-trip-n">' + esc([t("cg_n_parcels", { n: x.n }), kg(x.weight), x.unknown ? t("cg_tr_unknown", { n: x.unknown }) : "", x.eta && x.status !== "arrived" ? t("cg_tr_eta", { d: c.fmtDate(x.eta) }) : ""].filter(Boolean).join(", ")) + "</p>" +
+      '<p class="cg-trip-n">' + esc([x.mode === "air" ? t("cg_mode_air") : "", t("cg_n_parcels", { n: x.n }), kg(x.weight), x.unknown ? t("cg_tr_unknown", { n: x.unknown }) : "", x.eta && x.status !== "arrived" ? t("cg_tr_eta", { d: c.fmtDate(x.eta) }) : ""].filter(Boolean).join(", ")) + "</p>" +
       (x.status !== "open" && x.n ? '<div class="cg-prog"><span>' + esc(t("cg_tr_done", { a: x.done, b: x.n })) + "</span><i><u style=\"width:" + Math.round(x.done / x.n * 100) + '%"></u></i></div>' : "") +
       '<div class="cg-acts">' + (x.status === "open" ? btn("trip-load", t("cg_tr_load"), x.n ? "btn-ghost" : "btn-primary", "barcode", x.id) + (x.n ? btn("trip-send", t("cg_tr_send"), "btn-primary", "truck", x.id) : btn("trip-del", t("remove"), "btn-ghost cg-danger", "trash", x.id)) : "") +
       (x.status === "sent" ? btn("trip-unload", t("cg_tr_unload"), "btn-primary", "barcode", x.id) : "") + (x.status !== "open" && left ? btn("trip-miss", t("cg_tr_miss", { n: left }), "btn-ghost", "alert", x.id) : "") + (x.status === "sent" && x.done ? btn("trip-done", t("cg_tr_close"), "btn-ghost", "check", x.id) : "") +
       (x.n ? btn("trip-list", t("cg_tr_list"), "btn-ghost", "package", x.id) + (S.owner ? btn("trip-money", t("cm_profit"), "btn-ghost", "wallet", x.id) : "") : "") + "</div></article>";
   }
   function tripSheet() {
-    sheet(t("cg_trip_new"), field("cg-t-name", t("cg_tr_name"), t("cg_tr_def", { d: c.fmtDate(c.todayISO()) }), 'maxlength="80"') + '<label class="field"><span>' + esc(t("cg_tr_where")) + '</span><select id="cg-t-point">' + S.home.points.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>"; }).join("") + '</select></label><label class="field"><span>' + esc(t("cg_tr_eta_f")) + '</span><input id="cg-t-eta" type="date"></label>', btn("trip-save", t("cg_tr_create"), "btn-primary"));
+    sheet(t("cg_trip_new"), field("cg-t-name", t("cg_tr_name"), t("cg_tr_def", { d: c.fmtDate(c.todayISO()) }), 'maxlength="80"') + '<label class="field"><span>' + esc(t("cg_tr_where")) + '</span><select id="cg-t-point">' + S.home.points.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>"; }).join("") + '</select></label>' + (prof().tariff_air > 0 ? '<label class="field"><span>' + esc(t("cg_tr_mode")) + '</span><select id="cg-t-mode"><option value="truck">' + esc(t("cg_mode_truck")) + '</option><option value="air">' + esc(t("cg_mode_air")) + "</option></select></label>" : "") + '<label class="field"><span>' + esc(t("cg_tr_eta_f")) + '</span><input id="cg-t-eta" type="date"></label>', btn("trip-save", t("cg_tr_create"), "btn-primary"));
   }
   async function saveTrip() {
     try {
-      S.trip = await call("cargo_trip_save", { p_id: null, p_data: { name: val("cg-t-name"), point_id: val("cg-t-point"), eta: val("cg-t-eta") } });
+      S.trip = await call("cargo_trip_save", { p_id: null, p_data: { name: val("cg-t-name"), point_id: val("cg-t-point"), eta: val("cg-t-eta"), mode: $('[id="cg-t-mode"]') ? val("cg-t-mode") : "truck" } });
       put("cg_trip_" + S.ws, S.trip);
       closeSheet(); await loadTrips();
       if (S.tab === "scan") tripLine(); else go("trips");
@@ -831,11 +837,13 @@
   }
   function clientForm(cl) {
     cl = cl || {};
-    sheet(t(cl.id ? "edit" : "cg_cl_new"), field("cg-c-name", t("cg_cl_name"), cl.name, 'maxlength="120"') + field("cg-c-phone", t("cg_cl_phone"), cl.phone, 'type="tel" inputmode="tel" maxlength="24" placeholder="+996 ___ ___ ___"') + field("cg-c-code", t("cg_cl_code"), cl.code, 'maxlength="24" placeholder="' + esc(t("cg_cl_code_auto")) + '"') + field("cg-c-note", t("cg_note"), cl.note, 'maxlength="300"'), btn("client-save", t("cg_save"), "btn-primary", "", cl.id || ""));
+    sheet(t(cl.id ? "edit" : "cg_cl_new"), field("cg-c-name", t("cg_cl_name"), cl.name, 'maxlength="120"') + field("cg-c-phone", t("cg_cl_phone"), cl.phone, 'type="tel" inputmode="tel" maxlength="24" placeholder="+996 ___ ___ ___"') + field("cg-c-code", t("cg_cl_code"), cl.code, 'maxlength="24" placeholder="' + esc(t("cg_cl_code_auto")) + '"') + (S.owner ? field("cg-c-disc", t("cg_disc"), cl.discount > 0 ? cl.discount : "", 'inputmode="decimal" maxlength="5" placeholder="0"') : "") + field("cg-c-note", t("cg_note"), cl.note, 'maxlength="300"'), btn("client-save", t("cg_save"), "btn-primary", "", cl.id || ""));
   }
   async function saveClient(id) {
+    var d = { name: val("cg-c-name"), phone: val("cg-c-phone"), code: val("cg-c-code"), note: val("cg-c-note") };
+    if ($('[id="cg-c-disc"]')) { d.discount = c.parseNum(val("cg-c-disc") || "0"); if (!(d.discount >= 0 && d.discount <= 100)) return toast(t("cg_e_disc"), "error"); }
     try {
-      var r = await call("cargo_client_save", { p_id: id || null, p_data: { name: val("cg-c-name"), phone: val("cg-c-phone"), code: val("cg-c-code"), note: val("cg-c-note") } });
+      var r = await call("cargo_client_save", { p_id: id || null, p_data: d });
       toast(t("cg_saved"), "ok");
       if (S.pick) return setOwner(r.id);
       if (S.tab === "clients") clientsView();
@@ -854,6 +862,9 @@
         field("cg-s-prefix", t("cg_set_prefix"), p.prefix, 'maxlength="6"' + dis, t("cg_set_prefix_h", { c: p.prefix + "-101" })) + field("cg-s-phone", t("cg_set_phone"), p.phone, 'inputmode="tel" maxlength="30"' + dis) +
         '<label class="field"><span>' + esc(t("cg_set_cn")) + '</span><textarea id="cg-s-cn" rows="3" maxlength="500"' + dis + ' placeholder="广东省广州市白云区… {code}">' + esc(p.cn_address || "") + '</textarea><p class="field-hint">' + esc(t("cg_set_cn_h")) + "</p></label>" +
         '<label class="cg-check"><input type="checkbox" id="cg-s-transit"' + (p.tell_transit ? " checked" : "") + dis + "><span>" + esc(t("cg_set_transit")) + '</span></label><label class="cg-check"><input type="checkbox" id="cg-s-self"' + (p.self_signup ? " checked" : "") + dis + "><span>" + esc(t("cg_set_self")) + "</span></label></section>" +
+      '<section class="cg-setg"><h3>' + esc(t("cg_set_price")) + "</h3>" + field("cg-s-air", t("cg_set_air"), p.tariff_air > 0 ? p.tariff_air : "", 'inputmode="decimal" placeholder="0"' + dis, t("cg_set_air_h")) +
+        '<label class="field"><span>' + esc(t("cg_set_vol")) + '</span><select id="cg-s-vol"' + dis + ">" + [0, 6000, 5000].map(function (x) { return '<option value="' + x + '"' + (x === (p.vol_div || 0) ? " selected" : "") + ">" + esc(x ? t("cg_set_vol_n", { n: x }) : t("cg_set_vol_0")) + "</option>"; }).join("") + '</select><p class="field-hint">' + esc(t("cg_set_vol_h")) + "</p></label>" +
+        '<label class="cg-check"><input type="checkbox" id="cg-s-pin"' + (p.issue_pin ? " checked" : "") + dis + "><span>" + esc(t("cg_set_pin")) + '</span></label><p class="field-hint">' + esc(t("cg_set_pin_h")) + "</p></section>" +
       '<section class="cg-setg"><h3>' + esc(t("cg_set_rem")) + '</h3><label class="cg-check"><input type="checkbox" id="cg-s-remind"' + (p.remind ? " checked" : "") + dis + "><span>" + esc(t("cg_set_rem_pick")) + '</span></label><label class="cg-check"><input type="checkbox" id="cg-s-remdebt"' + (p.remind_debt ? " checked" : "") + dis + "><span>" + esc(t("cg_set_rem_debt")) + '</span></label><p class="field-hint">' + esc(t("cg_set_rem_h")) + "</p>" +
         field("cg-s-store", t("cg_set_store", { c: p.currency }), p.store_fee > 0 ? p.store_fee : "", 'inputmode="decimal" placeholder="0"' + dis, t("cg_set_store_h", { n: p.free_days })) + "</section>" +
       '<section class="cg-setg"><h3>' + esc(t("cg_set_points")) + "</h3>" + S.home.points.map(function (x) { return '<button type="button" class="cg-row-btn" data-cg="' + (S.owner ? "point" : "") + '" data-id="' + esc(x.id) + '"' + dis + ">" + I("pin", 20) + "<span><b>" + esc(x.name) + "</b><small>" + esc([x.address, x.hours, t("cg_set_cells_n", { n: x.cells })].filter(Boolean).join(", ")) + "</small></span>" + I("chevron", 18) + "</button>"; }).join("") + (S.owner ? btn("point", t("cg_point_new"), "btn-ghost btn-sm", "plus") : "") + "</section>" +
@@ -866,11 +877,11 @@
     if (S.owner) staff();
   }
   async function saveSettings() {
-    var tar = c.parseNum(val("cg-s-tariff") || "0"), store = c.parseNum(val("cg-s-store") || "0"), d = parseInt(val("cg-s-days"), 10);
-    if (!(tar >= 0) || !(store >= 0)) return toast(t("cg_e_tariff"), "error");
+    var tar = c.parseNum(val("cg-s-tariff") || "0"), store = c.parseNum(val("cg-s-store") || "0"), air = c.parseNum(val("cg-s-air") || "0"), d = parseInt(val("cg-s-days"), 10);
+    if (!(tar >= 0) || !(store >= 0) || !(air >= 0)) return toast(t("cg_e_tariff"), "error");
     if (!/^[a-z0-9]{2,6}$/i.test(val("cg-s-prefix"))) return toast(t("cg_e_prefix"), "error");
     try {
-      await call("cargo_profile_save", { p_data: { name: val("cg-s-name"), tariff: tar, currency: val("cg-s-cur"), free_days: d > 0 ? d : 7, prefix: val("cg-s-prefix"), phone: val("cg-s-phone"), cn_address: $("#cg-s-cn").value, tell_transit: $("#cg-s-transit").checked, remind: $("#cg-s-remind").checked, remind_debt: $("#cg-s-remdebt").checked, store_fee: store, self_signup: $("#cg-s-self").checked } });
+      await call("cargo_profile_save", { p_data: { name: val("cg-s-name"), tariff: tar, currency: val("cg-s-cur"), free_days: d > 0 ? d : 7, prefix: val("cg-s-prefix"), phone: val("cg-s-phone"), cn_address: $("#cg-s-cn").value, tell_transit: $("#cg-s-transit").checked, remind: $("#cg-s-remind").checked, remind_debt: $("#cg-s-remdebt").checked, store_fee: store, tariff_air: air, vol_div: +val("cg-s-vol"), issue_pin: $("#cg-s-pin").checked, self_signup: $("#cg-s-self").checked } });
       await loadHome(); closeSheet(); head(); go(S.tab); toast(t("cg_saved"), "ok");
     } catch (e) { fail(e); }
   }
@@ -937,7 +948,7 @@
     try { await call("cargo_pay", { p_client: id, p_amount: n, p_method: how }); toast(t("cg_saved"), "ok"); clientSheet(id); refreshSoon(); } catch (e) { fail(e); }
   }
   var ACT = {
-    settings: settings, camera: toggleCamera, flush: flush, share: share, expect: expectSheet, give: give,
+    settings: settings, camera: toggleCamera, flush: flush, share: share, expect: expectSheet, give: function () { give(); }, "give-nopin": function () { if (window.confirm(t("cg_pin_skip_q"))) give("skip"); },
     sound: function () { X.set("cg_voice", !X.on("cg_voice")); head(); if (X.on("cg_voice")) X.say(t("cg_say_cell", { n: 12 })); },
     got: function (id) { var p = S.issue.list.filter(function (x) { return x.id === id; })[0]; if (S.issue.got[id]) { delete S.issue.got[id]; stageView(); } else gotOne(p); },
     found: openFound, place: placeSheet, "place-own": function (id) { setPlace(id, val("cg-place")); }, "place-set": function (x) { setPlace(x.split("|")[0], x.split("|")[1]); },

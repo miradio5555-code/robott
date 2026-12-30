@@ -269,7 +269,7 @@
     back = document.activeElement;
     var el = document.createElement("div"), full = location.origin + location.pathname.replace(/index\.html$/, "") + "?k=" + token;
     el.id = "my-full"; el.className = "my-full"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", t("my_show"));
-    el.innerHTML = "<p>" + esc(d.cargo) + "</p><b>" + esc(d.code) + "</b><span>" + esc(d.name) + '</span><div class="my-full-qr">' + (window.qrcode ? U.tools.qrSvg(full) : "") + '</div><div class="my-full-bar">' + U.barcode.svg(d.code, { height: 60 }) + '</div><button type="button" class="btn" data-my="close">' + esc(t("close")) + "</button>";
+    el.innerHTML = "<p>" + esc(d.cargo) + "</p><b>" + esc(d.code) + "</b><span>" + esc(d.name) + '</span><div class="my-full-qr">' + (window.qrcode ? U.tools.qrSvg(full) : "") + '</div><div class="my-full-bar">' + U.barcode.svg(d.code, { height: 60 }) + "</div>" + (d.pin && d.parcels.some(function (q) { return q.status === "arrived"; }) ? '<p class="cp-pin"><span>' + esc(t("cp_pin")) + "</span><b>" + esc(d.pin) + "</b></p>" : "") + '<button type="button" class="btn" data-my="close">' + esc(t("close")) + "</button>";
     document.body.appendChild(el);
     el.querySelector("button").focus();
     try { lock = await navigator.wakeLock.request("screen"); if (!$("#my-full")) unlock(); } catch (e) { lock = null; }

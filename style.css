@@ -9633,3 +9633,13 @@ button.cm-row { cursor: pointer; }
 .cm .cg-cash, .cm-profit ~ .cg-cash { padding: 12px 0; }
 .cm-must { padding: 0; }
 #cg-sheet-foot .btn { flex: 0 0 auto; white-space: nowrap; }
+
+/* Карго: код получения (файл 104) */
+.cg-pin { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.cg-pin label { flex: 1 1 160px; }
+.cg-pin small { display: block; color: var(--text-2); }
+.cg-pin input { width: 116px; min-height: 48px; text-align: center; font-size: 24px; font-weight: 700; letter-spacing: .16em; font-variant-numeric: tabular-nums; }
+.cp-pin { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 0; padding: 10px 16px; border-radius: 14px; background: rgba(255, 255, 255, .16); }
+.cp-pin b { font-size: 30px; letter-spacing: .16em; font-variant-numeric: tabular-nums; }
+.my-full .cp-pin { width: min(100%, 320px); background: var(--surface-2); color: var(--text); }
+.my-full .cp-pin b { margin: 0; font-size: 30px; }
