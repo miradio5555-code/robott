@@ -221,6 +221,8 @@
       form.classList.toggle("is-cargo-join", k === "cargo");
       $$("[data-join-cargo]").forEach(function (e) { e.classList.toggle("hidden", k !== "cargo"); });
       label($("#join-ws-label"), k === "cargo" ? "jk_cargo_ws" : "join_ws");
+      label($("#view-join .auth-tag"), k === "cargo" ? "au_c_tag" : "auth_tag");
+      $$("#view-join .auth-points b").forEach(function (e, i) { label(e, (k === "cargo" ? "au_c" : "auth_b") + (i + 1)); });
     }
     box.addEventListener("change", apply);
     box.querySelector('[value="' + (want === "cargo" ? "cargo" : "buyer") + '"]').checked = true;

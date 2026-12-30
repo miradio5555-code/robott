@@ -421,7 +421,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20261231zzm"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20261231zzn"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -884,7 +884,7 @@
       ULA.my.signedOut();
       // гость: главная страница (что это и для кого) или сразу вход — решает js/home.js
       if (!loginFirst && ULA.home && ULA.home.showGuest()) return;
-      showView("login"); ULA.passkey.onLoginView();
+      showView("login"); ULA.passkey.onLoginView(); ULA.signup.onLogin();
     }
   }
 
@@ -1229,7 +1229,8 @@
           password: $("#login-password").value,
           options: cTok ? { captchaToken: cTok } : undefined
         });
-        if (res.error) setLoginError(/captcha/i.test(res.error.message || "") ? t("captcha_err") : t("login_error"));
+        if (res.error && /not.confirmed/i.test((res.error.code || "") + " " + res.error.message)) ULA.signup.unconfirmed($("#login-email").value.trim(), function (u) { return enterAdminOnce(u); });
+        else if (res.error) setLoginError(/captcha/i.test(res.error.message || "") ? t("captcha_err") : t("login_error"));
         else { saveLogin($("#login-email").value.trim(), $("#login-password").value); await enterAdminOnce(res.data.user); }
       } catch (err) {
         console.error(err);
@@ -3759,6 +3760,8 @@
   // code = код приглашения или null (свободная регистрация)
   async function initJoin(code) {
     showView("join");
+    // письмо уже отправлено, а телефон перезагрузил вкладку — сразу экран с кодом
+    if (ULA.signup.resume(enterJoined)) return;
     var ok = !code;
     if (code) {
       try {
@@ -3773,6 +3776,7 @@
     $("#join-form").classList.toggle("hidden", !ok);
     if (!ok) return;
     if (!code) ULA.cargoPub.bindJoin();   // «Байер» или «Карго»
+    ULA.signup.bindForm(!!code || ULA.cargoPub.kind() !== "client");   // байеру и карго — два шага
 
     // страна: список на языке сайта; по коду телефона подставляем догадку, пока человек не выбрал сам
     var cSel = $("#join-country"), cPicked = false;
@@ -3800,9 +3804,9 @@
       if (cargo && $("#join-city").value.trim().length < 2) return setJoinError(t("jk_e_city"), "#join-city");
       var client = !code && ULA.cargoPub.kind() === "client";   // клиенту — самая короткая форма
       if (!client && !country) return setJoinError(t("e_country"), "#join-country");
+      if (ULA.signup.isFirst()) { setJoinError(""); ULA.signup.step(2); return; }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setJoinError(t("e_email"), "#join-email");
       if (pass.length < 8) return setJoinError(t("e_password"), "#join-password");
-      if (!client && pass !== $("#join-password2").value) return setJoinError(t("e_password_match"), "#join-password2");
       setJoinError("");
 
       var btn = $("#join-btn");
@@ -3825,23 +3829,21 @@
           }
         });
         if (res.error) {
-          setJoinError(/registered|exists/i.test(res.error.message) ? t("join_exists") : /captcha/i.test(res.error.message) ? t("captcha_err") : t("error_generic"));
+          if (/registered|exists/i.test(res.error.message)) ULA.signup.have(email);
+          else setJoinError(ULA.signup.errText(res.error));
           return;
         }
+        // адрес занят: Supabase отвечает «успешно», но письма не шлёт
+        if (ULA.signup.taken(res)) { ULA.signup.have(email); return; }
         if (res.data && res.data.session) {
           // подтверждение почты выключено — сразу входим в кабинет
-          history.replaceState(null, "", location.pathname);
-          mode = "admin";
-          await initAdmin();
+          await enterJoined();
         } else {
-          // нужно подтвердить почту
-          $("#join-form").classList.add("hidden");
-          $("#join-done-text").textContent = t("join_done_text", { e: email });
-          $("#join-done").classList.remove("hidden");
+          ULA.signup.wait(email, 0, enterJoined);   // нужно подтвердить почту
         }
       } catch (err) {
         console.error(err);
-        setJoinError(t("error_generic"));
+        setJoinError(ULA.signup.errText(err));
       } finally {
         btn.disabled = false;
         btn.textContent = t("join_btn");
@@ -3849,11 +3851,18 @@
     });
   }
 
+  // почта подтверждена — открываем кабинет без перезагрузки
+  async function enterJoined() {
+    history.replaceState(null, "", location.pathname);
+    mode = "admin";
+    await initAdmin();
+  }
+
   function setJoinError(msg, focusSel) {
     var el = $("#join-error");
+    if (focusSel && ULA.signup.fieldErr(focusSel, msg)) msg = "";   // ошибка стоит у своего поля
     el.textContent = msg || "";
     el.classList.toggle("hidden", !msg);
-    if (focusSel) $(focusSel).focus();
   }
 
   // ---------- Клики по карточкам ----------

@@ -71,7 +71,7 @@
 
 **Клиентские страницы и гость:** `client.js` (заказ `?order=`, кабинет клиента `?c=`, в нём блок обмена), `tracking.js` (путь заказа из 10 этапов), `home.js` (`#view-home` — главная для клиента, `#view-biz` — `#/business` для байеров и карго; главная для гостя: курс, калькулятор, кнопка «Обменять юани» → `?fx=…&cny=`).
 
-**Вход и безопасность:** `captcha.js`, `mfa.js` (2FA), `passkey.js`, `recovery.js`, `device.js`.
+**Вход и безопасность:** `captcha.js`, `mfa.js` (2FA), `passkey.js`, `recovery.js`, `device.js`, `signup.js` (регистрация: шаги, ошибки у полей, «Проверьте почту» с кодом, «Кабинет уже есть»; письмо — `supabase/templates/confirm_signup.html`).
 
 **Служебные:** `head.js` (запуск в `<head>`), `boot.js` (сайт не открылся), `pwa.js`, `move.js`, `icons.js` (`U.icon(name, size)`, набор иконок перечислен в файле), `qrcode.js` (сторонняя библиотека).
 
