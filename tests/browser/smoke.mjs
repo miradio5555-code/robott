@@ -617,6 +617,9 @@ const SCREENS = [
       const t = Date.now(); await tab("fmap"); if (!await ev(visible("fm:#scene3d canvas")) || Date.now() - t > 3000) throw new Error("второй раз карта открывается не сразу");
       const w = await ev("window.__w3.join(' | ')"); if (w || await ev("ULA.fmap.app().debug().S3.view.gl.isContextLost()")) throw new Error("ошибки 3D на карте: " + w);
     } },
+  { id: "fmap-early", name: "Карта фабрик: открыта до конца загрузки — не выкидывает на «Сегодня»", go: async () => {
+      await open("?scn=fmfull"); await tab("fmap"); await waitFor("ULA.core.state.orders.length > 0 && !!ULA.fmap.app() && !!ULA.fmap.app().debug().map", "всё загрузилось", 20000); await sleep(1200);
+      if (await ev("ULA.core.state.tab") !== "fmap") throw new Error("после загрузки выкинуло в другой раздел"); }, see: "fm:#tabbar" },
   { id: "fmap-old", name: "Карта фабрик: старый адрес ведёт в раздел", go: async () => {
       events.length = 0; await cdp("Page.navigate", { url: BASE.replace("/index.html", "/factory-map/index.html") + "?scn=veteran" });
       await waitFor(visible("fm:#sheetTitle"), "раздел открылся со старого адреса", 20000); }, see: "fm:#tabbar" },

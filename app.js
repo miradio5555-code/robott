@@ -2747,7 +2747,7 @@
     if (ULA.daily) ULA.daily.savePrefs(on, true);   // явный выбор человека
     var p = ULA.daily && ULA.daily.prefs();
     if (p && p.ready) { p.simple = !!on; p.explicit = true; }
-    applySimpleMode();
+    applySimpleMode(true);
   }
   function decideSimple() {
     if (!state.me || state.me.role === "admin" || state.readOnly) return;
@@ -2763,7 +2763,9 @@
       } else if (localStorage.getItem(simpleKey()) === null) localStorage.setItem(simpleKey(), auto ? "1" : "0");
     } catch (e) { /* ignore */ }
   }
-  function applySimpleMode() {
+  // now — человек сам только что включил режим: из спрятанного раздела уходим на «Сегодня».
+  // При загрузке и смене языка раздел не трогаем: его уже успели открыть.
+  function applySimpleMode(now) {
     var on = isSimple();
     document.body.classList.toggle("simple-mode", on);
     $$(".section-menu .tab").forEach(function (b) {
@@ -2787,7 +2789,7 @@
       try { asc = localStorage.getItem("cc_as_collapsed"); } catch (e) { /* ignore */ }
       if (asc === null) { as.classList.toggle("collapsed", !on); $("#as-toggle").setAttribute("aria-expanded", String(on)); }
     }
-    if (on && SIMPLE_TABS.indexOf(state.tab) === -1 && state.tab !== "report" && !(state.tab === "exchange" && ULA.daily && ULA.daily.exchangeHeld())) switchTab("home");
+    if (now && on && SIMPLE_TABS.indexOf(state.tab) === -1 && state.tab !== "report" && !(state.tab === "exchange" && ULA.daily && ULA.daily.exchangeHeld())) switchTab("home");
   }
 
   // Заголовок группы прячем, если в ней не осталось видимых разделов (простой режим, права, выключенные модули).
