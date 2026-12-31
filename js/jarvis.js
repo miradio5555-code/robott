@@ -660,8 +660,19 @@
     a.src = "data:audio/wav;base64," + toWav([new Float32Array(1600)], 16000);
     var p = a.play(); if (p && p.catch) p.catch(function () { J.unlocked = false; });
   }
-  // громкость голоса — для шара; подключаем только к работающему звуку, иначе голос пропадёт
+  // iPhone (Safari 16.4+): говорим — громкий динамик, даже если звонок выключен; перед микрофоном возвращаем обычный режим
+  function session(type) {
+    try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch (e) { /* нет — и не надо */ }
+  }
+  function micLive() { return !!R.stream || R.starting || !!(U.ear && U.ear.on()); }
+  // громкость голоса — для шара; подключаем только к работающему звуку, иначе голос пропадёт.
+  // На iPhone не подключаем совсем: микрофон усыпляет этот канал, и ответ «играет» без звука — шар двигаем сами
   function meter(a) {
+    if (IOS) {
+      clearInterval(J.vIv);
+      J.vIv = setInterval(function () { level(a.paused ? 0 : .18 + Math.random() * .4); }, 110);
+      return;
+    }
     try {
       if (!J.vctx || J.vctx.state !== "running") return;
       if (!J.an) {
@@ -680,8 +691,11 @@
   }
   function playVoice(b64, text, mime) {
     hush();
+    // звук уже идёт через канал шара, а канал уснул — берём новый проигрыватель, иначе ответ будет немым
+    if (J.an && J.vctx && J.vctx.state !== "running") { J.el = null; J.an = null; try { J.vctx.close(); } catch (e) { /* ignore */ } J.vctx = null; }
     var a = player(), turn = J.turn, over = false;
     J.player = a;
+    session(micLive() ? "play-and-record" : "playback");   // «Ула» слушает — микрофон не отключаем
     var done = function () {
       if (over) return;
       over = true; clearInterval(J.vIv);
@@ -694,8 +708,10 @@
     a.src = "data:" + (/^audio\/(mpeg|wav)$/.test(mime || "") ? mime : "audio/mpeg") + ";base64," + b64;
     if (J.vctx && J.an) { try { J.vctx.resume(); } catch (e) { /* ignore */ } }
     meter(a);
+    var other = function () { if (over || turn !== J.turn || J.player !== a) return; over = true; stopVoice(); speak(text); };   // браузер не дал играть — голос браузера
     var p = a.play();
-    if (p && p.catch) p.catch(function () { if (over || turn !== J.turn) return; over = true; J.player = null; speak(text); });   // браузер не дал играть — голос браузера
+    if (p && p.catch) p.catch(other);
+    setTimeout(function () { if (!a.currentTime) other(); }, 3000);   // молчит три секунды — тоже
   }
   function stopVoice() {
     clearInterval(J.vIv);
@@ -762,7 +778,7 @@
     if (mode === "ptt") { setState("mic"); if (R.proc) heartbeat(); } else if (!J.busy && !J.speaking) setState("wake");   // пока микрофон включается — так и пишем, чтобы первое слово не пропало
     if (R.ctx) { try { R.ctx.resume(); } catch (e) { /* ignore */ } return; }
     if (R.starting) return;
-    R.starting = true;
+    R.starting = true; session("auto");
     // контекст создаём сразу (внутри нажатия) — иначе iPhone не даст включить звук
     try { R.ctx = new AC(); R.ctx.resume(); } catch (e) { R.ctx = null; R.starting = false; return; }
     // микрофон не отвечает 8 секунд — обычно в настройках Mac/Windows браузеру не разрешён микрофон: говорим, где включить
@@ -1022,6 +1038,6 @@
       paintLine();
     },
     lineOpen: function () { return !isOpen() && active(); },
-    wakeFlag: function () { return wakeOn(); }, setWakeFlag: function (on) { setFlag(WAKE_KEY, on); paintToggles(); },
+    session: session, wakeFlag: function () { return wakeOn(); }, setWakeFlag: function (on) { setFlag(WAKE_KEY, on); paintToggles(); },
     state: function (s) { if (active() && !J.busy && !J.speaking && R.mode !== "ptt") setState(s); } };
 })(window.ULA);

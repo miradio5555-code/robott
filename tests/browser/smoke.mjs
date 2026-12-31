@@ -108,6 +108,17 @@ await cdp("Page.enable"); await cdp("Runtime.enable"); await cdp("Log.enable");
 // окно «Новый уровень» тоже: сценарии стенда с одним и тем же байером и разным числом заказов вызывали бы его на каждом экране
 await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "if(/[?&]gl3=1/.test(location.search))window.__gl3force=1;if(/[?&]app=1/.test(location.search))Object.defineProperty(navigator,'standalone',{value:true});try{sessionStorage.setItem('ula_intro','1');localStorage.setItem('ula_game_seen_u-owner_ws1',JSON.stringify({lv:99,b:[\"first\",\"deliv1\",\"deliv10\",\"deliv50\",\"repeat\",\"clients10\",\"full10\",\"tracked\",\"paid\"]}))}catch(e){}" });
 // Поддельный микрофон (?mic=1): __mic.ok=false — звук «спит», как на iPhone без нажатия; __mic.loud — говорят
+// Поддельный проигрыватель (?voice=1): __voice.out — что звучит и через какой канал; ?ios=1 — сайт думает, что это iPhone
+const VOICE_STUB = `if(/[?&]ios=1/.test(location.search))Object.defineProperty(navigator,"userAgent",{value:"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Safari/604.1"});
+if(/[?&]voice=1/.test(location.search)){(function(){
+  var V=window.__voice={out:[],routed:0,stuck:false,said:0,ses:{type:"auto"}};window.__jvAudio="AAAA";
+  Object.defineProperty(navigator,"audioSession",{value:V.ses});
+  window.Audio=function(){var a=this;a.paused=true;a.currentTime=0;a.play=function(){a.currentTime=0;if(V.stuck)return new Promise(function(){});a.paused=false;a.currentTime=.1;
+    var real=/mpeg/.test(a.src);if(real)V.out.push({routed:!!a.ctx,mute:!!a.ctx&&a.ctx.state!=="running",ses:V.ses.type});if(a.onplay)a.onplay();clearTimeout(a.t);a.t=setTimeout(function(){a.paused=true;if(a.onended)a.onended()},real?500:50);return Promise.resolve()};a.pause=function(){a.paused=true;clearTimeout(a.t)}};
+  var P=window.AudioContext.prototype;P.createMediaElementSource=function(a){a.ctx=this;V.routed++;return{connect:function(){}}};
+  P.createAnalyser=function(){return{fftSize:0,connect:function(){},getByteTimeDomainData:function(){}}};
+  window.speechSynthesis.speak=function(u){V.said++;setTimeout(function(){if(u.onstart)u.onstart();if(u.onend)u.onend()},50)};
+})()}`;
 const MIC_STUB = `if(/[?&]mic=1/.test(location.search)){(function(){
   var M=window.__mic={ok:true,loud:0,opened:0,live:0};
   function Ctx(){this.state=M.ok?"running":"suspended";this.sampleRate=48000;this.currentTime=0;this.destination={};this.p=[];var c=this;this.iv=setInterval(function(){if(c.state!=="running"||!M.ok)return;c.p.forEach(function(p){if(!p.onaudioprocess||!p.on)return;var d=new Float32Array(p.n);for(var i=0;i<p.n;i++)d[i]=(M.loud?.3:.0005)*Math.sin(i/7);p.onaudioprocess({inputBuffer:{getChannelData:function(){return d}}})})},85)}
@@ -123,6 +134,7 @@ const MIC_STUB = `if(/[?&]mic=1/.test(location.search)){(function(){
   var f=window.fetch;window.fetch=function(u){return /voice\\/manifest/.test(String(u&&u.url||u))?Promise.resolve(new Response('{"v":"t","size":1,"parts":[]}')):f.apply(this,arguments)};
 })()}`;
 await cdp("Page.addScriptToEvaluateOnNewDocument", { source: MIC_STUB });
+await cdp("Page.addScriptToEvaluateOnNewDocument", { source: VOICE_STUB });
 if (THEME) await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: THEME }] });
 
 async function ev(expression) {
@@ -571,6 +583,18 @@ const SCREENS = [
       await waitFor('document.getElementById("jv-stage").getAttribute("data-st")==="idle"&&/молчит/.test(document.body.textContent)', "сообщение о микрофоне", 6000);
       await ev("__mic.ok=true;ULA.ear.start()"); await waitFor("ULA.ear.on()", "«Ула» включена"); await ev("__mic.ok=false"); await sleep(1700); await click("#jv-mic");
       await waitFor('document.getElementById("jv-stage").getAttribute("data-st")==="idle"&&!ULA.ear.on()', "«Ула» честно выключилась", 7000);
+    }, see: "#modal-jarvis", after: closeModals },
+  { id: "jv-voice", name: "Помощник ULA: ответ слышно — iPhone, уснувший канал, немой проигрыватель", go: async () => {
+      const say = async (n, what) => { await ev(`(function(){var i=document.getElementById("jv-input");i.value="прибыль";document.getElementById("jv-form").requestSubmit();return true})()`); await waitFor(n, what, 7000); await sleep(950); };
+      const start = async (q) => { await open("?scn=veteran&mic=1&voice=1" + q); await waitFor(visible("#jv-btn"), "кнопка помощника"); await click("#jv-btn"); await waitFor(visible("#modal-jarvis.open"), "окно"); await ev("localStorage.setItem('ula_jv_voice','1');ULA.ear.stop();ULA.jarvis.setWakeFlag(false)"); await sleep(300); };
+      await start("&ios=1"); await say("__voice.out.length===1", "голос на iPhone");
+      let v = await ev("__voice"); if (v.routed || v.out[0].mute) throw new Error("на iPhone голос идёт через канал, который микрофон усыпляет"); if (v.out[0].ses !== "playback") throw new Error("на iPhone не включён громкий режим: " + v.out[0].ses);
+      await ev("ULA.jarvis.setWakeFlag(true);ULA.ear.start()"); await waitFor("ULA.ear.on()", "«Ула» включена"); await say("__voice.out.length===2", "голос при включённой «Ула»"); if (await ev("__voice.out[1].ses") !== "play-and-record" || await ev("__mic.live") !== 1) throw new Error("ответ при включённой «Ула» отключает микрофон"); await ev("ULA.ear.stop();ULA.jarvis.setWakeFlag(false)");
+      await click("#jv-mic"); await sleep(300); if (await ev("__voice.ses.type") !== "auto") throw new Error("перед микрофоном режим звука не вернули");
+      await start(""); await say("__voice.out.length===1", "голос на компьютере"); await ev("__mic.ok=false");
+      await ev("(function(){AudioContext.prototype.resume=function(){this.state='suspended';return Promise.resolve()}})()"); await say("__voice.out.length===2", "второй ответ");
+      v = await ev("__voice"); if (v.out[1].mute) throw new Error("канал уснул — второй ответ немой");
+      await ev("__voice.stuck=true"); await say("__voice.said>0", "проигрыватель молчит — говорит голос браузера");
     }, see: "#modal-jarvis", after: closeModals },
   { id: "jv-client", name: "Помощник ULA: страница клиента", go: async () => { await open("?scn=cab&order=f" + "1".padStart(31, "0")); await waitFor(visible("#jv-fab"), "кнопка помощника у клиента"); await click("#jv-fab"); await waitFor(visible("#modal-jarvis.open #jv-chips .jv-chip"), "окно помощника у клиента"); }, see: "#modal-jarvis", after: closeModals },
   // Администратор платформы (сценарий admin): байеры, карточка байера, поддержка, аналитика, обмен, новости
