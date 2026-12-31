@@ -3937,6 +3937,7 @@ I18N.zh.jv_voice_msg = "语音消息…";
 I18N.zh.jv_mic_none = "未找到麦克风，或被其他程序占用。";
 I18N.zh.jv_noheard = "听不到您——请大声一点或靠近麦克风。";
 I18N.zh.jv_mic_hang = "麦克风无响应。在 Mac 上：系统设置 → 隐私与安全性 → 麦克风 → 打开 Google Chrome 并重新启动。";
+I18N.zh.jv_mic_silent = "麦克风没有声音。请再点一次圆球。如果不行，请关闭网站后重新打开。";
 I18N.zh.jv_ear_loading = "正在开启“ULA”：首次需下载语音识别（约 45 MB），大约一分钟";
 I18N.zh.jv_ear_fail = "无法开启“ULA”。请刷新页面后重试";
 I18N.zh.jv_ear_unsupported = "此浏览器无法监听“ULA”。请用 Chrome、Edge 或 Safari 打开";

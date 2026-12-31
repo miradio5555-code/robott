@@ -181,7 +181,7 @@
     if (H.flat || !U.scene3d || !U.gl3.ok()) return false;
     if (!el.querySelector(".hr-3d")) el.innerHTML = '<div class="hr-3d"><div class="hr-3d-in"></div><div class="hr-shores rd-top"></div></div><div class="rd-shelf" aria-live="polite"></div><p class="hr-note"></p>';
     var n = d.n[3], tr = []; for (var i = 0; i < Math.min(4, n); i++) tr.push((i + 1) / (Math.min(4, n) + 1));
-    var ok = U.scene3d.road(el.querySelector(".hr-3d-in"), { n: d.n, trucks: tr, names: STOPS.map(function (k) { return t("hr_s_" + k); }), label: STOPS.map(function (k, i) { return t("hr_s_" + k) + ": " + d.n[i]; }).join(", "),
+    var ok = U.scene3d.road(el.querySelector(".hr-3d-in"), { head: 36, n: d.n, trucks: tr, names: STOPS.map(function (k) { return t("hr_s_" + k); }), label: STOPS.map(function (k, i) { return t("hr_s_" + k) + ": " + d.n[i]; }).join(", "),
       pick: function (i) { H.sel = i; shelf(true); } }, function () { H.flat = true; if (H.el && H.el.isConnected) { H.el.innerHTML = ""; H.sig = ""; home(H.el, H.data); } });
     if (!ok) { H.flat = true; el.innerHTML = ""; H.sig = ""; return false; }
     H.sel = U.scene3d.get().road.s.sel;

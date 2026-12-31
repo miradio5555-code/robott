@@ -147,7 +147,7 @@
   function view(o) {
     var cv = document.createElement("canvas"), g = cv.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "low-power" });
     if (!g) return null;
-    var main = prog(g, VS, FS), depth = prog(g, DV, DF), SZ = 2048, raf = 0, last = 0, seen = true, slow = 0, cnt = 0, q = Math.min(2, window.devicePixelRatio || 1), dirty = true, t0 = performance.now(), dead = false;
+    var main = prog(g, VS, FS), depth = prog(g, DV, DF), SZ = 2048, raf = 0, last = 0, seen = true, slow = 0, cnt = 0, q = Math.min(2, window.devicePixelRatio || 1), dirty = true, t0 = performance.now(), dead = false, drawn = false;
     var tex = g.createTexture(), fb = g.createFramebuffer(), white = g.createTexture();
     g.bindTexture(g.TEXTURE_2D, tex); g.texStorage2D(g.TEXTURE_2D, 1, g.DEPTH_COMPONENT24, SZ, SZ);
     [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_COMPARE_MODE, g.COMPARE_REF_TO_TEXTURE], [g.TEXTURE_COMPARE_FUNC, g.LEQUAL]].forEach(function (x) { g.texParameteri(g.TEXTURE_2D, x[0], x[1]); });
@@ -200,18 +200,20 @@
       });
       g.depthMask(true); g.bindVertexArray(null);
     }
+    function under() { return document.body.classList.contains("no-scroll") && !cv.closest(".modal.open"); }   // поверх открыто окно или помощник — сцену не рисуем, бережём батарею
     function step(now) {
       raf = 0;
-      if (dead || !cv.isConnected || document.hidden || !seen) return;
+      if (dead || !cv.isConnected || document.hidden || !seen || (drawn && under())) return;
       var dt = last ? now - last : 16;
       if (last && dt < 100) { slow += dt; if (++cnt === 40) { if (slow / cnt > 24 && q > 1) q = Math.max(1, q * .75); else if (slow / cnt > 45) v.live = v.live && !v.weak && (v.weak = true); slow = cnt = 0; } }   // не успевает — снижаем чёткость, потом движение
-      last = now; dirty = false;
+      last = now; dirty = false; drawn = true;
       render(now, Math.min(50, dt) / 1000);
       if (v.live || v.busy || dirty) raf = requestAnimationFrame(step);
     }
     if (window.IntersectionObserver) new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; if (seen) v.wake(); }).observe(cv);
     if (window.ResizeObserver) new ResizeObserver(function () { v.wake(); }).observe(cv);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) v.wake(); });
+    new MutationObserver(function () { if (!under()) v.wake(); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     cv.addEventListener("webglcontextlost", function () { dead = true; if (o.lost) o.lost(); });
     o.build(v);
     return v;
