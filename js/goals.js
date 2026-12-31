@@ -82,9 +82,10 @@
         db().from("my_focus_days").select("day, minutes").gte("day", sinceDay),
         db().from("my_boards").select("*").order("created_at", { ascending: true }).limit(100),
         db().from("my_lists").select("*").order("pos", { ascending: true }).limit(3000),
-        db().from("my_tasks").select("id, pos, labels, start_date").limit(1)   // есть ли файл 79
+        db().from("my_tasks").select("id, pos, labels, start_date").limit(1),   // есть ли файл 79
+        db().from("my_goals").select("id, metric, target").limit(1)              // есть ли файл 110: цель числом
       ]);
-      S.ext = !r[5].error;
+      S.ext = !r[5].error; S.num = !r[6].error;
       var err = r[0].error || r[1].error || r[2].error || r[3].error || r[4].error;
       if (err) { if (isMissing(err)) S.missing = true; else c.handleError(err); }
       else {
@@ -381,7 +382,7 @@
     var st = streak();
     // пустые блоки не показываем: на экране только то, что требует внимания
     var lists = [["gl_l_overdue", overdue], ["gl_l_today", dueToday], ["gl_l_doing", doing]].map(function (g) { return g[1].length ? listBlock(t(g[0]), g[1], "") : ""; }).join("");
-    return SQ.strip() + '<section class="gl-today"><div class="gl-panel"><div class="gl-ph"><h2>' + esc(t("gl_focus")) + '</h2><span class="gl-meta">' + esc(t("gl_focus_done", { n: focus.filter(function (y) { return y.col === "done"; }).length, m: Math.max(focus.length, FOCUS_MAX) })) + "</span></div>" +
+    return SQ.strip() + peakHtml() + '<section class="gl-today"><div class="gl-panel"><div class="gl-ph"><h2>' + esc(t("gl_focus")) + '</h2><span class="gl-meta">' + esc(t("gl_focus_done", { n: focus.filter(function (y) { return y.col === "done"; }).length, m: Math.max(focus.length, FOCUS_MAX) })) + "</span></div>" +
       '<p class="gl-lede">' + esc(t("gl_focus_hint")) + '</p><ol class="gl-slots">' + slots + "</ol>" +
       (focus.length > FOCUS_MAX ? '<p class="gl-meta">' + esc(t("gl_more_focus", { list: focus.slice(FOCUS_MAX).map(function (y) { return y.title; }).join(", ") })) + "</p>" : "") +
       '</div><div class="gl-panel gl-tpanel">' + timerHtml() + "</div></section>" +
@@ -527,10 +528,56 @@
   }
 
   // ---------- Цели ----------
+  // цель числом (файл 110): сколько сделано, считаем по заказам кабинета с выбранного дня
+  var METRICS = ["profit", "revenue", "paid", "orders"];
+  function numbers(g) {
+    if (!g.metric || !(c.num(g.target) > 0)) return null;
+    if (!state.ws || g.metric_ws && g.metric_ws !== state.ws.id) return { away: true, sum: 0, target: c.num(g.target), pct: 0 };
+    var sum = 0, own = g.metric !== "orders";
+    (state.orders || []).forEach(function (o) {
+      var d = String(o.order_date || "").slice(0, 10);
+      if (o.status === "cancelled" || d < g.since || g.due && d > g.due || own && o.client_currency !== g.metric_cur) return;
+      if (g.metric === "orders") sum++;
+      else if (g.metric === "paid") sum += c.num(o.paid_amount);
+      else if (o.profit_som != null) sum += c.num(g.metric === "profit" ? o.profit_som : o.total_som);
+    });
+    return { sum: sum, target: c.num(g.target), pct: Math.max(0, Math.min(100, Math.floor(sum / c.num(g.target) * 100))) };
+  }
+  function amount(g, n) { return g.metric === "orders" ? c.money(n) : c.cur(Math.round(n), g.metric_cur).replace(/&amp;/g, "&"); }
+  function numText(g, p) {
+    if (p.num.away) return t("gl_n_away");
+    var left = p.num.target - p.num.sum, s = t("gl_n_of", { a: amount(g, p.num.sum), b: amount(g, p.num.target), m: t(g.metric === "orders" ? "gl_n_orders_w" : "gl_n_" + g.metric) });
+    if (left > 0 && g.due && g.status !== "done") { var n = daysBetween(today(), g.due) + 1; if (n > 0) { var day = left / n >= 1 || n < 7; s += ". " + t(day ? "gl_n_pace" : "gl_n_pace_w", { s: amount(g, Math.ceil(day ? left / n : left / n * 7)) }); } }
+    return s;
+  }
   function progress(g) {
     var linked = S.tasks.filter(function (x) { return x.goal_id === g.id; }), kids = S.goals.filter(function (k) { return k.parent_id === g.id; });
     var dn = linked.filter(function (x) { return x.col === "done"; }).length + kids.filter(function (k) { return k.status === "done"; }).length, total = linked.length + kids.length;
-    return { dn: dn, total: total, pct: g.status === "done" ? 100 : total ? Math.round(dn / total * 100) : 0, linked: linked, kids: kids };
+    var nm = numbers(g);
+    return { dn: dn, total: total, num: nm, pct: g.status === "done" ? 100 : nm ? nm.pct : total ? Math.round(dn / total * 100) : 0, linked: linked, kids: kids };
+  }
+  function stepText(g, p) { return p.num ? numText(g, p) : p.total ? t("gl_steps", { d: p.dn, t: p.total, p: p.pct }) : t("gl_no_steps"); }
+
+  // ---------- гора: чем ближе цель, тем выше человек (js/scene3dview.js) ----------
+  function climbers() { return S.goals.filter(function (g) { return g.status !== "done"; }).sort(byDue).slice(0, 8); }
+  function peakGoal(list) { return byId(list, S.peak) || list.slice().sort(function (a, b) { return !!b.metric - !!a.metric || progress(b).pct - progress(a).pct; })[0] || null; }
+  function peakHtml() {
+    var list = climbers(), g = peakGoal(list), p = g && progress(g);
+    if (!g && S.view === "today") return "";
+    return '<section class="gl-peak" aria-label="' + esc(t("gl_peak")) + '"><div id="gl-peak3d"></div><div class="gl-peak-b">' + (g ? '<div class="gl-peak-t"><b>' + p.pct + "%</b><h2>" + esc(g.title) + "</h2></div><p>" + esc(stepText(g, p)) + "</p>" +
+      (list.length > 1 ? '<div class="gl-peak-l">' + list.map(function (x) { return '<button type="button" class="chip' + (x.id === g.id ? " active" : "") + '" aria-pressed="' + (x.id === g.id) + '" data-gl="peak" data-id="' + x.id + '"><span>' + esc(x.title) + "</span> <b>" + progress(x).pct + "%</b></button>"; }).join("") + "</div>" : "") +
+      '<div class="gl-gacts">' + (p.pct >= 100 ? '<button type="button" class="btn btn-primary" data-gl="goal-done" data-id="' + g.id + '">' + esc(t("gl_achieved")) + "</button>" : "") + (p.num || !S.num ? "" : '<button type="button" class="btn btn-sm" data-gl="edit-goal" data-id="' + g.id + '">' + esc(t("gl_n_set")) + "</button>") + "</div>"
+      : "<h2>" + esc(t("gl_peak0")) + "</h2><p>" + esc(t("gl_peak0_d")) + '</p><div class="gl-gacts"><button type="button" class="btn btn-primary" data-gl="new-goal" data-h="year">' + esc(t("gl_goal_new")) + "</button></div>") + "</div></section>";
+  }
+  function peakFlat(pct) {
+    var k = pct / 100, x = 60 + 140 * k, y = 170 - 140 * k;
+    return '<svg class="gl-peak-svg" viewBox="0 0 400 190" aria-hidden="true"><path d="M40 180L200 24l160 156z" fill="#B9A99B"/><path d="M200 24l-48 47 22 10 26-12 24 14 24-12z" fill="#fff"/><path d="M60 170L200 30" stroke="#F6E7CF" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 12"/><path d="M60 170L' + x + " " + y + '" stroke="#C8102E" stroke-width="6" stroke-linecap="round"/><circle cx="' + x + '" cy="' + y + '" r="10" fill="#C8102E" stroke="#fff" stroke-width="3"/><path d="M200 26V4h24l-6 6 6 6h-24" fill="#2C9A68"/></svg>';
+  }
+  function peakView() {
+    var el = document.getElementById("gl-peak3d"); if (!el) return;
+    var list = climbers(), g = peakGoal(list), pct = g ? progress(g).pct : 0;
+    var ok = U.scene3d && U.scene3d.mount("peak", el, { goals: list.map(function (x) { return { id: x.id, title: x.title, pct: progress(x).pct }; }), sel: g && g.id, pick: function (id) { S.peak = id; render(); }, label: t("gl_peak") + (g ? ": " + g.title + ", " + pct + "%" : "") }, function () { el.innerHTML = peakFlat(pct); });
+    if (!ok) el.innerHTML = peakFlat(pct);
   }
   function goalSq(id) { return SQ.all().filter(function (b) { return b.goal_id === id; })[0] || null; }
   function goalCard(g) {
@@ -541,7 +588,7 @@
     var open = p.linked.filter(function (x) { return x.col !== "done"; }).slice(0, 4);
     return '<article class="gl-goal' + (g.status === "done" ? " is-done" : "") + '"><div class="gl-chips">' + (g.area ? '<span class="gl-chip goal">' + esc(g.area) + "</span>" : "") + dl + "</div>" +
       '<h3 class="gl-gt"><button type="button" data-gl="edit-goal" data-id="' + g.id + '">' + esc(g.title) + (g.status === "done" ? " ✓" : "") + "</button></h3>" + (parent ? '<div class="gl-meta">' + esc(t("gl_leads_to", { name: parent.title })) + "</div>" : "") +
-      '<div><div class="gl-bar"><span style="width:' + p.pct + '%"></span></div><div class="gl-meta">' + esc(p.total ? t("gl_steps", { d: p.dn, t: p.total, p: p.pct }) : t("gl_no_steps")) + "</div></div>" +
+      '<div><div class="gl-bar"><span style="width:' + p.pct + '%"></span></div><div class="gl-meta">' + esc(stepText(g, p)) + "</div></div>" +
       (g.why || g.strategy ? "<details><summary>" + esc(t("gl_why_strategy")) + "</summary>" + (g.why ? "<h4>" + esc(t("gl_why")) + '</h4><p class="gl-txt">' + esc(g.why) + "</p>" : "") + (g.strategy ? "<h4>" + esc(t("gl_strategy")) + '</h4><p class="gl-txt">' + esc(g.strategy) + "</p>" : "") + "</details>" : "") +
       (p.kids.length ? '<div class="gl-chips">' + p.kids.map(function (k) { return '<span class="gl-chip">' + esc(hz(k.horizon)) + ": " + esc(k.title) + (k.status === "done" ? " ✓" : "") + "</span>"; }).join("") + "</div>" : "") +
       (bs.length ? '<div class="gl-chips">' + bs.map(function (b) { return '<button type="button" class="gl-chip brd" data-gl="open-board" data-id="' + b.id + '"><i class="gl-sw gl-c-' + esc(b.color) + '"></i>' + esc(b.title) + "</button>"; }).join("") + "</div>" : "") +
@@ -556,7 +603,7 @@
       (g.due ? '<button type="button" data-gl="ics-goal" data-id="' + g.id + '">' + U.icon("calendar", 18) + esc(t("gl_ics_btn")) + "</button>" : "") + "</div></details></div></article>";
   }
   function renderGoals() {
-    var html = SQ.all().length ? "" : SQ.strip();
+    var html = peakHtml() + (SQ.all().length ? "" : SQ.strip());
     HZ.forEach(function (h) {
       var gs = S.goals.filter(function (g) { return g.horizon === h; }).sort(byDue), act = gs.filter(function (g) { return g.status !== "done"; }), dn = gs.filter(function (g) { return g.status === "done"; });
       html += '<section class="gl-hz' + (act.length ? "" : " none") + '"><div class="gl-hzh">' + scale(h) + "<h2>" + esc(hz(h)) + "</h2>" + (act.length ? '<span class="gl-meta">' + esc(t("gl_active", { n: act.length })) + "</span>" : "") + '<span class="gl-sp"></span><button type="button" class="btn btn-sm" data-gl="new-goal" data-h="' + h + '">+ ' + esc(t("gl_add_" + h)) + "</button></div>" +
@@ -780,11 +827,19 @@
       '<label class="gl-fld"><span>' + esc(t("gl_f_due")) + '</span><input id="glg-due" class="input" type="date" value="' + esc(g.due || "") + '"></label></div>' +
       '<div class="gl-fr"><label class="gl-fld"><span>' + esc(t("gl_g_area")) + '</span><select id="glg-area" class="input"><option value="">' + esc(t("gl_g_noarea")) + "</option>" + areas().map(function (a) { return "<option" + (g.area === a ? " selected" : "") + ">" + esc(a) + "</option>"; }).join("") + "</select></label>" +
       '<label class="gl-fld"><span>' + esc(t("gl_g_parent")) + '</span><select id="glg-parent" class="input"></select></label></div>' +
+      (S.num ? '<fieldset class="gl-num"><legend>' + esc(t("gl_n_title")) + '</legend><label class="gl-fld"><span>' + esc(t("gl_n_what")) + '</span><select id="glg-metric" class="input"><option value="">' + esc(t("gl_n_none")) + "</option>" + METRICS.map(function (m) { return '<option value="' + m + '"' + (g.metric === m ? " selected" : "") + ">" + esc(t(m === "orders" ? "gl_n_orders_w" : "gl_n_" + m)) + "</option>"; }).join("") + "</select></label>" +
+        '<div id="glg-num" class="gl-fr' + (g.metric ? "" : " hidden") + '"><label class="gl-fld"><span>' + esc(t("gl_n_target")) + '</span><input id="glg-target" class="input" type="text" inputmode="decimal" autocomplete="off" value="' + (g.target ? esc(c.numStr(g.target)) : "") + '"></label>' +
+        '<label class="gl-fld' + (g.metric === "orders" ? " hidden" : "") + '" id="glg-cur-w"><span>' + esc(t("gl_n_cur")) + '</span><select id="glg-cur" class="input"></select></label>' +
+        '<label class="gl-fld"><span>' + esc(t("gl_n_since")) + '</span><input id="glg-since" class="input" type="date" value="' + esc(g.since || today().slice(0, 8) + "01") + '"></label></div></fieldset>' : "") +
       '<label class="gl-fld"><span>' + esc(t("gl_why")) + '</span><textarea id="glg-why" class="input" rows="2" maxlength="2000" placeholder="' + esc(t("gl_g_why_ph")) + '">' + esc(g.why || "") + "</textarea></label>" +
       '<label class="gl-fld"><span>' + esc(t("gl_g_strategy")) + '</span><textarea id="glg-strategy" class="input" rows="4" maxlength="4000" placeholder="' + esc(t("gl_g_strategy_ph")) + '">' + esc(g.strategy || "") + "</textarea></label>" +
       '<div class="gl-dacts">' + (id ? '<button type="button" class="btn gl-danger" data-gd="delete">' + esc(t("gl_delete")) + "</button>" : "") +
       '<span class="gl-sp"></span><button type="button" class="btn" data-gd="cancel">' + esc(t("gl_cancel")) + '</button><button type="submit" class="btn btn-primary">' + esc(t("gl_save")) + '</button></div><p class="gl-msg" id="glf-msg"></p>';
     fillParent(g.parent_id);
+    if (S.num) {
+      c.fillCurrencySelect($("#glg-cur"), g.metric_cur || (state.ws && state.ws.default_client_currency) || ((state.orders || [])[0] || {}).client_currency || "KGS");
+      $("#glg-metric").addEventListener("change", function () { $("#glg-num").classList.toggle("hidden", !this.value); $("#glg-cur-w").classList.toggle("hidden", this.value === "orders"); });
+    }
     d.showModal();
     if (!id) setTimeout(function () { var i = document.getElementById("glg-title"); if (i) i.focus(); }, 30);
   }
@@ -792,8 +847,14 @@
     var title = $("#glg-title").value.trim();
     if (!title) { err(t("gl_g_need")); return; }
     var row0 = { title: title, horizon: $("#glg-h").value, due: $("#glg-due").value || null, area: $("#glg-area").value || null, parent_id: $("#glg-parent").value || null, why: $("#glg-why").value.trim() || null, strategy: $("#glg-strategy").value.trim() || null };
+    if (S.num) {
+      var m = $("#glg-metric").value, tg = c.parseNum($("#glg-target").value);
+      if (m && !(tg > 0 && tg < 1e13)) { err(t("gl_n_need")); $("#glg-target").focus(); return; }
+      var had = S.dlg.id && goal(S.dlg.id), keep = had && had.metric && had.metric_ws;
+      Object.assign(row0, m ? { metric: m, target: tg, metric_cur: m === "orders" ? null : $("#glg-cur").value, metric_ws: keep || (state.ws && state.ws.id) || null, since: $("#glg-since").value || today() } : { metric: null, target: null, metric_cur: null, metric_ws: null, since: null });
+    }
     var r = await saveGoal(S.dlg.id, row0);
-    if (r) d.close();
+    if (r) { if (r.metric) S.peak = r.id; d.close(); render(); }
   }
   function openBoardDlg(id, preset) {
     preset = preset || {};
@@ -950,7 +1011,7 @@
     if (S.missing) body.innerHTML = '<p class="state-box">' + esc(t("gl_missing")) + "</p>";
     else if (!S.loaded) body.innerHTML = '<p class="state-box">' + esc(t("loading")) + "</p>";
     else body.innerHTML = (T.running && S.view !== "today" ? '<button type="button" class="gl-tmini" data-gl="view" data-v="today">' + U.icon("clock", 18) + '<b id="gl-clock">' + mmss(remaining()) + "</b><span>" + esc((T.taskId && task(T.taskId) || {}).title || t("gl_timer")) + "</span></button>" : "") + (S.view === "boards" ? renderBoards() : S.view === "square" ? SQ.render() : S.view === "goals" ? renderGoals() : S.view === "calendar" ? renderCal() : renderToday());
-    S.calDir = "";
+    S.calDir = ""; peakView();
     if (keep) { var el = document.getElementById(keep.id); if (el) { el.value = keep.v; el.focus(); } }
     body.querySelectorAll(".gl-grow").forEach(grow);
     $("#tab-goals").classList.toggle("in-board", S.view === "boards" && !!S.board);
@@ -1010,6 +1071,7 @@
       else if (a === "new-task") openTask(null, { col: b.getAttribute("data-col"), goal: b.getAttribute("data-goal") || (S.board === "main" ? S.goalFilter : "") || null, due: b.getAttribute("data-due"), board: b.getAttribute("data-board") });
       else if (a === "edit-goal") openGoal(id);
       else if (a === "new-goal") openGoal(null, { h: b.getAttribute("data-h"), parent: b.getAttribute("data-parent") });
+      else if (a === "peak") { S.peak = id; render(); }
       else if (a === "goal-done") { var g = goal(id); if (g) saveGoal(id, { status: g.status === "done" ? "active" : "done" }); }
       else if (a === "ics-goal") { var gg = goal(id); if (gg && gg.due) icsDeadline(t("gl_hz_" + gg.horizon) + ": " + gg.title, gg.due, [gg.why, gg.strategy].filter(Boolean).join("\n\n")); }
       else if (a === "boardcol") { S.boardCol = b.getAttribute("data-c"); render(); }

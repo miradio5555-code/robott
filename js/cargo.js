@@ -184,12 +184,15 @@
     var o = {}; d.used.forEach(function (u) { var a = daysIn(u.since); o[u.shelf] = { n: u.n, cls: a >= d.free_days ? "old" : a >= Math.ceil(d.free_days / 2) ? "mid" : "ok" }; }); return o;
   }
   function rackView() {
-    var el = $("#cg-3d"), m = $("#cg-machine"), need = {}, done = {}, p = !S.issue && S.cur && S.cur.parcel, d = S.shelf && S.shelfPoint === S.point ? S.shelf : null, on = false;
+    var el = $("#cg-3d"), m = $("#cg-machine"), need = {}, done = {}, p = !S.issue && S.cur && S.cur.parcel, d = S.shelf && S.shelfPoint === S.point ? S.shelf : null, on = false, fly = null;
     if (!el || S.tab !== "scan") return;
     if (/^(arrive|issue)$/.test(S.mode) && U.gl3.ok()) {
       if (S.issue) S.issue.list.forEach(function (q) { if (q.shelf && (!q.point_id || q.point_id === S.point)) (S.issue.got[q.id] ? done : need)[q.shelf] = 1; });
-      else if (p && p.status === "arrived" && p.shelf && (!p.point_id || p.point_id === S.point)) need[p.shelf] = 1;
-      on = U.scene3d.mount("rack", el, { cells: point().cells || 40, row: point().row_len || 10, name: point().name, boxes: d ? boxesOf(d) : {}, need: need, done: done, label: t("cg_tab_shelf") + (Object.keys(need).length ? ": " + Object.keys(need).join(", ") : ""), pick: cellSheet }, function () { el.textContent = ""; m.classList.remove("has-3d"); });
+      else if (p && p.status === "arrived" && p.shelf && (!p.point_id || p.point_id === S.point)) {
+        need[p.shelf] = 1;
+        if (S.cur.result === "ok") { fly = { n: p.shelf, key: p.id + ":" + p.shelf }; if (fly.key !== S.flew) { S.flew = fly.key; rackAt = 0; } }   // посылка легла в ячейку: полёт и свежий счёт на полке
+      }
+      on = U.scene3d.mount("rack", el, { cells: point().cells || 40, row: point().row_len || 10, name: point().name, boxes: d ? boxesOf(d) : {}, need: need, done: done, fly: fly, label: t("cg_tab_shelf") + (Object.keys(need).length ? ": " + Object.keys(need).join(", ") : ""), pick: cellSheet }, function () { el.textContent = ""; m.classList.remove("has-3d"); });
       if (on && (!d || Date.now() - rackAt > 20000)) rackLoad();
     }
     if (!on) el.textContent = "";

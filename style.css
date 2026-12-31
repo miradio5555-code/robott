@@ -9893,3 +9893,48 @@ html[data-theme="dark"] .w3-rack, html[data-theme="dark"] .w3-hub { background: 
 .w3-cell { font-size: 20px; }
 .cg-machine.cam .cg-3d { display: none; }
 .cg-machine.has-3d .cg-stage.is-idle { min-height: 0; } .cg-machine.has-3d .cg-stage.is-idle .cg-idle { min-height: 0; padding: 30px 12px 4px; background: none; } .cg-machine.has-3d .cg-idle::before, .cg-machine.has-3d .cg-idle::after { display: none; }
+
+/* ---------- Погрузка в «Партиях» (js/shipload.js, js/scene3dload.js) ---------- */
+.shl { margin: 0 0 20px; padding: 18px; border-radius: 26px; background: var(--paper); border: 1px solid var(--line); }
+.shl-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; } .shl-top h2 { margin: 0; font-size: var(--fs-2xl); } .shl-top p { margin: 4px 0 0; }
+.shl-top .chips { margin: 0; padding-left: 0; padding-right: 0; max-width: 100%; } .shl-top .chips:empty { display: none; }
+.w3-load { height: clamp(250px, 58vw, 380px); background: radial-gradient(120% 90% at 50% 12%, #FFFFFF 0, #FBF1ED 46%, #F0DDD6 100%); }
+html[data-theme="dark"] .w3-load { background: radial-gradient(120% 90% at 50% 12%, #4A3335 0, #33262A 55%, #241B1E 100%); }
+.w3-load .w3-one { white-space: nowrap; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; }
+.shl-flat { display: block; width: 100%; height: 160px; }
+.shl-list, .shl-ask ul, .shl-sent ul { list-style: none; margin: 12px 0 0; padding: 0; }
+.shl-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--line); } .shl-row.off { opacity: .55; }
+.shl-check { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; min-height: 56px; cursor: pointer; } .shl-check input { width: 22px; height: 22px; flex: none; accent-color: var(--primary); }
+.shl-check span { min-width: 0; overflow-wrap: anywhere; } .shl-check small { display: block; color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shl-row em { font-style: normal; font-weight: 700; white-space: nowrap; }
+.shl-w { display: flex; align-items: center; gap: 6px; } .shl-w input { width: 84px; min-height: 44px; text-align: right; } .shl-w i { font-style: normal; color: var(--muted); }
+.shl-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; } .shl-go { flex: 1 1 220px; min-height: 52px; }
+.shl-ask { margin-top: 14px; } .shl-ask h3 { margin: 0; font-size: var(--fs-xl); outline: none; }
+.shl-ask li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); } .shl-ask li svg { flex: none; margin-top: 2px; color: var(--muted); } .shl-ask li.ok svg { color: var(--green); } .shl-ask li.warn svg { color: var(--primary); }
+.shl-ask li p { margin: 0; min-width: 0; overflow-wrap: anywhere; } .shl-ask li b, .shl-ask li span { display: block; } .shl-ask li b { font-weight: 600; } .shl-ask li span { color: var(--muted); }
+.shl-ask .shl-acts .btn-primary { flex: 1 1 200px; }
+.shl-sent { margin-top: 14px; padding: 14px 16px; border-radius: 18px; background: var(--fill); } .shl-sent p { margin: 0; } .shl-sent p b, .shl-sent p span { display: block; }
+.shl-sent li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; } .shl-sent li span { min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- 3D: путь заказа, прибыль, гора целей (js/scene3dview.js) ---------- */
+.w3-trip, .w3-bars, .w3-peak { background: radial-gradient(120% 90% at 50% 12%, #FFFFFF 0, #FBF1ED 46%, #F0DDD6 100%); }
+html[data-theme="dark"] .w3-trip, html[data-theme="dark"] .w3-bars, html[data-theme="dark"] .w3-peak { background: radial-gradient(120% 90% at 50% 12%, #4A3335 0, #33262A 55%, #241B1E 100%); }
+.rd-journey.is-3d { overflow: hidden; } .w3-trip { height: 100%; border-radius: inherit; } .w3-one { white-space: nowrap; }
+.w3-trip .rd-back { z-index: 200; } .w3-trip .w3-one { font-size: var(--fs-sm); padding: 6px 10px; min-height: 0; }
+.dt-why { margin: 14px 0 -4px; color: var(--ink-soft); }
+.w3-bars { height: clamp(270px, 62vw, 400px); }
+/* кнопки месяцев при 3D видит клавиатура и чтение вслух */
+.is-3d > .an-cols { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .an-card.is-3d { position: relative; }
+.is-3d:has(.an-col:focus-visible) .w3-bars { outline: 3px solid var(--accent); outline-offset: 3px; }
+.an-readout .an-insights { margin: 10px 0 0; } .an-readout .an-att { margin-top: 6px; }
+.gl-peak { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 8px 24px; margin: 0 0 20px; border-radius: 26px; border: 1px solid var(--line); background: var(--paper); overflow: hidden; }
+.w3-peak { height: clamp(290px, 34vw, 400px); border-radius: 0; } .gl-peak-svg { display: block; width: 100%; height: 240px; }
+.gl-peak-b { padding: 20px 24px 20px 0; min-width: 0; } .gl-peak-b h2 { margin: 0; font-size: var(--fs-2xl); overflow-wrap: anywhere; } .gl-peak-b p { margin: 8px 0 0; color: var(--ink-soft); }
+.gl-peak-t > b { display: block; font-size: 44px; line-height: 1.05; color: var(--primary); }
+.gl-peak-l { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; } .gl-peak-l .chip { max-width: 100%; } .gl-peak-l .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-peak .gl-gacts:empty { display: none; } .gl-peak .gl-gacts { margin-top: 14px; }
+.gl-num { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 0 0 12px; min-width: 0; } .gl-num legend { padding: 0 6px; font-weight: 600; } .gl-num .gl-fr { flex-wrap: wrap; }
+@media (max-width: 760px) { .gl-peak { grid-template-columns: minmax(0, 1fr); } .gl-peak-b { padding: 6px 18px 18px; } }
+.w3-trip .rd-back { top: auto; bottom: 12px; right: 12px; }
+.is-3d .an-legend i.pro { background: var(--primary); } .is-3d .an-legend i.rev { background: #E3C9BA; opacity: 1; }
+.gl-num .gl-fld + .gl-fr { margin-top: 12px; }

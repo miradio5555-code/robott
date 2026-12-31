@@ -805,7 +805,7 @@
     var idx = flow.indexOf(o.status);
 
     var TK = U.tracking;   // путь заказа из 10 этапов (js/tracking.js); без него — прежняя шкала статусов
-    var road = U.road ? U.road.journeyHtml(o, t("status_" + o.status)) : "";   // живая дорога (js/road.js)
+    var road = U.road ? U.road.journeyHtml(o, t("status_" + o.status), urls[0]) : "";   // живая дорога (js/road.js)
     var steps = TK ? TK.clientHtml(o, !!road) : o.status === "cancelled"
       ? '<p class="cancelled-note">' + esc(t("cl_cancelled")) + "</p>"
       : '<ol class="steps" aria-label="' + esc(t("cl_status")) + '">' + flow.map(function (s, i) {

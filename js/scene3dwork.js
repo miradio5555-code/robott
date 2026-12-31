@@ -2,6 +2,7 @@
 // ULA FACTORY — 3D-сцены для работы: стеллаж пункта выдачи и зал склада в Китае. Рисует js/gl3.js, основа — js/scene3d.js.
 //
 // rack — стеллаж: { cells, row, name, boxes: { ячейка: { n, cls: ok|mid|old } }, need: { ячейка: 1 }, done: { ячейка: 1 }, pick(n), label }.
+//        fly: { n, key } — новая посылка: коробка перелетает в ячейку n (один раз на key).
 //        Нужная ячейка горит, камера подъезжает к ней. Не больше 8 рядов: длиннее — вызывающий показывает обычную таблицу.
 // hub  — ворота по городам: { bays: [{ id, name, n }], label }; hit(id) — коробка едет по ленте и прыгает к своему городу.
 // =====================================================
@@ -15,19 +16,20 @@
   function theme(v) { new MutationObserver(function () { v.wake(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); }
   function put(b, v, p, up) { var q = v.spot(p), h = (b._w = b._w || b.offsetWidth) / 2 + 4; b.style.transform = "translate(" + K.clamp(q[0], h, v.el.clientWidth - h).toFixed(1) + "px," + K.clamp(q[1], up, v.el.clientHeight - 6).toFixed(1) + "px) translate(-50%,-100%)"; }
   function carton(m, x, y, z, s, tape, body) { m.box(x, y, z, s, s * .8, s, body || CARD, .014); m.box(x, y + .001, z, s * .24, s * .803, s * 1.008, tape, .004); }
+  K.el = el; K.font = font; K.fonts = fonts; K.theme = theme; K.put = put; K.carton = carton;   // нужны и js/scene3dload.js, js/scene3dview.js
 
   // =====================================================
   // СТЕЛЛАЖ
   // =====================================================
   var CH = .95, UP = .22;
   function makeRack() {
-    var s = { yaw: -.22, pitch: .2, min: .02, max: .75, look: [0, 1, 0], w: 0 }, box = el("w3-rack", "img"), D = null, g = {}, T = null, R = { key: "" }, tags = document.createElement("div"), pull = 0;
+    var s = { yaw: -.22, pitch: .2, min: .02, max: .75, look: [0, 1, 0], w: 0 }, box = el("w3-rack", "img"), D = null, g = {}, T = null, R = { key: "" }, tags = document.createElement("div"), pull = 0, fly = null;
     var v = G.view({ radius: 8, build: function (v) {
         var m = new G.Mesh(); m.quad([-9, 0, -5], [-9, 0, 5], [9, 0, 5], [9, 0, -5], "#FFFFFF", 0, [0, 1, 0]); g.floor = v.geo(m, [-1, -1, -1, 1, 1, 1, -1, -1, 1, 1, 1, -1]);
         m = new G.Mesh(); m.box(0, 0, 0, .94, CH - .1, .012, RED, 0); g.on = v.geo(m); m = new G.Mesh(); m.box(0, 0, 0, .94, CH - .1, .012, GREEN, 0); g.off = v.geo(m);
         m = new G.Mesh(); [[0, 0, .98, .05], [0, CH - .08, .98, .05]].forEach(function (q) { m.box(0, q[1], 0, q[2], q[3], .06, RED, .012, .9); }); [-.47, .47].forEach(function (x) { m.box(x, 0, 0, .05, CH - .03, .06, RED, .012, .9); }); g.frame = v.geo(m);
         g.hot = [1, 2, 3, 4].map(function (n) { var m = new G.Mesh(); pile(m, 0, 0, 0, n, RED, "#D9A468"); return v.geo(m); });
-        v.sun = G.norm([-.3, .36, .95]);
+        g.one = g.hot[0]; v.sun = G.norm([-.3, .36, .95]);
       },
       frame: function (v, t, dt) {
         var mv = !K.still(), k = mv ? 1 - Math.pow(.012, dt) : 1, list = [], W = R.cols, H = R.rows * CH + UP + .55, keys = R.need, tw = W + .9, th = H, to = [0, H / 2 - .1, 0];
@@ -44,7 +46,13 @@
         R.done.forEach(function (n) { var p = at(n); list.push({ g: g.off, m: M.move(p[0], p[1], -.38) }); });
         keys.forEach(function (n) {
           var p = at(n), w = mv ? .5 + .5 * sin(t * 4.2) : 1, q = D.boxes[n], hop = mv ? Math.abs(sin(t * 4.2)) * .03 : 0;
-          list.push({ g: g.on, m: M.move(p[0], p[1], -.38) }, { g: g.hot[Math.min(4, q && q.n || 1) - 1], m: M.move(p[0], p[1] + hop, .3 * pull) }, { g: g.frame, m: M.all(M.move(p[0], p[1] + CH / 2, .42), M.size(1 + w * .06), M.move(0, -CH / 2, 0)), noShadow: true });
+          var cnt = Math.max(1, q && q.n || 1), here = fly && fly.n === n;
+          if (here) {   // коробка от сканера летит по дуге и встаёт на место
+            if (fly.t0 == null) fly.t0 = t + .45;   // камера успевает подъехать
+            var u = mv ? (t - fly.t0) / 1.15 : 1;
+            if (u >= 1) fly = here = null; else { var e = u < 0 ? 0 : u * u * (3 - 2 * u); list.push({ g: g.one, m: M.all(M.move(p[0] + (1 - e) * 1.5, p[1] - (1 - e) * .5 + sin(e * Math.PI) * .75, .3 + (1 - e) * 2.3), M.ry((1 - e) * 2.4), M.rz((1 - e) * .3)) }); cnt--; v.busy = true; }
+          }
+          list.push({ g: g.on, m: M.move(p[0], p[1], -.38) }); if (cnt) list.push({ g: g.hot[Math.min(4, cnt) - 1], m: M.move(p[0], p[1] + hop, .3 * pull) }); list.push( { g: g.frame, m: M.all(M.move(p[0], p[1] + CH / 2, .42), M.size(1 + w * .06), M.move(0, -CH / 2, 0)), noShadow: true });
         });
         list.push({ g: g.floor, mode: 3, m: M.move(0, .002, 0) });
         return list;
@@ -97,6 +105,7 @@
         if (rows > 8 || cols > 20) throw new Error("стеллаж слишком большой для 3D");
         D = { boxes: d.boxes, pick: d.pick, back: fail }; box.setAttribute("aria-label", d.label || "");
         if (key !== R.key) { R.key = key; R.cols = cols; R.lh = Math.max(24, Math.round(2048 / cols * .23)); R.rows = rows; R.top = top; R.name = d.name; build(); s.w = 0; box.style.aspectRatio = (cols + .9) + "/" + (rows * CH + 1.1); }
+        if (d.fly && d.fly.key !== R.flew) { R.flew = d.fly.key; fly = keys.indexOf(d.fly.n) >= 0 ? { n: d.fly.n } : null; }
         R.need = keys; R.done = done;
         var m = new G.Mesh(), dim = keys.length > 0;
         Object.keys(d.boxes).forEach(function (n) { var b = d.boxes[n], p; if (!b.n || keys.indexOf(+n) >= 0) return; p = at(+n); var c = { mid: AMBER, old: RED }[b.cls] || GREEN; pile(m, p[0], p[1], p[2], b.n, dim ? "#E3D8CC" : c, dim ? "#DCCBB6" : CARD); });

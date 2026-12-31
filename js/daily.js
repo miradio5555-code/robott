@@ -151,6 +151,9 @@
         else if (o.status === "in_transit" && !o.tracking_number) add("warn", "td_r_no_tracking", {}, o, "track", "td_btn_track");
       });
     }
+    // 3а. несколько заказов ждут на складе в Китае: машина уже собрана в «Партиях» (js/shipload.js)
+    var load = U.shipload && !state.readOnly ? U.shipload.ready() : [];
+    if (load.length > 1) items.push({ key: "load", type: "load", level: "warn", reason: t("td_r_load", { n: load.length }), o: null, act: "load", label: t("td_btn_load") });
     // 4. заказ застрял: давно нет движения по статусу, а других дел по нему уже нет
     var busy = {};
     items.forEach(function (it) { if (it.o) busy[it.o.id] = 1; });
@@ -301,7 +304,8 @@
     var b = e.target.closest("[data-td-act]");
     if (!b) return;
     var it = current[Number(b.getAttribute("data-td-act"))];
-    if (it && it.act === "nq") U.notifyq.open();
+    if (it && it.act === "load") c.switchTab("shipments");
+    else if (it && it.act === "nq") U.notifyq.open();
     else if (it) c.runAction(it.act, it.o);
   }
 

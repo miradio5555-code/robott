@@ -90,6 +90,19 @@ function build(scn) {
     // 5 новых заявок
     for (let k = 0; k < 5; k++) mkOrder({ client_name: `Заявка ${k + 1}`, source: "request", status: "new", product_ru: `Заявка-товар ${k + 1}` });
   }
+  if (scn === "peak") {
+    const now = new Date(), prev = new Date(now.getFullYear(), now.getMonth() - 1, 2);   // прошлый месяц: есть с чем сравнить прибыль
+    db.orders.slice(0, 3).forEach((o, i) => db.orders.push({ ...o, id: "pm" + i, order_number: "PM-" + i, order_date: prev.getFullYear() + "-" + String(prev.getMonth() + 1).padStart(2, "0") + "-0" + (i + 1), status: "delivered", total_som: 5000, cost_som: 3500, profit_som: 1500, paid_amount: 5000, balance_som: 0 }));   // «Мои цели»: гора; цель «прибыль» считается по заказам (файл 110)
+    const day = (n) => iso(new Date(Date.now() + n * 864e5)).slice(0, 10);
+    db.my_goals.push({ id: "pg1", title: "Заработать на открытие склада", horizon: "year", status: "active", area: "Бизнес", parent_id: null, due: day(60), created_at: days(-90), metric: "revenue", target: 12000, metric_cur: "KGS", metric_ws: "ws1", since: day(-60) },
+      { id: "pg2", title: "Сдать HSK 5", horizon: "year", status: "active", area: null, parent_id: null, due: day(120), created_at: days(-80) }, { id: "pg3", title: "100 заказов", horizon: "month", status: "active", area: null, parent_id: null, due: day(20), created_at: days(-10), metric: "orders", target: 40, metric_cur: null, metric_ws: "ws1", since: day(-30) });
+    db.my_tasks.push({ id: "pt1", title: "Купить учебник", goal_id: "pg2", col: "done", done_at: days(-3), created_at: days(-9) }, { id: "pt2", title: "Записаться на экзамен", goal_id: "pg2", col: "plan", created_at: days(-9) });
+  }
+  if (scn === "load") {   // «Партии»: шесть заказов ждут на складе, часть клиентов в Telegram, одна партия собрана, но не отправлена
+    db.shipments = [{ id: "sh1", workspace_id: "ws1", name: "Гуанчжоу, обувь", cargo: null, sent_at: null, delivery_currency: "USD", tariff: 3, actual_weight: null, total_cost: null, notes: null, created_at: days(-2) }];
+    [["Айгуль", 18, 1, "Платья"], ["Бакыт", 4, 1, "Чехлы"], ["Нурлан", 9.5, 0, "Кроссовки"], ["Айгуль", 2, 1, "Сумка"], ["Мээрим", 0, 0, "Посуда"], ["Эрлан", 32, 1, "Инструменты"], ["Салтанат", 6, 0, "Игрушки"]].forEach((x) => mkOrder({ client_name: x[0], weight_kg: x[1], tg: x[2], product_ru: x[3], status: "china_warehouse", client_price: 5000 }));
+    [["Жанар", 12], ["Тилек", 7]].forEach((x) => mkOrder({ client_name: x[0], weight_kg: x[1], tg: 1, product_ru: "Ботинки", status: "china_warehouse", client_price: 7000, shipment_id: "sh1" }));
+  }
   if (scn === "anon") db.orders = db.orders.slice(0, 3);   // гость: 3 из 5 заказов
   if (scn === "nqfail") db.orders[3].supplier_link = "https://detail.1688.com/offer/777123.html";   // поиск по ссылке на товар
   if (scn === "new1") {
@@ -675,6 +688,9 @@ function rpc(db, name, a) {
   const has55 = db.has55, has54 = db.has54;
   switch (name) {
     // Telegram кабинета (файл 20) + утренняя сводка (файл 84): на стенде Telegram подключён, сводка включена
+    // партии (файл 16): деление доставки и общий статус; машина в «Партиях» (js/shipload.js)
+    case "shipment_recalc": (db.writes = db.writes || []).push("sh_recalc"); return ok({ ok: true });
+    case "shipment_set_status": { const os = db.orders.filter((o) => o.shipment_id === a.p_shipment && o.status !== "cancelled" && o.status !== a.p_status); os.forEach((o) => { o.status = a.p_status; o.updated_at = iso(NOW()); }); (db.writes = db.writes || []).push("sh_status:" + os.length); return ok(os.length); }
     case "tg_status": if (!owner) return err("forbidden", "42501"); return ok({ connected: true, name: "Байер", digest: db.digest !== false });
     case "tg_digest_set": if (!owner) return err("forbidden", "42501"); db.digest = !!a.p_on; (db.writes = db.writes || []).push("digest:" + db.digest); return ok(db.digest);
     case "my_ui_prefs": if (!has55) break; return ok({ simple: prof.ui_simple, explicit: prof.ui_simple_explicit });
@@ -725,7 +741,7 @@ function embed(db, table, row, sel) {
   const out = { ...row };
   if (table === "orders") {
     out.client = db.clients.find((c) => c.id === row.client_id) || null;
-    out.order_photos = []; out.status_history = []; out.tg_subs = [];
+    out.order_photos = []; out.status_history = []; out.tg_subs = row.tg ? [{ id: "s1" }] : [];
   }
   if (table === "workspace_members") out.workspace = db.scn === "teamstaff" ? null : db.workspaces.find((x) => x.id === row.workspace_id);   // файл 69: у закупщика нет доступа ко всему кабинету
   if (table === "clients") out.orders = db.orders.filter((o) => o.client_id === row.id).map((o) => ({ id: o.id, order_number: o.order_number, status: o.status, order_date: o.order_date }));

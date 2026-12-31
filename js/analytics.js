@@ -208,16 +208,55 @@
     });
     var max = keys.reduce(function (m, k) { return Math.max(m, by[k].rev, Math.abs(by[k].profit)); }, 0) || 1;
     var best = keys.reduce(function (b, k) { return !b || by[k].profit > by[b].profit ? k : b; }, "");
+    if (keys.indexOf(ui.month) === -1) ui.month = by[keys[keys.length - 1]].rev ? keys[keys.length - 1] : best;
     var cols = keys.map(function (k) {
       var g = by[k];
       var hr = g.rev ? Math.max(3, Math.round(g.rev / max * 100)) : 0, hp = g.profit ? Math.max(3, Math.round(Math.abs(g.profit) / max * 100)) : 0;
-      return '<button type="button" class="an-col' + (k === best ? " on" : "") + '" data-month="' + k + '" data-rev="' + g.rev + '" data-profit="' + g.profit + '">' +
+      return '<button type="button" class="an-col' + (k === ui.month ? " on" : "") + '" data-month="' + k + '" data-rev="' + g.rev + '" data-profit="' + g.profit + '">' +
         '<span class="an-bars"><i class="rev" style="height:' + hr + '%"></i><i class="pro' + (g.profit < 0 ? " neg" : "") + '" style="height:' + hp + '%"></i></span>' +
         '<span class="an-lbl">' + esc(monthShort(k)) + "</span></button>";
     }).join("");
     return '<div class="an-legend"><span><i class="rev"></i>' + esc(t("r_revenue")) + '</span><span><i class="pro"></i>' + esc(t("r_profit")) + "</span></div>" +
-      '<div class="an-cols" style="--n:' + keys.length + '">' + cols + "</div>" +
-      '<p id="an-readout" class="an-readout" aria-live="polite">' + readout(best, by[best]) + "</p>";
+      '<div id="an-3d"></div><div class="an-cols" style="--n:' + keys.length + '">' + cols + "</div>" +
+      '<div id="an-readout" class="an-readout" aria-live="polite">' + readout(ui.month, by[ui.month]) + monthNote(ui.month) + "</div>";
+  }
+
+  // 3D-столбы вместо плоских; обычные кнопки месяцев остаются для клавиатуры и чтения вслух
+  function bars3d(d) {
+    var el = $("#an-3d"); if (!el) return;
+    var keys = monthKeys(d), by = monthsBy(d), best = keys.reduce(function (b, k) { return by[k].profit > (b ? by[b].profit : 0) ? k : b; }, "");
+    // пустые месяцы в начале года не занимают место: показываем с первого месяца с заказами, но не меньше четырёх
+    var first = keys.findIndex(function (k) { return by[k].rev || by[k].profit; }), at = keys.indexOf(ui.month);
+    keys = keys.slice(Math.max(0, Math.min(first < 0 ? 0 : first, at < 0 ? 0 : at, keys.length - 4)));
+    var ok = U.scene3d && U.scene3d.mount("bars", el, {
+      items: keys.map(function (k) { return { key: k, name: monthShort(k), rev: by[k].rev, profit: by[k].profit, best: keys.length > 1 && k === best, tag: cur(by[k].profit, ui.cur).replace(/&amp;/g, "&") }; }),
+      sel: ui.month, pick: pickMonth, label: t("an_3d")
+    }, function () { el.textContent = ""; if (el.parentNode) el.parentNode.classList.remove("is-3d"); });
+    el.parentNode.classList.toggle("is-3d", !!ok);
+  }
+  function pickMonth(k) {
+    var d = build(), g = monthsBy(d)[k]; if (!g) return;
+    ui.month = k; $$cols().forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-month") === k); });
+    $("#an-readout").innerHTML = readout(k, g) + monthNote(k); bars3d(d);
+  }
+
+  // Что изменилось за месяц и почему: сравниваем с прошлым месяцем, а незаконченный — с теми же днями прошлого
+  function monthNote(key) {
+    var y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)), pd = new Date(y, m - 2, 1), pk = pd.getFullYear() + "-" + ("0" + (pd.getMonth() + 1)).slice(-2), today = c.todayISO(), part = today.slice(0, 7) === key, day = part ? Number(today.slice(8, 10)) : 31;
+    function of(k, to) { return (state.orders || []).filter(function (o) { var s = String(o.order_date); return priced(o) && o.client_currency === ui.cur && s.slice(0, 7) === k && Number(s.slice(8, 10)) <= to; }); }
+    var now = of(key, 31), was = of(pk, day), N = sums(now), P = sums(was), out = [], bad = now.filter(function (o) { return num(o.profit_som) < 0; }).sort(function (a, b) { return num(a.profit_som) - num(b.profit_som); });
+    function s(x) { return cur(Math.abs(Math.round(x)), ui.cur).replace(/&amp;/g, "&"); }
+    if (now.length && was.length) {
+      var df = N.profit - P.profit, mn = N.rev > 0 ? Math.round(N.profit / N.rev * 100) : 0, mp = P.rev > 0 ? Math.round(P.profit / P.rev * 100) : 0;
+      if (Math.abs(df) >= 1) out.push([df > 0 ? "up" : "down", t(df > 0 ? "an_m_up" : "an_m_down", { s: s(df), m: monthLong(pk) }) + (part ? " " + t("an_m_part") : "")]);
+      if (now.length !== was.length) out.push(["", t("an_m_orders", { a: now.length, b: was.length })]);
+      if (mn !== mp) out.push(["", t(mn > mp ? "an_m_mup" : "an_m_mdown", { a: mn, b: mp })]);
+    }
+    var html = out.length ? '<ul class="an-insights">' + out.map(function (l) { return '<li class="' + l[0] + '">' + esc(l[1]) + "</li>"; }).join("") + "</ul>" : "";
+    if (now.length) html += bad.length ? '<p class="an-att-head">' + esc(t("an_a_loss", { n: bad.length })) + "</p>" + bad.slice(0, 5).map(function (o) {
+      return '<button type="button" class="an-att bad" data-open="' + esc(o.id) + '"><span>' + esc("№ " + o.order_number + ", " + clientName(o) + ": −" + s(o.profit_som)) + "</span><i>›</i></button>";
+    }).join("") : '<p class="an-ok">' + U.icon("check", 16) + esc(t("an_m_noloss")) + "</p>";
+    return html;
   }
 
   function readout(key, g) {
@@ -404,13 +443,14 @@
     } else {
       html += '<p class="fine-print an-top">' + esc(t("an_no_price")) + "</p>";
     }
+    if (d.list.length) html += card(t("an_by_month"), monthsHtml(d), "wide");
     if (ui.cur) html += card(t("an_goal", { c: ui.cur }), goalHtml(), "goal");
     html += card(t("an_attention"), attentionHtml(d), "att");
-    if (d.list.length) html += card(t("an_by_month"), monthsHtml(d), "wide");
     html += card(t("an_by_status"), statusHtml(d));
     if (d.list.length) html += card(t("an_top"), topBlock(d));
     html += '<button type="button" class="btn btn-block an-detail" data-detail>' + esc(t("an_detail")) + " →</button>";
     $("#an-body").innerHTML = html;
+    if (d.list.length) bars3d(d);
   }
 
   // ---------- Выгрузка всех заказов за период в Excel ----------
@@ -445,8 +485,7 @@
     $("#tab-analytics").addEventListener("click", function (e) {
       var col = e.target.closest("[data-month]");
       if (col) {
-        $$cols().forEach(function (b) { b.classList.toggle("on", b === col); });
-        $("#an-readout").innerHTML = readout(col.getAttribute("data-month"), { rev: num(col.getAttribute("data-rev")), profit: num(col.getAttribute("data-profit")) });
+        pickMonth(col.getAttribute("data-month"));
         return;
       }
       if (e.target.closest("[data-detail]")) { c.switchTab("report"); return; }
