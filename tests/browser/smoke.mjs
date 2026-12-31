@@ -547,7 +547,7 @@ const SCREENS = [
     }, see: "#modal-jarvis" },
   { id: "jv-mic-dead", name: "Помощник ULA: микрофон молчит — говорит об этом, а не ждёт вечно", go: async () => {
       await open("?scn=veteran&mic=1"); await waitFor(visible("#jv-btn"), "кнопка помощника"); await click("#jv-btn"); await waitFor(visible("#modal-jarvis.open"), "окно");
-      await ev("ULA.ear.stop();ULA.jarvis.setWakeFlag(false);__mic.ok=false"); await click("#jv-mic"); await sleep(400);
+      await ev("ULA.ear.start();ULA.ear.stop();ULA.jarvis.setWakeFlag(false)"); await sleep(400); if (await ev("ULA.ear.on()||__mic.live>0")) throw new Error("«ухо» включилось после выключения"); await ev("__mic.ok=false"); await click("#jv-mic"); await sleep(400);
       if (await ev('document.getElementById("jv-stage").getAttribute("data-st")==="listen"')) throw new Error("пишет «Говорите», хотя звука нет");
       await waitFor('document.getElementById("jv-stage").getAttribute("data-st")==="idle"&&/молчит/.test(document.body.textContent)', "сообщение о микрофоне", 6000);
       await ev("__mic.ok=true;ULA.ear.start()"); await waitFor("ULA.ear.on()", "«Ула» включена"); await ev("__mic.ok=false"); await sleep(1700); await click("#jv-mic");

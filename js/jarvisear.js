@@ -20,7 +20,7 @@
   var WAKE = { "ула": 1, "улла": 1, "мулла": 1, "юла": 1, "уля": 1, "юля": 1, "аула": 1, "улу": 1, "ulа": 1 };
   var KEEP_S = 35;   // сколько секунд звука держим, чтобы вырезать вопрос после «Ула»
   var E = { on: false, loading: false, model: null, rec: null, ctx: null, stream: null, src: null, proc: null, last: 0, armed: false, pct: 0,
-    rate: 48000, fed: 0, ring: [], ringStart: 0, hinted: 0, cap: null, vad: null, hot: false, beat: 0, miss: 0, fix: null, iv: 0 };
+    rate: 48000, fed: 0, ring: [], ringStart: 0, hinted: 0, cap: null, vad: null, hot: false, beat: 0, miss: 0, fix: null, iv: 0, tok: 0 };
 
   function jv() { return U.jarvis || null; }
   function paint() {
@@ -184,7 +184,9 @@
     E.ctx = E.ctx || new AC();
     try { E.ctx.resume(); } catch (e) { /* ignore */ }
     // микрофон: 8 секунд без ответа — обычно в настройках Mac/Windows браузеру не разрешён микрофон
-    E.stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }), 8000, "mic_hang");
+    var tk = E.tok, st = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }), 8000, "mic_hang");
+    if (tk !== E.tok) { st.getTracks().forEach(function (x) { x.stop(); }); return; }
+    E.stream = st;
     if (E.ctx.state !== "running") { try { E.ctx.resume(); } catch (e) { /* ignore */ } }   // с разрешённым микрофоном iPhone включает звук и без нажатия
   }
   function wire() {
@@ -258,20 +260,26 @@
     if (!CAN) { c.toast(t("jv_ear_unsupported"), "error"); if (j) j.setWakeFlag(false); return; }
     if (j && !j.allowed()) { if (j) j.setWakeFlag(false); j.offerVip(); return; }
     E.loading = true; paint();
+    var tok = ++E.tok, off = function () { return tok !== E.tok; };   // выключили, пока загружалось — не включаемся
     try {
       await openMic();
+      if (off()) { return; }
       if (!E.model) {
         c.toast(t("jv_ear_loading"), "ok");
         await loadScript("voice/vosk.js");
         var url = await modelUrl();
-        E.model = await window.Vosk.createModel(url);
+        if (off()) { URL.revokeObjectURL(url); return; }
+        var model = await window.Vosk.createModel(url);
         URL.revokeObjectURL(url);
+        if (off()) { try { model.terminate(); } catch (e) { /* ignore */ } return; }
+        E.model = model;
       }
       wire();
       E.on = true; E.loading = false; paint(); watch();
       if (j) { j.setWakeFlag(true); j.state("wake"); }
       c.toast(t("jv_wake_on"), "ok");
     } catch (err) {
+      if (off()) return;
       var m = String(err && (err.name || err.message) || "");
       E.loading = false; stop(true);
       if (j) j.setWakeFlag(false);
@@ -281,7 +289,7 @@
   }
 
   function stop(keepModel) {
-    clearInterval(E.iv); unwire();
+    E.tok++; E.loading = false; clearInterval(E.iv); unwire();
     try { if (E.rec) E.rec.remove(); } catch (e) { /* ignore */ }
     E.rec = null;
     E.on = false; E.cap = null; E.vad = null;
