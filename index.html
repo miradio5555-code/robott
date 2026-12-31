@@ -118,7 +118,7 @@
     <section class="lp-hero" id="lp-track">
       <div class="lp-wrap lp-hero-in">
         <div class="lp-hero-text">
-          <h1 class="lp-h1" data-i18n="hc_h1"></h1>
+          <div class="lp-h1w"><h1 class="lp-h1" data-i18n="hc_h1"></h1><span class="lp-lane" aria-hidden="true"><img src="img/w/truck-s.webp?r=1" width="280" height="177" loading="lazy" alt=""></span></div>
           <p class="lp-lead" data-i18n="hc_lead"></p>
           <form id="lp-track-form" class="lp-track lp-find" novalidate>
             <label class="sr-only" for="lp-track-input" data-i18n="hc_ph"></label>
@@ -164,6 +164,7 @@
         <div>
           <h2 class="lp-h2" data-i18n="hc_see_t"></h2>
           <ul class="lp-ans">
+            <li><img src="img/w/parcel.webp?r=1" width="84" height="70" loading="lazy" decoding="async" alt=""><div><h3 data-i18n="hc_a0_t"></h3><p data-i18n="hc_a0_d"></p></div></li>
             <li><img src="img/w/truck.webp?r=1" width="84" height="70" loading="lazy" decoding="async" alt=""><div><h3 data-i18n="hc_a1_t"></h3><p data-i18n="hc_a1_d"></p></div></li>
             <li><img src="img/w/receipt.webp?r=1" width="84" height="70" loading="lazy" decoding="async" alt=""><div><h3 data-i18n="hc_a2_t"></h3><p data-i18n="hc_a2_d"></p></div></li>
             <li><img src="img/w/shelf.webp?r=1" width="84" height="70" loading="lazy" decoding="async" alt=""><div><h3 data-i18n="hc_a3_t"></h3><p data-i18n="hc_a3_d"></p></div></li>
@@ -192,7 +193,7 @@
         <div class="lp-rate-card">
           <div class="lp-rate-main">
             <p class="lp-rate-kicker"><span class="lp-live" id="lp-rate-live" aria-hidden="true"></span><span id="lp-rate-when"></span></p>
-            <h2 class="lp-rate-h" id="lp-rate-h" data-i18n="lp_rate_h"></h2>
+            <h2 class="lp-rate-h" id="lp-rate-h"></h2>
             <p class="lp-rate-big"><span class="lp-rate-one">1&nbsp;¥&nbsp;=</span> <b id="lp-rate-val"></b> <span class="lp-rate-cur" data-i18n="fx_som_short"></span></p>
             <p class="lp-rate-move hidden" id="lp-rate-move"></p>
             <div class="lp-rate-tiers" id="lp-rate-tiers"></div>
@@ -234,7 +235,7 @@
 
     <footer class="lp-foot">
       <div class="lp-wrap lp-foot-in">
-        <span>© 2026 ULA Factory</span>
+        <span>© <span data-year>2026</span> ULA Factory</span>
         <span class="lp-foot-links"><a class="lp-biz-l" href="#/business" data-i18n="hc_biz"></a> · <a href="terms.html" target="_blank" rel="noopener" data-i18n="legal_terms"></a> · <a href="privacy.html" target="_blank" rel="noopener" data-i18n="legal_privacy"></a></span>
       </div>
     </footer>
@@ -488,7 +489,7 @@
 
     <footer class="lp-foot">
       <div class="lp-wrap lp-foot-in">
-        <span>© 2026 ULA Factory</span>
+        <span>© <span data-year>2026</span> ULA Factory</span>
         <span class="lp-foot-links"><a href="#/" data-i18n="bz_client"></a> · <a href="terms.html" target="_blank" rel="noopener" data-i18n="legal_terms"></a> · <a href="privacy.html" target="_blank" rel="noopener" data-i18n="legal_privacy"></a></span>
       </div>
     </footer>
@@ -2869,6 +2870,7 @@
   <script src="config.js?v=20270101j"></script>
   <script src="js/errors.js?v=20270101j"></script>
   <script src="js/sound.js?v=20270101j"></script>
+  <script src="js/motion.js?v=20270101j"></script>
   <script src="i18n.js?v=20270101j"></script>
   <script src="supabase.js"></script>
   <script src="app.js?v=20270101j"></script>

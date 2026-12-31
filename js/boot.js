@@ -52,6 +52,6 @@
   if (seen || calm || pub) { done(); return; }
   el.classList.add("play", "play-on");
   el.addEventListener("click", done);
-  setTimeout(open, 2400);   // время — в style.css, блок «ЗАСТАВКА ПРИ ВХОДЕ»
-  setTimeout(done, 3050);
+  setTimeout(open, 1500);   // время — в style.css, блок «ЗАСТАВКА ПРИ ВХОДЕ»
+  setTimeout(done, 1950);
 })();

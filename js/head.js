@@ -28,7 +28,10 @@
     var app = navigator.standalone === true || !!window.Capacitor || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
     if (root.hasAttribute("data-pre") && lang === "ru" && !known && !app && /^(#\/?)?$/.test(location.hash) &&
         /^(\?((r|utm_\w+|fbclid|gclid)=[^&]*&?)+)?$/.test(location.search)) {
-      root.classList.add("pre-home");
+      root.classList.add("pre-home", "arrive");   // arrive — грузовик открывает заголовок (style.css, «ДВИЖЕНИЕ»)
+      var car = document.createElement("link");
+      car.rel = "preload"; car.as = "image"; car.href = "img/w/truck-s.webp?r=1";
+      document.head.appendChild(car);
       // нажал «Найти» раньше, чем ожили кнопки: не теряем — app.js повторит нажатие
       document.addEventListener("submit", function (e) { if (root.classList.contains("pre-home")) { e.preventDefault(); root.setAttribute("data-pre", "find"); } }, true);
     }

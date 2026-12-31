@@ -257,13 +257,17 @@
     clearTimeout(el._inTimer);
     el._inTimer = setTimeout(function () { el.classList.remove(cls); }, 1400);
   }
-  var shownView = "", shownTab = "";
+  var shownView = "", shownTab = "", homeSeen = false;
 
   function showView(name) {
     var boot = document.getElementById("boot");
     if (boot) boot.parentNode.removeChild(boot); // страница ожила — убрать «Загрузка…»
     var html = document.documentElement, early = html.classList.contains("pre-home");   // главная уже была видна (js/head.js)
     html.classList.remove("pre-home");
+    // приезд грузовика — один раз за открытие страницы; дальше главная появляется обычным коротким движением
+    if (name === "home" && !homeSeen && !early) { html.classList.add("arrive"); shownView = name; }
+    if (name === "home") homeSeen = true;
+    if (name !== "home") html.classList.remove("arrive"); else setTimeout(function () { html.classList.remove("arrive"); }, 2600);
     if (early && name === "home") {
       shownView = name;   // второй раз не «выезжает»
       if (html.getAttribute("data-pre") === "find") setTimeout(function () { var f = document.querySelector("#lp-track-form button"); if (f) f.click(); }, 0);
@@ -765,6 +769,7 @@
     var m = $("#" + id);
     var ae = document.activeElement;
     if (!m.classList.contains("open") && ae && ae !== document.body && !m.contains(ae)) modalOpeners[id] = ae;
+    clearTimeout(m._bye); m.classList.remove("closing");
     m.classList.add("open");
     m.setAttribute("aria-hidden", "false");
     armBack();
@@ -787,6 +792,11 @@
 
   function closeModal(id) {
     var m = $("#" + id);
+    // окно уезжает, а не пропадает; нажатия уже проходят сквозь него
+    if (m.classList.contains("open") && !ULA.motion.still()) {
+      clearTimeout(m._bye); m.classList.add("closing");
+      m._bye = setTimeout(function () { m.classList.remove("closing"); }, 200);
+    }
     m.classList.remove("open");
     m.setAttribute("aria-hidden", "true");
     if (id === "modal-detail") state.detailId = null;
@@ -2595,7 +2605,9 @@
     if (state.tab !== shownTab) {
       // «Назад» (кнопка телефона, жест, браузер) вернёт в прошлый раздел — см. «Назад» ниже
       if (shownTab && !backNav.busy) { backNav.tabs.push(shownTab); if (backNav.tabs.length > 20) backNav.tabs.shift(); }
-      shownTab = state.tab; playIn($("#tab-" + state.tab), "tab-in");
+      var pane = $("#tab-" + state.tab), left = ULA.motion.way($("#bottom-nav"), shownTab, state.tab, backNav.busy) === "l";
+      pane.classList.toggle("from-l", !!shownTab && left); pane.classList.toggle("from-r", !!shownTab && !left);
+      shownTab = state.tab; playIn(pane, "tab-in");
       plusSync();
       armBack();
     }
@@ -2618,6 +2630,7 @@
     $("#bn-plus").classList.toggle("hidden", !plus);
     plusSync();
     $("#bottom-nav").classList.toggle("has-plus", plus);
+    setTimeout(function () { ULA.motion.glide($("#bottom-nav")); }, 0);   // подложка едет, когда отмечен новый раздел
     // в «Ещё» на телефоне не повторяем то, что уже есть на нижней панели
     $$(".section-menu .tab[data-tab]").forEach(function (b) {
       b.classList.toggle("in-bn", bnTabs.indexOf(b.getAttribute("data-tab")) !== -1);

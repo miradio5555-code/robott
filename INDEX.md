@@ -89,7 +89,7 @@
 
 **Вход и безопасность:** `captcha.js`, `mfa.js` (2FA), `passkey.js`, `recovery.js`, `device.js`, `signup.js` (регистрация: шаги, ошибки у полей, «Проверьте почту» с кодом, «Кабинет уже есть»; письмо — `supabase/templates/confirm_signup.html`).
 
-**Служебные:** `head.js` (запуск в `<head>`, ранний показ главной гостю — класс `pre-home`), `sound.js` (`U.wakeSound` — включить звук без ошибок на iPhone), `boot.js` (сайт не открылся), `pwa.js`, `move.js`, `icons.js` (`U.icon(name, size)`, набор иконок перечислен в файле), `qrcode.js` (сторонняя библиотека).
+**Служебные:** `head.js` (запуск в `<head>`, ранний показ главной гостю — класс `pre-home`), `motion.js` (`U.motion`: переезд подложки меню, сторона въезда раздела, посылка по шагам на главной), `sound.js` (`U.wakeSound` — включить звук без ошибок на iPhone), `boot.js` (сайт не открылся), `pwa.js`, `move.js`, `icons.js` (`U.icon(name, size)`, набор иконок перечислен в файле), `qrcode.js` (сторонняя библиотека).
 
 ## Серверные функции `supabase/functions/`
 | Функция | Что делает |
