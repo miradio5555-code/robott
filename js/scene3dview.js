@@ -51,7 +51,7 @@
         if (s.x == null) s.x = mv && D.fresh ? -2 * ST : X;
         s.x += (X - s.x) * k; var w = all ? 1 : 0; s.o = (s.o || 0) + (w - (s.o || 0)) * k;
         var bx = drive && Math.abs(X - s.x) > .4 ? s.x : s.x, go = Math.abs(X - s.x) > .02, asp = v.asp;
-        var near = Math.max(4.7 / (.51 * asp), 3.5 / .51), far = 25 / (.51 * asp) + 2.5, dist = near + (far - near) * s.o, a = s.yaw + (mv && !s.used && !all ? sin(t * .4) * .1 : 0), p = s.pitch + s.o * .12; a *= 1 - s.o * .75;
+        var near = Math.max(4.7 / (.51 * asp), 3.5 / .51), far = 23.5 / (.51 * asp) + 3, dist = near + (far - near) * s.o, a = s.yaw + (mv && !s.used && !all ? sin(t * .4) * .1 : 0), p = s.pitch + s.o * .12; a *= 1 - s.o * .75;
         v.fov = .5; v.to = [s.x * (1 - s.o), 1.0 - s.o * .1, -.35]; v.eye = [v.to[0] + sin(a) * cos(p) * dist, v.to[1] + sin(p) * dist, v.to[2] + cos(a) * cos(p) * dist];
         v.busy = go || Math.abs(w - s.o) > .003 || s.vy !== 0; v.live = mv && !v.weak;
         list.push({ g: g.world }, { g: g.floor, mode: 3, m: M.move(0, .002, 0) });
