@@ -43,7 +43,8 @@ function build(scn) {
     // Чужая карта лежит рядом, чтобы видеть, что страница её не берёт. Сценарий nofmap — файл 73 ещё не запущен.
     factory_maps: scn === "nofmap" ? undefined : [{ user_id: "u-other", version: 4, data: { factories: [{ id: "x1", company_cn: "别人的工厂有限公司" }], areas: [], tasks: [] } }],
     // Сценарий fmadmin — карта администратора (factory_map_data, строка main): после файла 80 фабрик и поездок в ней нет.
-    factory_map_data: scn === "fmadmin" ? [{ name: "main", version: 5, data: { factories: [], visits: [], areas: [], tasks: [], news: [], logs: [], cities: [] } }] : undefined,
+    // fmfull — та же карта, где фабрики уже есть (в трёх провинциях), и поставщик с городом, которого на карте ещё нет.
+    factory_map_data: scn === "fmfull" ? [{ name: "main", version: 5, data: { visits: [], areas: [], tasks: [], news: [], logs: [], cities: [], places: [], factories: [["f1", "广州美衣服饰有限公司", "Платья / 连衣裙", "guangzhou"], ["f2", "广州新塘牛仔厂", "Джинсы / 牛仔裤", "guangzhou"], ["f3", "东莞恒达毛衣厂", "Свитера / 毛衣", "dongguan"], ["f4", "义乌小商品厂", "Игрушки / 玩具", "yiwu"], ["f5", "泉州鞋业有限公司", "Кроссовки / 运动鞋", "quanzhou"], ["f6", "广州皮具厂", "Сумки / 包", "guangzhou"]].map((f) => ({ id: f[0], company_cn: f[1], product: f[2], city: f[3], area: "", status: "кандидат", createdAt: "2026-06-20" })) } }] : scn === "fmadmin" ? [{ name: "main", version: 5, data: { factories: [], visits: [], areas: [], tasks: [], news: [], logs: [], cities: [] } }] : undefined,
   };
   if (scn === "fxoff") { ws.module_exchange = false; db.exchange_requests.push({ id: "fx1", workspace_id: "ws1", status: "sent", dispute: null }, { id: "fx2", workspace_id: "ws1", status: "paid", dispute: "open" }); }
   if (scn === "fxoff0") { ws.module_exchange = false; ws.module_shop = false; }
@@ -161,6 +162,7 @@ function build(scn) {
     db.wa_quotes = [{ id: "q1", thread_id: "wt1", order_id: o1.id, state: "pending", created_at: at(3) }];
   }
   if (scn === "planpro") db.wa_settings = [{ workspace_id: ws.id, enabled: true, language: "ru" }];
+  if (scn === "fmfull") (db.suppliers = db.suppliers || []).push({ id: "sp-map", workspace_id: "ws1", name: "深圳灯具厂", kind: "supplier", city: "Шэньчжэнь", category: "Светильники / 灯具", address: "深圳市宝安区", phone: "", wechat: "szlight" });
   db.suppliers = db.suppliers || [];   // контакты WeChat (файл 91); contactsold — база без файла 91
   if (scn === "contacts" || scn === "contactsold" || scn === "contacts91") {
     const c = (name, wechat, kind, extra = {}) => db.suppliers.push({ id: uid("sp"), workspace_id: "ws1", name, wechat, kind, role: null, met_at: null, is_friend: false, source: "manual",
@@ -587,7 +589,7 @@ function rpc(db, name, a) {
     db.waRem.push({ phone: ph, last_at: new Date().toISOString() }); (db.writes = db.writes || []).push("wa_remind:" + ph);
     return ok("m-" + ph);
   }
-  if (name === "is_admin") return ok(db.scn === "fmadmin" || db.scn === "admin");
+  if (name === "is_admin") return ok(db.scn === "fmadmin" || db.scn === "fmfull" || db.scn === "admin");
   // поддержка у админа: обращения и тарифы (файл 89 — VIP первыми)
   if (db.scn === "admin" && name === "admin_support_threads") {
     const at = (h) => new Date(Date.now() - h * 3600000).toISOString();
@@ -900,9 +902,6 @@ const server = http.createServer(async (req, res) => {
   if (p === "/index.html") {
     // вместо настоящей библиотеки Supabase — поддельный клиент
     body = Buffer.from(body.toString("utf8").replace(/<script src="supabase\.js[^"]*"><\/script>/, '<script src="/tests/browser/fake_supabase.js"></script>'));
-  }
-  if (p === "/factory-map/index.html") {
-    body = Buffer.from(body.toString("utf8").replace(/<script src="\.\.\/supabase\.js[^"]*"><\/script>/, '<script src="/tests/browser/fake_supabase.js"></script>'));
   }
   res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-store" });
   res.end(body);

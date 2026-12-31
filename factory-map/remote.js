@@ -1,28 +1,27 @@
 /* Хранение карты в Supabase для раздела внутри ULA Factory. Подключается только на опубликованной странице.
    Администратор работает со своей прежней картой (factory_map_data, строка 'main', factory-map/setup.sql).
    Любой другой вошедший человек — со своей личной картой (factory_maps, файл 73): чужие карты база не отдаёт. */
-(function(){
+// client — общий вход приложения; root — корень раздела; O — { home(), reload(), ws() }.
+window.ULA.fmapRemote=function(client,root,O){
   'use strict';
-  const ADMIN_TABLE='factory_map_data',NAME='main',OWN_TABLE='factory_maps',HOME='../';
-  const cfg=window.CARGO_CONFIG||{};
-  const client=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
+  const ADMIN_TABLE='factory_map_data',NAME='main',OWN_TABLE='factory_maps';
   let version=null,mode=null,uid=null;
   const empty=()=>({factories:[],areas:[],tasks:[],news:[],visits:[],logs:[],cities:[],places:[]});
   const missing=e=>!!e&&(e.code==='PGRST205'||e.code==='42P01');
 
-  const BUTTON='display:block;padding:12px 16px;border-radius:12px;background:#151417;color:#fff;font-weight:600;text-align:center;text-decoration:none;border:0;cursor:pointer;font:inherit';
+  const BUTTON='display:block;padding:12px 16px;border-radius:12px;background:var(--primary);color:#fff;font-weight:600;text-align:center;text-decoration:none;border:0;cursor:pointer;font:inherit';
   const never=()=>new Promise(()=>{});
-  const backHome={label:'Открыть ULA Factory',href:HOME};
-  const reload={label:'Обновить страницу',onClick:()=>location.reload()};
+  const backHome={label:'На главную',onClick:O.home};
+  const reload={label:'Обновить карту',onClick:O.reload};
 
   function showScreen(title,text,actions){
-    document.getElementById('remoteScreen')?.remove();
+    root.querySelector('#remoteScreen')?.remove();
     const box=document.createElement('div');
     box.id='remoteScreen';
     box.setAttribute('role','alertdialog');
-    box.style.cssText='position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:16px;background:var(--bg,#f5f5f7)';
+    box.style.cssText='position:absolute;inset:0;z-index:3000;display:grid;place-items:center;padding:16px;background:var(--bg,#f5f5f7)';
     const card=document.createElement('div');
-    card.style.cssText='display:grid;gap:12px;width:100%;max-width:420px;padding:24px;background:#fff;border-radius:16px;box-shadow:0 8px 30px rgba(20,20,30,.12)';
+    card.style.cssText='display:grid;gap:12px;width:100%;max-width:420px;padding:24px;background:var(--card);border-radius:16px;box-shadow:0 8px 30px rgba(20,20,30,.12)';
     const h=document.createElement('h2');
     h.style.margin='0';
     h.textContent=title;
@@ -32,7 +31,7 @@
     card.append(h,p);
     actions.forEach(a=>card.append(a.el||actionButton(a)));
     box.append(card);
-    document.body.append(box);
+    root.querySelector('.fm').append(box);
   }
 
   function actionButton(a){
@@ -78,7 +77,7 @@
         validate(data);
         const{error}=await client.from(ADMIN_TABLE).insert({name:NAME,data});
         if(error)throw Error(error.message);
-        location.reload();
+        O.reload();
       }catch(e){
         showScreen('Файл не загружен',e.message,[reload]);
       }
@@ -142,7 +141,7 @@
     // Запись не прошла: либо данные уже новее, либо доступ закончился.
     const now=await mine(client.from(table).select('version'));
     if(now.data?.length&&now.data[0].version!==version){
-      showScreen('Карта уже изменилась','Данные изменили в другой вкладке или на другом устройстве. Последняя правка не сохранена. Обновите страницу и повторите её.',[reload]);
+      showScreen('Карта уже изменилась','Данные изменили в другой вкладке или на другом устройстве. Последняя правка не сохранена. Обновите карту и повторите её.',[reload]);
       throw Error('данные уже изменились');
     }
     showScreen('Нужен вход','Доступ закончился. Последняя правка не сохранена. Войдите в ULA Factory заново.',[backHome]);
@@ -170,24 +169,14 @@
     if(list.length)await client.storage.from(PHOTOS).remove(list);
   }
 
-  // mode: 'admin' — карта администратора, 'own' — личная карта байера (известно после загрузки).
-  window.FACTORY_MAP_REMOTE={request:(method,body)=>method==='PUT'?save(body):load(),get mode(){return mode},photoUpload,photoUrls,photoRemove};
+  // Контакты из «Поставщиков» — чтобы перенести их на карту одним нажатием
+  async function contacts(){
+    const ws=O.ws();
+    if(!ws)return[];
+    const{data,error}=await client.from('suppliers').select('id,name,contact_person,phone,wechat,city,category,address').eq('workspace_id',ws).eq('kind','supplier').limit(500);
+    return error?[]:(data||[]).filter(x=>x.city||x.address);
+  }
 
-  // Обратный путь в основное приложение: логотип на компьютере и строка в «Ещё» на телефоне.
-  document.addEventListener('DOMContentLoaded',()=>{
-    document.querySelectorAll('.brand').forEach(el=>{
-      el.style.cursor='pointer';
-      el.title='Вернуться в ULA Factory';
-      el.addEventListener('click',()=>{location.href=HOME});
-    });
-    const more=document.querySelector('#more .group');
-    if(more){
-      const back=document.createElement('a');
-      back.className='row';
-      back.href=HOME;
-      back.style.textDecoration='none';
-      back.innerHTML='<span class="row-main"><b>Вернуться в ULA Factory</b></span>';
-      more.prepend(back);
-    }
-  });
-})();
+  // mode: 'admin' — карта администратора, 'own' — личная карта байера (известно после загрузки).
+  return{request:(method,body)=>method==='PUT'?save(body):load(),get mode(){return mode},photoUpload,photoUrls,photoRemove,contacts};
+};

@@ -152,8 +152,10 @@ async function waitFor(expression, what, timeout = 8000) {
     await sleep(60);
   }
 }
-const visible = (sel) => `(function(){var e=document.querySelector(${JSON.stringify(sel)});if(!e)return false;var r=e.getBoundingClientRect();var s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=="hidden"&&s.display!=="none"})()`;
-const click = (sel) => ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)});if(!e)throw new Error("нет элемента ${sel.replace(/"/g, "'")}");e.click();return true})()`);
+// «fm:…» — искать внутри раздела «Карта фабрик» (его разметка живёт в Shadow DOM, js/fmap.js)
+const one = (sel) => sel.startsWith("fm:") ? `((document.querySelector("#tab-fmap:not(.hidden) .fmap-host")||{}).shadowRoot||document.createElement("i")).querySelector(${JSON.stringify(sel.slice(3))})` : `document.querySelector(${JSON.stringify(sel)})`;
+const visible = (sel) => `(function(){var e=${one(sel)};if(!e)return false;var r=e.getBoundingClientRect();var s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=="hidden"&&s.display!=="none"})()`;
+const click = (sel) => ev(`(function(){var e=${one(sel)};if(!e)throw new Error("нет элемента ${sel.replace(/"/g, "'")}");e.click();return true})()`);
 async function open(query) {
   events.length = 0;
   await cdp("Page.navigate", { url: BASE + query });
@@ -197,12 +199,15 @@ const LAYERS = `(function(){
 const MEASURE = `(function(){
   var vw = window.innerWidth, out = { overflow: Math.max(document.documentElement.scrollWidth - vw, vw < 1000 && navigator.maxTouchPoints ? vw - screen.width : 0), wide: [], nameless: [], tiny: [], small: 0, smallList: [], keys: [] };
   function shown(e){ var r=e.getBoundingClientRect(), s=getComputedStyle(e); return r.width>0&&r.height>0&&s.visibility!=="hidden"&&s.display!=="none"&&s.opacity!=="0"; }
-  function onTop(e){ var r=e.getBoundingClientRect(); var x=Math.min(vw-1,Math.max(0,r.left+r.width/2)), y=Math.min(innerHeight-1,Math.max(0,r.top+r.height/2)); if(r.bottom<0||r.top>innerHeight) return false; var t=document.elementFromPoint(x,y); return !!t&&(e===t||e.contains(t)||t.contains(e)); }
+  function onTop(e){ var r=e.getBoundingClientRect(); var x=Math.min(vw-1,Math.max(0,r.left+r.width/2)), y=Math.min(innerHeight-1,Math.max(0,r.top+r.height/2)); if(r.bottom<0||r.top>innerHeight) return false; var t=e.getRootNode().elementFromPoint(x,y); return !!t&&(e===t||e.contains(t)||t.contains(e)); }
   function name(e){ return (e.id?"#"+e.id:e.tagName.toLowerCase()+(e.className&&typeof e.className==="string"?"."+e.className.trim().split(/\\s+/).slice(0,2).join("."):"")); }
   var scope = document.querySelector(".modal.open:last-of-type") || document;
   var open = Array.prototype.slice.call(document.querySelectorAll(".modal.open")); if (open.length) scope = open[open.length-1];
   if (out.overflow > 1) Array.prototype.forEach.call(document.body.querySelectorAll("*"), function(e){ if(out.wide.length<5&&shown(e)){ var r=e.getBoundingClientRect(); if(r.right>vw+1&&r.width<=vw*3&&!e.closest(".chips,.tabs,[data-scroll-x],.table-wrap,.an-chart")) out.wide.push(name(e)+" →"+Math.round(r.right)); } });
-  Array.prototype.forEach.call(scope.querySelectorAll("button, a[href], [role=button], input[type=checkbox], input[type=radio], select"), function(e){
+  var deep = document.querySelector("#tab-fmap:not(.hidden) .fmap-host"); deep = scope === document && deep && deep.shadowRoot;   // «Карта фабрик»
+  var press = "button, a[href], [role=button], input[type=checkbox], input[type=radio], select";
+  if (deep) Array.prototype.forEach.call(deep.querySelectorAll(".fm *"), function(e){ if(out.wide.length<5&&shown(e)&&!e.closest(".leaflet-container,.tabbar,.crumbs,.scene3d,.kind-chips")){ var r=e.getBoundingClientRect(); if(r.right>vw+1){ out.wide.push(name(e)+" →"+Math.round(r.right)); out.overflow=Math.max(out.overflow,Math.round(r.right-vw)); } } });
+  Array.prototype.slice.call(scope.querySelectorAll(press)).concat(deep ? Array.prototype.slice.call(deep.querySelectorAll(press)) : []).forEach(function(e){
     if(!shown(e)||!onTop(e)) return;
     var r=e.getBoundingClientRect();
     if(/^(BUTTON|A)$/.test(e.tagName)||e.getAttribute("role")==="button"){
@@ -577,23 +582,44 @@ const SCREENS = [
   }, see: "#home-route", after: closeModals },
   { id: "goal-number", name: "Мои цели: считать само по заказам", go: async () => { await tab("goals"); await click('[data-gl="view"][data-v="goals"]'); await click('.gl-goal [data-gl="edit-goal"][data-id="pg1"]'); await waitFor(visible("#gl-dlg[open] #glg-target"), "поле «Сколько нужно»"); }, see: "#glg-target" },
   { id: "fmap-form", name: "Карта фабрик: окно новой фабрики", go: async () => {
-      events.length = 0;
-      await cdp("Page.navigate", { url: BASE.replace("/index.html", "/factory-map/") + "?scn=fmadmin" });
-      // карта загрузилась целиком: списки городов заполнены, кнопка «+ Фабрика» видна (на медленной машине это не сразу)
-      await waitFor(`${visible("#addHere")} && document.querySelector('#factoryForm select[name="city"]').options.length > 1`, "карта загрузилась", 20000);
-      await click("#addHere");
-      await waitFor(visible('#factoryDialog[open] input[name="company_cn"]'), "окно новой фабрики"); },
-    see: "#factoryDialog[open] .form-actions",
-    after: async () => { await ev(`(function(){var d=document.getElementById("factoryDialog");if(d&&d.open)d.close();return true})()`); } },
+      await open("?scn=fmadmin"); await tab("fmap");
+      // карта загрузилась целиком: списки городов заполнены, кнопка «+» видна (на медленной машине это не сразу)
+      await waitFor(`${visible("fm:#addHere")} && ${one('fm:#factoryForm select[name="city"]')}.options.length > 1 && !!ULA.fmap.app().debug().map`, "карта загрузилась", 20000);
+      await click("fm:#addHere");
+      await waitFor(visible('fm:#factoryDialog[open] input[name="company_cn"]'), "окно новой фабрики"); },
+    see: "fm:#factoryDialog[open] .form-actions",
+    after: async () => { await ev("(ULA.fmap.back(),true)"); if (await ev(visible("fm:#factoryDialog[open]"))) throw new Error("«назад» не закрыл окно фабрики"); } },
   { id: "fmap-places", name: "Карта фабрик: полезные места", go: async () => {
-      await click('#tabbar [data-page="places"]');
-      await waitFor(visible("#places.active #placeKinds .kind-chip"), "раздел «Места»"); },
-    see: "#places .empty-places" },
+      await click('fm:#tabbar [data-page="places"]');
+      await waitFor(visible("fm:#places.active #placeKinds .kind-chip"), "вкладка «Места»"); },
+    see: "fm:#places .empty-places" },
   { id: "fmap-place-form", name: "Карта фабрик: окно нового места", go: async () => {
-      await click("#addPlace");
-      await waitFor(visible('#placeDialog[open] #placeKindSeg input[value="hotel"]'), "окно нового места"); },
-    see: "#placeDialog[open] .add-photo",
-    after: async () => { await ev(`(function(){var d=document.getElementById("placeDialog");if(d&&d.open)d.close();var t=document.querySelector('#tabbar [data-page="map"]');if(t)t.click();return true})()`); } },
+      await click("fm:#addPlace");
+      await waitFor(visible('fm:#placeDialog[open] #placeKindSeg input[value="hotel"]'), "окно нового места"); },
+    see: "fm:#placeDialog[open] .add-photo",
+    after: async () => { await ev("(ULA.fmap.back(),ULA.fmap.back(),true)"); if (!await ev(visible("fm:#mapScreen"))) throw new Error("«назад» не вернул на карту"); } },
+  // объёмный Китай: фабрики стоят столбиками, поиск подводит камеру, город открывает улицы, «назад» возвращает; в другие разделы карта не лезет
+  { id: "fmap-3d", name: "Карта фабрик: объёмный Китай", go: async () => {
+      await open("?gl3=1&scn=fmfull"); await ev("window.__w3=[];var cw=console.warn;console.warn=function(a){if(a==='3D')window.__w3.push(String(arguments[1]));cw.apply(console,arguments)};true");
+      await tab("fmap"); await waitFor(`${visible("fm:#scene3d canvas")} && ${one("fm:.m3-tag.hot:not(.off)")}`, "3D-карта с фабриками", 25000); }, see: "fm:.m3-tag.hot:not(.off)" },
+  { id: "fmap-find", name: "Карта фабрик: поиск товара на 3D", go: async () => {
+      await click('fm:[data-action="find"][data-id="Обувь"]'); await waitFor(`ULA.fmap.app().debug().S3.cam().d < .9 && ${one("fm:.m3-tag:not(.prov):not(.off)")}`, "камера подошла к городам"); }, see: "fm:#contextPanel [data-action=city]",
+    after: async () => { await ev("(ULA.fmap.back(),true)"); await waitFor("ULA.fmap.app().debug().S3.cam().d > .95", "снова весь Китай"); } },
+  { id: "fmap-bring", name: "Карта фабрик: поставщики на карту", go: async () => {
+      await waitFor(visible('fm:[data-action="bring"]'), "строка «Перенести поставщиков»"); await click('fm:[data-action="bring"]');
+      await waitFor(`!${one('fm:[data-action="bring"]')} && ${one('fm:[data-n="factories"]')}.textContent === "7"`, "поставщик на карте"); }, see: "fm:#toast" },
+  { id: "fmap-city", name: "Карта фабрик: улицы города", go: async () => {
+      await ev("(ULA.fmap.app().debug().S3.view.wake(),true)"); await click('fm:.m3-tag.hot');
+      await waitFor(`ULA.fmap.app().debug().nav.level === "city" && !ULA.fmap.app().debug().shown3 && ${visible("fm:#leafletMap")}`, "улицы города", 12000); }, see: "fm:#breadcrumbs",
+    after: async () => {
+      await ev("(ULA.fmap.back(),true)"); await waitFor("ULA.fmap.app().debug().shown3", "объёмный Китай вернулся");
+      await tab("orders"); if (await ev("document.querySelector('.fmap-host').getBoundingClientRect().width")) throw new Error("карта видна поверх «Заказов»");
+      const t = Date.now(); await tab("fmap"); if (!await ev(visible("fm:#scene3d canvas")) || Date.now() - t > 3000) throw new Error("второй раз карта открывается не сразу");
+      const w = await ev("window.__w3.join(' | ')"); if (w || await ev("ULA.fmap.app().debug().S3.view.gl.isContextLost()")) throw new Error("ошибки 3D на карте: " + w);
+    } },
+  { id: "fmap-old", name: "Карта фабрик: старый адрес ведёт в раздел", go: async () => {
+      events.length = 0; await cdp("Page.navigate", { url: BASE.replace("/index.html", "/factory-map/index.html") + "?scn=veteran" });
+      await waitFor(visible("fm:#sheetTitle"), "раздел открылся со старого адреса", 20000); }, see: "fm:#tabbar" },
   // «Помощник ULA»: окно, ответ с действием (откроет «Долги»), страница клиента
   { id: "jv-open", name: "Помощник ULA: окно", go: async () => { await open("?scn=veteran"); await waitFor(visible("#jv-btn"), "кнопка помощника"); await click("#jv-btn"); await waitFor(visible("#modal-jarvis.open #jv-chips .jv-chip"), "окно помощника"); }, see: "#modal-jarvis" },
   { id: "jv-view", name: "Помощник ULA: ответ с панелью цифр", go: async () => { await click('#jv-chips [data-jv-ask]:nth-child(3)'); await waitFor(visible("#jv-view .jvv-tiles"), "панель прибыли"); }, see: "#jv-view" },

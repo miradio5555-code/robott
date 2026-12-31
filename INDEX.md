@@ -152,7 +152,7 @@
 - `landing_shots.mjs` и `og-card.html` — снимки главной и картинка превью ссылки.
 
 ## Прочее
-- `factory-map/` — «Карта фабрик», отдельная страница администратора (файл 80 убрал старые фабрики; в окне фабрики — город, район, «насколько знаете» и «Удалить фабрику»; раздел «Места» — отели, кафе, рынки с фото, файл 81: `renderPlaces`, `openPlace`, `openPlaceForm`, фото через `FACTORY_MAP_REMOTE.photoUpload`).
+- `factory-map/` — раздел «Карта фабрик» (`#tab-fmap`). Загружает `js/fmap.js` (`U.fmap.open/leave/warm/canBack/back`) в Shadow DOM: стили и id не смешиваются с сайтом. `view.html` — разметка, `styles.css` — оформление (тёмная тема `:host([dark])`), `app.js` — логика (`ULA.fmapApp`), `remote.js` — база (`factory_map_data` у администратора, `factory_maps` — своя карта байера), `scene.js` — объёмный Китай (`ULA.fmapScene`, движок `js/gl3.js`), `index.html` + `go.js` — переход со старого адреса. Границы: `scripts/china3d.mjs` делает из `data/geo/china-adm1.geojson` лёгкие `data/china-3d.json` и `data/china-adm1.json`. Стенд: `?scn=fmadmin` (пусто), `?scn=fmfull` (фабрики есть); в smoke селектор `fm:…` ищет внутри карты.
 - `mobile/STORES.md` — что нужно для App Store и Google Play.
 - `mobile/` — оболочка iOS на Capacitor (`copy-web.sh` копирует сайт в `www`).
 - `integrations/whatsapp/` — Python-шлюз WhatsApp.

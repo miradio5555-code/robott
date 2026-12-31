@@ -436,7 +436,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20270101n"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20270101o"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -877,6 +877,7 @@
     db.auth.onAuthStateChange(function (event, session) {
       if (event === "SIGNED_OUT" && mode === "admin") {
         if (ULA.inbox) ULA.inbox.clear();
+        ULA.fmap.clear();
         adminEntryUserId = "";
         adminEntryPromise = null;
         state.orders = [];
@@ -1055,29 +1056,16 @@
     // устройство — для поддержки; окно «уведомления и местоположение» — после обучения
     if (ULA.device) ULA.device.afterLogin();
     if (!state.limited) warmFactoryMap();
+    // пришли по старому адресу карты (factory-map/) — сразу в раздел
+    try { if (sessionStorage.getItem("ula_go_tab") === "fmap") { sessionStorage.removeItem("ula_go_tab"); switchTab("fmap"); } } catch (e) { /* ignore */ }
   }
 
-  // «Карта фабрик» — отдельная страница (factory-map/). Пока сайт свободен, её файлы (≈0,6 МБ) заранее кладём в память
-  // телефона (sw.js хранит всё с ?v=), — тогда карта открывается сразу. Один раз на версию; при экономии трафика — нет.
-  // Данные карты (фабрики) сюда не попадают: их страница карты берёт из базы при открытии.
+  // «Карта фабрик» (js/fmap.js): пока сайт свободен, её файлы заранее кладём в память телефона (sw.js хранит всё с ?v=) —
+  // тогда раздел открывается сразу. Один раз на версию. Фабрики сюда не попадают: их карта берёт из базы при открытии.
   function warmFactoryMap() {
-    var c = navigator.connection;
-    if (c && (c.saveData || /2g/.test(c.effectiveType || ""))) return;
     try { if (localStorage.getItem("ula_fmap_warm") === APP_VERSION) return; } catch (e) { /* ignore */ }
-    var run = function () {
-      var base = new URL("factory-map/", location.href);
-      fetch(base.href, { cache: "no-cache" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (html) {
-        var urls = [], m, re = /(?:src|href)="([^"]+\?v=[^"]+)"/g;
-        while ((m = re.exec(html))) urls.push(new URL(m[1], base).href);
-        if (!urls.length) return;
-        return Promise.all(urls.map(function (u) {
-          return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.arrayBuffer(); });
-        })).then(function () {
-          try { localStorage.setItem("ula_fmap_warm", APP_VERSION); } catch (e) { /* ignore */ }
-        });
-      }).catch(function () { /* нет сети — карта просто загрузится при открытии */ });
-    };
     setTimeout(function () {
+      var run = function () { ULA.fmap.warm(); try { localStorage.setItem("ula_fmap_warm", APP_VERSION); } catch (e) { /* ignore */ } };
       if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 8000 }); else run();
     }, 3000);
   }
@@ -2540,7 +2528,7 @@
   function canGoBack() {
     if (!state.me || shownView !== "admin") return false;
     return $("#lightbox").classList.contains("open") || backOpenModals().length > 0 || backMenuOpen() ||
-      !!(ULA.chat && ULA.chat.canBack && ULA.chat.canBack()) || !!(ULA.inbox && ULA.inbox.canBack && ULA.inbox.canBack()) || backNav.tabs.length > 0 || (!!state.tab && state.tab !== backRoot());
+      !!(ULA.chat && ULA.chat.canBack && ULA.chat.canBack()) || !!(ULA.inbox && ULA.inbox.canBack && ULA.inbox.canBack()) || ULA.fmap.canBack() || backNav.tabs.length > 0 || (!!state.tab && state.tab !== backRoot());
   }
   function armBack() {
     if (backNav.armed || !canGoBack()) return;
@@ -2552,6 +2540,7 @@
     if (open.length) { requestClose(open[open.length - 1].id); return true; }
     if (backMenuOpen()) { closeSectionMenu(); return true; }
     if (ULA.chat && ULA.chat.canBack && ULA.chat.canBack()) { ULA.chat.back(); return true; }
+    if (ULA.fmap.canBack()) { ULA.fmap.back(); return true; }
     if (ULA.inbox && ULA.inbox.canBack && ULA.inbox.canBack()) { ULA.inbox.back(); return true; }   // диалог WhatsApp на телефоне
     var to = null;
     while (backNav.tabs.length && !to) { var t0 = backNav.tabs.pop(); if (t0 !== state.tab) to = t0; }
@@ -2579,8 +2568,9 @@
     var chatOn = !!(ULA.chat && ULA.chat.isOn());
     if (state.limited && name !== "profile" && !(name === "chats" && chatOn)) name = "team";   // файл 69: сотрудник только со своими заказами (и «Чаты», файл 93)
     if (shownTab === "chats" && name !== "chats" && ULA.chat) ULA.chat.onLeave();
-    state.tab = name === "home" || name === "inbox" || name === "clients" || name === "shop" || name === "expenses" || name === "shipments" || name === "debts" || name === "report" || name === "analytics" || name === "suppliers" || name === "quote" || name === "exchange" || name === "profile" || (name === "goals" && !!ULA.goals) || (name === "chats" && chatOn) || (name === "team" && ULA.teamwork && ULA.teamwork.isOn()) || ((name === "buyers" || name === "cargos" || name === "support" || name === "business") && isAdmin) ? name : "orders";
-    if (!state.ws && state.tab !== "buyers" && state.tab !== "cargos" && state.tab !== "quote" && state.tab !== "exchange" && state.tab !== "support" && state.tab !== "business" && state.tab !== "goals") state.tab = isAdmin ? "buyers" : "orders";
+    if (shownTab === "fmap" && name !== "fmap") ULA.fmap.leave();
+    state.tab = name === "home" || name === "inbox" || name === "clients" || name === "shop" || name === "expenses" || name === "shipments" || name === "debts" || name === "report" || name === "analytics" || name === "suppliers" || name === "quote" || name === "exchange" || name === "profile" || (name === "goals" && !!ULA.goals) || (name === "fmap" && !!ULA.fmap) || (name === "chats" && chatOn) || (name === "team" && ULA.teamwork && ULA.teamwork.isOn()) || ((name === "buyers" || name === "cargos" || name === "support" || name === "business") && isAdmin) ? name : "orders";
+    if (!state.ws && state.tab !== "buyers" && state.tab !== "cargos" && state.tab !== "quote" && state.tab !== "exchange" && state.tab !== "support" && state.tab !== "business" && state.tab !== "goals" && state.tab !== "fmap") state.tab = isAdmin ? "buyers" : "orders";
     $("#tab-home").classList.toggle("hidden", state.tab !== "home");
     $("#tab-orders").classList.toggle("hidden", state.tab !== "orders");
     $("#tab-clients").classList.toggle("hidden", state.tab !== "clients");
@@ -2602,6 +2592,7 @@
     $("#tab-team").classList.toggle("hidden", state.tab !== "team");
     $("#tab-goals").classList.toggle("hidden", state.tab !== "goals");
     $("#tab-chats").classList.toggle("hidden", state.tab !== "chats");
+    $("#tab-fmap").classList.toggle("hidden", state.tab !== "fmap");
     if (state.tab !== shownTab) {
       // «Назад» (кнопка телефона, жест, браузер) вернёт в прошлый раздел — см. «Назад» ниже
       if (shownTab && !backNav.busy) { backNav.tabs.push(shownTab); if (backNav.tabs.length > 20) backNav.tabs.shift(); }
@@ -2655,6 +2646,7 @@
     if (state.tab === "team" && ULA.teamwork) ULA.teamwork.open();
     if (state.tab === "goals" && ULA.goals && db) ULA.goals.open();
     if (state.tab === "chats" && ULA.chat) ULA.chat.open();
+    if (state.tab === "fmap") ULA.fmap.open();
     if (state.tab === "home" && ULA.goals && db) ULA.goals.home();   // «Фокус дня» на Главной
     if (ULA.profile) ULA.profile.refreshCard();
     if (state.tab === "exchange" && db) ULA.exchange.open();
@@ -2684,7 +2676,7 @@
     if (ico && ULA.icon) {
       var tab = state.tab === "report" ? "analytics" : state.tab;
       var ICONS = { home: "home", exchange: "swap", orders: "package", clients: "users", shop: "store", debts: "wallet", analytics: "chart", expenses: "receipt", quote: "calc",
-        suppliers: "factory", shipments: "truck", buyers: "id", cargos: "truck", business: "pie", inbox: "message", support: "lifebuoy", profile: "id", goals: "target", chats: "message" };
+        suppliers: "factory", shipments: "truck", buyers: "id", cargos: "truck", business: "pie", inbox: "message", support: "lifebuoy", profile: "id", goals: "target", chats: "message", fmap: "map" };
       ico.innerHTML = ULA.icon(ICONS[tab] || "package", 17);
       ico.className = "section-menu-ico g-" + ((active && active.getAttribute("data-group")) || "main");
     }

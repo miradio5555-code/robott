@@ -9180,7 +9180,7 @@ span.rd-stop { cursor: default; } .rd-stop.ok b { color: var(--success-text); }
 #tab-report, .tab[data-tab="report"], #tab-business, .tab[data-tab="business"] { --obj: url(img/w/report.webp?r=1); }
 #tab-shipments, .tab[data-tab="shipments"], .obj-truck { --obj: url(img/w/truck.webp?r=1); }
 #tab-shop, .tab[data-tab="shop"] { --obj: url(img/w/shop.webp?r=1); }
-.tab[href^="factory-map"] { --obj: url(img/w/places.webp?r=1); }
+.tab[data-tab="fmap"] { --obj: url(img/w/places.webp?r=1); }
 .tab[href^="academy"] { --obj: url(img/w/books.webp?r=1); }
 #vol-menu { --obj: url(img/w/weigh.webp?r=1); }
 #import-menu { --obj: url(img/w/sheet.webp?r=1); }
@@ -10211,3 +10211,12 @@ html[data-theme="dark"] .w3-hero::after, .hr-stage:has(.hr-clock) .w3-hero::afte
 #hr-hud input, #hr-hud form { pointer-events: auto; }
 @media (max-width: 1100px) { .gr-cols { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) { .gr-step, .gr { margin-inline: 8px; padding: 18px; } .gr-sk { grid-template-columns: minmax(0, 1fr); } .gr-step .gr-st { flex-basis: 180px; } .hr-ask .input { flex-basis: 100%; } }
+
+/* ---------- Раздел «Карта фабрик»: всё место под шапкой, оформление самой карты — factory-map/styles.css ---------- */
+.fmap { position: fixed; right: 0; bottom: 0; z-index: 1; background: var(--bg); overflow: hidden; }
+.fmap-host { position: absolute; inset: 0; }
+.fmap-wait { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; color: var(--text-2); background: var(--bg); }
+.fmap-wait i { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--accent); animation: fmap-spin .9s linear infinite; }
+.fmap-wait.bad i { display: none; }
+@keyframes fmap-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fmap-wait i { animation: none; } }
