@@ -352,6 +352,7 @@
     function start() {   // один раз показываем путь сами: рынок → перевал; дальше ведёт человек
       if (sc.clientWidth * (window.devicePixelRatio || 1) > 1900) sharp(sc, W);
       if (d.at != null) { hold(); set(a + (z - a) * d.at); return; }
+      if (d.wait) { set(a); return; }   // обучение: ведёт только человек
       set(still() ? rest : a);
       if (still()) return;
       function show() { setTimeout(function () { if (!touched && sc.isConnected) run(rest, 3600); }, 400); }
@@ -365,7 +366,7 @@
     function ready() { if (gone || !sc.isConnected) return; gone = true; sc.classList.add("ready"); start(); }
     if (map.complete && map.naturalWidth) requestAnimationFrame(ready); else { map.addEventListener("load", ready); map.addEventListener("error", ready); }
     set(d.at != null ? a + (z - a) * d.at : a);
-    return { at: function () { return touched ? (cur - a) / (z - a) : null; } };
+    return { at: function () { return touched ? (cur - a) / (z - a) : null; }, to: function (i, ms) { hold(); run(W.at[i], ms); } };
   }
 
   document.addEventListener("click", function (e) {

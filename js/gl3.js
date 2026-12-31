@@ -110,15 +110,15 @@
 
   // ---------- шейдеры ----------
   var VS = "#version 300 es\nprecision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec4 c;layout(location=3)in vec2 u;" +
-    "uniform mat4 VP,W,L;out vec3 N,P;out vec4 C,S;out vec2 T;void main(){vec4 w=W*vec4(p,1.);P=w.xyz;N=mat3(W)*n;C=c;T=u;S=L*vec4(w.xyz+normalize(N)*.03,1.);gl_Position=VP*w;}";
-  var FS = "#version 300 es\nprecision highp float;precision highp sampler2DShadow;in vec3 N,P;in vec4 C,S;in vec2 T;uniform sampler2DShadow sh;uniform sampler2D tx;uniform vec3 sun,sunC,sky,gnd,eye;uniform float night,time,alpha,texel;uniform int mode;out vec4 o;" +
+    "uniform vec3 bend;uniform mat4 VP,W,L;out vec3 N,P;out vec4 C,S;out vec2 T;void main(){vec4 w=W*vec4(p,1.);P=w.xyz;N=mat3(W)*n;C=c;T=u;S=L*vec4(w.xyz+normalize(N)*.03,1.);w.y-=bend.x*dot(w.xz,w.xz);gl_Position=VP*w;}";
+  var FS = "#version 300 es\nprecision highp float;precision highp sampler2DShadow;in vec3 N,P;in vec4 C,S;in vec2 T;uniform sampler2DShadow sh;uniform sampler2D tx;uniform vec3 sun,sunC,sky,gnd,eye,bend;uniform float night,time,alpha,texel;uniform int mode;out vec4 o;" +
     "float shade(){vec3 q=S.xyz/S.w*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.||q.z>1.)return 1.;q.z-=.0012;float s=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(sh,vec3(q.xy+vec2(i,j)*texel*1.35,q.z));return s/9.;}" +
     "void main(){float s=shade();if(mode==3){float a=(1.-s)*.30*alpha*(1.-smoothstep(.5,1.,length(T)));o=vec4(vec3(.20,.06,.05)*a,a);return;}" +
     "vec3 n=normalize(N),v=normalize(eye-P);vec4 b=C;if(mode==1){b=texture(tx,T);if(b.a<.02)discard;b.a=0.;}vec3 k=pow(b.rgb,vec3(2.2));float gl=mode==1?0.:b.a;" +
     "if(mode==2){float w=sin(P.x*5.+time*1.1)*.5+sin(P.z*7.-time*1.4+P.x*3.)*.5;n=normalize(vec3(w*.07,1.,cos(P.x*4.+P.z*5.+time)*.07));}" +
     "float d=max(dot(n,sun),0.)*s,h=n.y*.5+.5;vec3 r=reflect(-sun,n);float sp=pow(max(dot(r,v),0.),mode==2?90.:22.)*s;" +
     "vec3 l=sunC*d+mix(gnd,sky,h);vec3 x=k*l+sunC*sp*(mode==2?.9:.07);x+=sky*pow(1.-max(dot(n,v),0.),4.)*(mode==2?.35:.05);" +
-    "x=mix(x,k*2.1,gl*night);x=x/(1.+max(max(x.r,x.g),x.b)*.12);float a=alpha;o=vec4(pow(x,vec3(1./2.2))*a,a);}";
+    "x=mix(x,k*2.1,gl*night);x=x/(1.+max(max(x.r,x.g),x.b)*.12);float a=alpha;if(bend.z>0.)a*=1.-smoothstep(bend.y,bend.z,length(P.xz));o=vec4(pow(x,vec3(1./2.2))*a,a);}";
   var DV = "#version 300 es\nprecision highp float;layout(location=0)in vec3 p;uniform mat4 VP,W;void main(){gl_Position=VP*W*vec4(p,1.);}", DF = "#version 300 es\nprecision mediump float;void main(){}";
 
   function prog(g, v, f) {
@@ -160,7 +160,7 @@
     g.bindTexture(g.TEXTURE_2D, white); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
 
     var v = {
-      el: cv, gl: g, night: 0, eye: [0, 8, 16], to: [0, 0, 0], fov: .5, sun: norm([-.55, .78, .5]), live: true,
+      el: cv, gl: g, night: 0, eye: [0, 8, 16], to: [0, 0, 0], fov: .5, sun: norm([-.55, .78, .5]), live: true, bend: [0, 0, 0],   // bend: изгиб земли, с какого и до какого расстояния даль тает
       geo: function (m, uv) {
         var a = g.createVertexArray(), n = m.p.length / 3, bs = []; g.bindVertexArray(a);
         [[0, new Float32Array(m.p), 3, g.FLOAT, false], [1, new Float32Array(m.n), 3, g.FLOAT, false], [2, new Uint8Array(m.c.map(function (x, i) { return Math.max(0, Math.min(255, i % 4 === 3 ? x * 255 : x)); })), 4, g.UNSIGNED_BYTE, true]].concat(uv ? [[3, new Float32Array(uv), 2, g.FLOAT, false]] : []).forEach(function (x) {
@@ -177,7 +177,7 @@
         return x;
       },
       // точка мира → точка на экране холста
-      spot: function (p) { var m = v.vp, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return [((m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w * .5 + .5) * cv.clientWidth, (.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w * .5) * cv.clientHeight, w]; },
+      spot: function (p) { p = [p[0], p[1] - v.bend[0] * (p[0] * p[0] + p[2] * p[2]), p[2]]; var m = v.vp, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return [((m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w * .5 + .5) * cv.clientWidth, (.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w * .5) * cv.clientHeight, w]; },
       wake: function () { dirty = true; if (!raf && !dead) { last = 0; raf = requestAnimationFrame(step); } },
       draw: function (now) { render(now || performance.now(), 0); }
     };
@@ -195,7 +195,7 @@
       var N = v.night, u = main.u; g.useProgram(main.p);
       function c3(a, b) { return [a[0] + (b[0] - a[0]) * N, a[1] + (b[1] - a[1]) * N, a[2] + (b[2] - a[2]) * N]; }
       g.uniformMatrix4fv(u.VP, false, v.vp); g.uniformMatrix4fv(u.L, false, L); g.uniform3fv(u.sun, s); g.uniform3fv(u.eye, v.eye); g.uniform3fv(u.sunC, c3([1.22, 1.10, .94], [.36, .27, .27])); g.uniform3fv(u.sky, c3([.58, .60, .65], [.19, .16, .19])); g.uniform3fv(u.gnd, c3([.30, .25, .22], [.10, .07, .08]));
-      g.uniform1f(u.night, N); g.uniform1f(u.time, (now - t0) / 1000); g.uniform1f(u.texel, 1 / SZ);
+      g.uniform3fv(u.bend, v.bend); g.uniform1f(u.night, N); g.uniform1f(u.time, (now - t0) / 1000); g.uniform1f(u.texel, 1 / SZ);
       g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, tex); g.uniform1i(u.sh, 0); g.uniform1i(u.tx, 1); g.activeTexture(g.TEXTURE1);
       list.forEach(function (x) {
         var md = x.mode || 0, bl = md > 0 || x.alpha < 1;
