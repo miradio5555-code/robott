@@ -648,13 +648,13 @@
   // Один проигрыватель на всё время: iPhone разрешает звук только тому, который запустили нажатием (см. unlock).
   function player() {
     if (!J.el) { J.el = new Audio(); J.el.preload = "auto"; }
-    if (!J.vctx && AC) { try { J.vctx = new AC(); } catch (e) { J.vctx = null; } }
+    if (!J.vctx && AC && !IOS) { try { J.vctx = new AC(); } catch (e) { J.vctx = null; } }
     return J.el;
   }
   // первое нажатие (микрофон, шар, «Отправить»): тихо запускаем звук, чтобы потом браузер дал говорить
   function unlock() {
     var a = player();
-    try { if (J.vctx) J.vctx.resume(); } catch (e) { /* ignore */ }
+    U.wakeSound(J.vctx);
     if (J.unlocked || J.player) return;
     J.unlocked = true;
     a.src = "data:audio/wav;base64," + toWav([new Float32Array(1600)], 16000);
@@ -706,7 +706,7 @@
     a.onplay = function () { if (turn !== J.turn) return; J.speaking = true; setState("speak"); };
     a.onended = done; a.onerror = done;
     a.src = "data:" + (/^audio\/(mpeg|wav)$/.test(mime || "") ? mime : "audio/mpeg") + ";base64," + b64;
-    if (J.vctx && J.an) { try { J.vctx.resume(); } catch (e) { /* ignore */ } }
+    if (J.an) U.wakeSound(J.vctx);
     meter(a);
     var other = function () { if (over || turn !== J.turn || J.player !== a) return; over = true; stopVoice(); speak(text); };   // браузер не дал играть — голос браузера
     var p = a.play();
@@ -776,11 +776,11 @@
     R.seg = null; R.pre = []; R.speechMs = 0; R.silenceMs = 0; R.waitMs = 0;
     if (R.vad) R.vad.reset();
     if (mode === "ptt") { setState("mic"); if (R.proc) heartbeat(); } else if (!J.busy && !J.speaking) setState("wake");   // пока микрофон включается — так и пишем, чтобы первое слово не пропало
-    if (R.ctx) { try { R.ctx.resume(); } catch (e) { /* ignore */ } return; }
+    if (R.ctx) { U.wakeSound(R.ctx); return; }
     if (R.starting) return;
     R.starting = true; session("auto");
     // контекст создаём сразу (внутри нажатия) — иначе iPhone не даст включить звук
-    try { R.ctx = new AC(); R.ctx.resume(); } catch (e) { R.ctx = null; R.starting = false; return; }
+    try { R.ctx = new AC(); U.wakeSound(R.ctx); } catch (e) { R.ctx = null; R.starting = false; return; }
     // микрофон не отвечает 8 секунд — обычно в настройках Mac/Windows браузеру не разрешён микрофон: говорим, где включить
     var hang = setTimeout(function () {
       if (!R.starting) return;
@@ -800,7 +800,7 @@
       R.proc = R.ctx.createScriptProcessor(2048, 1, 1);
       R.proc.onaudioprocess = onChunk;
       R.src.connect(R.proc); R.proc.connect(R.ctx.destination);
-      if (R.ctx.state !== "running") { try { R.ctx.resume(); } catch (e) { /* ignore */ } }
+      U.wakeSound(R.ctx);
       if (R.mode === "ptt") heartbeat();
     }).catch(function (err) {
       clearTimeout(hang);
@@ -815,7 +815,7 @@
     R.hb = setInterval(function () {
       if (R.ctx !== ctx || R.mode !== "ptt") { clearInterval(R.hb); return; }
       if (R.beat) { if (J.st === "mic") setState("listen"); if (Date.now() - R.beat < 3000) return; }
-      else if (Date.now() - t0 < 3000) { try { if (ctx.state !== "running") ctx.resume(); } catch (e) { /* ignore */ } return; }
+      else if (Date.now() - t0 < 3000) { U.wakeSound(ctx); return; }
       recStop(); setState(rest()); c.toast(t("jv_mic_silent"), "error");
     }, 80);
   }

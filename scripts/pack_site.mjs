@@ -42,7 +42,18 @@ for (const src of list) {
 }
 flush();
 html = html.slice(0, from) + out.map((s) => `<script src="${s}"></script>`).join("\n  ") + "\n" + html.slice(end);
-// браузер начинает качать пакеты сразу, не дожидаясь разбора всей страницы
-html = html.replace("</head>", out.map((s) => `  <link rel="preload" as="script" href="${s}">`).join("\n") + "\n</head>");
+// Пакеты не предзагружаем (<link rel="preload">): на медленной сети они отнимали скорость у style.css, и первый экран появлялся
+// на 2 секунды позже. Их список — в data-packs: js/boot.js начинает качать все сразу, как только пришли стили.
+
+// Главная для гостя видна сразу, до скриптов: вписываем в неё русский текст (показывает js/head.js, класс pre-home).
+const ru = new Function("var I18N = {};" + fs.readFileSync(path.join(dir, "i18n.ru.js"), "utf8") + ";return I18N.ru;")();
+const h0 = html.indexOf('<main id="view-home"'), h1 = html.indexOf("</main>", h0);
+if (h0 < 0 || h1 < 0) throw new Error("index.html: не найдена главная #view-home");
+const safe = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const text = (k) => { if (!ru[k]) throw new Error("главная: нет перевода " + k); return safe(ru[k]); };
+const home = html.slice(h0, h1).replace(/data-i18n="(\w+)"([^>]*)></g, (m, k, r) => `data-i18n="${k}"${r}>${text(k)}<`)
+  .replace(/data-i18n-placeholder="(\w+)"/g, (m, k) => `${m} placeholder="${text(k)}"`);
+html = html.slice(0, h0) + home + html.slice(h1);
+html = html.replace("<html ", `<html data-pre data-packs="${out.join(" ")}" `);
 fs.writeFileSync(page, html);
 console.log(`Склеено: ${list.length} скриптов → ${out.length}`);

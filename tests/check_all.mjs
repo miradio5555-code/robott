@@ -30,6 +30,7 @@ const STEPS = [
   { id: "jvdo", name: "Помощник ULA: несколько дел из одной фразы", cmd: ["node", "tests/jarvisdo_test.mjs"] },
   { id: "vad", name: "Помощник ULA: слышит голос и тишину", cmd: ["node", "tests/jarvisvad_test.mjs"] },
   { id: "barcode", name: "Штрих-код: печать и чтение камерой", cmd: ["node", "tests/barcode_test.mjs"] },
+  { id: "sound", name: "Звук: отказ iPhone не ломает страницу", cmd: ["node", "tests/sound_test.mjs"] },
   { id: "cargoauto", name: "Карго: весы и наклейки", cmd: ["node", "tests/cargo_auto_test.mjs"] },
   { id: "clienthub", name: "Мои посылки (приложение клиента)", cmd: ["node", "tests/clienthub_test.mjs"] },
   { id: "import", name: "Импорт из Excel/CSV", cmd: ["node", "tests/import_test.mjs"] },

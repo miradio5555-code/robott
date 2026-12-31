@@ -111,14 +111,16 @@
       if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
       b.querySelector(".cg-dot").classList.toggle("hidden", !((id === "clients" && S.home.tell > 0) || (id === "hub" && hub.asks())));
     });
+    U.motion.glide($(".cg-nav"));
   }
   function go(tab) {
     if (tab === "hub" && !hub.on()) tab = "scan";
     if (tab !== S.tab) X.stopCamera();
+    var way = tab === S.tab ? "" : " from-" + U.motion.way($(".cg-nav"), S.tab, tab);
     S.tab = tab;
     head();
     var m = $("#cg-main");
-    m.className = "cg-main cg-in t-" + tab;
+    m.className = "cg-main cg-in t-" + tab + way;
     ({ hub: hub.view, scan: scanView, shelf: shelfView, parcels: parcelsView, trips: tripsView, clients: clientsView, money: money.view, delivery: dlv.view })[tab]();
     window.scrollTo(0, 0);
   }

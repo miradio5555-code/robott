@@ -49,7 +49,8 @@
     var biz = isBiz(location.hash);
     U.core.showView(biz ? "biz" : "home");
     window.scrollTo(0, 0);
-    if (!biz) { loadRate(false); showRoad(); }
+    [].forEach.call(document.querySelectorAll("[data-year]"), function (e) { e.textContent = new Date().getFullYear(); });
+    if (!biz) { loadRate(false); showRoad(); U.motion.steps($("#lp-start .lp-steps")); }
   }
 
   // ---------- первый экран: посылка едет по дороге, карточка примера меняется вместе с ней ----------
@@ -236,6 +237,9 @@
 
     $("#lp-rate-val").textContent = rateStr(main.rate);
     $("#lp-rate-live").classList.toggle("old", !fresh);
+    // «сегодня» пишем, только если курс правда свежий (до трёх дней: выходные)
+    var old = !isFinite(upd) || Date.now() - upd > 3 * 864e5;
+    $("#lp-rate-h").textContent = t(old ? "lp_rate_h_old" : "lp_rate_h");
     $("#lp-rate-when").textContent = !isFinite(upd) ? "" : fresh
       ? t("lp_rate_today", { t: upd.toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" }) })
       : t("lp_rate_on", { d: U.core.fmtDate(d.updated_at) });
@@ -252,15 +256,16 @@
 
     var inp = $("#lp-rate-cny");
     inp.placeholder = moneyStr(Math.max(main.from, 1000));
-    $("#lp-rate-note").textContent = t(fx.link ? "lp_rate_note_fx" : "lp_rate_note");
+    $("#lp-rate-note").textContent = t(fx.link ? "lp_rate_note_fx" : "lp_rate_note") + (old ? " " + t("lp_rate_ask") : "");
     $("#lp-rate-eta").textContent = d.eta > 0 ? "⏱ " + t("fx_eta_usual", { n: etaName(n(d.eta)) }) : "";
 
     if (chip) {
+      chip.querySelector(".lp-live").classList.toggle("old", !fresh);
       $("#lp-rate-chip-v").textContent = rateStr(main.rate);
       var di = $("#lp-rate-chip-d");
       di.textContent = dir === "down" ? "▼" : dir === "up" ? "▲" : "";
       di.className = dir;
-      chip.setAttribute("aria-label", t("lp_rate_chip_a", { n: rateStr(main.rate) }));
+      chip.setAttribute("aria-label", old ? t("lp_rate_h_old") + ": " + rateStr(main.rate) : t("lp_rate_chip_a", { n: rateStr(main.rate) }));
     }
     calcRate();
   }

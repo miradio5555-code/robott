@@ -259,7 +259,7 @@
   function saveTimer() { try { localStorage.setItem(TK, JSON.stringify(T)); } catch (e) {} }
   function remaining() { return T.running ? Math.max(0, Math.round((T.end - Date.now()) / 1000)) : T.left; }
   function mmss(s) { return pad(Math.floor(s / 60)) + ":" + pad(s % 60); }
-  function ensureAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume(); } catch (e) { audio = null; } }
+  function ensureAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); window.ULA.wakeSound(audio, function () { audio = null; }); } catch (e) { audio = null; } }
   function beep() {
     if (!audio) return;
     try { [0, 0.35, 0.7].forEach(function (s0) { var o = audio.createOscillator(), g = audio.createGain(), s = audio.currentTime + s0; o.frequency.value = 660; o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.25, s + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.25); o.start(s); o.stop(s + 0.3); }); } catch (e) {}

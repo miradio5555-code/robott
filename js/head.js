@@ -13,6 +13,29 @@
     catch (e) { document.documentElement.style.display = "none"; }
   }
   var root = document.documentElement;
+  // словарь выбранного языка — качать сразу, а не после всех скриптов (i18n.js подключит его же)
+  try {
+    var lang = localStorage.getItem("cc_lang"), ver = /[?&]v=([0-9A-Za-z]+)/.exec((document.currentScript || {}).src || "");
+    if (["ru", "en", "zh", "vi"].indexOf(lang) === -1) lang = "ru";
+    if (ver) {
+      var pre = document.createElement("link");
+      pre.rel = "preload"; pre.as = "script"; pre.fetchPriority = "low"; pre.href = "i18n." + lang + ".js?v=" + ver[1];
+      document.head.appendChild(pre);
+    }
+    // Новый гость: главная видна сразу, пока качаются скрипты. Русский текст в неё вписывает сборка (scripts/pack_site.mjs → data-pre).
+    // Кто уже входил, пришёл по ссылке клиента или открыл приложение — ждёт «Загрузка…», как раньше.
+    var known = localStorage.getItem("ula_signed_in") === "1" || !!localStorage.getItem("ula_team_code") || Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token/.test(k); });
+    var app = navigator.standalone === true || !!window.Capacitor || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    if (root.hasAttribute("data-pre") && lang === "ru" && !known && !app && /^(#\/?)?$/.test(location.hash) &&
+        /^(\?((r|utm_\w+|fbclid|gclid)=[^&]*&?)+)?$/.test(location.search)) {
+      root.classList.add("pre-home", "arrive");   // arrive — грузовик открывает заголовок (style.css, «ДВИЖЕНИЕ»)
+      var car = document.createElement("link");
+      car.rel = "preload"; car.as = "image"; car.href = "img/w/truck-s.webp?r=1";
+      document.head.appendChild(car);
+      // нажал «Найти» раньше, чем ожили кнопки: не теряем — app.js повторит нажатие
+      document.addEventListener("submit", function (e) { if (root.classList.contains("pre-home")) { e.preventDefault(); root.setAttribute("data-pre", "find"); } }, true);
+    }
+  } catch (e) { /* без хранилища — обычное открытие */ }
   var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   var pref = "auto";
 

@@ -2138,7 +2138,6 @@ I18N.vi = {
   td_btn_nq: "Xem",
   ca_pay: "Ghi nhận thanh toán",
   ca_next: "Tiếp theo: {s}",
-  ca_step: "Bước tiếp theo: {s}",
   ca_left: "Còn phải trả: {s}",
   ca_price_unknown: "Chưa có giá",
   ca_eta: "Giao hàng: {d}",
@@ -3218,7 +3217,7 @@ I18N.vi.lp_rate_pay = "Cần trả";
 I18N.vi.lp_rate_hint = "Nhập số nhân dân tệ — chúng tôi quy ra som";
 I18N.vi.lp_rate_at = "theo tỷ giá {r}";
 I18N.vi.lp_rate_cta = "Đổi nhân dân tệ";
-I18N.vi.lp_rate_note = "Đổi tiền sau khi đăng ký miễn phí. Tỷ giá ULA cập nhật mỗi ngày.";
+I18N.vi.lp_rate_note = "Bạn có thể đổi sau khi đăng ký miễn phí.";
 I18N.vi.lp_rate_note_fx = "Không cần đăng ký: nhập số tiền → thông tin chuyển khoản → ảnh chụp thanh toán. Theo dõi yêu cầu ngay trên trang.";
 
 // чат по заявке на обмен (файл 76)
@@ -4461,7 +4460,7 @@ I18N.vi.hc_how_t = "Bắt đầu thế nào";
 I18N.vi.hc_how1_t = "Đăng ký";
 I18N.vi.hc_how1_d = "Tên, điện thoại, email và mật khẩu. Hoặc một chạm với Google.";
 I18N.vi.hc_how2_t = "Thêm người mua hộ hoặc cargo";
-I18N.vi.hc_how2_d = "Dán liên kết của người mua hộ hoặc nhập mã trên áp phích cargo.";
+I18N.vi.hc_how2_d = "Dán liên kết từ người mua hộ hoặc chọn đơn vị vận chuyển. Họ sẽ cấp ngay mã và địa chỉ kho ở Trung Quốc.";
 I18N.vi.hc_how3_t = "Theo dõi và nhận hàng";
 I18N.vi.hc_how3_d = "Bưu kiện chạy trên con đường trên màn hình. Khi đến nơi, đưa mã và nhận hàng.";
 I18N.vi.hc_q1 = "Có mất phí không?";
@@ -5148,3 +5147,7 @@ I18N.vi.gl_n_away = "Tính theo không gian khác: hãy mở nó";
 I18N.vi.gl_n_set = "Tự tính theo đơn hàng";
 I18N.vi.gl_n_orders_w = "số đơn";
 I18N.vi.gl_n_pace_w = "Cần {s} mỗi tuần";
+I18N.vi.hc_a0_t = "Gửi hàng mua về đâu";
+I18N.vi.hc_a0_d = "Đơn vị vận chuyển cấp cho bạn mã riêng và địa chỉ kho ở Trung Quốc. Sao chép vào Taobao, 1688 hoặc Pinduoduo.";
+I18N.vi.lp_rate_h_old = "Tỷ giá nhân dân tệ";
+I18N.vi.lp_rate_ask = "Tỷ giá lâu chưa thay đổi: chúng tôi xác nhận số tiền chính xác khi đổi.";

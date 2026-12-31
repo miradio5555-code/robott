@@ -257,11 +257,21 @@
     clearTimeout(el._inTimer);
     el._inTimer = setTimeout(function () { el.classList.remove(cls); }, 1400);
   }
-  var shownView = "", shownTab = "";
+  var shownView = "", shownTab = "", homeSeen = false;
 
   function showView(name) {
     var boot = document.getElementById("boot");
     if (boot) boot.parentNode.removeChild(boot); // страница ожила — убрать «Загрузка…»
+    var html = document.documentElement, early = html.classList.contains("pre-home");   // главная уже была видна (js/head.js)
+    html.classList.remove("pre-home");
+    // приезд грузовика — один раз за открытие страницы; дальше главная появляется обычным коротким движением
+    if (name === "home" && !homeSeen && !early) { html.classList.add("arrive"); shownView = name; }
+    if (name === "home") homeSeen = true;
+    if (name !== "home") html.classList.remove("arrive"); else setTimeout(function () { html.classList.remove("arrive"); }, 2600);
+    if (early && name === "home") {
+      shownView = name;   // второй раз не «выезжает»
+      if (html.getAttribute("data-pre") === "find") setTimeout(function () { var f = document.querySelector("#lp-track-form button"); if (f) f.click(); }, 0);
+    }
     ["config", "home", "biz", "login", "join", "admin", "client", "request", "shop", "cargo", "cargopub", "start"].forEach(function (v) {
       $("#view-" + v).classList.toggle("hidden", v !== name);
     });
@@ -426,7 +436,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20270101i"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20270101j"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -759,6 +769,7 @@
     var m = $("#" + id);
     var ae = document.activeElement;
     if (!m.classList.contains("open") && ae && ae !== document.body && !m.contains(ae)) modalOpeners[id] = ae;
+    clearTimeout(m._bye); m.classList.remove("closing");
     m.classList.add("open");
     m.setAttribute("aria-hidden", "false");
     armBack();
@@ -781,6 +792,11 @@
 
   function closeModal(id) {
     var m = $("#" + id);
+    // окно уезжает, а не пропадает; нажатия уже проходят сквозь него
+    if (m.classList.contains("open") && !ULA.motion.still()) {
+      clearTimeout(m._bye); m.classList.add("closing");
+      m._bye = setTimeout(function () { m.classList.remove("closing"); }, 200);
+    }
     m.classList.remove("open");
     m.setAttribute("aria-hidden", "true");
     if (id === "modal-detail") state.detailId = null;
@@ -2344,7 +2360,8 @@
         (urls.length > 1 ? "<span>+" + (urls.length - 1) + "</span>" : "") + "</button>"
       : '<div class="card-photo card-photo-empty" aria-hidden="true">' + ULA.icon("package", 24) + "</div>";
     var pa = primaryAction(o);
-    var step = isActive(o) && nextStatus(o) && pa.act !== "status" ? '<p class="card-step">' + esc(t("ca_step", { s: t("status_" + nextStatus(o)) })) + "</p>" : "";
+    // подсказка говорит о том же, что и кнопка под ней (раньше рядом стояли два разных «следующих шага»)
+    var step = pa.act !== "status" && NEXT_WHY[pa.act] ? '<p class="card-step">' + esc(t(NEXT_WHY[pa.act])) + "</p>" : "";
     return '' +
       '<article class="card st-' + o.status + (ULA.bulk && ULA.bulk.has(o.id) ? " selected" : "") + '" data-id="' + esc(o.id) + '">' +
         '<div class="card-top">' +
@@ -2588,7 +2605,9 @@
     if (state.tab !== shownTab) {
       // «Назад» (кнопка телефона, жест, браузер) вернёт в прошлый раздел — см. «Назад» ниже
       if (shownTab && !backNav.busy) { backNav.tabs.push(shownTab); if (backNav.tabs.length > 20) backNav.tabs.shift(); }
-      shownTab = state.tab; playIn($("#tab-" + state.tab), "tab-in");
+      var pane = $("#tab-" + state.tab), left = ULA.motion.way($("#bottom-nav"), shownTab, state.tab, backNav.busy) === "l";
+      pane.classList.toggle("from-l", !!shownTab && left); pane.classList.toggle("from-r", !!shownTab && !left);
+      shownTab = state.tab; playIn(pane, "tab-in");
       plusSync();
       armBack();
     }
@@ -2611,6 +2630,7 @@
     $("#bn-plus").classList.toggle("hidden", !plus);
     plusSync();
     $("#bottom-nav").classList.toggle("has-plus", plus);
+    setTimeout(function () { ULA.motion.glide($("#bottom-nav")); }, 0);   // подложка едет, когда отмечен новый раздел
     // в «Ещё» на телефоне не повторяем то, что уже есть на нижней панели
     $$(".section-menu .tab[data-tab]").forEach(function (b) {
       b.classList.toggle("in-bn", bnTabs.indexOf(b.getAttribute("data-tab")) !== -1);

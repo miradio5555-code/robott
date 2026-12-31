@@ -2166,7 +2166,6 @@ I18N.zh = {
   td_btn_nq: "查看",
   ca_pay: "登记付款",
   ca_next: "下一步：{s}",
-  ca_step: "下一步：{s}",
   ca_left: "待付：{s}",
   ca_price_unknown: "未填写价格",
   ca_eta: "送达：{d}",
@@ -3246,7 +3245,7 @@ I18N.zh.lp_rate_pay = "应付";
 I18N.zh.lp_rate_hint = "输入人民币金额，自动换算成索姆";
 I18N.zh.lp_rate_at = "汇率 {r}";
 I18N.zh.lp_rate_cta = "兑换人民币";
-I18N.zh.lp_rate_note = "免费注册后即可兑换。ULA 汇率每天更新。";
+I18N.zh.lp_rate_note = "免费注册后即可兑换。";
 I18N.zh.lp_rate_note_fx = "无需注册：输入金额 → 查看收款信息 → 上传付款截图。可在网站上查看申请状态。";
 
 // чат по заявке на обмен (файл 76)
@@ -4489,7 +4488,7 @@ I18N.zh.hc_how_t = "如何开始";
 I18N.zh.hc_how1_t = "注册";
 I18N.zh.hc_how1_d = "姓名、电话、邮箱和密码，或用 Google 一键注册。";
 I18N.zh.hc_how2_t = "添加代购或货运";
-I18N.zh.hc_how2_d = "粘贴代购链接，或输入货运海报上的代码。";
+I18N.zh.hc_how2_d = "粘贴买手发来的链接，或选择货运公司。货运公司会立即给您编号和中国仓库地址。";
 I18N.zh.hc_how3_t = "跟踪并取货";
 I18N.zh.hc_how3_d = "包裹会在屏幕上的路线上移动。到达后出示取货码即可领取。";
 I18N.zh.hc_q1 = "要收费吗？";
@@ -5176,3 +5175,7 @@ I18N.zh.gl_n_away = "按另一个工作区计算：请打开它";
 I18N.zh.gl_n_set = "按订单自动计算";
 I18N.zh.gl_n_orders_w = "订单数量";
 I18N.zh.gl_n_pace_w = "每周需要 {s}";
+I18N.zh.hc_a0_t = "货物寄到哪里";
+I18N.zh.hc_a0_d = "货运公司会给您专属编号和中国仓库地址，复制到淘宝、1688 或拼多多即可。";
+I18N.zh.lp_rate_h_old = "人民币汇率";
+I18N.zh.lp_rate_ask = "汇率已有一段时间未更新，兑换时会确认准确金额。";

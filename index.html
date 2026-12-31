@@ -10,8 +10,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob: data:; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://open.er-api.com; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <!-- в ссылках есть секретные номера (?order=, ?xr=) — не передавать адрес страницы другим сайтам -->
   <meta name="referrer" content="no-referrer">
-  <script src="js/move.js?v=20270101i"></script>
-  <script src="js/head.js?v=20270101i"></script>
+  <script src="js/move.js?v=20270101j"></script>
+  <script src="js/head.js?v=20270101j"></script>
   <title>ULA Factory</title>
   <!-- Карточка ссылки в WhatsApp, Telegram и соцсетях (картинка — scripts/landing_shots.mjs → img/og.jpg).
        Общая для всех страниц, в том числе ссылок клиентов: ничего секретного в ней нет. -->
@@ -47,7 +47,7 @@
     #style-fallback div { max-width: 420px; }
     #style-fallback a { display: inline-block; padding: 10px 18px; border-radius: 10px; background: #1d1d1f; color: #fff; text-decoration: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20270101i">
+  <link rel="stylesheet" href="style.css?v=20270101j">
 </head>
 <body>
   <div id="style-fallback" role="alert"><div><p>Не удалось загрузить оформление. Проверьте интернет и обновите страницу.</p><p>Could not load the page style. Check your connection and reload.</p><a href="">Обновить / Reload</a></div></div>
@@ -71,14 +71,14 @@
       </b>
     </div>
   </div>
-  <script src="js/boot.js?v=20270101i"></script>
+  <script src="js/boot.js?v=20270101j"></script>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <!-- ============ ПОДСКАЗКА: НЕ ЗАПОЛНЕН config.js ============ -->
   <main id="view-config" class="center-screen hidden">
     <div class="panel">
-      <img class="logo-full bm-on-light" src="img/ula-logo.png?r=10" alt="ULA Factory" width="600" height="577"><img class="logo-full bm-on-dark" src="img/ula-logo-dark.png?r=10" alt="ULA Factory" width="600" height="577">
+      <img class="logo-full bm-on-light" loading="lazy" decoding="async" src="img/ula-logo.webp?r=1" alt="ULA Factory" width="600" height="577"><img class="logo-full bm-on-dark" loading="lazy" decoding="async" src="img/ula-logo-dark.webp?r=1" alt="ULA Factory" width="600" height="577">
       <h1 data-i18n="config_title"></h1>
       <p id="config-text" data-i18n="config_text"></p>
     </div>
@@ -118,7 +118,7 @@
     <section class="lp-hero" id="lp-track">
       <div class="lp-wrap lp-hero-in">
         <div class="lp-hero-text">
-          <h1 class="lp-h1" data-i18n="hc_h1"></h1>
+          <div class="lp-h1w"><h1 class="lp-h1" data-i18n="hc_h1"></h1><span class="lp-lane" aria-hidden="true"><img src="img/w/truck-s.webp?r=1" width="280" height="177" loading="lazy" alt=""></span></div>
           <p class="lp-lead" data-i18n="hc_lead"></p>
           <form id="lp-track-form" class="lp-track lp-find" novalidate>
             <label class="sr-only" for="lp-track-input" data-i18n="hc_ph"></label>
@@ -164,6 +164,7 @@
         <div>
           <h2 class="lp-h2" data-i18n="hc_see_t"></h2>
           <ul class="lp-ans">
+            <li><img src="img/w/parcel.webp?r=1" width="84" height="70" loading="lazy" decoding="async" alt=""><div><h3 data-i18n="hc_a0_t"></h3><p data-i18n="hc_a0_d"></p></div></li>
             <li><img src="img/w/truck.webp?r=1" width="84" height="70" loading="lazy" decoding="async" alt=""><div><h3 data-i18n="hc_a1_t"></h3><p data-i18n="hc_a1_d"></p></div></li>
             <li><img src="img/w/receipt.webp?r=1" width="84" height="70" loading="lazy" decoding="async" alt=""><div><h3 data-i18n="hc_a2_t"></h3><p data-i18n="hc_a2_d"></p></div></li>
             <li><img src="img/w/shelf.webp?r=1" width="84" height="70" loading="lazy" decoding="async" alt=""><div><h3 data-i18n="hc_a3_t"></h3><p data-i18n="hc_a3_d"></p></div></li>
@@ -192,7 +193,7 @@
         <div class="lp-rate-card">
           <div class="lp-rate-main">
             <p class="lp-rate-kicker"><span class="lp-live" id="lp-rate-live" aria-hidden="true"></span><span id="lp-rate-when"></span></p>
-            <h2 class="lp-rate-h" id="lp-rate-h" data-i18n="lp_rate_h"></h2>
+            <h2 class="lp-rate-h" id="lp-rate-h"></h2>
             <p class="lp-rate-big"><span class="lp-rate-one">1&nbsp;¥&nbsp;=</span> <b id="lp-rate-val"></b> <span class="lp-rate-cur" data-i18n="fx_som_short"></span></p>
             <p class="lp-rate-move hidden" id="lp-rate-move"></p>
             <div class="lp-rate-tiers" id="lp-rate-tiers"></div>
@@ -234,7 +235,7 @@
 
     <footer class="lp-foot">
       <div class="lp-wrap lp-foot-in">
-        <span>© 2026 ULA Factory</span>
+        <span>© <span data-year>2026</span> ULA Factory</span>
         <span class="lp-foot-links"><a class="lp-biz-l" href="#/business" data-i18n="hc_biz"></a> · <a href="terms.html" target="_blank" rel="noopener" data-i18n="legal_terms"></a> · <a href="privacy.html" target="_blank" rel="noopener" data-i18n="legal_privacy"></a></span>
       </div>
     </footer>
@@ -488,7 +489,7 @@
 
     <footer class="lp-foot">
       <div class="lp-wrap lp-foot-in">
-        <span>© 2026 ULA Factory</span>
+        <span>© <span data-year>2026</span> ULA Factory</span>
         <span class="lp-foot-links"><a href="#/" data-i18n="bz_client"></a> · <a href="terms.html" target="_blank" rel="noopener" data-i18n="legal_terms"></a> · <a href="privacy.html" target="_blank" rel="noopener" data-i18n="legal_privacy"></a></span>
       </div>
     </footer>
@@ -524,7 +525,7 @@
       </div>
     </aside>
     <form id="login-form" class="panel auth-panel" autocomplete="on">
-      <img class="logo-full bm-on-light" src="img/ula-logo.png?r=10" alt="ULA Factory" width="600" height="577"><img class="logo-full bm-on-dark" src="img/ula-logo-dark.png?r=10" alt="ULA Factory" width="600" height="577">
+      <img class="logo-full bm-on-light" loading="lazy" decoding="async" src="img/ula-logo.webp?r=1" alt="ULA Factory" width="600" height="577"><img class="logo-full bm-on-dark" loading="lazy" decoding="async" src="img/ula-logo-dark.webp?r=1" alt="ULA Factory" width="600" height="577">
       <h1 data-i18n="login_title"></h1>
       <p class="muted" data-i18n="login_hint"></p>
       <p id="login-team-note" class="team-note hidden" data-i18n="tm_login_note"></p>
@@ -2866,107 +2867,109 @@
 
   <!-- ?v=… — номер версии. При каждом обновлении сайта меняйте его (например на дату),
        чтобы браузеры сразу брали новые файлы, а не старые из кэша. -->
-  <script src="config.js?v=20270101i"></script>
-  <script src="js/errors.js?v=20270101i"></script>
-  <script src="i18n.js?v=20270101i"></script>
+  <script src="config.js?v=20270101j"></script>
+  <script src="js/errors.js?v=20270101j"></script>
+  <script src="js/sound.js?v=20270101j"></script>
+  <script src="js/motion.js?v=20270101j"></script>
+  <script src="i18n.js?v=20270101j"></script>
   <script src="supabase.js"></script>
-  <script src="app.js?v=20270101i"></script>
+  <script src="app.js?v=20270101j"></script>
   <!-- части сайта в отдельных файлах (после app.js) -->
-  <script src="js/fx.js?v=20270101i"></script>
-  <script src="js/alerts.js?v=20270101i"></script>
-  <script src="js/device.js?v=20270101i"></script>
-  <script src="js/adminedit.js?v=20270101i"></script>
-  <script src="js/live.js?v=20270101i"></script>
-  <script src="js/support.js?v=20270101i"></script>
-  <script src="js/notify.js?v=20270101i"></script>
-  <script src="js/icons.js?v=20270101i"></script>
-  <script src="js/xlsx.js?v=20270101i"></script>
-  <script src="js/analytics.js?v=20270101i"></script>
-  <script src="js/inbox.js?v=20270101i"></script>
-  <script src="js/msghub.js?v=20270101i"></script>
-  <script src="js/chat.js?v=20270101i"></script>
-  <script src="js/gsearch.js?v=20270101i"></script>
-  <script src="js/guest.js?v=20270101i"></script>
-  <script src="js/business.js?v=20270101i"></script>
-  <script src="js/bulk.js?v=20270101i"></script>
-  <script src="js/shipload.js?v=20270101i"></script>
-  <script src="js/onboarding.js?v=20270101i"></script>
-  <script src="js/tgws.js?v=20270101i"></script>
-  <script src="js/notifyq.js?v=20270101i"></script>
-  <script src="js/deadlines.js?v=20270101i"></script>
-  <script src="js/tracking.js?v=20270101i"></script>
-  <script src="js/gl3.js?v=20270101i"></script>
-  <script src="js/scene3d.js?v=20270101i"></script>
-  <script src="js/scene3dwork.js?v=20270101i"></script>
-  <script src="js/scene3dload.js?v=20270101i"></script>
-  <script src="js/scene3dview.js?v=20270101i"></script>
-  <script src="js/road.js?v=20270101i"></script>
-  <script src="js/daily.js?v=20270101i"></script>
-  <script src="js/mfa.js?v=20270101i"></script>
-  <script src="js/passkey.js?v=20270101i"></script>
-  <script src="js/captcha.js?v=20270101i"></script>
-  <script src="js/tour.js?v=20270101i"></script>
-  <script src="js/recovery.js?v=20270101i"></script>
-  <script src="js/signup.js?v=20270101i"></script>
-  <script src="js/shop.js?v=20270101i"></script>
-  <script src="js/broadcast.js?v=20270101i"></script>
-  <script src="js/tools.js?v=20270101i"></script>
-  <script src="js/expenses.js?v=20270101i"></script>
-  <script src="js/exchange.js?v=20270101i"></script>
-  <script src="js/board.js?v=20270101i"></script>
-  <script src="js/plans.js?v=20270101i"></script>
-  <script src="js/buyercard.js?v=20270101i"></script>
-  <script src="js/adminhub.js?v=20270101i"></script>
-  <script src="js/jarvisorb.js?v=20270101i"></script>
-  <script src="js/jarvisline.js?v=20270101i"></script>
-  <script src="js/jarvisviews.js?v=20270101i"></script>
-  <script src="js/jarvisvad.js?v=20270101i"></script>
-  <script src="js/jarvisdo.js?v=20270101i"></script>
-  <script src="js/jarvis.js?v=20270101i"></script>
-  <script src="js/jarvisear.js?v=20270101i"></script>
-  <script src="js/import.js?v=20270101i"></script>
-  <script src="js/requests.js?v=20270101i"></script>
-  <script src="js/team.js?v=20270101i"></script>
-  <script src="js/teamwork.js?v=20270101i"></script>
-  <script src="js/teamtasks.js?v=20270101i"></script>
-  <script src="js/teamorders.js?v=20270101i"></script>
-  <script src="js/teamops.js?v=20270101i"></script>
-  <script src="js/teamreports.js?v=20270101i"></script>
-  <script src="js/goalsquare.js?v=20270101i"></script>
-  <script src="js/goals.js?v=20270101i"></script>
-  <script src="js/shipments.js?v=20270101i"></script>
-  <script src="js/report.js?v=20270101i"></script>
-  <script src="js/debts.js?v=20270101i"></script>
-  <script src="js/wallet.js?v=20270101i"></script>
-  <script src="js/clientlinks.js?v=20270101i"></script>
-  <script src="js/crop.js?v=20270101i"></script>
-  <script src="js/profile.js?v=20270101i"></script>
-  <script src="js/game.js?v=20270101i"></script>
-  <script src="js/templates.js?v=20270101i"></script>
-  <script src="js/clientcard.js?v=20270101i"></script>
-  <script src="js/formsteps.js?v=20270101i"></script>
-  <script src="js/memory.js?v=20270101i"></script>
-  <script src="js/quote.js?v=20270101i"></script>
-  <script src="js/client.js?v=20270101i"></script>
-  <script src="js/clientchat.js?v=20270101i"></script>
-  <script src="js/barcode.js?v=20270101i"></script>
-  <script src="js/cargoscan.js?v=20270101i"></script>
-  <script src="js/cargosticker.js?v=20270101i"></script>
-  <script src="js/cargosetup.js?v=20270101i"></script>
-  <script src="js/cargoscale.js?v=20270101i"></script>
-  <script src="js/cargopay.js?v=20270101i"></script>
-  <script src="js/cargohub.js?v=20270101i"></script>
-  <script src="js/cargomoney.js?v=20270101i"></script>
-  <script src="js/cargodelivery.js?v=20270101i"></script>
-  <script src="js/cargo.js?v=20270101i"></script>
-  <script src="js/cabinets.js?v=20270101i"></script>
-  <script src="js/cargoaddr.js?v=20270101i"></script>
-  <script src="js/cargoguide.js?v=20270101i"></script>
-  <script src="js/cargopush.js?v=20270101i"></script>
-  <script src="js/cargoclient.js?v=20270101i"></script>
-  <script src="js/clienthub.js?v=20270101i"></script>
-  <script src="js/admincargo.js?v=20270101i"></script>
-  <script src="js/pwa.js?v=20270101i"></script>
-  <script src="js/home.js?v=20270101i"></script>
+  <script src="js/fx.js?v=20270101j"></script>
+  <script src="js/alerts.js?v=20270101j"></script>
+  <script src="js/device.js?v=20270101j"></script>
+  <script src="js/adminedit.js?v=20270101j"></script>
+  <script src="js/live.js?v=20270101j"></script>
+  <script src="js/support.js?v=20270101j"></script>
+  <script src="js/notify.js?v=20270101j"></script>
+  <script src="js/icons.js?v=20270101j"></script>
+  <script src="js/xlsx.js?v=20270101j"></script>
+  <script src="js/analytics.js?v=20270101j"></script>
+  <script src="js/inbox.js?v=20270101j"></script>
+  <script src="js/msghub.js?v=20270101j"></script>
+  <script src="js/chat.js?v=20270101j"></script>
+  <script src="js/gsearch.js?v=20270101j"></script>
+  <script src="js/guest.js?v=20270101j"></script>
+  <script src="js/business.js?v=20270101j"></script>
+  <script src="js/bulk.js?v=20270101j"></script>
+  <script src="js/shipload.js?v=20270101j"></script>
+  <script src="js/onboarding.js?v=20270101j"></script>
+  <script src="js/tgws.js?v=20270101j"></script>
+  <script src="js/notifyq.js?v=20270101j"></script>
+  <script src="js/deadlines.js?v=20270101j"></script>
+  <script src="js/tracking.js?v=20270101j"></script>
+  <script src="js/gl3.js?v=20270101j"></script>
+  <script src="js/scene3d.js?v=20270101j"></script>
+  <script src="js/scene3dwork.js?v=20270101j"></script>
+  <script src="js/scene3dload.js?v=20270101j"></script>
+  <script src="js/scene3dview.js?v=20270101j"></script>
+  <script src="js/road.js?v=20270101j"></script>
+  <script src="js/daily.js?v=20270101j"></script>
+  <script src="js/mfa.js?v=20270101j"></script>
+  <script src="js/passkey.js?v=20270101j"></script>
+  <script src="js/captcha.js?v=20270101j"></script>
+  <script src="js/tour.js?v=20270101j"></script>
+  <script src="js/recovery.js?v=20270101j"></script>
+  <script src="js/signup.js?v=20270101j"></script>
+  <script src="js/shop.js?v=20270101j"></script>
+  <script src="js/broadcast.js?v=20270101j"></script>
+  <script src="js/tools.js?v=20270101j"></script>
+  <script src="js/expenses.js?v=20270101j"></script>
+  <script src="js/exchange.js?v=20270101j"></script>
+  <script src="js/board.js?v=20270101j"></script>
+  <script src="js/plans.js?v=20270101j"></script>
+  <script src="js/buyercard.js?v=20270101j"></script>
+  <script src="js/adminhub.js?v=20270101j"></script>
+  <script src="js/jarvisorb.js?v=20270101j"></script>
+  <script src="js/jarvisline.js?v=20270101j"></script>
+  <script src="js/jarvisviews.js?v=20270101j"></script>
+  <script src="js/jarvisvad.js?v=20270101j"></script>
+  <script src="js/jarvisdo.js?v=20270101j"></script>
+  <script src="js/jarvis.js?v=20270101j"></script>
+  <script src="js/jarvisear.js?v=20270101j"></script>
+  <script src="js/import.js?v=20270101j"></script>
+  <script src="js/requests.js?v=20270101j"></script>
+  <script src="js/team.js?v=20270101j"></script>
+  <script src="js/teamwork.js?v=20270101j"></script>
+  <script src="js/teamtasks.js?v=20270101j"></script>
+  <script src="js/teamorders.js?v=20270101j"></script>
+  <script src="js/teamops.js?v=20270101j"></script>
+  <script src="js/teamreports.js?v=20270101j"></script>
+  <script src="js/goalsquare.js?v=20270101j"></script>
+  <script src="js/goals.js?v=20270101j"></script>
+  <script src="js/shipments.js?v=20270101j"></script>
+  <script src="js/report.js?v=20270101j"></script>
+  <script src="js/debts.js?v=20270101j"></script>
+  <script src="js/wallet.js?v=20270101j"></script>
+  <script src="js/clientlinks.js?v=20270101j"></script>
+  <script src="js/crop.js?v=20270101j"></script>
+  <script src="js/profile.js?v=20270101j"></script>
+  <script src="js/game.js?v=20270101j"></script>
+  <script src="js/templates.js?v=20270101j"></script>
+  <script src="js/clientcard.js?v=20270101j"></script>
+  <script src="js/formsteps.js?v=20270101j"></script>
+  <script src="js/memory.js?v=20270101j"></script>
+  <script src="js/quote.js?v=20270101j"></script>
+  <script src="js/client.js?v=20270101j"></script>
+  <script src="js/clientchat.js?v=20270101j"></script>
+  <script src="js/barcode.js?v=20270101j"></script>
+  <script src="js/cargoscan.js?v=20270101j"></script>
+  <script src="js/cargosticker.js?v=20270101j"></script>
+  <script src="js/cargosetup.js?v=20270101j"></script>
+  <script src="js/cargoscale.js?v=20270101j"></script>
+  <script src="js/cargopay.js?v=20270101j"></script>
+  <script src="js/cargohub.js?v=20270101j"></script>
+  <script src="js/cargomoney.js?v=20270101j"></script>
+  <script src="js/cargodelivery.js?v=20270101j"></script>
+  <script src="js/cargo.js?v=20270101j"></script>
+  <script src="js/cabinets.js?v=20270101j"></script>
+  <script src="js/cargoaddr.js?v=20270101j"></script>
+  <script src="js/cargoguide.js?v=20270101j"></script>
+  <script src="js/cargopush.js?v=20270101j"></script>
+  <script src="js/cargoclient.js?v=20270101j"></script>
+  <script src="js/clienthub.js?v=20270101j"></script>
+  <script src="js/admincargo.js?v=20270101j"></script>
+  <script src="js/pwa.js?v=20270101j"></script>
+  <script src="js/home.js?v=20270101j"></script>
 </body>
 </html>

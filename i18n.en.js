@@ -2166,7 +2166,6 @@ I18N.en = {
   td_btn_nq: "View",
   ca_pay: "Record payment",
   ca_next: "Next: {s}",
-  ca_step: "Next step: {s}",
   ca_left: "Left to pay: {s}",
   ca_price_unknown: "Price not set",
   ca_eta: "Delivery: {d}",
@@ -3246,7 +3245,7 @@ I18N.en.lp_rate_pay = "You pay";
 I18N.en.lp_rate_hint = "Enter an amount in yuan — we’ll show it in som";
 I18N.en.lp_rate_at = "at {r}";
 I18N.en.lp_rate_cta = "Exchange yuan";
-I18N.en.lp_rate_note = "Exchange is available after free sign-up. The ULA rate is updated every day.";
+I18N.en.lp_rate_note = "You can exchange after free registration.";
 I18N.en.lp_rate_note_fx = "No sign-up needed: amount → payment details → payment screenshot. Track your request on the site.";
 
 // чат по заявке на обмен (файл 76)
@@ -4489,7 +4488,7 @@ I18N.en.hc_how_t = "How to start";
 I18N.en.hc_how1_t = "Sign up";
 I18N.en.hc_how1_d = "Name, phone, email and password. Or one tap with Google.";
 I18N.en.hc_how2_t = "Add your buyer or cargo";
-I18N.en.hc_how2_d = "Paste the buyer's link or enter the code from the cargo poster.";
+I18N.en.hc_how2_d = "Paste the link from your buyer or choose a cargo. The cargo gives you your code and a warehouse address in China right away.";
 I18N.en.hc_how3_t = "Follow and collect";
 I18N.en.hc_how3_d = "Your parcel moves along the road on screen. When it arrives, show the code and collect it.";
 I18N.en.hc_q1 = "Does it cost anything?";
@@ -5176,3 +5175,7 @@ I18N.en.gl_n_away = "Counted in another workspace: open it";
 I18N.en.gl_n_set = "Count from orders automatically";
 I18N.en.gl_n_orders_w = "number of orders";
 I18N.en.gl_n_pace_w = "You need {s} a week";
+I18N.en.hc_a0_t = "Where to send your purchases";
+I18N.en.hc_a0_d = "Your cargo gives you a personal code and a warehouse address in China. Copy it into Taobao, 1688 or Pinduoduo.";
+I18N.en.lp_rate_h_old = "Yuan rate";
+I18N.en.lp_rate_ask = "The rate has not changed for a while: we confirm the exact amount when you exchange.";
