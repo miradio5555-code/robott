@@ -6,6 +6,7 @@
 //   Дела дня (до трёх) — каменные лентяи на дороге; отметили дело — герой разбивает камень. Все три — сундук.
 //   Идёт таймер — герой сидит у костра. Шаги открывают новые места, а места — одежду и спутников.
 //   Забег открывается, когда сегодня сделано хотя бы одно дело.
+// Рост человека (шесть сфер, задание дня, итог дела, сравнение с собой) — js/growth.js. Чем больше настоящих дел, тем взрослее герой.
 // Шаги считаются из дел в базе. На устройстве лежат только вид героя, рекорд забега и звук (ula_hero_<кто>).
 // U.hero.html() → разметка, U.hero.view(d) → нарисовать, U.hero.click(кнопка) — нажатие data-hr. Мир — js/heroworld.js.
 // =====================================================
@@ -15,7 +16,7 @@
   var NEED = [0, 60, 160, 320, 560, 900, 1400], LAP = 600;   // сколько шагов до каждого места; дальше — новый круг
   var OPEN = { hat: { none: 0, cap: 0, straw: 1, beanie: 2, phones: 4, crown: 6 }, coat: { red: 0, green: 0, white: 3, black: 5 }, pet: { "": 0, panda: 1, leopard: 3, dragon: 5 } };
   var DOT = { red: "#D2233C", green: "#2F9468", white: "#F6F0E8", black: "#454043" };
-  var D = null, L = null, uid = null, F = { ward: false, ban: null, banT: 0, race: null, over: null, tip: "" }, timer = 0;
+  var D = null, L = null, uid = null, F = { ward: false, ban: null, banT: 0, race: null, over: null, ask: null, shift: 0, diary: false }, timer = 0;
 
   // ---------- память устройства ----------
   function load(id) {
@@ -30,7 +31,7 @@
   function need(l) { return l < 7 ? NEED[l] : NEED[6] + (l - 6) * LAP; }
   function place(l) { return t("hg_p" + (l % 7)); }
   function gifts(l) { var out = []; ["hat", "coat", "pet"].forEach(function (k) { Object.keys(OPEN[k]).forEach(function (n) { if (OPEN[k][n] === l && l) out.push(t("hg_" + k + "_" + n)); }); }); return out; }
-  function look() { var o = Object.assign({}, L.look); ["hat", "coat", "pet"].forEach(function (k) { if (!(o[k] in OPEN[k]) || OPEN[k][o[k]] > D.level) o[k] = k === "hat" ? "cap" : k === "coat" ? "red" : ""; }); return o; }
+  function look() { var o = Object.assign({}, L.look); ["hat", "coat", "pet"].forEach(function (k) { if (!(o[k] in OPEN[k]) || OPEN[k][o[k]] > D.level) o[k] = k === "hat" ? "cap" : k === "coat" ? "red" : ""; }); o.grow = D.g.grow; o.traits = U.growth.traits(D.g); return o; }
 
   // ---------- звуки: всё синтезом, без файлов ----------
   var A = null;
@@ -72,6 +73,7 @@
     var q = D.quests.filter(function (x) { return !x.done; }), n = D.quests.length, run = D.flat || D.still ? "" : '<button type="button" class="btn hr-run" data-hr="play"' + (D.doneToday ? "" : ' aria-disabled="true"') + ">" + U.icon(D.doneToday ? "play" : "lock", 18) + esc(t("hg_run")) + "</button>";
     if (F.over) return card(t(F.over.rec ? "hg_rec" : "hg_over"), t("hg_res", { c: F.over.coins, m: F.over.far, b: L.best }), '<button type="button" class="btn btn-primary" data-hr="play">' + esc(t("hg_again")) + '</button><button type="button" class="btn" data-hr="close">' + esc(t("hg_back")) + "</button>");
     if (F.ward) return "";
+    if (F.ask && !D.camp) return '<form class="hr-dock hr-ask" data-hr-form="ask"><div class="hr-dt"><h2>' + esc(t("gr_ask")) + "</h2><p>" + esc(F.ask.title) + '</p></div><input id="hr-res" class="input" maxlength="200" autocomplete="off" value="' + esc(F.ask.v || "") + '" placeholder="' + esc(t("gr_ask_ph")) + '" aria-label="' + esc(t("gr_ask")) + '"><div class="hr-acts"><button type="submit" class="btn btn-primary">' + esc(t("gr_ask_b")) + '</button><button type="button" class="btn" data-hr="skip">' + esc(t("gr_skip")) + "</button></div></form>";
     if (D.camp) return card(t("hg_camp"), D.campTask || t("hg_camp_d"), '<button type="button" class="btn btn-primary" data-gl="timer">' + esc(t("gl_t_pause")) + "</button>", '<span class="hr-clock" data-hr-clock>' + esc(D.clock) + "</span>");
     if (q.length) return card(q[0].title, t("hg_rock", { n: n - q.length + 1, m: n }), '<button type="button" class="btn btn-primary" data-gl="done" data-id="' + q[0].id + '">' + U.icon("check", 18) + esc(t("hg_done")) + '</button><button type="button" class="btn" data-gl="timer-task" data-id="' + q[0].id + '">' + U.icon("clock", 18) + esc(t("hg_focus", { n: D.dur })) + "</button>");
     if (n) return card(t("hg_all"), t("hg_all_d"), run + (n < 3 ? '<button type="button" class="btn" data-gl="pick">' + esc(t("hg_more")) + "</button>" : ""));
@@ -82,10 +84,10 @@
   function under() {
     if (F.race) return "";
     if (F.ward) return ward();
-    return '<ol class="hr-map" aria-label="' + esc(t("hg_map")) + '">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+    return (D.quests.length < 3 ? U.growth.step(D.g, F.shift) : "") + '<ol class="hr-map" aria-label="' + esc(t("hg_map")) + '">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) {
       var lap = Math.floor(D.level / 7) * 7, l = lap + i, on = l === D.level, past = l < D.level, g = gifts(l);
       return '<li class="' + (on ? "on" : past ? "past" : "") + '"' + (on ? ' aria-current="step"' : "") + '><i data-p="' + i + '">' + (past ? U.icon("check", 18) : on ? "" : U.icon("lock", 16)) + "</i><b>" + esc(place(l)) + "</b><small>" + esc(past || on ? (on ? t("hg_here") : t("hg_past")) : t("hg_need", { n: need(l) - D.xp })) + "</small>" + (g.length && !past && !on ? "<small>" + esc(t("hg_gift", { s: g.join(", ") })) + "</small>" : "") + "</li>";
-    }).join("") + '</ol><p class="hr-how">' + esc(t("hg_how")) + "</p>";
+    }).join("") + '</ol><p class="hr-how">' + esc(t("hg_how")) + "</p>" + U.growth.panel(D.g, F.diary);
   }
   function ward() {
     var o = look();
@@ -99,8 +101,9 @@
   }
 
   function paint() {
-    var h = document.getElementById("hr-hud"), u = document.getElementById("hr-under"); if (!h || !u || !D) return;
-    var ae = document.activeElement, key = ae && (h.contains(ae) || u.contains(ae)) ? ["data-hr", "data-gl", "data-k", "data-v"].map(function (a) { return ae.hasAttribute(a) ? "[" + a + '="' + ae.getAttribute(a) + '"]' : ""; }).join("") : "";
+    var h = document.getElementById("hr-hud"), u = document.getElementById("hr-under"), inp = document.getElementById("hr-res"); if (!h || !u || !D) return;
+    if (inp && F.ask) F.ask.v = inp.value;
+    var ae = document.activeElement, key = ae && (h.contains(ae) || u.contains(ae)) ? ["data-hr", "data-gl", "data-k", "data-v"].map(function (a) { return ae.hasAttribute(a) ? "[" + a + '="' + ae.getAttribute(a) + '"]' : ""; }).join("") || (ae.id ? "#" + ae.id : "") : "";
     var map = u.querySelector(".hr-map"), x = map ? map.scrollLeft : null;
     h.innerHTML = hud(); u.innerHTML = under();
     document.getElementById("hr").classList.toggle("is-race", !!F.race); document.getElementById("hr").classList.toggle("is-ward", F.ward);
@@ -125,11 +128,17 @@
   }
 
   function view(d) {
-    if (d.uid !== uid) { load(d.uid); F = { ward: false, ban: null, banT: 0, race: null, over: null }; }
+    if (d.uid !== uid) { load(d.uid); F = { ward: false, ban: null, banT: 0, race: null, over: null, ask: null, shift: 0, diary: false }; }
     var xp = Math.max(L.max, d.steps), l; if (xp > L.max) { L.max = xp; save(); }
-    l = level(xp); D = Object.assign({}, d, { xp: xp, level: l });
+    var old = D && D.uid === d.uid ? D : null, keep = document.getElementById("hr-res"); if (keep && F.ask) F.ask.v = keep.value;
+    l = level(xp); D = Object.assign({}, d, { xp: xp, level: l, g: U.growth.read(Object.assign({ steps: xp }, d.life)) });
+    // только что сделали дело дня — спросим, что изменилось; сняли отметку — вопрос уходит
+    if (old) d.quests.forEach(function (q) { var was = old.quests.filter(function (o) { return o.id === q.id; })[0]; if (was && !was.done && q.done) F.ask = { id: q.id, title: q.title, v: "" }; else if (F.ask && F.ask.id === q.id && !q.done) F.ask = null; });
+    var sk = D.g.skills.map(function (s) { return s.lvl; });
+    if (!L.sk) { L.sk = sk; save(); }
+    else sk.forEach(function (n, i) { if (n > L.sk[i]) { L.sk[i] = n; save(); setTimeout(function () { sound("win"); banner(t("gr_up", { a: U.growth.areaName(i), n: n }), n === 2 ? t("gr_got", { t: t("gr_t_" + D.g.skills[i].trait) }) : "", 6500); }, 1500); } });
     if (L.seen == null) { L.seen = l; save(); }
-    else if (l > L.seen) { var g = []; for (var i = L.seen + 1; i <= l; i++) g = g.concat(gifts(i)); L.seen = l; save(); setTimeout(function () { sound("win"); banner(t("hg_new", { p: place(l) }), g.length ? t("hg_gift", { s: g.join(", ") }) : "", 7000); }, 1500); }
+    else if (l > L.seen) { var g = []; for (var i = L.seen + 1; i <= l; i++) g = g.concat(gifts(i)); L.seen = l; save(); setTimeout(function () { sound("win"); banner(t("hg_new", { p: place(l) }), g.length ? t("hg_got", { s: g.join(", ") }) : "", 7000); }, 1500); }
     if (d.camp) { F.ward = false; F.over = null; if (F.race) { var s = scene(); if (s) s.stop(); F.race = null; } }
     push(); paint();
     clearInterval(timer); if (d.camp) timer = setInterval(function () { var a = document.getElementById("gl-clock"), b = document.querySelector("[data-hr-clock]"); if (!b) clearInterval(timer); else if (a) b.textContent = a.textContent; }, 500);
@@ -152,10 +161,15 @@
     }
     else if (a === "stop") { if (s) s.stop(); F.race = null; paint(); }
     else if (a === "close") { F.over = null; paint(); }
+    else if (a === "skip") { F.ask = null; paint(); }
+    else if (a === "other") { F.shift++; paint(); }
+    else if (a === "diary") { F.diary = true; paint(); }
+    else if (a === "take") { var q = U.growth.challenge(D.g, F.shift); b.disabled = true; D.take(q.text, q.label).then(function (r) { if (r) F.shift++; else b.disabled = false; paint(); }); }
   }
+  function submit(f) { var i = f.querySelector("input"), v = i.value.trim(), q = F.ask; if (!q) return; if (!v) { i.focus(); return; } q.v = v; f.querySelector('[type="submit"]').disabled = true; D.result(q.id, v).then(function (r) { if (r) { F.ask = null; c.toast(t("gr_saved")); } paint(); }); }
   // ушли с вкладки во время забега — заканчиваем, чтобы герой не бежал сам
   document.addEventListener("visibilitychange", function () { if (document.hidden && F.race) { var s = scene(); if (s) s.stop(); F.race = null; paint(); } });
   document.addEventListener("pointerdown", function (e) { if (e.target.closest && e.target.closest("#hr, #gl-body")) ears(); }, { passive: true });
 
-  U.hero = { html: html, view: view, click: click, level: level, need: need };
+  U.hero = { html: html, view: view, click: click, submit: submit, level: level, need: need };
 })(window.ULA);

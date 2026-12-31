@@ -24,7 +24,7 @@
   var LBL = ["green", "yellow", "orange", "red", "purple", "blue", "teal", "pink"], LBL_MAX = 6;   // цвета меток (файл 79)
   var TPL = [["goal", "green"], ["kanban", "blue"], ["day", "orange"], ["study", "purple"], ["kaizen", "teal"], ["year", "red"]];
   var FOCUS_MAX = 3, UNDO_MS = 8000;
-  var S = { goals: [], tasks: [], boards: [], lists: [], days: {}, doneOld: 0, loaded: false, loading: false, missing: false, view: "today", board: null, q: "", compose: null,
+  var S = { goals: [], tasks: [], boards: [], lists: [], days: {}, doneOld: 0, hist: [], loaded: false, loading: false, missing: false, view: "today", board: null, q: "", compose: null,
     boardCol: "plan", goalFilter: "", calMonth: null, calSel: null, calDir: "", dlg: null, uid: null, bound: false, ext: false };
   // S.ext — в базе запущен файл 79: у карточек есть метки, начало и свой порядок. Без него доска работает как раньше.
 
@@ -86,6 +86,7 @@
         db().from("my_tasks").select("id, pos, labels, start_date").limit(1),   // есть ли файл 79
         db().from("my_goals").select("id, metric, target").limit(1),              // есть ли файл 110: цель числом
         db().from("my_tasks").select("id", { count: "exact", head: true }).eq("col", "done")   // сколько дел сделано за всё время — шаги героя
+        , db().from("my_tasks").select("id, title, col, goal_id, focus_min, labels, notes, done_at").eq("col", "done").lt("done_at", since).order("done_at", { ascending: false }).limit(1000)   // старые сделанные дела: рост по сферам
       ]);
       S.ext = !r[5].error; S.num = !r[6].error;
       var err = r[0].error || r[1].error || r[2].error || r[3].error || r[4].error;
@@ -101,6 +102,7 @@
         }
         S.goals = r[0].data || []; S.tasks = r[1].data || []; S.boards = r[3].data || []; S.lists = r[4].data || []; S.days = {};
         (r[2].data || []).forEach(function (d) { S.days[d.day] = d.minutes; });
+        S.hist = r[8].error ? [] : r[8].data || [];
         S.doneOld = Math.max(0, (r[7].error ? 0 : r[7].count || 0) - S.tasks.filter(function (x) { return x.col === "done"; }).length);
         if (S.board && S.board !== "main" && !brd(S.board)) S.board = null;
       }
@@ -121,7 +123,7 @@
   }
   async function saveTask(id, patch) {
     var x = id ? task(id) : null, prev = x ? Object.assign({}, x) : null;
-    if (x) { Object.assign(x, patch); render(); }
+    if (x) { Object.assign(x, patch); if (patch.col) x.done_at = patch.col === "done" ? x.done_at || new Date().toISOString() : null; render(); }   // время ставит база, здесь — чтобы счёт изменился сразу
     var q = id ? db().from("my_tasks").update(patch).eq("id", id) : db().from("my_tasks").insert(patch);
     var res = await q.select().single();
     if (res.error) { if (x) Object.assign(x, prev); fail(res.error); render(); return null; }
@@ -588,7 +590,10 @@
     if (!U.hero || !document.getElementById("hr")) return;
     var d = today(), f = focusList(d), dn = S.tasks.filter(function (x) { return x.col === "done"; }).length + S.doneOld, mins = 0, k;
     for (k in S.days) mins += S.days[k] || 0;
-    U.hero.view({ uid: S.uid, quests: f.slice(0, FOCUS_MAX).map(function (x) { return { id: x.id, title: x.title, done: x.col === "done" }; }), steps: dn * 10 + mins + S.goals.filter(function (g) { return g.status === "done"; }).length * 50,
+    U.hero.view({ uid: S.uid, quests: f.slice(0, FOCUS_MAX).map(function (x) { return { id: x.id, title: x.title, done: x.col === "done" }; }), life: { tasks: S.tasks.concat(S.hist.filter(function (h) { return !task(h.id); })), goals: S.goals, days: S.days, orders: state.ws ? state.orders : null },
+      take: function (title, label) { if (focusList(d).length >= FOCUS_MAX) { toast(t("gl_e_focus_full"), "error"); return Promise.resolve(null); } return saveTask(null, withPos(Object.assign({ title: title, col: "plan", focus_date: d, focus_order: f.reduce(function (m, y) { return Math.max(m, y.focus_order || 0); }, 0) + 1 }, S.ext ? { labels: [label] } : {}), "c:plan")); },
+      result: function (id, text) { var x = task(id); return x ? saveTask(id, { notes: U.growth.note(x.notes, text) }) : Promise.resolve(null); },
+      steps: dn * 10 + mins + S.goals.filter(function (g) { return g.status === "done"; }).length * 50,
       doneToday: S.tasks.filter(function (x) { return doneOn(x, d); }).length, streak: streak(), camp: T.running, clock: mmss(remaining()), campTask: (T.taskId && task(T.taskId) || {}).title || "", dur: T.dur, touch: touch(), still: U.scene3d ? U.scene3d.kit.still() : true });
   }
   function goalSq(id) { return SQ.all().filter(function (b) { return b.goal_id === id; })[0] || null; }
@@ -1003,7 +1008,7 @@
       homeBound = true;
       el.addEventListener("click", function (e) { var b = e.target.closest('[data-gl="done"]'); if (b) toggleDone(b.getAttribute("data-id")); });
     }
-    if (state.me.id !== S.uid) { S.uid = state.me.id; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; S.doneOld = 0; SQ.reset(); }
+    if (state.me.id !== S.uid) { S.uid = state.me.id; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; S.doneOld = 0; S.hist = []; SQ.reset(); }
     homeRender();
     if (!S.loading) await load();
   }
@@ -1107,6 +1112,7 @@
     root.addEventListener("change", function (e) { if (e.target.getAttribute("data-gl-change") === "square") { SQ.show(e.target.value); return; } if (e.target.getAttribute("data-gl-change") === "filter") { S.goalFilter = e.target.value; render(); } });
     root.addEventListener("input", function (e) { if (e.target.getAttribute("data-gl-input") === "q") { S.q = e.target.value; render(); } });
     root.addEventListener("submit", function (e) {
+      if (e.target.getAttribute("data-hr-form")) { e.preventDefault(); U.hero.submit(e.target); return; }
       var kind = e.target.getAttribute("data-gl-form"); if (!kind) return; e.preventDefault();
       var i = e.target.querySelector("input, textarea"), v = i.value.replace(/\s+/g, " ").trim(); if (!v) { i.focus(); return; } i.value = "";
       if (i.classList.contains("gl-grow")) grow(i);
@@ -1156,7 +1162,7 @@
   function open() {
     bind();
     var uid = state.me && state.me.id;
-    if (uid !== S.uid) { S.uid = uid; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; S.doneOld = 0; S.board = null; SQ.reset(); shown = null; }   // другой человек на том же устройстве
+    if (uid !== S.uid) { S.uid = uid; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; S.doneOld = 0; S.hist = []; S.board = null; SQ.reset(); shown = null; }   // другой человек на том же устройстве
     render();
     if (!S.loading) load();
   }

@@ -3,7 +3,7 @@
 // Герой общий для всех стран: путешественник с рюкзаком. Цвет кожи, волосы и одежду человек выбирает сам.
 //
 // U.heroKit.make(v) → { draw(список, где, вид, движение), friend(список, где, кто, t, ход, лежит) }
-//   где — матрица; вид — { hat, coat, skin 0…4, hair 0…3, girl }; лицом герой смотрит вдоль +z, ноги на y = 0, рост около 1,9.
+//   где — матрица; вид — { hat, coat, skin 0…4, hair 0…3, girl, grow 0…1 (ребёнок → взрослый), traits [черты от настоящих дел] }; лицом герой смотрит вдоль +z, ноги на y = 0, рост около 1,9.
 // U.heroKit.pose(имя, t, ход) → углы суставов: idle, run, strike, cheer, sit, jump, wave. U.heroKit.blend(из, в, доля).
 // Одежда: HATS, COATS, FRIENDS. Рисует js/gl3.js, мир — js/heroworld.js, правила игры — js/hero.js.
 // =====================================================
@@ -104,6 +104,15 @@
     g.smile = geo(function (m) { for (var i = -4; i <= 4; i++) egg(m, i * .0135, -.146 + i * i * .0018, .222 - Math.abs(i) * .0022, .0095, .0075, .008, "#9A3A34", 6); });
     g.laugh = geo(function (m) { egg(m, 0, -.143, .212, .056, .04, .02, "#7E2028", 16); egg(m, 0, -.124, .222, .044, .012, .014, "#FFFFFF", 12); });
     g.braids = HAIRS.map(function (HAIR) { return geo(function (m) { egg(m, 0, .1, -.29, .06, .06, .05, RED, 10); for (var i = 0; i < 7; i++) egg(m, Math.sin(i * .9) * .012, .075 - i * .058, -.335 - Math.sin(i / 6 * PI) * .06, .088 - i * .008, .062, .075 - i * .007, G.mix(HAIR, "#FFFFFF", i % 2 * .05), 10); [-1, 1].forEach(function (s) { egg(m, s * .262, .0, .07, .034, .13, .05, HAIR, 9); egg(m, s * .272, -.09, .01, .013, .02, .013, GOLD, 8); }); }); });
+    // черты, которые даёт настоящая жизнь: очки, повязка, сердце, кошелёк, флажок, плащ
+    g.trait = {
+      glasses: geo(function (m) { [-1, 1].forEach(function (s) { for (var i = 0; i < 16; i++) { var a = i / 16 * 2 * PI, b = (i + 1) / 16 * 2 * PI, R = .066, w = .009; m.quad([s * .094 + cos(a) * R, sin(a) * R + .018, .262], [s * .094 + cos(b) * R, sin(b) * R + .018, .262], [s * .094 + cos(b) * (R + w), sin(b) * (R + w) + .018, .262], [s * .094 + cos(a) * (R + w), sin(a) * (R + w) + .018, .262], "#3B3134", 0, [0, 0, 1]); m.quad([s * .094 + cos(a) * (R + w), sin(a) * (R + w) + .018, .262], [s * .094 + cos(b) * (R + w), sin(b) * (R + w) + .018, .262], [s * .094 + cos(b) * (R + w), sin(b) * (R + w) + .018, .244], [s * .094 + cos(a) * (R + w), sin(a) * (R + w) + .018, .244], "#3B3134", 0, [cos(a), sin(a), 0]); } m.at(M.all(M.move(s * .165, .02, .25), M.ry(s * 1.18)), function () { m.box(0, 0, -.0, .01, .012, .01, "#3B3134", 0); m.box(s * .1, 0, 0, .2, .013, .01, "#3B3134", .002); }); }); m.box(0, .022, .257, .042, .01, .01, "#3B3134", .002); }),
+      band: geo(function (m) { lathe(m, [[-.125, .066], [-.12, .074], [-.075, .075], [-.07, .067]], 16, WHITE); lathe(m, [[-.107, .0755], [-.104, .077], [-.09, .077], [-.087, .0755]], 16, RED); }),
+      heart: geo(function (m) { m.at(M.all(M.move(-.105, .295, .168), M.ry(-.52)), function () { [-1, 1].forEach(function (s) { egg(m, s * .019, .012, 0, .026, .026, .014, "#F0405A", 10); }); m.at(M.rz(PI / 4), function () { m.box(0, -.03, 0, .042, .042, .022, "#F0405A", .006); }); }); }),
+      pouch: geo(function (m) { m.box(0, .0, 0, .001, .001, .001, GOLD, 0); m.at(M.move(-.15, .02, .12), function () { egg(m, 0, -.045, 0, .062, .066, .045, "#A5683A", 14); lathe(m, [[.0, .03], [.02, .024], [.04, .036]], 10, "#8A5230"); lathe(m, [[.012, .029], [.018, .032], [.026, .029]], 10, GOLD); m.at(M.all(M.move(0, -.04, .045), M.rx(PI / 2)), function () { m.cyl(0, -.005, 0, .026, .026, .012, 14, GOLD, true); }); }); }),
+      flag: geo(function (m) { m.cyl(.12, .3, -.36, .011, .009, .78, 7, "#5B4230", true); egg(m, .12, 1.09, -.36, .02, .02, .02, GOLD, 8); for (var i = 0; i < 6; i++) { var P = function (q, y) { return [.12, y - q * .012, -.37 - q * .062 + 0 * y]; }, c = RED; [1, -1].forEach(function (s) { m.quad([.12 + s * .004 + sin(i * .9) * .02, .82, -.37 - i * .062], [.12 + s * .004 + sin(i * .9 + .9) * .02, .82, -.432 - i * .062], [.12 + s * .004 + sin(i * .9 + .9) * .02, 1.05, -.432 - i * .062], [.12 + s * .004 + sin(i * .9) * .02, 1.05, -.37 - i * .062], c, 0, [s, 0, 0]); }); } }),
+      cape: geo(function (m) { for (var i = 0; i < 8; i++) for (var j = 0; j < 7; j++) { var P = function (u, w) { var a = (u / 8 - .5) * (1.5 + w * .05), r = .2 + w * .035 + sin(u * 1.7) * .012 * w / 3; return [sin(a) * r * 1.12, .44 - w * .098, -cos(a) * r - .012 - w * .03]; }, A = P(i, j), B = P(i + 1, j), C = P(i + 1, j + 1), E = P(i, j + 1), n = [sin((i / 8 - .44) * 1.5), .15, -1]; m.quad(A, B, C, E, j === 6 ? GOLD : "#8E1B4A", 0, n); m.quad(A, B, C, E, "#6B1438", 0, [-n[0], -.1, 1]); } })
+    };
     // рюкзак: карман, коврик сверху, фляга, посылка на ремне
     g.pack = geo(function (m) {
       m.box(0, -.04, -.275, .34, .42, .2, "#8C6B4F", .07); m.box(0, .28, -.28, .35, .12, .215, "#7A5A40", .05); m.box(0, .02, -.385, .24, .19, .07, "#A5825F", .03); m.box(0, .17, -.4, .25, .05, .06, "#7A5A40", .015);
@@ -185,16 +194,18 @@
       var c = g.coat[look.coat] || g.coat.red, HIP = .63, blink = (t % 3.7) < .12 ? .12 : 1, sk = g.head[look.skin] ? look.skin : 1, hr = g.hair[look.hair] ? look.hair : 0;
       if (p.joy > .5) blink = Math.min(blink, .55);
       function add(geo, m) { list.push({ g: geo, m: m }); }
+      var gw = look.grow == null ? 1 : look.grow, big = 1.24 - .24 * gw, tr = look.traits || []; at = M.mul(at, M.size(.66 + .36 * gw + .03 * gw * gw, .64 + .4 * gw, .66 + .36 * gw + .03 * gw * gw));   // ребёнок ниже, и голова у него больше
       var hip = M.all(at, M.move(0, HIP + p.y, 0), M.ry(p.twist), M.rz(p.roll)), top = M.all(hip, M.rx(p.lean));
       add(c.body, top); add(g.pack, M.mul(top, M.move(0, sin(t * 9) * .004, 0)));
       [["L", 1], ["R", -1]].forEach(function (q) {
         var s = q[1], um = wet > .02 && q[0] === "R", leg = M.all(hip, M.move(s * .095, -.03, 0), M.rx(p["t" + q[0]]));
         var arm = M.all(top, M.move(s * .21, .385, 0), M.rz(s * p["s" + q[0]]), M.rx(um ? p.aR + (-.75 - p.aR) * wet : p["a" + q[0]])), fore = M.all(arm, M.move(0, -.205, 0), M.rx(um ? p.eR + (-1.5 - p.eR) * wet : p["e" + q[0]]));
         add(g.thigh, leg); add(g.shin, M.all(leg, M.move(0, -.265, 0), M.rx(p["k" + q[0]])));
-        add(c.arm, arm); add(c.fore, fore); add(g.hand[sk], fore);
+        add(c.arm, arm); add(c.fore, fore); add(g.hand[sk], fore); if (tr.indexOf("band") >= 0) add(g.trait.band, fore);
         if (um) { var h = M.mul(fore, M.move(0, -.24, .02)); add(g.brolly, M.all(M.move(h[12], h[13], h[14]), M.rz(-.1 + sin(t * 1.3) * .03), M.rx(-.08), M.size(.25 + .75 * wet, .7 + .3 * wet, .25 + .75 * wet))); }
       });
-      var hd = M.all(top, M.move(0, .76, .015), M.ry(p.hy - p.twist * .6), M.rx(p.hp - p.lean * .6));
+      var hd = M.all(top, M.move(0, .76, .015), M.ry(p.hy - p.twist * .6), M.rx(p.hp - p.lean * .6), M.move(0, (big - 1) * .24, 0), M.size(big));
+      ["heart", "pouch", "flag"].forEach(function (k) { if (tr.indexOf(k) >= 0) add(g.trait[k], top); }); if (tr.indexOf("cape") >= 0) add(g.trait.cape, M.all(top, M.move(0, 0, -.17), M.rx(sin(t * 3) * .03 + p.lean * .5))); if (tr.indexOf("glasses") >= 0) add(g.trait.glasses, hd);
       add(g.head[sk], hd); add(g.hair[hr], hd); if (look.hat && look.hat !== "none") add(g.hat[look.hat] || g.hat.cap, hd);
       add(g.eyes, M.all(hd, M.move(0, .02, 0), M.size(1, blink, 1))); add(g.brows[hr], M.mul(hd, M.move(0, p.joy > .5 ? .102 : .088, 0))); add(p.joy > .5 ? g.laugh : g.smile, hd);
       if (look.girl) add(g.braids[hr], M.mul(hd, M.rx(sin(t * 7) * .02)));
