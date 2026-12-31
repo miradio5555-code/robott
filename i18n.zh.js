@@ -2166,7 +2166,6 @@ I18N.zh = {
   td_btn_nq: "查看",
   ca_pay: "登记付款",
   ca_next: "下一步：{s}",
-  ca_step: "下一步：{s}",
   ca_left: "待付：{s}",
   ca_price_unknown: "未填写价格",
   ca_eta: "送达：{d}",

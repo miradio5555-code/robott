@@ -183,12 +183,12 @@
     if (E.ctx && E.ctx.state === "closed") E.ctx = null;
     if (jv()) jv().session("auto");
     E.ctx = E.ctx || new AC();
-    try { E.ctx.resume(); } catch (e) { /* ignore */ }
+    U.wakeSound(E.ctx);
     // микрофон: 8 секунд без ответа — обычно в настройках Mac/Windows браузеру не разрешён микрофон
     var tk = E.tok, st = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }), 8000, "mic_hang");
     if (tk !== E.tok) { st.getTracks().forEach(function (x) { x.stop(); }); return; }
     E.stream = st;
-    if (E.ctx.state !== "running") { try { E.ctx.resume(); } catch (e) { /* ignore */ } }   // с разрешённым микрофоном iPhone включает звук и без нажатия
+    U.wakeSound(E.ctx);   // с разрешённым микрофоном iPhone включает звук и без нажатия
   }
   function wire() {
     try { if (E.rec) E.rec.remove(); } catch (e) { /* ignore */ }
@@ -250,7 +250,7 @@
     if (!E.on || E.fix || document.hidden || !E.ctx || !E.stream) return;
     if (alive()) { E.miss = 0; return; }
     if (j && (j.speaking() || j.recording())) return;   // голос ответа или другая запись — не мешаем
-    if (E.miss++ < 1) { try { E.ctx.resume(); } catch (e) { /* ignore */ } return; }
+    if (E.miss++ < 1) { U.wakeSound(E.ctx); return; }
     revive();
   }
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { E.beat = Math.max(E.beat, Date.now() - 1000); check(); setTimeout(check, 700); } });

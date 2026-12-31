@@ -46,7 +46,7 @@
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!ctx) ctx = new AC();
-      if (ctx.state === "suspended") ctx.resume();
+      window.ULA.wakeSound(ctx, function () { ctx = null; });
     } catch (e) { /* без звука */ }
   }
   function tone(freq, at, len) {

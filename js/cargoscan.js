@@ -68,7 +68,7 @@
     if (!on("cg_sound")) return;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-      if (ac.state === "suspended") ac.resume();
+      window.ULA.wakeSound(ac, function () { ac = null; });
       var notes = kind === "bad" ? [[220, 0, .16], [170, .19, .24]] : kind === "warn" ? [[740, 0, .08], [740, .13, .08]] : [[1560, 0, .07]];
       notes.forEach(function (n) {
         var o = ac.createOscillator(), g = ac.createGain(), at = ac.currentTime + n[1];

@@ -2166,7 +2166,6 @@ I18N.en = {
   td_btn_nq: "View",
   ca_pay: "Record payment",
   ca_next: "Next: {s}",
-  ca_step: "Next step: {s}",
   ca_left: "Left to pay: {s}",
   ca_price_unknown: "Price not set",
   ca_eta: "Delivery: {d}",

@@ -2138,7 +2138,6 @@ I18N.vi = {
   td_btn_nq: "Xem",
   ca_pay: "Ghi nhận thanh toán",
   ca_next: "Tiếp theo: {s}",
-  ca_step: "Bước tiếp theo: {s}",
   ca_left: "Còn phải trả: {s}",
   ca_price_unknown: "Chưa có giá",
   ca_eta: "Giao hàng: {d}",

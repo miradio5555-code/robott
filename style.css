@@ -9938,3 +9938,36 @@ html[data-theme="dark"] .w3-trip, html[data-theme="dark"] .w3-bars, html[data-th
 .w3-trip .rd-back { top: auto; bottom: 12px; right: 12px; }
 .is-3d .an-legend i.pro { background: var(--primary); } .is-3d .an-legend i.rev { background: #E3C9BA; opacity: 1; }
 .gl-num .gl-fld + .gl-fr { margin-top: 12px; }
+
+/* =====================================================
+   БЫСТРЫЙ ПЕРВЫЙ ЭКРАН И ПОРЯДОК НА ТЕЛЕФОНЕ
+   ===================================================== */
+/* новый гость видит главную, пока качаются скрипты (js/head.js) */
+html.pre-home #view-home.hidden { display: block !important; }
+html.pre-home #boot { display: none; }
+
+@media (max-width: 640px) {
+  /* «+» внутри нижнего меню: не закрывает кнопки карточек */
+  .bottom-nav.has-plus::before { -webkit-mask: none; mask: none; }
+  .bn-plus { padding-bottom: 6px; }
+  .bn-plus-c { top: 2px; width: 44px; height: 33px; border-radius: 13px 12px 14px 5px; }
+  .bn-plus-c svg { width: 24px; height: 24px; }
+  /* код для выдачи — полосой под карточкой, а не поверх неё */
+  .lp-demo-c { padding-bottom: 0; }
+  .lp-demo-code { position: static; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 10px 20px; border-radius: 18px 18px 18px 6px; }
+  .lp-demo-code b { font-size: 26px; }
+  .lp-demo.here .lp-demo-code { transform: none; }
+}
+@media (max-width: 767px) {
+  /* шапка карго в одну строку: под названием — пункт выдачи, нажимается вся строка */
+  .cg-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; padding: 6px 8px 6px 12px; }
+  .cg-brand { display: contents; }
+  .cg-mark { grid-area: 1 / 1; }
+  .cg-brand > div { grid-area: 1 / 2; align-self: start; z-index: 1; padding-top: 5px; pointer-events: none; }
+  .cg-brand b { font-size: var(--fs-md); }
+  .cg-brand small, .cg-point > svg { display: none; }
+  .cg-point { grid-area: 1 / 2; width: auto; order: 0; }
+  .cg-point select { width: 100%; height: 48px; min-height: 48px; padding: 22px 20px 4px 0; border: 0; background-color: transparent; box-shadow: none; font-size: var(--fs-sm); color: var(--accent-text); }
+  .cg-top-act { grid-area: 1 / 3; gap: 0; }
+  .cg-top-act #cg-sound { display: none; }   /* голос на телефоне включают в «…» → Настройки: места хватает на полное название */
+}

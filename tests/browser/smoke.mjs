@@ -340,7 +340,7 @@ const SCREENS = [
       await waitFor(visible("#clients .client-row"), "список клиентов");
     }, see: "#clients .client-row" },
   { id: "client-card", name: "Карточка клиента", go: async () => { await click("#clients [data-client-card]"); await waitFor(visible("#modal-clientcard.open .cc-head"), "карточка клиента"); }, see: "#modal-clientcard.open .cc-head", after: closeModals },
-  { id: "debts", name: "Долги", go: async () => { await tab("debts"); }, see: "#tab-debts" },
+  { id: "debts", name: "Долги", go: async () => { await tab("debts"); await waitFor(`(function(){var p=document.querySelector(".bn-plus-c"),n=document.getElementById("bottom-nav");if(!p||!p.offsetParent&&getComputedStyle(n).display==="none")return true;return p.getBoundingClientRect().top>=n.getBoundingClientRect().top})()`, "«+» внутри нижнего меню, не поверх кнопок"); }, see: "#tab-debts" },
   { id: "import", name: "Импорт", go: async () => { await click("#import-btn"); await waitFor(visible("#modal-import.open #im-file"), "окно импорта"); }, see: "#modal-import.open #im-pick", after: closeModals },
   { id: "settings", name: "Настройки", go: async () => { await click("#settings-btn"); await waitFor(visible("#modal-settings.open"), "настройки"); }, see: "#modal-settings.open .modal-body", after: closeModals },
   { id: "more", name: "«Ещё»", phoneOnly: true, go: async () => { await click("#bn-more"); await waitFor(visible("#section-menu"), "шторка «Все разделы»"); }, see: "#section-menu #sheet-close",
@@ -384,7 +384,7 @@ const SCREENS = [
   { id: "track", name: "Путь доставки (байер)", go: async () => { await open("?scn=track"); await tab("orders"); await waitFor(visible("#orders [data-id]"), "заказы"); await click('#orders [data-id] [data-act="open"]'); await waitFor(visible("#modal-detail.open .detail"), "карточка заказа"); }, see: "#modal-detail.open .detail", after: closeModals },
   // раздел «Команда» (файлы 67–68): владелец — задачи, карточка задачи, сотрудники, роли; сотрудник — свои задачи
   { id: "cargo-new", name: "Карго: первый вход, шаги", go: async () => { await cargo("", "cargonew"); }, see: ".cg-steps" },
-  { id: "cargo-scan", name: "Карго: сканер «Прибыло», этикетка с ячейкой", go: async () => { await cargo(); await cgMode("arrive"); await cgScan("YT7512345678998"); await waitFor(visible(".cg-label .cg-cell b"), "номер ячейки"); }, see: ".cg-label .cg-cell b" },
+  { id: "cargo-scan", name: "Карго: сканер «Прибыло», этикетка с ячейкой", go: async () => { await cargo(); await cgMode("arrive"); await cgScan("YT7512345678998"); await waitFor(visible(".cg-label .cg-cell b"), "номер ячейки"); await waitFor(`innerWidth>767||document.querySelector(".cg-top").offsetHeight<=66`, "шапка карго в одну строку на телефоне"); }, see: ".cg-label .cg-cell b" },
   { id: "cargo-ula", name: "Карго: чат с поддержкой ULA", go: async () => { await cargo("", "cargo"); await click('[data-cg="ula"]'); await waitFor(visible("#modal-support.open"), "чат с ULA"); await click("#modal-support [data-close]"); await cargo(); }, see: "#cg-code" },
   { id: "cargo-unknown", name: "Карго: посылка без хозяина", go: async () => { await cgScan("SF1390001234567"); await waitFor(visible(".is-warn .cg-label [data-cg=owner]"), "кнопка «Указать клиента»"); }, see: ".is-warn .cg-label" },
   { id: "cargo-owner", name: "Карго: выбор клиента", go: async () => { await click(".cg-label [data-cg=owner]"); await waitFor(visible("#cg-pick-list .cg-item"), "список клиентов"); }, see: "#cg-pick-list .cg-item" },
