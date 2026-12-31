@@ -7432,6 +7432,34 @@ body.is-admin .section-menu-list .mg-main { margin-top: 10px; padding-top: 14px;
 @keyframes jv-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .jv-act-btn { flex: none; min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: rgba(255,255,255,.12); color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .jv-act-btn:hover { background: rgba(255,255,255,.2); }
+/* список дел от помощника: было → станет, одно нажатие записывает всё */
+.jv-do { width: min(620px, 100%); margin: 12px auto 0; border: 1px solid var(--jv-line); border-radius: 18px; background: var(--jv-card); color: var(--jv-ink); text-align: left; overflow: hidden; }
+.jv-do ul { list-style: none; margin: 0; padding: 0; max-height: 42vh; overflow-y: auto; }
+.jvd-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--jv-line); }
+.jvd-tap { display: flex; align-items: flex-start; gap: 12px; flex: 1 1 200px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.jvd-c { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 1px; border: 2px solid var(--jv-line); border-radius: 8px; color: #fff; font-size: 14px; font-weight: 800; line-height: 1; }
+.jvd-tap[aria-checked="true"] .jvd-c { border-color: var(--jv-red); background: var(--jv-red); }
+.jvd-t { display: grid; gap: 3px; flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.jvd-t b { font-size: 15px; font-weight: 750; color: inherit; }
+.jvd-t small, .jvd-pick small { color: var(--jv-ink2); font-size: 13px; font-weight: 500; line-height: 1.35; }
+.jvd-v { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.jvd-v s { color: var(--jv-ink2); text-decoration-thickness: 1px; }
+.jvd-v i { color: var(--jv-ink2); font-style: normal; }
+.jvd-v strong { font-weight: 800; }
+.jvd-row em { color: #FFC36B; font-size: 13px; font-style: normal; font-weight: 600; line-height: 1.35; }
+.jvd-row.is-off .jvd-t { opacity: .5; }
+.jvd-row.is-ok .jvd-c { border-color: #39D98A; background: #39D98A; color: #06281A; }
+.jvd-row.is-undone .jvd-t { opacity: .55; }
+.jvd-pick { flex: 1 1 100%; display: grid; gap: 6px; }
+.jvd-pick .jv-act-btn { min-height: 44px; border-radius: 12px; text-align: left; font-weight: 550; }
+.jvd-row .jv-act-btn { min-height: 40px; }
+.jvd-foot { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 14px; }
+.jvd-foot .jv-act-btn { min-height: 48px; padding: 0 18px; border-radius: 14px; }
+.jvd-main { flex: 1 1 180px; min-height: 48px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--jv-red); color: #fff; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
+.jvd-main:disabled { opacity: .7; cursor: default; }
+.jvd-main:focus-visible, .jvd-tap:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.jv-do.off { opacity: .5; }
+.jv-do ul:last-child .jvd-row:last-child { border-bottom: 0; }
 .jv-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 4px 0 10px; max-width: 760px; }
 .jv-chip { min-height: 38px; padding: 7px 14px; border: 1px solid var(--jv-line); border-radius: var(--r-pill); background: var(--jv-card); color: var(--jv-ink);
   font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: border-color .15s ease, background .15s ease, transform .15s ease; }

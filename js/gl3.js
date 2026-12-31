@@ -130,13 +130,18 @@
     return { p: p, u: u };
   }
   var can = null;
+  // Видеокарты нет, 3D рисует процессор: браузер не всегда об этом предупреждает, а страница потом тормозит — показываем обычную картинку
+  function soft(g) {
+    var d = g.getExtension("WEBGL_debug_renderer_info");
+    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ""));
+  }
   function ok() {
     if (can !== null) return can;
     can = false;
     try {
       if (navigator.connection && navigator.connection.saveData) return can;
       var g = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: !window.__gl3force });
-      if (g) { can = true; var x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
+      if (g) { can = !!window.__gl3force || !soft(g); var x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
     } catch (e) { can = false; }
     return can;
   }
@@ -205,7 +210,7 @@
       raf = 0;
       if (dead || !cv.isConnected || document.hidden || !seen || (drawn && under())) return;
       var dt = last ? now - last : 16;
-      if (last && dt < 100) { slow += dt; if (++cnt === 40) { if (slow / cnt > 24 && q > 1) q = Math.max(1, q * .75); else if (slow / cnt > 45) v.live = v.live && !v.weak && (v.weak = true); slow = cnt = 0; } }   // не успевает — снижаем чёткость, потом движение
+      if (last && dt < 600) { slow += dt; if (++cnt === 40 || (cnt > 7 && slow > 2000)) { if (slow / cnt > 24 && q > 1) q = Math.max(1, q * .75); else if (slow / cnt > 45) v.live = v.live && !v.weak && (v.weak = true); slow = cnt = 0; } }   // не успевает — снижаем чёткость, потом движение
       last = now; dirty = false; drawn = true;
       render(now, Math.min(50, dt) / 1000);
       if (v.live || v.busy || dirty) raf = requestAnimationFrame(step);

@@ -88,6 +88,19 @@ eq("расход", act({ type: "add_expense", value: "500", category: "taxi", te
 eq("клиенту чужие действия закрыты", J.cleanAction({ type: "change_status", order_number: "CN-1", status: "new" }, "client"), null);
 eq("коды в ответе", J.polish("Заказ in_transit, 500 KGS", "ru"), "Заказ в пути, 500 сом");
 
+// ---- несколько дел из одной фразы
+const steps = (list: any[], d = "", s: any = null) => J.cleanSteps({ actions: list }, f, d, s);
+eq("три дела по одному заказу: статус и сообщение берут его же", steps([{ type: "fill_order", client_name: "Нурлану", field: "payment", value: "5000" }, { type: "change_status", status: "delivered" }, { type: "message_client", text: "Спасибо!" }]),
+  [{ type: "fill_order", order_number: "CN-12", field: "payment", value: 5000 }, { type: "change_status", order_number: "CN-12", status: "delivered" }, { type: "message_client", client_name: "Нурлан Асанов", text: "Спасибо!" }]);
+eq("у Айбека два заказа — даём выбрать, а не угадываем", steps([{ type: "fill_order", client_name: "Айбек", field: "payment", value: 700 }]),
+  [{ type: "fill_order", order_number: null, field: "payment", value: 700, client_name: "Айбек", miss: true, options: ["CN-1", "CN-15"] }]);
+eq("второе дело не прыгает на заказ с экрана, если первое не ясно", steps([{ type: "fill_order", client_name: "Айбек", field: "payment", value: 700 }, { type: "change_status", status: "arrived" }], "", { tab: "", order: rows[1], client: "", list: [] }).map((x: any) => [x.order_number, x.miss]), [[null, true], [null, true]]);
+eq("оплата за новый заказ не уходит в старый", steps([{ type: "new_order", client_name: "Нурлан", product: "Чай", quantity: 2, value: 300 }, { type: "fill_order", client_name: "Нурлан", field: "payment", value: 300 }]).map((x: any) => [x.type, x.paid ?? null, x.miss ?? false, x.options ?? null]),
+  [["new_order", 300, false, null], ["fill_order", null, true, []]]);
+eq("разные клиенты в одной фразе", steps([{ type: "change_status", client_name: "Нурлан", status: "delivered" }, { type: "change_status", client_name: "Асель", status: "arrived" }]).map((x: any) => x.order_number), ["CN-12", "CN-17"]);
+eq("мусор и чужие статусы отброшены, не больше восьми", [steps([null, 5, { type: "none" }, { type: "change_status", order_number: "CN-1", status: "lost" }]).length, steps(Array(20).fill({ type: "open_tab", tab: "debts" })).length], [0, 8]);
+eq("одно дело по-старому", J.cleanSteps({ action: { type: "open_tab", tab: "debts" } }, f), [{ type: "open_tab", tab: "debts" }]);
+
 // ---- весь путь запроса
 const seen: any[] = [];
 let groqOk = true;

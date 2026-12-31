@@ -743,6 +743,7 @@ function match(row, f) {
   }
 }
 function query(db, q) {
+  if (q.table === "expenses" && !db.expenses) db.expenses = [];   // расходы появляются, когда их записали
   const t = db[q.table];
   if (q.table === "factory_maps") {
     if (!t) return err("Could not find the table 'public.factory_maps' in the schema cache", "PGRST205");
@@ -796,7 +797,7 @@ function query(db, q) {
     if (db.staff && q.table === "workspaces") return ok(null);
     rows.forEach((r) => { Object.assign(r, q.payload); if (q.table === "orders") calc(r); });
     if (q.table === "orders") db.writes.push("order-update:" + JSON.stringify(q.payload));
-    return ok(null);
+    return ok(q.select !== "*" ? rows.map((r) => ({ id: r.id })) : null);
   }
   if (q.method === "delete") {
     if (db.staff) return ok(null);

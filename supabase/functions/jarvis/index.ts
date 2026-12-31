@@ -126,6 +126,19 @@ const FIELDS = ["payment", "price", "weight", "track"];
 const TOOLS = ["invoice", "labels", "link", "repeat", "notify", "quote"];
 const CATS = ["rent", "salary", "ads", "transport", "packing", "phone", "fees", "other"];
 const S = { type: "STRING", nullable: true }, N = { type: "NUMBER", nullable: true };
+const ACT = {
+  type: "OBJECT",
+  properties: {
+    type: { type: "STRING", enum: ACTIONS },
+    tab: { type: "STRING", enum: TABS, nullable: true },
+    status: { type: "STRING", enum: [...STATUSES, "active", "all"], nullable: true },
+    order_number: S, client_name: S, product: S, quantity: N, unit_price: N, client_price: N,
+    field: { type: "STRING", enum: FIELDS, nullable: true }, value: S, text: S,
+    tool: { type: "STRING", enum: TOOLS, nullable: true },
+    category: { type: "STRING", enum: CATS, nullable: true }, currency: S,
+  },
+  required: ["type"],
+};
 const SCHEMA_BUYER = {
   type: "OBJECT",
   properties: {
@@ -136,19 +149,8 @@ const SCHEMA_BUYER = {
     // какую панель с цифрами показать рядом с ответом (цифры считает сам сайт по заказам)
     view: { type: "STRING", enum: ["none", "overview", "debts", "pipeline", "profit", "clients", "orders"], nullable: true },
     view_status: { type: "STRING", enum: [...STATUSES, "active"], nullable: true },
-    action: {
-      type: "OBJECT", nullable: true,
-      properties: {
-        type: { type: "STRING", enum: ACTIONS },
-        tab: { type: "STRING", enum: TABS, nullable: true },
-        status: { type: "STRING", enum: [...STATUSES, "active", "all"], nullable: true },
-        order_number: S, client_name: S, product: S, quantity: N, unit_price: N, client_price: N,
-        field: { type: "STRING", enum: FIELDS, nullable: true }, value: S, text: S,
-        tool: { type: "STRING", enum: TOOLS, nullable: true },
-        category: { type: "STRING", enum: CATS, nullable: true }, currency: S,
-      },
-      required: ["type"],
-    },
+    action: { ...ACT, nullable: true },
+    actions: { type: "ARRAY", nullable: true, items: ACT },   // дел несколько — все по порядку
   },
   required: ["answer"],
 };
@@ -334,22 +336,22 @@ export const SKILLS: Skill[] = [
         .map((x) => ({ client: x.client, days_since_order: x.days_since_order, orders: x.orders })) }) },
   { id: "new_order", on: /(созда|добав|нов(ый|ого)|оформ|запиши|сделай).{0,20}заказ|заказ.{0,12}(созда|добав|оформ)|new order|新订单/i,
     rules: "СКИЛЛ «Новый заказ». action new_order: client_name, product, quantity и цена. «по 1500», «за штуку», «за пару» — это цена за единицу: клади в unit_price. " +
-      "«всего 60 тысяч», «за всё», «на сумму» — это цена за весь заказ: клади в client_price. «тысяч», «к» — умножь на 1000. Чего не назвали — null, не придумывай и не переспрашивай: форма откроется, пользователь допишет. " +
-      "В ответе перечисли, что вписал, и попроси проверить и сохранить." },
+      "«всего 60 тысяч», «за всё», «на сумму» — это цена за весь заказ: клади в client_price. «тысяч», «к» — умножь на 1000. Сразу заплатил — сколько, клади в value. Чего не назвали — null, не придумывай и не переспрашивай. " +
+      "В ответе перечисли, что вписал, и попроси проверить и подтвердить." },
   { id: "change", on: /(постав|измен|помен|смен|перевед|отмет|впиш|внес|укаж|запиш|добав|исправ|выда[лнй]|оплатил|заплатил|перев[её]л|прин[её]с|получил).{0,40}|статус|вес |трек|килограмм/i,
     rules: "СКИЛЛ «Изменить заказ». Клиент заплатил — fill_order, field = payment, value = сколько принёс сейчас (сайт сам прибавит к уже оплаченному). Вес — field weight (кг). Трек-номер — field track, value = номер. " +
       "Цена клиенту за весь заказ — field price. Новый статус — change_status (order_number, status). Номер заказа бери из found. " +
-      "У клиента несколько подходящих заказов — назови их (номер и товар) и спроси какой, action = none. Один — делай сразу. Форма откроется заполненной, сохраняет пользователь: скажи «проверьте и сохраните», а не «готово»." },
+      "У клиента несколько подходящих заказов — назови их (номер и товар) и спроси какой, action = none. Один — делай сразу." },
   { id: "write", think: true, on: /напиш|сообщени|письмо|текст|перевед|перевод|на (китайск|английск|русск|вьетнамск)|поставщик|ответь (ему|ей|клиент)|скажи (ему|ей)|переговор|торг|скидк|образ(ец|ц)|рекламац|претенз|write|translate|写|翻译|viết/i,
     rules: "СКИЛЛ «Тексты». Готовый текст клади в draft, а в answer — одну фразу, что подготовил (её прочтут вслух). Поставщику пиши на китайском, вежливо и по-деловому: приветствие, товар, количество, вопрос, что нужно прислать; " +
       "после текста с новой строки дай «Перевод: …» на языке пользователя. Клиенту пиши от лица байера, тепло и коротко, без давления, с конкретными цифрами из данных. " +
-      "Цены, сроки и обещания, которых нет в данных или вопросе, не выдумывай — оставь место: [цена]. Просят написать клиенту из базы — action message_client (client_name): сайт откроет отправку с этим текстом." },
+      "Цены, сроки и обещания, которых нет в данных или вопросе, не выдумывай — оставь место: [цена]. Просят написать клиенту из базы — action message_client (client_name): сайт откроет отправку с этим текстом. Сообщение вместе с другими делами — его текст клади в text этого дела, draft = null." },
   { id: "tools", on: /сч[её]т|накладн|этикет|qr|ссылк|повтор|дубл|invoice|label|发票|标签/i,
     rules: "СКИЛЛ «Документы и ссылки». action order_tool (order_number, tool): invoice — PDF-счёт, labels — этикетка с QR, link — ссылка клиенту на его заказ, repeat — повторить заказ, notify — сообщить клиенту о статусе, quote — рассчитать цену. " +
       "Номер бери из found; если подходит несколько — спроси какой." },
   { id: "expense", on: /расход|потратил|заплатил за|аренд|зарплат|реклам|такси|упаковк|комисси|expense|支出/i,
     rules: "СКИЛЛ «Расходы». «Запиши расход…», «потратил…» — action add_expense: category (rent аренда, salary зарплата, ads реклама, transport транспорт и такси, packing упаковка, phone связь, fees комиссии, other другое), value — сумма, text — на что. " +
-      "Форма откроется, сохраняет пользователь. Вопрос «сколько потратил» — это periods.expenses, действие не нужно." },
+      "Вопрос «сколько потратил» — это periods.expenses, действие не нужно." },
   { id: "help", on: /как (мне |тут |здесь |можно )?(сделать|добав|созда|подключ|включ|настро|измен|помен|найти|отправ|пригласи|загруз|удал|пользоват|работает|посмотреть|выгруз)|где (найти|находит|посмотр|кнопк|раздел|настройк|тут|здесь)|что (такое|значит|ты умеешь|умеешь)|помощь|помоги|инструкц|объясни|зачем|can you|how (do|to)|怎么|如何|làm sao/i,
     rules: "СКИЛЛ «Как пользоваться сайтом». Отвечай по списку guide: где это и какую кнопку нажать, 1–3 шага. Если это целый раздел — сразу открой его (open_tab). Нет в списке — честно скажи, что не знаешь, и посоветуй «Поддержка ULA» в разделе «Чаты».",
     data: () => ({ guide: GUIDE }) },
@@ -449,6 +451,8 @@ export function systemBuyer(lang: string, f: Facts, q: string, prev = "", force:
     "1. Цифры, имена, номера и сроки бери только из ДАННЫХ. Они уже посчитаны — не складывай и не пересчитывай. Нет в данных — скажи прямо, что этого не видно, и где это посмотреть или вписать.\n" +
     "2. found — кого и что нашли по вопросу; начинай с него. Спросили про человека, а в found его нет — скажи, что такого клиента не нашёл, и попроси уточнить имя.\n" +
     "3. Просят что-то сделать (открой, покажи, создай, запиши, напомни, напиши, поставь) — заполни action. Просто спрашивают — action.type = none.\n" +
+    "3а. Дел в одной фразе несколько («оплатил…, поставь…, напиши…») — перечисли ВСЕ в actions по порядку, action = null; в каждом укажи order_number или client_name, пустые поля не пиши. " +
+      "Оплату, вес, трек, цену, статус, расход и новый заказ сайт покажет списком и сохранит после одного нажатия: говори «проверьте и подтвердите», а не «готово».\n" +
     "4. Не хватает важного и нельзя догадаться — задай один короткий вопрос. Можно догадаться — делай и скажи, как понял.\n" +
     "5. Речь распознана с микрофона: слова могут быть искажены — пойми по смыслу и по именам в данных.\n" +
     "6. answer прочтут вслух: 1–3 коротких предложения, без таблиц, скобок и кодов. Суммы в answer округляй («около 12 тысяч сомов»), если не просили точно. Разные валюты не складывай.\n" +
@@ -567,6 +571,39 @@ async function askGemma(key: string, system: string, history: Turn[], question: 
 }
 
 // действие проверяем ещё раз: только из списка, понятные поля, настоящие номера заказов и имена клиентов
+// Несколько дел из одной фразы: «Айбек оплатил 5000, поставь „в пути“ и напиши ему».
+// Каждое дело проверяем отдельно. Не понятно, какой заказ, — не угадываем: miss и номера, из которых человек выберет сам.
+const ORDER_ACTS = ["open_order", "change_status", "order_tool", "fill_order"];
+export function cleanSteps(out: any, f: Facts, draft = "", scr: Screen | null = null) {
+  const real = (a: any) => a && typeof a === "object" && a.type && a.type !== "none";
+  let raw: any[] = (Array.isArray(out?.actions) ? out.actions : []).filter(real).slice(0, 8);
+  if (!raw.length && real(out?.action)) raw = [out.action];
+  const names = f.clients.map((x) => x.client).filter((x) => x !== "—");
+  const who = (v: unknown) => { const r = short(v, 80), hit = r ? matchClients(r, names) : []; return hit.length === 1 ? hit[0] : r; };
+  const fresh = raw.filter((a) => a.type === "new_order" && a.client_name).map((a) => who(a.client_name));
+  const steps: Record<string, unknown>[] = [];
+  let last: { order: string; client: string } | null = null;   // «…и поставь ему статус» — тот же заказ, что в предыдущем деле
+  for (const one of raw) {
+    const a = { ...one }, isOrder = ORDER_ACTS.includes(a.type);
+    if (last && isOrder && !a.order_number && !a.client_name) { if (last.order) a.order_number = last.order; else a.client_name = last.client; }
+    if (last && ["message_client", "remind_debt"].includes(a.type) && !a.client_name) a.client_name = last.client;
+    const name = a.client_name ? who(a.client_name) : "";
+    // заказ этого клиента ещё только создаётся: его старый заказ вместо нового не подставляем
+    const step = isOrder && !a.order_number && name && fresh.includes(name) ? null : cleanAction(a, "buyer", f, typeof a.text === "string" && a.type === "message_client" && a.text.trim() ? a.text.trim().slice(0, 4000) : draft, scr);
+    if (step) steps.push(step);
+    else if (isOrder) {
+      const opts = name ? f.rows.filter((o) => short(o.client_name || "—", 40) === name && !closed(o)).slice(0, 5).map((o) => String(o.order_number)) : [];
+      // само дело (сумма, статус) проверяем на любом заказе — номер потом выберет человек
+      const probe = f.rows.length ? cleanAction({ ...a, order_number: String(f.rows[0].order_number) }, "buyer", f, draft, scr) : null;
+      if (probe) steps.push({ ...probe, order_number: null, client_name: name || null, miss: true, options: fresh.includes(name) ? [] : opts });
+    }
+    const num = step && isOrder ? String(step.order_number) : "";
+    const row = num ? f.rows.find((o) => String(o.order_number) === num) : null;
+    if (isOrder || a.client_name) last = { order: num, client: row ? short(row.client_name, 40) : name };
+  }
+  return steps;
+}
+
 export function cleanAction(a: any, mode: string, f: Facts | null = null, draft = "", scr: Screen | null = null) {
   if (!a || typeof a !== "object" || !a.type || a.type === "none") return null;
   if (mode === "client") return a.type === "open_chat" ? { type: "open_chat" } : null;
@@ -629,6 +666,8 @@ export function cleanAction(a: any, mode: string, f: Facts | null = null, draft 
       out.quantity = q > 0 ? Math.min(1e6, q) : null;
       // «Цена для клиента» на сайте — за весь заказ: цену за штуку умножаем здесь, а не просим считать ИИ
       out.client_price = unit > 0 && q > 0 ? Math.round(unit * q * 100) / 100 : all > 0 ? all : null;
+      const paid = num(a.value);   // «…и сразу заплатил 5000»
+      if (paid > 0 && paid < 1e9) out.paid = paid;
       break;
     }
     default: return null;
@@ -745,8 +784,9 @@ async function speakEleven(text: string) {
 // примеры: как связаны вопрос, ответ и действие (имена и цифры здесь выдуманные — модель берёт их из данных)
 const EXAMPLES_BUYER = "\nПримеры (имена и цифры условные; поля, которых нет, — null):\n" +
   '«Покажи новые заказы» → {"answer":"Показываю новые, их четыре.","view":"orders","view_status":"new","action":{"type":"filter_orders","status":"new"}}\n' +
-  '«Создай заказ Айбеку: кроссовки 40 пар по 1500» → {"answer":"Открываю заказ для Айбека: кроссовки, 40 пар по 1500. Проверьте и сохраните.","action":{"type":"new_order","client_name":"Айбек","product":"кроссовки","quantity":40,"unit_price":1500}}\n' +
-  '«Нурлан принёс 5000» (в found один его заказ) → {"answer":"Вписываю пять тысяч от Нурлана. Проверьте и сохраните.","action":{"type":"fill_order","order_number":"CN-7","field":"payment","value":"5000"}}\n' +
+  '«Создай заказ Айбеку: кроссовки 40 пар по 1500» → {"answer":"Открываю заказ для Айбека: кроссовки, 40 пар по 1500. Проверьте и подтвердите.","action":{"type":"new_order","client_name":"Айбек","product":"кроссовки","quantity":40,"unit_price":1500}}\n' +
+  '«Нурлан принёс 5000» (в found один его заказ) → {"answer":"Вписываю пять тысяч от Нурлана. Проверьте и подтвердите.","action":{"type":"fill_order","order_number":"CN-7","field":"payment","value":"5000"}}\n' +
+  '«Нурлан дал 5000, поставь в пути и напиши ему» → {"answer":"Три дела по Нурлану. Проверьте и подтвердите.","action":null,"actions":[{"type":"fill_order","order_number":"CN-7","field":"payment","value":"5000"},{"type":"change_status","order_number":"CN-7","status":"in_transit"},{"type":"message_client","client_name":"Нурлан","text":"Нурлан, здравствуйте! Оплату получили, товар уже в пути."}]}\n' +
   '«Напиши Асель, что товар приехал» → {"answer":"Подготовила сообщение для Асель.","draft":"Асель, здравствуйте! Ваш товар приехал…","action":{"type":"message_client","client_name":"Асель"}}\n' +
   '«Открой первый» (в screen.list n = 1 — CN-7) → {"answer":"Открываю.","action":{"type":"open_order","order_number":"CN-7"}}\n' +
   '«Сколько заказов в пути?» → {"answer":"В пути пять заказов.","view":"pipeline","action":{"type":"none"}}';
@@ -799,7 +839,7 @@ async function speakGemini(key: string, text: string) {
 
 const SHAPE_BUYER = '{"answer": "текст", "draft": "готовый текст письма или null", "view": "none|overview|debts|pipeline|profit|clients|orders", "view_status": null или статус, ' +
   '"action": {"type": "' + ACTIONS.join("|") + '", "tab": "' + TABS.join("|") + '", "status": null, "order_number": null, "client_name": null, "product": null, ' +
-  '"quantity": null, "unit_price": null, "client_price": null, "field": "payment|price|weight|track", "value": null, "text": null, "tool": null, "category": null}}';
+  '"quantity": null, "unit_price": null, "client_price": null, "field": "payment|price|weight|track", "value": null, "text": null, "tool": null, "category": null}, "actions": null или [несколько таких же action]}';
 const WHICH: Record<string, string> = { ru: "Какой заказ? Назовите номер или имя клиента.", en: "Which order? Say its number or the client's name.",
   zh: "哪个订单？请说订单号或客户名字。", vi: "Đơn nào? Hãy nói số đơn hoặc tên khách." };
 const SHAPE_CLIENT = '{"answer": "текст", "view": "none|order", "action": {"type": "none|open_chat"}}';
@@ -971,11 +1011,13 @@ Deno.serve(async (req) => {
     // живой голос (ElevenLabs), если сайт просит озвучку и ключ есть; иначе сайт прочтёт голосом браузера
     // голос: ElevenLabs → бесплатный Gemini → (на сайте) голос браузера
     const msAi = Date.now() - tAi, tVoice = Date.now();
-    const action = cleanAction(out?.action, mode, facts, draft, seen);
+    const todo = mode === "buyer" && facts ? cleanSteps(out, facts, draft, seen) : [];
+    // action — одно дело, как раньше (страница, открытая до обновления сайта, знает только его); actions — весь список
+    const action = mode === "client" ? cleanAction(out?.action, mode) : todo.find((x) => !x.miss) ?? null;
     // модель сказала «открываю», а какой заказ — не понятно: честно переспрашиваем, а не молча ничего не делаем
-    if (!action && mode === "buyer" && ["open_order", "change_status", "order_tool", "fill_order"].includes(out?.action?.type)) answer = WHICH[lang] || WHICH.ru;
+    if (!action && mode === "buyer" && (todo.length || ORDER_ACTS.includes(out?.action?.type))) answer = WHICH[lang] || WHICH.ru;
     const text = { answer, heard: audio ? heard.slice(0, 500) : undefined, draft: draft || undefined,
-      action, view: view === "orders" && !vs ? null : view, view_status: vs, skills: usedSkills };
+      action, actions: todo.length ? todo : undefined, view: view === "orders" && !vs ? null : view, view_status: vs, skills: usedSkills };
     emit({ t: "answer", ...text });   // текст человек читает сразу, голос догонит
     let voice = wantVoice ? await speakEleven(answer) : "", voiceMime = "audio/mpeg";
     if (wantVoice && !voice && key) { voice = await speakGemini(key, answer); voiceMime = "audio/wav"; }
