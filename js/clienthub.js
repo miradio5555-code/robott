@@ -201,7 +201,7 @@
     if ($("#my-join")) return;   // человек записывается в карго — не сбиваем
     var keep = $("#my-code") ? $("#my-code").value : "", l = list(), all = items();
     el.classList.add("my");
-    if (!l.length) el.innerHTML = '<div class="my-first"><div class="my-road"></div><h1>' + esc(acc && acc.name ? t("cp_hello", { name: acc.name }) : t("my_first")) + "</h1>" + "<p>" + esc(t("my_first_h")) + "</p></div>" + pickHtml() + addHtml() + whereHtml() + rateHtml() + saveHtml() + foot();
+    if (!l.length) el.innerHTML = '<div class="my-first"><div class="my-road"></div><h1>' + esc(acc && acc.name ? t("cp_hello", { name: acc.name }) : t("my_first")) + "</h1>" + "<p>" + esc(t("my_first_h")) + "</p></div>" + U.tryout.card() + pickHtml() + addHtml() + whereHtml() + rateHtml() + saveHtml() + foot();
     else {
       var ready = all.filter(function (p) { return p.stage === 3; }), way = all.filter(function (p) { return p.stage < 3; }), done = all.filter(function (p) { return p.stage === 4; });
       way.sort(function (a, b) { return b.stage - a.stage || String(a.eta || "9").localeCompare(String(b.eta || "9")); });
@@ -211,7 +211,7 @@
           '<div class="my-road"></div></div>' + passes(l) + U.cargoPush.card(l.filter(function (x) { return x.k === "k"; }).map(function (x) { return x.t; })) +
         group(t("cp_g_ready"), ready) + group(t("cp_g_way"), way) +
         (done.length ? '<details class="my-done"><summary>' + esc(t("cp_g_done")) + " <span>" + done.length + "</span></summary>" + rows(done.slice(0, 60)) + "</details>" : "") +
-        addHtml() + rateHtml() + sources(l) + saveHtml() + foot();
+        addHtml() + rateHtml() + sources(l) + saveHtml() + U.tryout.link() + foot();
     }
     if (acc) el.insertAdjacentHTML("afterbegin", '<div class="my-acc"><b>' + esc(list().length && acc.name || t("my_t")) + '</b><button type="button" class="link-btn" data-my="out">' + esc(t("logout")) + "</button></div>");
     if (keep) $("#my-code").value = keep;
