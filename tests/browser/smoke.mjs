@@ -536,6 +536,25 @@ const SCREENS = [
       await waitFor(visible("#modal-detail.open #detail-body .detail"), "карточка заказа по второй команде", 6000);
       await waitFor(visible("#jv-line .jvl-text"), "линия поверх заказа"); },
     see: "#modal-detail", after: async () => { await click("#jv-line .jvl-x"); await closeModals(); } },
+  // несколько дел из одной фразы: карточка, запись в «базу», отмена
+  { id: "jv-steps", name: "Помощник ULA: список дел «было → станет»", go: async () => {
+      await open("?scn=veteran"); await waitFor(visible("#jv-btn"), "кнопка помощника"); await click("#jv-btn"); await waitFor(visible("#modal-jarvis.open #jv-input"), "окно");
+      await ev(`(function(){window.__o=function(){return ULA.core.state.orders.filter(function(o){return o.order_number==="CN-2"})[0]};window.__was=[__o().paid_amount,__o().weight_kg];var i=document.getElementById("jv-input");i.value="три дела";document.getElementById("jv-form").requestSubmit();return true})()`);
+      await waitFor(visible("#jv-act .jv-do .jvd-main"), "карточка дел");
+      if (await ev('document.querySelectorAll("#jv-act .jvd-row").length') !== 5) throw new Error("в карточке не пять дел");
+      if (await ev("__o().paid_amount!==__was[0]")) throw new Error("записано без подтверждения");
+    }, see: "#modal-jarvis" },
+  { id: "jv-steps-done", name: "Помощник ULA: дела записаны одним нажатием", go: async () => {
+      await click("#jv-act .jvd-pick .jv-act-btn"); await click("#jv-act .jvd-main");
+      await waitFor('/записал дел: 4/.test(document.getElementById("jv-cap").textContent)', "все четыре записаны", 6000);
+      if (await ev("Number(__o().paid_amount)!==Number(__was[0])+500||Number(__o().weight_kg)!==12.5")) throw new Error("в заказе не те числа: " + await ev("__o().paid_amount+' / '+__o().weight_kg"));
+    }, see: "#modal-jarvis", after: async () => {
+      await click("#jv-act .jvd-foot .jv-act-btn"); await waitFor('/Вернул как было/.test(document.getElementById("jv-cap").textContent)', "отмена", 6000);
+      if (await ev("Number(__o().paid_amount)!==Number(__was[0])||Number(__o().weight_kg)!==Number(__was[1])")) throw new Error("«Вернуть как было» вернуло не всё");
+      // «да» вместо нажатия
+      await ev(`(function(){var i=document.getElementById("jv-input");i.value="принёс";document.getElementById("jv-form").requestSubmit();return true})()`); await waitFor(visible("#jv-act .jvd-main"), "одно дело карточкой");
+      await ev(`(function(){var i=document.getElementById("jv-input");i.value="Да!";document.getElementById("jv-form").requestSubmit();return true})()`);
+      await waitFor("Number(__o().paid_amount)===Number(__was[0])+500", "«да» записало оплату", 6000); await closeModals(); } },
   { id: "jv-mic-sleep", name: "Помощник ULA: микрофон уснул — просыпается, вопрос доходит", go: async () => {
       await open("?scn=veteran&mic=1"); await waitFor(visible("#jv-btn"), "кнопка помощника"); await click("#jv-btn"); await waitFor(visible("#modal-jarvis.open"), "окно");
       await click("#jv-wake"); await waitFor("ULA.ear.on()", "«Ула» включена");

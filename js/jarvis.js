@@ -11,7 +11,8 @@
 //   • нажать микрофон и сказать; • написать текстом.
 // Спросили голосом — отвечает голосом (кнопка с динамиком — озвучивать всегда).
 // Команды: «открой долги», «покажи заказы в пути», «создай заказ Айбеку: кроссовки, 40 пар», «напомни Нурлану о долге».
-// Помощник открывает нужное место сам; всё, что записывает, вы подтверждаете в обычной форме («Сохранить», «Отправить»).
+// Помощник открывает нужное место сам. Всё, что меняет данные, сначала показывает списком «было → станет»
+// и записывает после одного нажатия или слова «да» (js/jarvisdo.js). Сообщения клиентам отправляете вы.
 // У клиента (кнопка 助 на его странице): «где мой заказ», «сколько осталось оплатить», «когда привезут».
 // Сервер — supabase/functions/jarvis (Google Gemini). Телефоны и адреса клиентов туда не уходят.
 // =====================================================
@@ -214,6 +215,7 @@
     return "";
   }
   function actHtml(m, i) {
+    if (m.steps) return U.jvdo.html(m, i);   // список дел: js/jarvisdo.js
     if (!m.action) return "";
     return '<div class="jv-act' + (m.done ? " done" : m.cancel ? " off" : " run") + '"><span>' + esc(actLabel(m.action)) + "</span>" +
       (m.done || m.cancel ? '<button type="button" class="jv-act-btn" data-jv-run="' + i + '">' + esc(t("jv_again")) + "</button>"
@@ -222,7 +224,7 @@
 
   // готовый текст (письмо поставщику, сообщение клиенту): отдельной карточкой с кнопкой «Копировать»
   function draftHtml(m, i) {
-    if (!m.draft) return "";
+    if (!m.draft || (m.steps && m.steps.some(function (s) { return s.a.type === "message_client"; }))) return "";
     return '<div class="jv-draft"><div>' + esc(m.draft).replace(/\n/g, "<br>") + "</div>" +
       '<button type="button" class="jv-act-btn" data-jv-copy="' + i + '">' + esc(t("copy")) + "</button></div>";
   }
@@ -253,7 +255,7 @@
     }
     var hear = J.st === "listen" || J.st === "mic";
     var asked = J.log.some(function (m) { return m.role === "user"; });
-    var long = !hear && !J.busy && !!lastA && (lastA.text.length > 200 || lastA.text.split("\n").length > 3 || !!lastA.draft);
+    var long = !hear && !J.busy && !!lastA && (lastA.text.length > 200 || lastA.text.split("\n").length > 3 || !!lastA.draft || !!lastA.steps);
     $("#jv-stage").classList.toggle("talked", asked || hear);
     $("#jv-stage").classList.toggle("long", long);
     $("#jv-said").textContent = hear ? "" : lastQ ? lastQ.text : "";
@@ -352,6 +354,7 @@
     text = String(text || "").trim();
     if ((!text && !audio) || J.busy) return;
     hush();
+    if (text && answered(text, !!byVoice)) { $("#jv-input").value = ""; grow(); return; }
     var turn = ++J.turn, mode = J.mode;
     var loud = !!byVoice || J.speakNext || voiceOn();
     J.speakNext = false;
@@ -383,12 +386,14 @@
       shown = true; heard(d.heard);
       J.busy = false;
       J.follow = [].concat(NEXT[(d.skills || [])[0]] || [], NEXT[d.view] || []);
-      J.log.push({ role: "model", text: String(d.answer || "—"), draft: mode === "client" ? "" : String(d.draft || ""), action: d.action || null });
+      var steps = mode === "buyer" && U.jvdo ? U.jvdo.take(d.actions || (d.action ? [d.action] : []), HOOKS) : null;
+      J.log.push({ role: "model", text: String(d.answer || "—"), draft: mode === "client" ? "" : String(d.draft || ""), action: steps ? null : d.action || null, steps: steps });
       var i = J.log.length - 1;
       if (d.view) showView(d.view, d.view_status);
       J.waitVoice = loud;
       setState(loud ? "speak" : rest());
       render();
+      if (steps && !isOpen()) open();   // список дел нужно увидеть и подтвердить
       if (J.log[i].action) schedule(i);
     }
     // сервер молчит: ответа нет 45 секунд — говорим об этом, а не «думаем» вечно; голос ждём не дольше 14 секунд
@@ -402,7 +407,14 @@
       var go = function () {
         return call(body, function (o) {
           if (turn !== J.turn) return;
-          if (o.t === "heard") { heard(o.heard); render(); }
+          if (o.t === "heard") {
+            if (pending() && U.jvdo.reply(o.heard)) {   // сказали «да» — ИИ для этого не нужен
+              J.turn++; J.busy = false; J.voiceTurn = false; J.log = J.log.filter(function (x) { return x !== mine; });
+              if (ctl) { try { ctl.abort(); } catch (e) { /* ignore */ } }
+              setState(rest()); answered(o.heard, true); return;
+            }
+            heard(o.heard); render();
+          }
           if (o.t === "answer") { show(o); setTimeout(function () { late(o); }, 14000); }
         }, ctl && ctl.signal);
       };
@@ -439,6 +451,33 @@
     var said = J.log.filter(function (x) { return x.role === "model" && !x.error; }).pop();
     if (data.audio) playVoice(data.audio, said ? said.text : "", data.audio_mime); else speak(said ? said.text : "");
   }
+
+  // ---------- список дел (js/jarvisdo.js): показали, что изменится, — подтвердить нажатием или словом «да» ----------
+  function lastModel() { for (var i = J.log.length - 1; i >= 0; i--) if (J.log[i].role === "model") return J.log[i]; return null; }
+  function pending() { var m = J.mode === "buyer" && U.jvdo ? lastModel() : null; return U.jvdo && U.jvdo.waiting(m) ? m : null; }
+  function oops(key) { J.log.push({ role: "model", text: t(key), error: true }); render(); }
+  function doSteps(m) {
+    // открыта форма заказа: её сохранение потом затёрло бы то, что записал помощник
+    if (typed()) { oops("jv_a_unsaved"); return Promise.resolve(); }
+    if (document.querySelector("#modal-order.open")) c.closeModal("modal-order");
+    return U.jvdo.run(m);
+  }
+  function answered(text, aloud) {
+    var m = pending(), r = m && U.jvdo.reply(text);
+    if (!r) return false;
+    if (r === "no") { m.cancel = true; m.text = t("jvd_no_ok"); render(); if (aloud) speak(m.text); return true; }
+    doSteps(m).then(function () { if (aloud && m.text && !m.busy) speak(m.text); });
+    return true;
+  }
+  var HOOKS = {
+    findOrder: findOrder, findByName: findByName, label: actLabel, paint: function () { render(); },
+    // «Изменить» и «Открыть»: обычная форма сайта, уже заполненная
+    open: function (a) {
+      if (typed()) { oops("jv_a_unsaved"); return; }
+      var go = function () { if (doAction(a) === false) oops("jv_a_fail"); };
+      if (a.client_name && !(state.clients || []).length && c.loadClients) Promise.resolve(c.loadClients()).then(go, go); else go();
+    }
+  };
 
   // ---------- действие: почти сразу (0,7 с — успеть нажать «Отмена»), голос при этом продолжает говорить ----------
   function schedule(i) { clearTimeout(J.timer); J.timer = setTimeout(function () { run(i); }, 700); }
@@ -911,6 +950,13 @@
       if (e.target.closest("[data-jv-viewclose]")) { showView(""); return; }
       var od = e.target.closest("[data-jv-order]");
       if (od) { leave(); c.openDetail(od.getAttribute("data-jv-order")); return; }
+      var dj = e.target.closest("[data-jv-do]");
+      if (dj) {
+        unlock();
+        var dp = dj.getAttribute("data-jv-do").split(":"), md0 = J.log[Number(dp[0])];
+        if (md0 && md0.steps) { if (dp[2] === "all") doSteps(md0); else U.jvdo.click(md0, Number(dp[1]), dp[2], dp[3]); }
+        return;
+      }
       var st = e.target.closest("[data-jv-stop]");
       if (st) { var m = J.log[Number(st.getAttribute("data-jv-stop"))]; clearTimeout(J.timer); if (m) m.cancel = true; render(); return; }
       var rn = e.target.closest("[data-jv-run]");

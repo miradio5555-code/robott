@@ -27,6 +27,7 @@ const STEPS = [
   { id: "sw", name: "Память «приложения» (sw.js)", cmd: ["node", "tests/sw_test.mjs"] },
   { id: "orders", name: "Шаблоны и повтор заказа", cmd: ["node", "tests/templates_test.mjs"] },
   { id: "clients", name: "Карточка клиента", cmd: ["node", "tests/clientcard_test.mjs"] },
+  { id: "jvdo", name: "Помощник ULA: несколько дел из одной фразы", cmd: ["node", "tests/jarvisdo_test.mjs"] },
   { id: "vad", name: "Помощник ULA: слышит голос и тишину", cmd: ["node", "tests/jarvisvad_test.mjs"] },
   { id: "barcode", name: "Штрих-код: печать и чтение камерой", cmd: ["node", "tests/barcode_test.mjs"] },
   { id: "cargoauto", name: "Карго: весы и наклейки", cmd: ["node", "tests/cargo_auto_test.mjs"] },

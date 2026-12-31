@@ -119,6 +119,8 @@ var photoMem = {};
       var out = /открой (этот|первый)/.test(q) || (opt && opt.body && opt.body.audio) ? { answer: "Открываю заказ " + (scrList[0] || "") + ".", heard: "открой первый заказ", action: { type: "open_order", order_number: scrList[0] || "CN-2" } }
         : /долг|долж/.test(q) ? { answer: "Больше всех должен **Клиент 35**: 5 050 KGS, просрочено 405 дн.\n- Клиент 27 — 4 970 KGS\n- Клиент 19 — 4 890 KGS", action: { type: "open_tab", tab: "debts" }, view: "debts" }
         : /пути/.test(q) ? { answer: "В пути **52** заказа. Показываю их.", action: { type: "filter_orders", status: "in_transit" }, view: "pipeline" }
+        : /три дела/.test(q) ? { answer: "Дела по заказу. Проверьте и подтвердите.", action: null, actions: [{ type: "fill_order", order_number: "CN-2", field: "payment", value: 500 }, { type: "fill_order", order_number: "CN-2", field: "weight", value: 12.5 },
+            { type: "add_expense", category: "transport", value: 300, text: "такси" }, { type: "fill_order", order_number: null, client_name: "Клиент 3", field: "payment", value: 700, miss: true, options: ["CN-3", "CN-4"] }, { type: "message_client", client_name: "Клиент 1", text: "Здравствуйте! Оплату получили." }] }
         : /принёс/.test(q) ? { answer: "Вписываю оплату — проверьте и сохраните.", action: { type: "fill_order", order_number: "CN-2", field: "payment", value: 500 } }
         : /статус/.test(q) ? { answer: "Открываю статус заказа.", action: { type: "change_status", order_number: "CN-2", status: "arrived" } }
         : /расход/.test(q) ? { answer: "Вписываю расход.", action: { type: "add_expense", category: "transport", value: 500, text: "такси" } }
