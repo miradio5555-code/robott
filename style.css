@@ -5153,7 +5153,7 @@ body.is-limited #simple-btn, body.is-limited #tour-btn, body.is-limited #fab { d
 .gl-n { font-weight: 700; color: var(--warning-text); font-size: var(--fs-xl); text-align: center; font-variant-numeric: tabular-nums; }
 .gl-add-slot { grid-column: 2 / 4; justify-self: start; background: none; border: 0; color: var(--text-2); font-weight: 600; padding: 6px 0; cursor: pointer; font-size: var(--fs-md); }
 .gl-add-slot:hover { color: var(--text); }
-.gl-st, .gl-t { background: none; border: 0; padding: 0; text-align: left; font-weight: 600; font-size: var(--fs-base); color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
+.gl-st { min-height: 28px; } .gl-st, .gl-t { background: none; border: 0; padding: 0; text-align: left; font-weight: 600; font-size: var(--fs-base); color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
 .gl-t { font-weight: 500; font-size: var(--fs-md); }
 .gl-row-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .gl-acts { display: flex; gap: 4px; }
