@@ -715,12 +715,12 @@
     if (!CAN) return;
     J.interim = "";
     // «Ула» включена — её микрофон уже слушает: берём звук оттуда, начинаем мгновенно и сразу видим слова
-    if (mode === "ptt" && U.ear && U.ear.on()) { if (U.ear.listen(follow)) setState("listen"); return; }
+    if (mode === "ptt" && U.ear && U.ear.on()) { if (U.ear.listen(follow)) setState(U.ear.ready() ? "listen" : "mic"); return; }
     clearTimeout(R.warm);
     R.mode = mode; R.follow = !!follow;
     R.seg = null; R.pre = []; R.speechMs = 0; R.silenceMs = 0; R.waitMs = 0;
     if (R.vad) R.vad.reset();
-    if (mode === "ptt") setState(R.proc ? "listen" : "mic"); else if (!J.busy && !J.speaking) setState("wake");   // пока микрофон включается — так и пишем, чтобы первое слово не пропало
+    if (mode === "ptt") { setState("mic"); if (R.proc) heartbeat(); } else if (!J.busy && !J.speaking) setState("wake");   // пока микрофон включается — так и пишем, чтобы первое слово не пропало
     if (R.ctx) { try { R.ctx.resume(); } catch (e) { /* ignore */ } return; }
     if (R.starting) return;
     R.starting = true;
@@ -745,7 +745,8 @@
       R.proc = R.ctx.createScriptProcessor(2048, 1, 1);
       R.proc.onaudioprocess = onChunk;
       R.src.connect(R.proc); R.proc.connect(R.ctx.destination);
-      if (R.mode === "ptt") setState("listen");
+      if (R.ctx.state !== "running") { try { R.ctx.resume(); } catch (e) { /* ignore */ } }
+      if (R.mode === "ptt") heartbeat();
     }).catch(function (err) {
       clearTimeout(hang);
       R.starting = false; recStop();
@@ -753,8 +754,18 @@
       setState("idle");
     });
   }
+  // «Говорите» показываем, только когда звук правда идёт. Нет звука 3 секунды — честно говорим, а не ждём вечно
+  function heartbeat() {
+    clearInterval(R.hb); var t0 = Date.now(), ctx = R.ctx; R.beat = 0;
+    R.hb = setInterval(function () {
+      if (R.ctx !== ctx || R.mode !== "ptt") { clearInterval(R.hb); return; }
+      if (R.beat) { if (J.st === "mic") setState("listen"); if (Date.now() - R.beat < 3000) return; }
+      else if (Date.now() - t0 < 3000) { try { if (ctx.state !== "running") ctx.resume(); } catch (e) { /* ignore */ } return; }
+      recStop(); setState(rest()); c.toast(t("jv_mic_silent"), "error");
+    }, 80);
+  }
   function recStop() {
-    clearTimeout(R.warm); R.starting = false;
+    clearInterval(R.hb); clearTimeout(R.warm); R.starting = false;
     try { if (R.proc) { R.proc.onaudioprocess = null; R.proc.disconnect(); } if (R.src) R.src.disconnect(); } catch (e) { /* ignore */ }
     if (R.stream) R.stream.getTracks().forEach(function (x) { x.stop(); });
     if (R.ctx) { try { R.ctx.close(); } catch (e) { /* ignore */ } }
@@ -766,6 +777,7 @@
   //   • конец — 1,4 с тишины (1,7 с после длинной речи, 2,3 с, если фраза оборвалась на «и», «для», «на»…); не больше 30 с.
   var PRE_S = 0.9, MAX_MS = 30000;
   function onChunk(e) {
+    R.beat = Date.now();
     var data = e.inputBuffer.getChannelData(0), ms = data.length / R.ctx.sampleRate * 1000;
     var rms = U.vad.rms(data), f = R.vad.feed(rms, ms);   // к шуму привыкаем всегда, даже когда не слушаем
     if (R.mode !== "ptt" || J.busy) { R.seg = null; R.speechMs = 0; return; }
@@ -954,6 +966,8 @@
     speaking: function () { return !!J.speaking; },
     thinking: function () { return J.busy || !!R.starting; },
     recording: function () { return R.mode === "ptt"; },
+    earReady: function () { if (J.st === "mic" && !J.busy) setState("listen"); },
+    earLost: function () { J.voiceTurn = false; if (!J.busy) setState("idle"); },
     // что «ухо» слышит прямо сейчас — показываем под шаром, пока вы говорите
     livePartial: function (text) {
       if (!active() || J.busy) return;

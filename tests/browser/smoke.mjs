@@ -20,6 +20,7 @@
 //   • страница не шире экрана (нет прокрутки вбок);
 //   • нужный блок действительно виден;
 //   • нет кнопок без названия (их не прочитает экранный диктор) и не вылез ключ фразы вместо текста;
+//   • содержимое страницы не лежит поверх шапки, меню и открытого окна;
 //   • на телефоне нет кнопок меньше 24 px (кнопки меньше 44 px считаются и выводятся как замечание).
 //
 // Chrome ищется сам; другой путь — переменная CHROME_BIN. Нужен Node 22 или новее.
@@ -106,6 +107,22 @@ await cdp("Page.enable"); await cdp("Runtime.enable"); await cdp("Log.enable");
 // заставку и обучение показываем один раз в жизни — в проверке они только мешают
 // окно «Новый уровень» тоже: сценарии стенда с одним и тем же байером и разным числом заказов вызывали бы его на каждом экране
 await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "if(/[?&]gl3=1/.test(location.search))window.__gl3force=1;if(/[?&]app=1/.test(location.search))Object.defineProperty(navigator,'standalone',{value:true});try{sessionStorage.setItem('ula_intro','1');localStorage.setItem('ula_game_seen_u-owner_ws1',JSON.stringify({lv:99,b:[\"first\",\"deliv1\",\"deliv10\",\"deliv50\",\"repeat\",\"clients10\",\"full10\",\"tracked\",\"paid\"]}))}catch(e){}" });
+// Поддельный микрофон (?mic=1): __mic.ok=false — звук «спит», как на iPhone без нажатия; __mic.loud — говорят
+const MIC_STUB = `if(/[?&]mic=1/.test(location.search)){(function(){
+  var M=window.__mic={ok:true,loud:0,opened:0,live:0};
+  function Ctx(){this.state=M.ok?"running":"suspended";this.sampleRate=48000;this.currentTime=0;this.destination={};this.p=[];var c=this;this.iv=setInterval(function(){if(c.state!=="running"||!M.ok)return;c.p.forEach(function(p){if(!p.onaudioprocess||!p.on)return;var d=new Float32Array(p.n);for(var i=0;i<p.n;i++)d[i]=(M.loud?.3:.0005)*Math.sin(i/7);p.onaudioprocess({inputBuffer:{getChannelData:function(){return d}}})})},85)}
+  Ctx.prototype={resume:function(){if(M.ok&&this.state!=="closed")this.state="running";return Promise.resolve()},close:function(){this.state="closed";clearInterval(this.iv);return Promise.resolve()},
+    createMediaStreamSource:function(){return{connect:function(){},disconnect:function(){}}},createMediaElementSource:function(){return{connect:function(){},disconnect:function(){}}},createAnalyser:function(){return{fftSize:0,frequencyBinCount:8,connect:function(){},getByteTimeDomainData:function(){},getByteFrequencyData:function(){}}},
+    createScriptProcessor:function(n){var p={n:n,on:true,connect:function(){},disconnect:function(){p.on=false}};this.p.push(p);return p},
+    createOscillator:function(){return{frequency:{setValueAtTime:function(){}},connect:function(){},start:function(){},stop:function(){}}},createGain:function(){return{gain:{setValueAtTime:function(){},exponentialRampToValueAtTime:function(){}},connect:function(){}}}};
+  window.AudioContext=window.webkitAudioContext=Ctx;
+  var gum=function(){M.opened++;M.live++;var tr={readyState:"live",muted:false,stop:function(){if(tr.readyState==="live"){tr.readyState="ended";M.live--}}};return Promise.resolve({getTracks:function(){return[tr]}})};
+  if(!navigator.mediaDevices)Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:gum}});else navigator.mediaDevices.getUserMedia=gum;
+  function K(){} K.prototype={setWords:function(){},on:function(){},remove:function(){},acceptWaveformFloat:function(){}};
+  window.Vosk={createModel:function(){return Promise.resolve({KaldiRecognizer:K,terminate:function(){}})}};
+  var f=window.fetch;window.fetch=function(u){return /voice\\/manifest/.test(String(u&&u.url||u))?Promise.resolve(new Response('{"v":"t","size":1,"parts":[]}')):f.apply(this,arguments)};
+})()}`;
+await cdp("Page.addScriptToEvaluateOnNewDocument", { source: MIC_STUB });
 if (THEME) await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: THEME }] });
 
 async function ev(expression) {
@@ -133,6 +150,36 @@ async function open(query) {
 }
 const tab = async (name) => { if (name === "chats") await waitFor("document.body.classList.contains('ch-on')", "«Чаты» есть в меню"); await click('.tab[data-tab="' + name + '"]'); await waitFor(visible("#tab-" + name), "раздел " + name); };
 const closeModals = () => ev(`(function(){document.querySelectorAll(".modal.open [data-close]").forEach(function(b){b.click()});return true})()`);
+
+// Слои: содержимое страницы не должно лежать поверх шапки, меню и окон (подписи 3D однажды закрыли «Все разделы» и помощника)
+const LAYERS = `(function(){
+  var bad = [], name = function(e){ return e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\\s+/).slice(0, 2).join(".") : ""); };
+  function ctx(s){ return s.position === "fixed" || s.position === "sticky" || (s.zIndex !== "auto" && s.position !== "static") || s.opacity !== "1" || s.transform !== "none" || s.filter !== "none" || s.isolation === "isolate" || (s.backdropFilter && s.backdropFilter !== "none") || /transform|opacity|filter/.test(s.willChange) || /paint|layout|strict|content/.test(s.contain); }
+  // 1) обычные блоки страницы: их слой, видимый снаружи, ниже шапки (20)
+  document.querySelectorAll("body *").forEach(function(e){
+    var s = getComputedStyle(e), z = parseInt(s.zIndex, 10); if (!(z >= 20) || s.position === "static" || !e.getClientRects().length) return;
+    for (var p = e, pin = false; p && p !== document.body; p = p.parentElement) { var q = getComputedStyle(p); if (q.position === "fixed" || q.position === "sticky") pin = true; if (ctx(q)) z = parseInt(q.zIndex, 10) || 0; }
+    if (!pin && z >= 20) bad.push(name(e) + " (слой " + z + ")");
+  });
+  document.querySelectorAll(".w3-road .w3-tags").forEach(function(g){ var a = [].filter.call(g.children, function(b){ return b.getClientRects().length && !b.classList.contains("off"); }), t = g.closest(".hr-3d"); t = t && !t.classList.contains("near") ? [].slice.call(t.querySelectorAll(".rd-top > *")) : [];
+    a.forEach(function(b, i){ var r = b.getBoundingClientRect(); a.slice(i + 1).concat(t).forEach(function(c){ var q = c.getBoundingClientRect(); if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 2) bad.push("подпись «" + b.textContent + "» налезла на «" + c.textContent.trim() + "»"); }); }); });
+  // 2) открытое окно и шторка «Все разделы»: в каждой точке сверху они сами, а не страница под ними
+  var st = document.createElement("style"); st.textContent = "*,*::before,*::after{pointer-events:auto!important;animation:none!important;transition:none!important}"; document.head.appendChild(st);
+  function over(box, what){
+    var r = box.getBoundingClientRect(), x, y, e;
+    for (y = Math.max(0, r.top) + 6; y < Math.min(innerHeight, r.bottom); y += 14) for (x = Math.max(0, r.left) + 6; x < Math.min(innerWidth, r.right); x += 18) {
+      if (Math.min(x - r.left, r.right - x) < 26 && Math.min(y - r.top, r.bottom - y) < 26) continue;   // скруглённые углы: там законно видна страница
+      e = document.elementFromPoint(x, y);
+      if (e && !box.contains(e) && !e.contains(box) && !e.closest(".toast,.pwa-update,.modal.open,.lightbox,.pk-lock,.tour,.gm-lvup,.jv-line,.crop-modal,.mem-pop,dialog,.gl-undo")) bad.push(name(e) + " поверх «" + what + "»");
+    }
+  }
+  var w = [].slice.call(document.querySelectorAll(".modal.open")); if (w.length === 1) over(w[0], "окна " + w[0].id);
+  var m = document.getElementById("section-menu"), b = [document.getElementById("bn-more"), m && m.parentElement.querySelector("button")].filter(function(x){   // кнопка меню и правда доступна: не спрятана и не закрыта, например, открытым чатом
+    var r = x && x.getBoundingClientRect(), e = r && r.width && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e && x.contains(e); })[0];
+  if (!w.length && m && b) { var h = m.classList.contains("hidden"); m.classList.remove("hidden"); if (m.getClientRects().length) over(m, "Все разделы"); if (h) m.classList.add("hidden"); }
+  st.remove();
+  return bad.filter(function(x, i){ return bad.indexOf(x) === i; }).slice(0, 6);
+})()`;
 
 // Что измеряем на экране (выполняется внутри страницы)
 const MEASURE = `(function(){
@@ -268,6 +315,8 @@ const SCREENS = [
   { id: "orders", name: "Список заказов", go: async () => { await tab("orders"); await waitFor(visible("#orders [data-id]"), "карточки заказов"); }, see: "#orders [data-id]" },
   { id: "road", name: "Живая дорога: камера у склада", go: async () => { await open("?scn=veteran"); await tab("home"); await waitFor(visible("#home-route .rd-stop"), "дорога"); await click('#home-route [data-rd-stop="2"]'); await waitFor(visible("#home-route [data-rd-order]"), "посылки на полке"); await new Promise((r) => setTimeout(r, 1300)); }, see: "#home-route" },
   { id: "road-order", name: "Живая дорога: из полки в заказ", go: async () => { await click("#home-route [data-rd-order]"); await waitFor(visible("#modal-detail.open .rd-journey.on"), "путь посылки в заказе"); await waitFor(visible("#modal-detail.open .dt-next"), "главное действие"); }, see: "#modal-detail", after: async () => { await closeModals(); await tab("orders"); } },
+  { id: "road-3d-menu", name: "3D под шторкой «Все разделы»", phoneOnly: true, go: async () => { await open("?gl3=1&scn=veteran"); await tab("home"); await waitFor(visible("#home-route canvas"), "3D-остров"); await waitFor(visible("#home-route .rd-stop"), "подписи"); await click("#bn-more"); await waitFor(visible("#section-menu"), "шторка"); await waitFor("document.getAnimations().filter(function(x){return x.playState==='running'&&isFinite(x.effect&&x.effect.getComputedTiming().endTime)}).length===0", "анимации закончились", 6000).catch(() => {}); }, see: "#section-menu #sheet-close", after: () => click("#sheet-close") },
+  { id: "road-3d-jarvis", name: "3D под помощником ULA", go: async () => { await open("?gl3=1&scn=veteran"); await tab("home"); await waitFor(visible("#home-route .rd-stop"), "подписи 3D"); await click("#jv-btn"); await waitFor(visible("#modal-jarvis.open #jv-chips .jv-chip"), "окно помощника"); await waitFor("document.getAnimations().filter(function(x){return x.playState==='running'&&isFinite(x.effect&&x.effect.getComputedTiming().endTime)}).length===0", "анимации закончились", 6000).catch(() => {}); }, see: "#modal-jarvis", after: closeModals },
   { id: "road-3d", name: "3D: остров байера открывает полку заказов", go: async () => { await open("?gl3=1&scn=veteran"); await tab("home"); await waitFor(visible("#home-route canvas"), "3D-остров"); await ev('(function(){document.querySelectorAll("#home-route .rd-stop")[2].click();return true})()'); await waitFor(visible("#home-route [data-rd-order]"), "посылки на полке"); const e = await ev('(function(){var v=ULA.scene3d.get().road.view;for(var i=0;i<12;i++)v.draw();return v.gl.getError()})()'); if (e) throw new Error("WebGL: " + e); await sleep(900); }, see: "#home-route .rd-shelf" },
   { id: "order-card", name: "Карточка заказа", go: async () => { await click('#orders [data-id] [data-act="open"]'); await waitFor(visible("#modal-detail.open #detail-body .detail"), "карточка заказа"); }, see: "#modal-detail.open .detail", after: closeModals },
   { id: "order-new", name: "Новый заказ", go: async () => { await click("#new-order"); await waitFor(visible("#modal-order.open #order-form"), "форма заказа"); }, see: "#modal-order.open #f-client_name", after: closeModals },
@@ -487,6 +536,23 @@ const SCREENS = [
       await waitFor(visible("#modal-detail.open #detail-body .detail"), "карточка заказа по второй команде", 6000);
       await waitFor(visible("#jv-line .jvl-text"), "линия поверх заказа"); },
     see: "#modal-detail", after: async () => { await click("#jv-line .jvl-x"); await closeModals(); } },
+  { id: "jv-mic-sleep", name: "Помощник ULA: микрофон уснул — просыпается, вопрос доходит", go: async () => {
+      await open("?scn=veteran&mic=1"); await waitFor(visible("#jv-btn"), "кнопка помощника"); await click("#jv-btn"); await waitFor(visible("#modal-jarvis.open"), "окно");
+      await click("#jv-wake"); await waitFor("ULA.ear.on()", "«Ула» включена");
+      await ev("__mic.ok=false"); await sleep(1700);   // iPhone усыпил звук
+      await ev("__mic.ok=true"); await click("#jv-mic"); await waitFor('document.getElementById("jv-stage").getAttribute("data-st")==="listen"', "слушает после пробуждения", 4000);
+      if (await ev("__mic.live") !== 1) throw new Error("открыто микрофонов: " + await ev("__mic.live"));
+      await ev("__mic.loud=1"); await sleep(900); await ev("__mic.loud=0");
+      await waitFor('document.getElementById("jv-stage").getAttribute("data-st")==="think"||document.getElementById("jv-stage").getAttribute("data-st")==="speak"||document.querySelectorAll("#jv-log > *").length>0', "вопрос ушёл на сервер", 6000);
+    }, see: "#modal-jarvis" },
+  { id: "jv-mic-dead", name: "Помощник ULA: микрофон молчит — говорит об этом, а не ждёт вечно", go: async () => {
+      await open("?scn=veteran&mic=1"); await waitFor(visible("#jv-btn"), "кнопка помощника"); await click("#jv-btn"); await waitFor(visible("#modal-jarvis.open"), "окно");
+      await ev("ULA.ear.stop();ULA.jarvis.setWakeFlag(false);__mic.ok=false"); await click("#jv-mic"); await sleep(400);
+      if (await ev('document.getElementById("jv-stage").getAttribute("data-st")==="listen"')) throw new Error("пишет «Говорите», хотя звука нет");
+      await waitFor('document.getElementById("jv-stage").getAttribute("data-st")==="idle"&&/молчит/.test(document.body.textContent)', "сообщение о микрофоне", 6000);
+      await ev("__mic.ok=true;ULA.ear.start()"); await waitFor("ULA.ear.on()", "«Ула» включена"); await ev("__mic.ok=false"); await sleep(1700); await click("#jv-mic");
+      await waitFor('document.getElementById("jv-stage").getAttribute("data-st")==="idle"&&!ULA.ear.on()', "«Ула» честно выключилась", 7000);
+    }, see: "#modal-jarvis", after: closeModals },
   { id: "jv-client", name: "Помощник ULA: страница клиента", go: async () => { await open("?scn=cab&order=f" + "1".padStart(31, "0")); await waitFor(visible("#jv-fab"), "кнопка помощника у клиента"); await click("#jv-fab"); await waitFor(visible("#modal-jarvis.open #jv-chips .jv-chip"), "окно помощника у клиента"); }, see: "#modal-jarvis", after: closeModals },
   // Администратор платформы (сценарий admin): байеры, карточка байера, поддержка, аналитика, обмен, новости
   { id: "admin-buyers", name: "Админ: байеры", go: async () => { await open("?scn=admin"); await tab("buyers"); await waitFor(visible("#buyers .buyer-row2"), "список байеров"); }, see: "#tab-buyers" },
@@ -516,6 +582,7 @@ for (const vp of VIEWPORTS) {
       await sc.go();
       await waitFor(visible(sc.see), "виден блок " + sc.see);
       await sleep(250);   // дорисовка и переходы
+      await waitFor("document.getAnimations().filter(function(x){return x.playState==='running'&&x.constructor.name==='CSSTransition'}).length===0", "переходы закончились", 1200).catch(() => {});   // уезжающий экран ещё «виден» последние кадры
       const m = await ev(MEASURE);
       checked++;
       const errs = events.filter((e) => e.method === "Runtime.exceptionThrown").map((e) => (e.params.exceptionDetails.exception && e.params.exceptionDetails.exception.description || e.params.exceptionDetails.text).split("\n")[0])
@@ -537,6 +604,8 @@ for (const vp of VIEWPORTS) {
         const shot = await cdp("Page.captureScreenshot", opt);
         fs.writeFileSync(path.join(SHOTS, vp.id + "-" + sc.id + ".png"), Buffer.from(shot.data, "base64"));
       }
+      const lay = await ev(LAYERS);
+      if (lay.length) problems.push(where + " — лежит поверх меню или окна: " + lay.join(", "));
     } catch (e) {
       problems.push(where + " — " + e.message.split("\n")[0]);
       events.length = 0;

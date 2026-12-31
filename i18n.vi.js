@@ -3909,6 +3909,7 @@ I18N.vi.jv_voice_msg = "Tin nhắn thoại…";
 I18N.vi.jv_mic_none = "Không tìm thấy micro hoặc micro đang bận.";
 I18N.vi.jv_noheard = "Không nghe rõ — hãy nói to hơn hoặc gần micro hơn.";
 I18N.vi.jv_mic_hang = "Micro không phản hồi. Trên Mac: Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Micro → bật Google Chrome rồi khởi động lại.";
+I18N.vi.jv_mic_silent = "Micro không có tiếng. Hãy chạm vào quả cầu lần nữa. Nếu vẫn không được, đóng trang rồi mở lại.";
 I18N.vi.jv_ear_loading = "Đang bật «ULA»: lần đầu tải nhận dạng giọng nói (khoảng 45 MB), mất khoảng một phút";
 I18N.vi.jv_ear_fail = "Không bật được «ULA». Tải lại trang và thử lại";
 I18N.vi.jv_ear_unsupported = "Trình duyệt này không nghe được «ULA». Hãy mở trang bằng Chrome, Edge hoặc Safari";

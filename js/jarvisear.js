@@ -20,7 +20,7 @@
   var WAKE = { "ула": 1, "улла": 1, "мулла": 1, "юла": 1, "уля": 1, "юля": 1, "аула": 1, "улу": 1, "ulа": 1 };
   var KEEP_S = 35;   // сколько секунд звука держим, чтобы вырезать вопрос после «Ула»
   var E = { on: false, loading: false, model: null, rec: null, ctx: null, stream: null, src: null, proc: null, last: 0, armed: false, pct: 0,
-    rate: 48000, fed: 0, ring: [], ringStart: 0, hinted: 0, cap: null, vad: null, hot: false };
+    rate: 48000, fed: 0, ring: [], ringStart: 0, hinted: 0, cap: null, vad: null, hot: false, beat: 0, miss: 0, fix: null, iv: 0 };
 
   function jv() { return U.jarvis || null; }
   function paint() {
@@ -125,8 +125,10 @@
   // Микрофон уже включён — слушаем сразу, второй не открываем (на iPhone два микрофона мешают друг другу)
   function listen(follow) {
     if (!E.on || E.cap) return false;
+    var dead = !alive();
     if (E.vad) E.vad.reset();
     E.cap = { from: Math.max(0, E.fed / E.rate - (follow ? 0 : 0.3)), silence: 0, talk: 0, total: 0, said: "", done: "", need: 250, giveup: !follow ? 8000 : jv() && jv().lineOpen() ? 12000 : 7000, ptt: true, follow: !!follow };
+    if (dead) revive();   // микрофон замолчал — включаем заново, пока идёт нажатие; вопрос ждёт
     return true;
   }
   // распознавание ещё идёт: «Ула» в начале — сразу открываем окно и слушаем; дальше показываем, что слышим
@@ -159,6 +161,7 @@
 
   function feed(data) {
     if (!E.on || !E.rec) return;
+    E.beat = Date.now(); E.miss = 0;
     // помощник думает или записывает ваш вопрос своим микрофоном — сюда подаём тишину: так распознавание
     // не склеит ваш следующий «Ула, …» с прошлой фразой, а время слов не собьётся
     // пока помощник думает — тишина (фразы не склеятся); пока записывает вопрос по кнопке — настоящий звук,
@@ -173,6 +176,82 @@
     try { E.rec.acceptWaveformFloat(ch, E.rate); } catch (e) { /* ignore */ }
   }
 
+  // ---------- микрофон: включить, проверить, что звук правда идёт, и оживить ----------
+  // iPhone усыпляет звук: после касания-прокрутки, блокировки экрана, звонка или другого приложения. Раньше «ухо»
+  // считало себя включённым, и помощник вечно писал «Говорите…», а на сервер ничего не уходило.
+  async function openMic() {
+    if (E.ctx && E.ctx.state === "closed") E.ctx = null;
+    E.ctx = E.ctx || new AC();
+    try { E.ctx.resume(); } catch (e) { /* ignore */ }
+    // микрофон: 8 секунд без ответа — обычно в настройках Mac/Windows браузеру не разрешён микрофон
+    E.stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }), 8000, "mic_hang");
+    if (E.ctx.state !== "running") { try { E.ctx.resume(); } catch (e) { /* ignore */ } }   // с разрешённым микрофоном iPhone включает звук и без нажатия
+  }
+  function wire() {
+    try { if (E.rec) E.rec.remove(); } catch (e) { /* ignore */ }
+    E.rate = E.ctx.sampleRate; E.fed = 0; E.ring = []; E.ringStart = 0;
+    E.rec = new E.model.KaldiRecognizer(E.rate);
+    E.rec.setWords(true);   // время каждого слова — чтобы вырезать вопрос после «Ула»
+    E.rec.on("partialresult", function (m) { partial(m && m.result && m.result.partial); });
+    E.rec.on("result", function (m) { result(m && m.result); });
+    E.src = E.ctx.createMediaStreamSource(E.stream);
+    E.proc = E.ctx.createScriptProcessor(4096, 1, 1);
+    // звук идёт в распознавание всегда (иначе собьётся время слов); пока помощник сам говорит — ответы распознавания
+    // не используем (result/partial смотрят j.busy())
+    E.proc.onaudioprocess = function (ev) { feed(ev.inputBuffer.getChannelData(0)); };
+    E.src.connect(E.proc); E.proc.connect(E.ctx.destination);
+    E.beat = Date.now(); E.miss = 0;
+  }
+  function unwire() {
+    try { if (E.proc) { E.proc.onaudioprocess = null; E.proc.disconnect(); } if (E.src) E.src.disconnect(); } catch (e) { /* ignore */ }
+    if (E.stream) E.stream.getTracks().forEach(function (x) { x.stop(); });
+    E.stream = E.src = E.proc = null;
+  }
+  function alive() {
+    if (!E.on || !E.ctx || E.fix) return false;
+    var tr = E.stream && E.stream.getTracks()[0];
+    return E.ctx.state === "running" && !!tr && tr.readyState !== "ended" && !tr.muted && Date.now() - E.beat < 1500;
+  }
+  function revive() {
+    if (E.fix) return E.fix;
+    unwire();
+    var old = E.ctx; E.ctx = null;
+    try { if (old) old.close(); } catch (e) { /* ignore */ }
+    E.fix = openMic().then(function () {
+      if (!E.on) { unwire(); return; }
+      wire();
+      return new Promise(function (ok, bad) {   // верим только пришедшему звуку
+        var t0 = Date.now(), b0 = E.beat, iv = setInterval(function () {
+          if (E.beat > b0) { clearInterval(iv); ok(); } else if (Date.now() - t0 > 2500) { clearInterval(iv); bad(new Error("mic_silent")); }
+        }, 60);
+      });
+    }).then(function () {
+      E.fix = null; if (!E.on) return;
+      if (E.cap) { E.cap.from = 0; E.cap.total = E.cap.talk = E.cap.silence = 0; }
+      var j = jv(); if (j && E.cap) j.earReady();
+    }).catch(function () {   // не вышло — не притворяемся, что слушаем: говорим и ждём следующего нажатия
+      E.fix = null; var cap = E.cap, j = jv();
+      stop(true);
+      if (j && cap) { j.earLost(); c.toast(t("jv_mic_silent"), "error"); }
+      arm();
+    });
+    return E.fix;
+  }
+  // раз в полторы секунды: звук идёт? Нет — сначала будим, не помогло — включаем микрофон заново
+  function watch() {
+    clearInterval(E.iv);
+    E.iv = setInterval(check, 1500);
+  }
+  function check() {
+    var j = jv();
+    if (!E.on || E.fix || document.hidden || !E.ctx || !E.stream) return;
+    if (alive()) { E.miss = 0; return; }
+    if (j && (j.speaking() || j.recording())) return;   // голос ответа или другая запись — не мешаем
+    if (E.miss++ < 1) { try { E.ctx.resume(); } catch (e) { /* ignore */ } return; }
+    revive();
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { E.beat = Math.max(E.beat, Date.now() - 1000); check(); setTimeout(check, 700); } });
+
   async function start() {
     var j = jv();
     if (E.on || E.loading) return;
@@ -180,10 +259,7 @@
     if (j && !j.allowed()) { if (j) j.setWakeFlag(false); j.offerVip(); return; }
     E.loading = true; paint();
     try {
-      E.ctx = E.ctx || new AC();
-      try { E.ctx.resume(); } catch (e) { /* ignore */ }
-      // микрофон: 8 секунд без ответа — обычно в настройках Mac/Windows браузеру не разрешён микрофон
-      E.stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }), 8000, "mic_hang");
+      await openMic();
       if (!E.model) {
         c.toast(t("jv_ear_loading"), "ok");
         await loadScript("voice/vosk.js");
@@ -191,18 +267,8 @@
         E.model = await window.Vosk.createModel(url);
         URL.revokeObjectURL(url);
       }
-      E.rate = E.ctx.sampleRate; E.fed = 0; E.ring = []; E.ringStart = 0;
-      E.rec = new E.model.KaldiRecognizer(E.rate);
-      E.rec.setWords(true);   // время каждого слова — чтобы вырезать вопрос после «Ула»
-      E.rec.on("partialresult", function (m) { partial(m && m.result && m.result.partial); });
-      E.rec.on("result", function (m) { result(m && m.result); });
-      E.src = E.ctx.createMediaStreamSource(E.stream);
-      E.proc = E.ctx.createScriptProcessor(4096, 1, 1);
-      // звук идёт в распознавание всегда (иначе собьётся время слов); пока помощник сам говорит — ответы распознавания
-      // не используем (result/partial смотрят j.busy())
-      E.proc.onaudioprocess = function (ev) { feed(ev.inputBuffer.getChannelData(0)); };
-      E.src.connect(E.proc); E.proc.connect(E.ctx.destination);
-      E.on = true; E.loading = false; paint();
+      wire();
+      E.on = true; E.loading = false; paint(); watch();
       if (j) { j.setWakeFlag(true); j.state("wake"); }
       c.toast(t("jv_wake_on"), "ok");
     } catch (err) {
@@ -215,10 +281,9 @@
   }
 
   function stop(keepModel) {
-    try { if (E.proc) { E.proc.onaudioprocess = null; E.proc.disconnect(); } if (E.src) E.src.disconnect(); } catch (e) { /* ignore */ }
-    if (E.stream) E.stream.getTracks().forEach(function (x) { x.stop(); });
+    clearInterval(E.iv); unwire();
     try { if (E.rec) E.rec.remove(); } catch (e) { /* ignore */ }
-    E.stream = E.src = E.proc = E.rec = null;
+    E.rec = null;
     E.on = false; E.cap = null; E.vad = null;
     if (!keepModel && E.model) { try { E.model.terminate(); } catch (e) { /* ignore */ } E.model = null; }   // память браузера освобождаем
     paint();
@@ -230,17 +295,20 @@
     var j = jv();
     if (!j || !j.wakeFlag() || !j.allowed()) return;
     E.armed = true;
-    var go = function () {
-      document.removeEventListener("pointerdown", go, true); document.removeEventListener("keydown", go, true);
-      E.armed = false;
+    var go = function (e) {
       var jj = jv();
+      // нажали сам микрофон — он включается своим путём; второй одновременно на iPhone глушит первый
+      if (jj && (jj.recording() || (e.target && e.target.closest && e.target.closest("#jv-mic, #jv-orb, .jv-line")))) return;
+      document.removeEventListener("click", go, true); document.removeEventListener("keydown", go, true);
+      E.armed = false;
       if (jj && jj.wakeFlag() && jj.allowed() && !E.on) start();
     };
-    document.addEventListener("pointerdown", go, true); document.addEventListener("keydown", go, true);
+    // именно click: начало касания (pointerdown) iPhone нажатием не считает и звук не включает
+    document.addEventListener("click", go, true); document.addEventListener("keydown", go, true);
   }
 
   U.ear = { start: start, stop: function () { stop(false); }, arm: arm,
-    listen: listen, send: capSend, capturing: function () { return !!E.cap; }, heard: function () { return !!E.cap && E.cap.talk >= E.cap.need; },
+    listen: listen, ready: alive, send: capSend, capturing: function () { return !!E.cap; }, heard: function () { return !!E.cap && E.cap.talk >= E.cap.need; },
     cancel: function () { E.cap = null; },
     // для проверки без микрофона (тесты): подать звук как будто с микрофона
     _test: function (rate) { E.on = true; E.rate = rate; E.fed = 0; E.ring = []; E.ringStart = 0; E.cap = null; E.vad = null;

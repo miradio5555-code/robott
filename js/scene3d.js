@@ -249,13 +249,16 @@
       },
       after: function (v) {   // подписи держатся за места
         var cw = v.el.clientWidth, ch = v.el.clientHeight;
-        D.tags.map(function (b) {
+        var top = 46 + (s.sel == null ? D.head : 0), list = D.tags.map(function (b) {   // head — место под часы городов над островом
           var i = b._i, tr = i === 3 && D.trucks[0], p = v.spot(tr ? [tr.at[0], tr.at[1] + 1.75, tr.at[2]] : TAG[i]), half = (b._w = b._w || b.offsetWidth) / 2 + 6;
-          return { b: b, h: half, x: clamp(p[0], half, cw - half), y: clamp(p[1], 46, ch - 8), z: p[2] };
-        }).sort(function (a, b) { return b.y - a.y; }).forEach(function (q, i, all) {
-          for (var n = 0; n < i && s.sel == null; n++) { var o = all[n]; if (Math.abs(o.x - q.x) < o.h + q.h - 6 && Math.abs(o.y - q.y) < 48) q.y = o.y - 48; }   // подписи не налезают друг на друга
-          q.b.style.transform = "translate(" + q.x.toFixed(1) + "px," + Math.max(46, q.y).toFixed(1) + "px) translate(-50%,-100%)"; q.b.style.zIndex = String(100 - Math.round(q.z));
+          return { b: b, h: half, x: clamp(p[0], half, cw - half), y: clamp(p[1], top, ch - 8), z: p[2] };
         });
+        function near(o, q) { return Math.abs(o.x - q.x) < o.h + q.h - 6 && Math.abs(o.y - q.y) < 47.5; }
+        if (s.sel == null) {   // подписи не налезают друг на друга: сначала раздвигаем вверх, а упёрлись в верх — обратно вниз
+          list.sort(function (a, b) { return b.y - a.y; }).forEach(function (q, i) { for (var n = 0; n < i; n++) if (near(list[n], q)) q.y = list[n].y - 48; });
+          list.sort(function (a, b) { return a.y - b.y; }).forEach(function (q, i) { q.y = Math.max(top, q.y); for (var n = 0; n < i; n++) if (near(list[n], q)) q.y = list[n].y + 48; });
+        }
+        list.forEach(function (q) { q.b.style.transform = "translate(" + q.x.toFixed(1) + "px," + q.y.toFixed(1) + "px) translate(-50%,-100%)"; q.b.style.zIndex = String(100 - Math.round(q.z)); });
       },
       lost: function () { if (D && D.back) D.back(); }
     });
@@ -280,7 +283,7 @@
         var sig = JSON.stringify([d.n, d.trucks.map(function (k) { return Math.round(k * 50); }), d.names]); if (D && D.sig === sig) { D.back = fail; D.pick = d.pick; return; }   // те же данные — камера остаётся, где была
         var m = new G.Mesh(), spot = [[-5.05, .05, 6.55], [-5.05, .05, 3.35], [-4.95, .06, .35], null, [6.75, .03, 7.0]];
         spot.forEach(function (p, i) { if (!p) return; var n = Math.min(12, d.n[i]), z = 0; for (var k = 0; k < n; k++) { var c = k < 6 ? k : k < 10 ? k - 6 : k - 10, L = k < 6 ? 0 : k < 10 ? 1 : 2, w = L ? 2 : 3; crate(m, p[0] + (Math.floor(c / w) - .5) * .3 + (hash(k, i) - .5) * .04, p[1] + L * .225, p[2] + (c % w - (w - 1) / 2) * .3, .28, (hash(i, k) - .5) * .35); z++; } });
-        var old = D && D.cargo; D = { sig: sig, n: d.n, cargo: m.p.length ? v.geo(m) : null, back: fail, pick: d.pick, tags: [], trucks: d.trucks.slice(0, 4).map(function (k) { return { d: AT[2] + .9 + (AT[4] - AT[2] - 1.8) * k, at: [0, 0, 0] }; }) };
+        var old = D && D.cargo; D = { sig: sig, n: d.n, head: d.head || 0, cargo: m.p.length ? v.geo(m) : null, back: fail, pick: d.pick, tags: [], trucks: d.trucks.slice(0, 4).map(function (k) { return { d: AT[2] + .9 + (AT[4] - AT[2] - 1.8) * k, at: [0, 0, 0] }; }) };
         if (old) v.free(old);
         s.sel = null; s.lookTo = [0, .1, .1]; s.zTo = 1;
         box.setAttribute("aria-label", d.label || ""); back.textContent = window.t("rd_whole"); tags.textContent = "";

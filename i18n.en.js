@@ -3937,6 +3937,7 @@ I18N.en.jv_voice_msg = "Voice message…";
 I18N.en.jv_mic_none = "No microphone found, or it's busy in another app.";
 I18N.en.jv_noheard = "I can't hear you — speak a bit louder or closer to the mic.";
 I18N.en.jv_mic_hang = "The microphone isn't responding. On Mac: System Settings → Privacy & Security → Microphone → turn on Google Chrome and restart it.";
+I18N.en.jv_mic_silent = "The microphone is silent. Tap the ball again. If that doesn't help, close the site and open it again.";
 I18N.en.jv_ear_loading = "Turning on “ULA”: downloading speech recognition the first time (about 45 MB), this takes a minute";
 I18N.en.jv_ear_fail = "Couldn't turn on “ULA”. Reload the page and try again";
 I18N.en.jv_ear_unsupported = "This browser can't listen for “ULA”. Open the site in Chrome, Edge or Safari";
