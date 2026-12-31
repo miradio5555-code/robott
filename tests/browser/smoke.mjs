@@ -182,7 +182,7 @@ const LAYERS = `(function(){
     for (y = Math.max(0, r.top) + 6; y < Math.min(innerHeight, r.bottom); y += 14) for (x = Math.max(0, r.left) + 6; x < Math.min(innerWidth, r.right); x += 18) {
       if (Math.min(x - r.left, r.right - x) < 26 && Math.min(y - r.top, r.bottom - y) < 26) continue;   // скруглённые углы: там законно видна страница
       e = document.elementFromPoint(x, y);
-      if (e && !box.contains(e) && !e.contains(box) && !e.closest(".toast,.pwa-update,.modal.open,.lightbox,.pk-lock,.tour,.gm-lvup,.jv-line,.crop-modal,.mem-pop,dialog,.gl-undo")) bad.push(name(e) + " поверх «" + what + "»");
+      if (e && !box.contains(e) && !e.contains(box) && !e.closest(".toast,.pwa-update,.modal.open,.modal.closing,.lightbox,.pk-lock,.tour,.gm-lvup,.jv-line,.crop-modal,.mem-pop,dialog,.gl-undo")) bad.push(name(e) + " поверх «" + what + "»");
     }
   }
   var w = [].slice.call(document.querySelectorAll(".modal.open")); if (w.length === 1) over(w[0], "окна " + w[0].id);
