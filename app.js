@@ -426,7 +426,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20270101h"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20270101i"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 
@@ -2318,6 +2318,9 @@
     return nx ? { act: "status", label: t("ca_next", { s: t("status_" + nx) }) } : { act: "open", label: t("open") };
   }
 
+  // почему следующий шаг именно такой — строка над кнопкой в окне заказа
+  var NEXT_WHY = { quote: "nw_quote", edit: "nw_edit", pay: "nw_pay", weight: "nw_weight", track: "nw_track", status: "nw_status" };
+
   // остаток к оплате и срок — одной строкой каждый
   function factsHtml(o) {
     var c = o.client_currency, bal = num(o.balance_som), rows = [];
@@ -2446,7 +2449,7 @@
 
   // клиент подписан на этот заказ в Telegram — статусы он получает сам
   function tgTag(o) {
-    return o.tg_subs && o.tg_subs.length ? '<span class="batch-tag tg-tag" title="' + esc(t("tgc_tag_title")) + '">' + U.icon("send", 12) + 'Telegram</span>' : "";
+    return o.tg_subs && o.tg_subs.length ? '<span class="batch-tag tg-tag" title="' + esc(t("tgc_tag_title")) + '">' + ULA.icon("send", 12) + 'Telegram</span>' : "";
   }
 
   function trackTag(o) {
@@ -2672,7 +2675,7 @@
     function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
     var hasShipments = !!(ULA.shipments && ULA.shipments.count && ULA.shipments.count() > 0);
     var sh = stored("ula_show_shipments");
-    return { shipments: sh === "1" || (sh === null && hasShipments), suppliers: stored("ula_show_suppliers") !== "0" };
+    return { shipments: sh === "1" || (sh === null && (hasShipments || (ULA.shipload && ULA.shipload.ready().length > 1))), suppliers: stored("ula_show_suppliers") !== "0" };
   }
   // ---------- Установить на телефон (как приложение) ----------
   // Android/Chrome: браузер сам предлагает установку — показываем его окно по нашей кнопке.
@@ -3950,7 +3953,7 @@
     function fold(k, title, html) {
       return !html ? "" : '<details class="dt-fold" data-fold="' + k + '"' + (same && was[k] ? " open" : "") + "><summary>" + esc(title) + "</summary>" + html + "</details>";
     }
-    var road = ULA.road ? ULA.road.journeyHtml(o, t("status_" + o.status)) : "";
+    var road = ULA.road ? ULA.road.journeyHtml(o, t("status_" + o.status), photoThumbs(o)[0]) : "";
     $("#detail-body").innerHTML =
       '<div data-id="' + esc(o.id) + '" class="detail">' + road +
         '<div class="dt-head">' + (urls.length ? '<button type="button" class="dt-pic" data-act="photo" data-i="0"><img src="' + esc(photoThumbs(o)[0]) + '" alt=""></button>' : "") +
@@ -3958,6 +3961,7 @@
             '<div class="card-product"><h3>' + esc(o.product_ru) + "</h3>" + (o.product_zh ? '<p lang="zh-CN">' + esc(o.product_zh) + "</p>" : "") + "</div>" +
             '<p class="muted">' + esc(o.client_name || "") + (o.client_name ? ", " : "") + fmtDate(o.order_date) + "</p></div></div>" +
         payBarHtml(o) +
+        (pa.act !== "open" && NEXT_WHY[pa.act] ? '<p class="dt-why">' + esc(t(NEXT_WHY[pa.act])) + "</p>" : "") +
         (pa.act === "open" ? "" : '<button type="button" class="btn btn-primary dt-next" data-act="' + pa.act + '" data-write>' + esc(pa.label) + "</button>") +
         // что не заполнено — одним блоком: полоска с кнопками «+ поле» (js/game.js), а если её нет — прежнее напоминание по заявке
         ((ULA.game && ULA.game.detailHtml(o)) || fillWarnHtml(o)) +

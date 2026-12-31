@@ -230,14 +230,19 @@
     if (i < 0) return null;
     return { i: i, p: i === 3 ? (U.tracking && U.tracking.transit ? U.tracking.transit(o).p : .5) : 0, drive: i === 3 };
   }
-  function journeyHtml(o, title) {
+  function journeyHtml(o, title, img) {   // img — фото товара: наклейка на 3D-коробке
     var p = pos(o);
     if (!p) return "";
-    return '<div class="rd-journey rd-scene" data-i="' + p.i + '" data-p="' + p.p + '" data-key="' + esc(o.order_number || "") + '" role="group" aria-label="' + esc(t("rd_aria", { s: title || t("status_" + o.status) })) + '"></div>';
+    return '<div class="rd-journey rd-scene" data-i="' + p.i + '" data-p="' + p.p + '" data-key="' + esc(o.order_number || "") + '"' + (o.status === "delivered" ? ' data-done="1"' : "") + (img ? ' data-img="' + esc(img) + '"' : "") + ' role="group" aria-label="' + esc(t("rd_aria", { s: title || t("status_" + o.status) })) + '"></div>';
   }
   var shown = {};   // путь уже показан — при перерисовке камера не летит заново
   function mount(root) {
     [].forEach.call((root || document).querySelectorAll(".rd-journey:not(.on)"), function start(sc) {
+      if (!sc._flat && U.scene3d && U.gl3.ok()) {   // 3D: коробка с фото товара идёт по остановкам (js/scene3dview.js)
+        var ok3 = U.scene3d.mount("trip", sc, { i: Number(sc.dataset.i), p: Number(sc.dataset.p), done: !!sc.dataset.done, img: sc.dataset.img || "", key: sc.dataset.key, fresh: true, label: sc.getAttribute("aria-label"),
+          names: STOPS.map(function (k) { return t("status_" + k); }) }, function () { sc._flat = true; sc.classList.remove("on", "is-3d"); sc.textContent = ""; if (sc.isConnected) start(sc); });
+        if (ok3) { sc.classList.add("on", "is-3d"); return; }
+      }
       if (!sc.clientWidth) { if (!sc._w) { sc._w = 1; requestAnimationFrame(function () { if (sc.isConnected) start(sc); }); } return; }
       var W = sc.clientWidth < 520 ? TALL : WIDE, i = Number(sc.dataset.i), p = Number(sc.dataset.p), s = ride(W), d = i === 3 ? s[0] + (s[1] - s[0]) * Math.max(0, Math.min(1, p)) : W.at[i];
       var q = on(W, d), key = sc.dataset.key + i + p, again = shown[key], full = false;

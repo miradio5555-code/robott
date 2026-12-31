@@ -124,6 +124,7 @@
   function refresh() {
     var box = $("#sh-list");
     if (!box) return;
+    if (U.shipload) U.shipload.refresh();   // машина над списком
     $("#sh-empty").classList.toggle("hidden", sh.list.length > 0);
     $("#sh-empty").textContent = t(sh.error ? "sh_err_db" : "sh_empty");
     box.innerHTML = sh.list.map(function (s) {
@@ -408,5 +409,5 @@
     load(false);   // свежие партии при открытии раздела
   }
 
-  U.shipments = { count: function () { return sh.list.length; }, open: open, refresh: refresh, load: load, bind: bind, name: name, _calc: calc };
+  U.shipments = { count: function () { return sh.list.length; }, open: open, refresh: refresh, load: load, bind: bind, name: name, all: function () { return sh.list; }, ordersOf: ordersOf, _calc: calc };
 })(window.ULA);
