@@ -98,6 +98,12 @@ function build(scn) {
       { id: "pg2", title: "Сдать HSK 5", horizon: "year", status: "active", area: null, parent_id: null, due: day(120), created_at: days(-80) }, { id: "pg3", title: "100 заказов", horizon: "month", status: "active", area: null, parent_id: null, due: day(20), created_at: days(-10), metric: "orders", target: 40, metric_cur: null, metric_ws: "ws1", since: day(-30) });
     db.my_tasks.push({ id: "pt1", title: "Купить учебник", goal_id: "pg2", col: "done", done_at: days(-3), created_at: days(-9) }, { id: "pt2", title: "Записаться на экзамен", goal_id: "pg2", col: "plan", created_at: days(-9) });
   }
+  if (scn === "hero") {   // «Мои цели»: игра — три дела дня, одно сегодня уже сделано, герой в третьем месте
+    const d0 = iso(new Date()).slice(0, 10);
+    db.my_goals.push({ id: "hg1", title: "Открыть свой пункт выдачи", horizon: "year", status: "active", area: "Бизнес", parent_id: null, due: null, created_at: days(-50) });
+    ["Ответить клиентам", "Позвонить на склад", "Подготовить партию к отправке"].forEach((x, i) => db.my_tasks.push({ id: "ht" + (i + 1), title: x, goal_id: "hg1", col: "plan", focus_date: d0, focus_order: i + 1, focus_min: 0, pos: i, created_at: days(-2) }));
+    for (let i = 0; i < 22; i++) db.my_tasks.push({ id: "hd" + i, title: "Готово " + i, goal_id: "hg1", col: "done", done_at: days(i < 1 ? 0 : -(1 + i % 5)), created_at: days(-9), focus_min: 0, pos: 0 });
+  }
   if (scn === "load") {   // «Партии»: шесть заказов ждут на складе, часть клиентов в Telegram, одна партия собрана, но не отправлена
     db.shipments = [{ id: "sh1", workspace_id: "ws1", name: "Гуанчжоу, обувь", cargo: null, sent_at: null, delivery_currency: "USD", tariff: 3, actual_weight: null, total_cost: null, notes: null, created_at: days(-2) }];
     [["Айгуль", 18, 1, "Платья"], ["Бакыт", 4, 1, "Чехлы"], ["Нурлан", 9.5, 0, "Кроссовки"], ["Айгуль", 2, 1, "Сумка"], ["Мээрим", 0, 0, "Посуда"], ["Эрлан", 32, 1, "Инструменты"], ["Салтанат", 6, 0, "Игрушки"]].forEach((x) => mkOrder({ client_name: x[0], weight_kg: x[1], tg: x[2], product_ru: x[3], status: "china_warehouse", client_price: 5000 }));

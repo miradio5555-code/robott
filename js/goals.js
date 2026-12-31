@@ -9,6 +9,7 @@
 // Минуты в фокусе прибавляет только функция базы my_focus_add() — сайт их не пишет напрямую.
 // Удаление карточки, цели или доски можно отменить 8 секунд («Вернуть»); доска сначала уходит в архив.
 // «Квадрат» (главная цель → 8 направлений → 64 действия) — в js/goalsquare.js: лежит в тех же досках, списках и задачах.
+// На «Сегодня» сверху — игра «Путь к цели» (js/hero.js): её двигают эти же дела.
 // Подключается после app.js и goalsquare.js. ULA.goals: open(), home()
 // =====================================================
 (function (U) {
@@ -23,7 +24,7 @@
   var LBL = ["green", "yellow", "orange", "red", "purple", "blue", "teal", "pink"], LBL_MAX = 6;   // цвета меток (файл 79)
   var TPL = [["goal", "green"], ["kanban", "blue"], ["day", "orange"], ["study", "purple"], ["kaizen", "teal"], ["year", "red"]];
   var FOCUS_MAX = 3, UNDO_MS = 8000;
-  var S = { goals: [], tasks: [], boards: [], lists: [], days: {}, loaded: false, loading: false, missing: false, view: "today", board: null, q: "", compose: null,
+  var S = { goals: [], tasks: [], boards: [], lists: [], days: {}, doneOld: 0, loaded: false, loading: false, missing: false, view: "today", board: null, q: "", compose: null,
     boardCol: "plan", goalFilter: "", calMonth: null, calSel: null, calDir: "", dlg: null, uid: null, bound: false, ext: false };
   // S.ext — в базе запущен файл 79: у карточек есть метки, начало и свой порядок. Без него доска работает как раньше.
 
@@ -83,7 +84,8 @@
         db().from("my_boards").select("*").order("created_at", { ascending: true }).limit(100),
         db().from("my_lists").select("*").order("pos", { ascending: true }).limit(3000),
         db().from("my_tasks").select("id, pos, labels, start_date").limit(1),   // есть ли файл 79
-        db().from("my_goals").select("id, metric, target").limit(1)              // есть ли файл 110: цель числом
+        db().from("my_goals").select("id, metric, target").limit(1),              // есть ли файл 110: цель числом
+        db().from("my_tasks").select("id", { count: "exact", head: true }).eq("col", "done")   // сколько дел сделано за всё время — шаги героя
       ]);
       S.ext = !r[5].error; S.num = !r[6].error;
       var err = r[0].error || r[1].error || r[2].error || r[3].error || r[4].error;
@@ -99,6 +101,7 @@
         }
         S.goals = r[0].data || []; S.tasks = r[1].data || []; S.boards = r[3].data || []; S.lists = r[4].data || []; S.days = {};
         (r[2].data || []).forEach(function (d) { S.days[d.day] = d.minutes; });
+        S.doneOld = Math.max(0, (r[7].error ? 0 : r[7].count || 0) - S.tasks.filter(function (x) { return x.col === "done"; }).length);
         if (S.board && S.board !== "main" && !brd(S.board)) S.board = null;
       }
     } catch (e) { c.handleError(e); }
@@ -382,7 +385,7 @@
     var st = streak();
     // пустые блоки не показываем: на экране только то, что требует внимания
     var lists = [["gl_l_overdue", overdue], ["gl_l_today", dueToday], ["gl_l_doing", doing]].map(function (g) { return g[1].length ? listBlock(t(g[0]), g[1], "") : ""; }).join("");
-    return SQ.strip() + peakHtml() + '<section class="gl-today"><div class="gl-panel"><div class="gl-ph"><h2>' + esc(t("gl_focus")) + '</h2><span class="gl-meta">' + esc(t("gl_focus_done", { n: focus.filter(function (y) { return y.col === "done"; }).length, m: Math.max(focus.length, FOCUS_MAX) })) + "</span></div>" +
+    return heroHtml() + SQ.strip() + '<section class="gl-today"><div class="gl-panel"><div class="gl-ph"><h2>' + esc(t("gl_focus")) + '</h2><span class="gl-meta">' + esc(t("gl_focus_done", { n: focus.filter(function (y) { return y.col === "done"; }).length, m: Math.max(focus.length, FOCUS_MAX) })) + "</span></div>" +
       '<p class="gl-lede">' + esc(t("gl_focus_hint")) + '</p><ol class="gl-slots">' + slots + "</ol>" +
       (focus.length > FOCUS_MAX ? '<p class="gl-meta">' + esc(t("gl_more_focus", { list: focus.slice(FOCUS_MAX).map(function (y) { return y.title; }).join(", ") })) + "</p>" : "") +
       '</div><div class="gl-panel gl-tpanel">' + timerHtml() + "</div></section>" +
@@ -578,6 +581,15 @@
     var list = climbers(), g = peakGoal(list), pct = g ? progress(g).pct : 0;
     var ok = U.scene3d && U.scene3d.mount("peak", el, { goals: list.map(function (x) { return { id: x.id, title: x.title, pct: progress(x).pct }; }), sel: g && g.id, pick: function (id) { S.peak = id; render(); }, label: t("gl_peak") + (g ? ": " + g.title + ", " + pct + "%" : "") }, function () { el.innerHTML = peakFlat(pct); });
     if (!ok) el.innerHTML = peakFlat(pct);
+  }
+  // ---------- игра «Путь к цели» (js/hero.js): шаги героя — это сделанные дела, минуты фокуса и достигнутые цели ----------
+  function heroHtml() { return U.hero ? U.hero.html() : ""; }
+  function heroView() {
+    if (!U.hero || !document.getElementById("hr")) return;
+    var d = today(), f = focusList(d), dn = S.tasks.filter(function (x) { return x.col === "done"; }).length + S.doneOld, mins = 0, k;
+    for (k in S.days) mins += S.days[k] || 0;
+    U.hero.view({ uid: S.uid, quests: f.slice(0, FOCUS_MAX).map(function (x) { return { id: x.id, title: x.title, done: x.col === "done" }; }), steps: dn * 10 + mins + S.goals.filter(function (g) { return g.status === "done"; }).length * 50,
+      doneToday: S.tasks.filter(function (x) { return doneOn(x, d); }).length, streak: streak(), camp: T.running, clock: mmss(remaining()), campTask: (T.taskId && task(T.taskId) || {}).title || "", dur: T.dur, touch: touch(), still: U.scene3d ? U.scene3d.kit.still() : true });
   }
   function goalSq(id) { return SQ.all().filter(function (b) { return b.goal_id === id; })[0] || null; }
   function goalCard(g) {
@@ -991,7 +1003,7 @@
       homeBound = true;
       el.addEventListener("click", function (e) { var b = e.target.closest('[data-gl="done"]'); if (b) toggleDone(b.getAttribute("data-id")); });
     }
-    if (state.me.id !== S.uid) { S.uid = state.me.id; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; SQ.reset(); }
+    if (state.me.id !== S.uid) { S.uid = state.me.id; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; S.doneOld = 0; SQ.reset(); }
     homeRender();
     if (!S.loading) await load();
   }
@@ -1011,7 +1023,7 @@
     if (S.missing) body.innerHTML = '<p class="state-box">' + esc(t("gl_missing")) + "</p>";
     else if (!S.loaded) body.innerHTML = '<p class="state-box">' + esc(t("loading")) + "</p>";
     else body.innerHTML = (T.running && S.view !== "today" ? '<button type="button" class="gl-tmini" data-gl="view" data-v="today">' + U.icon("clock", 18) + '<b id="gl-clock">' + mmss(remaining()) + "</b><span>" + esc((T.taskId && task(T.taskId) || {}).title || t("gl_timer")) + "</span></button>" : "") + (S.view === "boards" ? renderBoards() : S.view === "square" ? SQ.render() : S.view === "goals" ? renderGoals() : S.view === "calendar" ? renderCal() : renderToday());
-    S.calDir = ""; peakView();
+    S.calDir = ""; peakView(); heroView();
     if (keep) { var el = document.getElementById(keep.id); if (el) { el.value = keep.v; el.focus(); } }
     body.querySelectorAll(".gl-grow").forEach(grow);
     $("#tab-goals").classList.toggle("in-board", S.view === "boards" && !!S.board);
@@ -1053,6 +1065,7 @@
     root.addEventListener("touchend", function (e) { if (!tx) return; var p = e.changedTouches[0], dx = p.clientX - tx.x, dy = p.clientY - tx.y; tx = null; if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) calGo(dx > 0 ? -1 : 1); }, { passive: true });
     root.addEventListener("click", function (e) {
       var q = e.target.closest("[data-sq]"); if (q && root.contains(q)) { SQ.click(q); return; }
+      var hb = e.target.closest("[data-hr]"); if (hb && root.contains(hb)) { U.hero.click(hb); return; }
       var b = e.target.closest("[data-gl]"); if (!b || !root.contains(b)) return;
       var a = b.getAttribute("data-gl"), id = b.getAttribute("data-id"), x;
       if (a === "view") { var v = b.getAttribute("data-v"); if (v === "boards" && S.view === "boards") S.board = null; S.view = v; render(); }
@@ -1143,7 +1156,7 @@
   function open() {
     bind();
     var uid = state.me && state.me.id;
-    if (uid !== S.uid) { S.uid = uid; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; S.board = null; SQ.reset(); shown = null; }   // другой человек на том же устройстве
+    if (uid !== S.uid) { S.uid = uid; S.loaded = false; S.goals = []; S.tasks = []; S.boards = []; S.lists = []; S.days = {}; S.doneOld = 0; S.board = null; SQ.reset(); shown = null; }   // другой человек на том же устройстве
     render();
     if (!S.loading) load();
   }
