@@ -522,7 +522,27 @@ const SCREENS = [
   { id: "trip-3d", name: "3D: путь заказа в карточке", go: async () => { await open("?gl3=1&scn=peak"); await tab("orders"); await waitFor(visible('#orders [data-id] [data-act="open"]'), "заказы"); await click('#orders [data-id] [data-act="open"]'); await waitFor(visible("#modal-detail.open .w3-trip canvas"), "3D-путь"); const e = await ev('(function(){var v=ULA.scene3d.get().trip.view;for(var i=0;i<12;i++)v.draw();return v.gl.getError()})()'); if (e) throw new Error("WebGL: " + e); await sleep(900); await click(".w3-trip .rd-back"); await waitFor(visible(".w3-trip .w3-one"), "подпись остановки"); }, see: ".w3-trip canvas", after: async () => { await closeModals(); } },
   { id: "profit-3d", name: "3D: прибыль по месяцам, сравнение и убыточные заказы", go: async () => { await tab("analytics"); await waitFor(visible("#an-3d canvas"), "3D-столбы"); const e = await ev('(function(){var v=ULA.scene3d.get().bars.view;for(var i=0;i<12;i++)v.draw();return v.gl.getError()})()'); if (e) throw new Error("WebGL: " + e); await sleep(900); await waitFor(visible("#an-readout .an-insights li"), "сравнение с прошлым месяцем"); await waitFor(visible("#an-readout .an-att"), "убыточные заказы"); }, see: "#an-3d canvas" },
   { id: "peak-3d", name: "3D: гора целей, цель считается по заказам", go: async () => { await tab("goals"); await waitFor(visible("#gl-peak3d canvas"), "3D-гора"); const e = await ev('(function(){var v=ULA.scene3d.get().peak.view;for(var i=0;i<12;i++)v.draw();return v.gl.getError()})()'); if (e) throw new Error("WebGL: " + e); await sleep(900); await click('[data-gl="peak"][data-id="pg1"]'); await waitFor("/KGS/.test(document.querySelector('.gl-peak-b p').textContent)", "сумма по заказам"); }, see: "#gl-peak3d canvas" },
-  { id: "goal-number", name: "Мои цели: считать само по заказам", go: async () => { await click('[data-gl="view"][data-v="goals"]'); await click('.gl-goal [data-gl="edit-goal"][data-id="pg1"]'); await waitFor(visible("#gl-dlg[open] #glg-target"), "поле «Сколько нужно»"); }, see: "#glg-target" },
+  { id: "over-3d", name: "3D не вылезает поверх меню, помощника и других вкладок", go: async () => {
+    await open("?gl3=1&scn=peak&n=over"); await ev("window.__w3=[];var cw=console.warn;console.warn=function(a){if(a==='3D')window.__w3.push(String(arguments[1]));cw.apply(console,arguments)};true");
+    // всё, что видно по сетке точек внутри окна или меню, не должно принадлежать 3D-сцене
+    const leak = (box) => ev(`(function(){var r=document.querySelector(${JSON.stringify(box)}).getBoundingClientRect(),n=0;for(var x=r.left+8;x<r.right-4;x+=16)for(var y=Math.max(4,r.top+8);y<Math.min(innerHeight-4,r.bottom-4);y+=16){var e=document.elementFromPoint(x,y);if(e&&e.closest(".w3"))n++}return n})()`);
+    const calm = () => waitFor("document.getAnimations().filter(function(x){return x.playState==='running'&&isFinite(x.effect&&x.effect.getComputedTiming().endTime)}).length===0", "анимации закончились", 6000).catch(() => {});
+    const phone = await ev("innerWidth<760");
+    for (const [tb, sel] of [["shipments", "#sh-load"], ["analytics", "#an-3d"], ["goals", "#gl-peak3d"]]) {
+      await tab(tb); await waitFor(visible(sel + " canvas"), "3D в разделе " + tb); await ev(`(document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:"center"}),true)`); await sleep(500);
+      if (phone) { await click("#bn-more"); await waitFor(visible("#section-menu"), "шторка"); await calm(); const n = await leak("#section-menu"); if (n) throw new Error("3D поверх меню в разделе " + tb + ": " + n); await click("#sheet-close"); await calm(); }
+      await click("#jv-btn"); await waitFor(visible("#modal-jarvis.open"), "помощник"); await calm(); const k = await leak("#modal-jarvis .modal, #modal-jarvis > *"); if (k) throw new Error("3D поверх помощника в разделе " + tb + ": " + k); await closeModals(); await calm();
+    }
+    await ev("(ULA.core.openDetail(ULA.core.state.orders[4].id),true)"); await waitFor(visible("#modal-detail.open .w3-trip canvas"), "3D-путь в заказе"); await closeModals(); await calm();
+    for (let i = 0; i < 2; i++) for (const tb of ["home", "orders", "shipments", "clients", "analytics", "debts", "goals", "home"]) {
+      await tab(tb); await sleep(350);
+      const bad = await ev("[].filter.call(document.querySelectorAll('.w3'),function(e){var r=e.getBoundingClientRect(),s=e.closest('section[id^=tab-],[data-panel],.tab-panel');return r.width>0&&s&&s.classList.contains('hidden')}).length");
+      if (bad) throw new Error("3D осталось от прошлой вкладки в разделе " + tb);
+    }
+    const w = await ev("window.__w3.join(' | ')"), lost = await ev("Object.keys(ULA.scene3d.get()).filter(function(k){var v=ULA.scene3d.get()[k];return v&&v.view.gl.isContextLost()}).join()");
+    if (w || lost) throw new Error("ошибки 3D: " + w + " " + lost);
+  }, see: "#home-route", after: closeModals },
+  { id: "goal-number", name: "Мои цели: считать само по заказам", go: async () => { await tab("goals"); await click('[data-gl="view"][data-v="goals"]'); await click('.gl-goal [data-gl="edit-goal"][data-id="pg1"]'); await waitFor(visible("#gl-dlg[open] #glg-target"), "поле «Сколько нужно»"); }, see: "#glg-target" },
   { id: "fmap-form", name: "Карта фабрик: окно новой фабрики", go: async () => {
       events.length = 0;
       await cdp("Page.navigate", { url: BASE.replace("/index.html", "/factory-map/") + "?scn=fmadmin" });
