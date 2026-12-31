@@ -34,7 +34,7 @@ const json = (body: unknown, status = 200) =>
 type Turn = { role: "user" | "model"; text: string };
 
 const STATUSES = ["new", "awaiting_payment", "purchasing", "china_warehouse", "in_transit", "arrived", "delivered", "cancelled"];
-const TABS = ["home", "orders", "clients", "debts", "chats", "exchange", "quote", "expenses", "analytics", "suppliers", "goals", "team", "shipments"];
+const TABS = ["home", "orders", "clients", "debts", "chats", "exchange", "quote", "expenses", "analytics", "suppliers", "goals", "fmap", "team", "shipments"];
 const LANGS: Record<string, string> = { ru: "русском", en: "английском", zh: "китайском", vi: "вьетнамском" };
 
 // ---------- простая защита от слишком частых вопросов (на один экземпляр функции) ----------
@@ -395,7 +395,7 @@ function line(f: Facts, o: Row) {
 // Сайт присылает раздел, номер открытого заказа и номера заказов из списка по порядку. Верим только тому, что есть в кабинете.
 export type Screen = { tab: string; order: Row | null; client: string; list: Row[] };
 const TAB_RU: Record<string, string> = { home: "Сегодня", orders: "Заказы", clients: "Клиенты", debts: "Долги", chats: "Чаты", exchange: "Обмен валюты", quote: "Расчёт цены",
-  expenses: "Расходы", analytics: "Аналитика", suppliers: "Контакты", goals: "Мои цели", team: "Команда", shipments: "Партии" };
+  expenses: "Расходы", analytics: "Аналитика", suppliers: "Контакты", goals: "Мои цели", fmap: "Карта фабрик", team: "Команда", shipments: "Партии" };
 export function readScreen(v: any, f: Facts): Screen | null {
   if (!v || typeof v !== "object") return null;
   const byNum = (x: unknown) => (typeof x === "string" && x ? f.rows.find((o) => String(o.order_number) === x) : null) || null;

@@ -29,7 +29,7 @@ bash "$SRC"/scripts/fetch_ocr.sh
 mkdir -p "$DST"/ocr && cp "$SRC"/ocr/tesseract.min.js "$SRC"/ocr/worker.min.js "$SRC"/ocr/core.wasm.js "$SRC"/ocr/eng.traineddata.gz "$DST"/ocr/
 # «Путь стратега» — личный трекер учёбы (ulafactory.com/academy/), отдельная страница без базы.
 cp -R "$SRC"/academy "$DST"/
-rm -f "$DST"/factory-map/setup.sql
+rm -f "$DST"/factory-map/setup.sql "$DST"/factory-map/data/geo/china-adm1.geojson
 find "$DST" -name .DS_Store -delete
 
 # Всё, что подключают страницы, должно быть в папке: ловит «добавили файл, а в список выше — забыли».
@@ -53,7 +53,7 @@ check academy/index.html "$DST/academy"
 # target=es2017 — понятно и старым iPhone (iOS 11+). sw.js и config.js не сжимаем: они маленькие, их удобно читать.
 # Без сети или при ошибке сжатия сайт собирается как раньше, только несжатым.
 ESBUILD="esbuild@0.24.0"
-min_list=$(cd "$DST" && ls app.js supabase.js i18n*.js style.css js/*.js)
+min_list=$(cd "$DST" && ls app.js supabase.js i18n*.js style.css js/*.js factory-map/*.js factory-map/styles.css)
 if (cd "$DST" && echo "$min_list" | xargs npx -y "$ESBUILD" --minify --target=es2017 --charset=utf8 --log-level=error --outdir=. --outbase=. --allow-overwrite) >/dev/null 2>&1; then
   echo "Сжато: $(echo "$min_list" | wc -l | tr -d ' ') файлов (esbuild)"
 else
@@ -61,6 +61,7 @@ else
   rm -rf "$DST/js" "$DST"/*.js "$DST/style.css"
   cp "$SRC"/app.js "$SRC"/supabase.js "$SRC"/config.js "$SRC"/sw.js "$SRC"/i18n*.js "$SRC"/style.css "$DST"/
   cp -R "$SRC"/js "$DST"/
+  cp "$SRC"/factory-map/*.js "$SRC"/factory-map/styles.css "$DST"/factory-map/
 fi
 
 # 80+ скриптов → несколько пакетов: меньше ожиданий сети, кнопки оживают быстрее
