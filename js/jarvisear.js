@@ -181,6 +181,7 @@
   // считало себя включённым, и помощник вечно писал «Говорите…», а на сервер ничего не уходило.
   async function openMic() {
     if (E.ctx && E.ctx.state === "closed") E.ctx = null;
+    if (jv()) jv().session("auto");
     E.ctx = E.ctx || new AC();
     try { E.ctx.resume(); } catch (e) { /* ignore */ }
     // микрофон: 8 секунд без ответа — обычно в настройках Mac/Windows браузеру не разрешён микрофон

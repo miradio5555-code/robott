@@ -129,6 +129,7 @@ var photoMem = {};
         : /создай/.test(q) ? { answer: "Открываю новый заказ — проверьте и нажмите «Сохранить».", action: { type: "new_order", client_name: "Клиент 1", product: "Кроссовки", quantity: 40, client_price: null } }
         : /где/.test(q) ? { answer: "Ваш заказ **№ CAB-1** отправлен из Китая и едет к вам.", action: null, view: "order" }
         : { answer: "Прибыль за этот месяц — около 599 тысяч сомов. Это больше, чем в прошлом месяце.", action: null, view: "profit" };
+      if (window.__jvAudio && opt && opt.body && opt.body.tts) { out.audio = window.__jvAudio; out.audio_mime = "audio/mpeg"; }   // «живой голос»
       return new Promise(function (res) { setTimeout(function () { res({ data: out, error: null }); }, 400); });
     } },
     channel: function () { return chan; }, removeChannel: function () {}
