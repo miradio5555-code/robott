@@ -436,7 +436,7 @@
   }
 
   // ---------- Запуск ----------
-  var APP_VERSION = "20270101p"; // та же версия, что в ?v= у файлов
+  var APP_VERSION = "20270101q"; // та же версия, что в ?v= у файлов
   var started = false;
   document.addEventListener("DOMContentLoaded", init);
 

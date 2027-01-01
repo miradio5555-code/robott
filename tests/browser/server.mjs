@@ -94,6 +94,10 @@ function build(scn) {
   if (scn === "peak") {
     const now = new Date(), prev = new Date(now.getFullYear(), now.getMonth() - 1, 2);   // прошлый месяц: есть с чем сравнить прибыль
     db.orders.slice(0, 3).forEach((o, i) => db.orders.push({ ...o, id: "pm" + i, order_number: "PM-" + i, order_date: prev.getFullYear() + "-" + String(prev.getMonth() + 1).padStart(2, "0") + "-0" + (i + 1), status: "delivered", total_som: 5000, cost_som: 3500, profit_som: 1500, paid_amount: 5000, balance_som: 0 }));   // «Мои цели»: гора; цель «прибыль» считается по заказам (файл 110)
+    if (now.getDate() <= 5) {   // в первые дни месяца новых заказов ещё нет: прошлый месяц сравниваем с позапрошлым
+      const p2 = new Date(now.getFullYear(), now.getMonth() - 2, 1), d2 = p2.getFullYear() + "-" + String(p2.getMonth() + 1).padStart(2, "0") + "-01";
+      db.orders.push({ ...db.orders[0], id: "pn0", order_number: "PN-0", order_date: d2, status: "delivered", total_som: 4000, cost_som: 3000, profit_som: 1000, paid_amount: 4000, balance_som: 0 });
+    }
     const day = (n) => iso(new Date(Date.now() + n * 864e5)).slice(0, 10);
     db.my_goals.push({ id: "pg1", title: "Заработать на открытие склада", horizon: "year", status: "active", area: "Бизнес", parent_id: null, due: day(60), created_at: days(-90), metric: "revenue", target: 12000, metric_cur: "KGS", metric_ws: "ws1", since: day(-60) },
       { id: "pg2", title: "Сдать HSK 5", horizon: "year", status: "active", area: null, parent_id: null, due: day(120), created_at: days(-80) }, { id: "pg3", title: "100 заказов", horizon: "month", status: "active", area: null, parent_id: null, due: day(20), created_at: days(-10), metric: "orders", target: 40, metric_cur: null, metric_ws: "ws1", since: day(-30) });
@@ -137,6 +141,8 @@ function build(scn) {
     card("gt3", "gl2", "Слова урока 7", { pos: 2, checklist: [{ t: "40 слов", d: true }] });
     card("gt4", "gl3", "Каждое утро 2 часа", { labels: [{ c: "green", n: "Учёба" }] });
     card("gt5", "gl4", "Урок 4", { col: "done", done_at: new Date().toISOString() });
+    card("gt6", "gl2", "Тест по неделе", { due: iso(0), pos: 3, repeat: "week" });
+    for (let i = 0; i < 7; i++) card("gtd" + i, "gl4", "Слова урока " + (i + 1), { col: "done", done_at: days(-2 - i), created_at: days(-20) });
   }
   // «Сообщения» с диалогами WhatsApp: список, фильтр кнопками, цифры непрочитанных (js/inbox.js, js/msghub.js)
   if (scn === "wa") {

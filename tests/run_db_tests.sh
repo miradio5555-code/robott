@@ -163,6 +163,8 @@ echo "▶ Один склад в Китае (файл 109)…"
 bash tests/main_hub_test.sh
 echo "▶ Цель числом (файл 110)…"
 bash tests/goal_numbers_test.sh
+echo "▶ Доски: повтор и список «Готово» (файл 111)…"
+bash tests/board_auto_test.sh
 
 echo ""
 echo "🎉 Все проверки пройдены"
