@@ -34,6 +34,7 @@ const STEPS = [
   { id: "cargoauto", name: "Карго: весы и наклейки", cmd: ["node", "tests/cargo_auto_test.mjs"] },
   { id: "clienthub", name: "Мои посылки (приложение клиента)", cmd: ["node", "tests/clienthub_test.mjs"] },
   { id: "import", name: "Импорт из Excel/CSV", cmd: ["node", "tests/import_test.mjs"] },
+  { id: "fmapread", name: "Карта: разбор сообщения", cmd: ["node", "tests/fmap_read_test.mjs"] },
   { id: "tracking", name: "Путь заказа", cmd: ["node", "tests/tracking_test.mjs"] },
   { id: "whatsapp", name: "WhatsApp-интеграция", cmd: ["python3", "-m", "unittest", "discover", "-s", "integrations/whatsapp", "-p", "test_*.py"] },
   { id: "functions", name: "Серверные функции Supabase", cmd: ["bash", "tests/check_functions.sh"] },

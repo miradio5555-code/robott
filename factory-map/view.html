@@ -15,18 +15,23 @@
   <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 24 24"><path d="M9 4h6v3H9V4Zm0 1.5H6V20h12V5.5h-3M9 12h6M9 16h4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3Z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9V9Zm-4 6H4V4h11v1"/></symbol>
+  <symbol id="i-nav" viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L13.500 21 21 3Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path d="m20 20-4.5-4.5M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z"/></symbol>
   <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M15 5v4M9 15v4"/></symbol>
 </svg>
 
 <!-- Верхние вкладки раздела. Внутри приложения свои шапка и нижнее меню уже есть. -->
-<nav id="tabbar" class="tabbar" aria-label="Разделы карты">
-  <button type="button" data-page="map" class="active"><svg class="icon"><use href="#i-map"/></svg>Карта</button>
-  <button type="button" data-page="factories"><svg class="icon"><use href="#i-factory"/></svg>Фабрики<em data-n="factories" hidden></em></button>
-  <button type="button" data-page="places"><svg class="icon"><use href="#i-bag"/></svg>Места<em data-n="places" hidden></em></button>
-  <button type="button" data-page="trips"><svg class="icon"><use href="#i-route"/></svg>Поездка<em data-n="trips" hidden></em></button>
-  <button type="button" data-page="news" class="admin-only"><svg class="icon"><use href="#i-news"/></svg>Новости</button>
-  <button type="button" data-page="more"><svg class="icon"><use href="#i-more"/></svg>Ещё</button>
+<nav id="tabbar" class="tabbar" data-ta="fm_tabs">
+  <button type="button" data-page="map" class="active"><svg class="icon"><use href="#i-map"/></svg><span data-t="fm_tab_map"></span></button>
+  <button type="button" data-page="factories"><svg class="icon"><use href="#i-factory"/></svg><span data-t="fm_tab_list"></span><em data-n="factories" hidden></em></button>
+  <button type="button" data-page="trips"><svg class="icon"><use href="#i-route"/></svg><span data-t="fm_tab_trip"></span><em data-n="trips" hidden></em></button>
+  <button type="button" data-page="more"><svg class="icon"><use href="#i-more"/></svg><span data-t="fm_tab_more"></span></button>
 </nav>
 
 <main id="mapScreen" class="map-screen">
@@ -37,61 +42,56 @@
     <div class="chrome-search">
       <label class="search">
         <svg class="icon"><use href="#i-search"/></svg>
-        <input id="globalSearch" type="search" placeholder="Товар, город, фабрика" autocomplete="off" aria-label="Поиск: товар, фабрика, город или район">
+        <input id="globalSearch" type="search" data-tp="fm_search" autocomplete="off" enterkeyhint="search">
       </label>
-      <button id="filtersBtn" type="button" class="chip-btn icon-only" aria-label="Фильтры" title="Фильтры"><svg class="icon"><use href="#i-filter"/></svg><span id="filterCount" class="filter-count" hidden></span></button>
+      <button id="clearSearch" type="button" class="chip-btn icon-only" data-ta="fm_clear" hidden><svg class="icon"><use href="#i-close"/></svg></button>
+      <button id="filtersBtn" type="button" class="chip-btn icon-only" data-ta="fm_view"><svg class="icon"><use href="#i-filter"/></svg><span id="filterCount" class="filter-count" hidden></span></button>
     </div>
+    <div id="suggest" class="suggest" hidden></div>
+    <div id="findRow" class="finds" role="group" data-ta="fm_find"></div>
     <div class="chrome-nav" id="crumbRow">
-      <button id="backBtn" type="button" class="chip-btn icon-only" aria-label="Назад" title="Назад" disabled><svg class="icon"><use href="#i-back"/></svg></button>
-      <nav id="breadcrumbs" class="crumbs" aria-label="Путь по карте"></nav>
+      <button id="backBtn" type="button" class="chip-btn"><svg class="icon"><use href="#i-back"/></svg><span id="backText"></span></button>
     </div>
   </div>
 
   <div id="tools" class="tools">
-    <button id="addHere" type="button" class="tool main" aria-label="Добавить фабрику" title="Добавить фабрику"><svg class="icon"><use href="#i-plus"/></svg></button>
-    <button id="locateBtn" type="button" class="tool" aria-label="Где я" title="Где я"><svg class="icon"><use href="#i-locate"/></svg></button>
-    <button id="dimBtn" type="button" class="tool dim" aria-pressed="false">3D</button>
-    <span class="zoomer"><button id="zoomIn" type="button" class="tool" aria-label="Приблизить" title="Приблизить"><svg class="icon"><use href="#i-plus"/></svg></button><button id="zoomOut" type="button" class="tool" aria-label="Отдалить" title="Отдалить"><svg class="icon"><use href="#i-minus"/></svg></button></span>
+    <button id="addHere" type="button" class="tool main"><svg class="icon"><use href="#i-plus"/></svg><span data-t="fm_add_short"></span></button>
+    <button id="locateBtn" type="button" class="tool" data-ta="fm_me"><svg class="icon"><use href="#i-locate"/></svg></button>
+    <span class="zoomer"><button id="zoomIn" type="button" class="tool" data-ta="fm_in"><svg class="icon"><use href="#i-plus"/></svg></button><button id="zoomOut" type="button" class="tool" data-ta="fm_out"><svg class="icon"><use href="#i-minus"/></svg></button></span>
   </div>
 
-  <aside id="sheet" class="sheet" aria-label="Карточка выбранного места">
-    <button id="sheetGrab" type="button" class="grabber" aria-label="Свернуть или развернуть карточку"></button>
+  <!-- телефон: города лентой под картой; листаете — карта подходит к городу -->
+  <div id="rail" class="rail" hidden>
+    <div class="rail-head"><b id="railTitle"></b><button id="railAll" type="button" data-t="fm_as_list"></button></div>
+    <div id="railList" class="rail-list"></div>
+  </div>
+
+  <aside id="sheet" class="sheet" data-ta="fm_card">
+    <button id="sheetGrab" type="button" class="grabber" data-ta="fm_fold"></button>
     <header class="sheet-head">
       <div class="sheet-title">
-        <h1 id="sheetTitle">Загрузка карты…</h1>
+        <h1 id="sheetTitle" data-t="fm_load"></h1>
         <p id="sheetSub"></p>
       </div>
-      <button id="sheetToggle" type="button" class="sheet-toggle">Свернуть</button>
+      <button id="sheetToggle" type="button" class="sheet-toggle"></button>
     </header>
     <div id="contextPanel" class="sheet-body"></div>
   </aside>
 </main>
 
 <section id="factories" class="page">
-  <div class="page-head">
-    <h2>Фабрики</h2>
-    <p class="meta">Кандидат и подтверждённое производство — разные статусы.</p>
-    <div class="page-actions">
-      <button id="addFactory" type="button" class="primary">Добавить фабрику</button>
-      <label class="file">Загрузить CSV<input id="importCsv" type="file" accept=".csv"></label>
-    </div>
+  <div class="page-head page-line">
+    <h2 data-t="fm_tab_list"></h2>
+    <button id="addFactory" type="button" class="primary"><svg class="icon"><use href="#i-plus"/></svg><span data-t="fm_add"></span></button>
   </div>
-  <div class="filters">
-    <input id="factorySearch" type="search" placeholder="Товар, район, название / 中文">
-    <select id="areaFilter"></select>
-    <select id="statusFilter">
-      <option value="">Все статусы</option>
-      <option value="кандидат">кандидат</option>
-      <option value="производство подтверждено источниками">Подтверждена</option>
-      <option value="посещена лично">Посещена</option>
-    </select>
-  </div>
-  <div id="importPreview" class="notice"></div>
+  <div class="filters place-filters"><input id="factorySearch" type="search" data-tp="fm_list_search"></div>
+  <div id="cityChips" class="kind-chips" role="group" data-ta="fm_cities"></div>
   <div id="factoryList"></div>
 </section>
 
 <section id="places" class="page">
   <div class="page-head">
+    <button type="button" class="link-back" data-action="page" data-id="more"><svg class="icon"><use href="#i-back"/></svg><span data-t="fm_tab_more"></span></button>
     <h2>Полезные места</h2>
     <p class="meta">Отели, кафе, рынки и интересные места — с фото и адресом, чтобы не забыть.</p>
     <div class="page-actions"><button id="addPlace" type="button" class="primary">+ Добавить место</button></div>
@@ -103,15 +103,20 @@
 
 <section id="trips" class="page">
   <div class="page-head">
-    <h2>Куда съездить</h2>
-    <p class="meta">Отмечайте фабрики в карточках. Адреса и итог визита сохраняются в рабочей базе.</p>
-    <div class="page-actions"><button id="copyTripAddresses" type="button">Копировать адреса</button></div>
+    <h2 data-t="fm_tab_trip"></h2>
+    <p class="meta" data-t="fm_trip_hint"></p>
+  </div>
+  <div id="tripAdd" class="kind-chips"></div>
+  <div class="page-actions" id="tripActions">
+    <button id="showVisits" type="button" class="primary"><svg class="icon"><use href="#i-route"/></svg><span data-t="fm_trip_map"></span></button>
+    <button id="copyTripAddresses" type="button" data-t="fm_trip_copy"></button>
   </div>
   <div id="tripList"></div>
 </section>
 
 <section id="news" class="page">
   <div class="page-head">
+    <button type="button" class="link-back" data-action="page" data-id="more"><svg class="icon"><use href="#i-back"/></svg><span data-t="fm_tab_more"></span></button>
     <h2>Новости</h2>
     <p class="meta">Проверенная внешняя информация и журнал работы.</p>
     <div class="page-actions">
@@ -162,12 +167,19 @@
 </section>
 
 <section id="more" class="page">
-  <div class="page-head"><h2>Ещё</h2></div>
+  <div class="page-head"><h2 data-t="fm_tab_more"></h2></div>
   <div class="group">
-    <button type="button" class="row admin-only" data-action="page" data-id="progress"><span class="row-main"><b>План и прогресс</b><small>Задачи и статусы районов</small></span><svg class="icon chevron"><use href="#i-next"/></svg></button>
-    <button type="button" class="row admin-only" data-action="page" data-id="request"><span class="row-main"><b>Запросы клиентов</b><small>Подбор и логистика</small></span><svg class="icon chevron"><use href="#i-next"/></svg></button>
-    <button id="exportBtn" type="button" class="row"><span class="row-main"><b>Экспорт CSV</b><small>Копия текущей базы фабрик</small></span><svg class="icon chevron"><use href="#i-next"/></svg></button>
+    <button type="button" class="row" data-action="page" data-id="places"><svg class="icon lead-ic"><use href="#i-bag"/></svg><span class="row-main"><b data-t="fm_places"></b><small data-t="fm_places_hint"></small></span><em class="count" data-n="places" hidden></em><svg class="icon chevron"><use href="#i-next"/></svg></button>
+    <button type="button" class="row admin-only" data-action="page" data-id="news"><svg class="icon lead-ic"><use href="#i-news"/></svg><span class="row-main"><b>Новости</b><small>Свежие новости и журнал работы</small></span><svg class="icon chevron"><use href="#i-next"/></svg></button>
+    <button type="button" class="row admin-only" data-action="page" data-id="progress"><svg class="icon lead-ic"><use href="#i-star"/></svg><span class="row-main"><b>План и прогресс</b><small>Задачи и статусы районов</small></span><svg class="icon chevron"><use href="#i-next"/></svg></button>
+    <button type="button" class="row admin-only" data-action="page" data-id="request"><svg class="icon lead-ic"><use href="#i-search"/></svg><span class="row-main"><b>Запросы клиентов</b><small>Подбор и логистика</small></span><svg class="icon chevron"><use href="#i-next"/></svg></button>
   </div>
+  <p class="group-title" data-t="fm_files"></p>
+  <div class="group">
+    <label class="row file-row"><span class="row-main"><b data-t="fm_csv_in"></b><small data-t="fm_csv_in_hint"></small></span><input id="importCsv" type="file" accept=".csv"><svg class="icon chevron"><use href="#i-next"/></svg></label>
+    <button id="exportBtn" type="button" class="row"><span class="row-main"><b data-t="fm_csv_out"></b></span><svg class="icon chevron"><use href="#i-next"/></svg></button>
+  </div>
+  <div id="importPreview" class="notice"></div>
   <p class="map-credit">Границы ADM1: <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a>, China 2019, 34 единицы, Public Domain по метаданным набора. Leaflet © contributors, BSD-2-Clause.</p>
 </section>
 
@@ -200,64 +212,65 @@
   <div id="requestResult" class="notice"></div>
 </section>
 
-<dialog id="filtersDialog" class="sheet-dialog" aria-label="Фильтры">
-  <div class="dialog-head"><h2>Фильтры</h2><button type="button" class="close-text">Готово</button></div>
+<dialog id="filtersDialog" class="sheet-dialog" data-ta="fm_view">
+  <div class="dialog-head"><h2 data-t="fm_view"></h2><button type="button" class="close-text" data-t="fm_done"></button></div>
   <div class="group form-group">
-    <label>Товар<input id="mapProduct" placeholder="Товар / 中文" autocomplete="off"></label>
-    <label>Статус
+    <label><span data-t="fm_status"></span>
       <select id="mapStatus">
-        <option value="">Все статусы</option>
-        <option value="кандидат">кандидат</option>
-        <option value="производство подтверждено источниками">Подтверждена</option>
-        <option value="посещена лично">Посещена</option>
+        <option value="" data-t="fm_all"></option>
+        <option value="посещена лично" data-t="fm_st_been"></option>
+        <option value="производство подтверждено источниками" data-t="fm_st_ok"></option>
+        <option value="кандидат" data-t="fm_st_new"></option>
       </select>
     </label>
-    <label class="switch-row"><span>Только фабрики в поездке</span><input id="mapVisits" type="checkbox"></label>
+    <label class="switch-row"><span data-t="fm_only_trip"></span><input id="mapVisits" type="checkbox"></label>
+    <label class="switch-row" id="dimRow"><span data-t="fm_3d"></span><input id="mapDim" type="checkbox"></label>
   </div>
-  <p class="group-title">На карте</p>
-  <div class="group">
-    <button id="myLocation" type="button" class="row"><span class="row-main"><b>Где я</b></span></button>
-    <button id="manualPoint" type="button" class="row"><span class="row-main"><b>Выбрать точку на карте</b></span></button>
-    <div class="row row-static"><span class="row-main"><b>Рядом со мной</b></span>
-      <select id="nearRadius" aria-label="Радиус"><option value="5">5 км</option><option value="15" selected>15 км</option><option value="30">30 км</option></select>
-      <button id="nearbyBtn" type="button" class="mini">Найти</button>
+  <div class="group near-row">
+    <div class="row row-static"><span class="row-main"><b data-t="fm_near"></b></span>
+      <select id="nearRadius"><option value="5">5 km</option><option value="15" selected>15 km</option><option value="50">50 km</option></select>
+      <button id="nearbyBtn" type="button" class="mini" data-t="fm_near_go"></button>
     </div>
-    <button id="searchMapArea" type="button" class="row"><span class="row-main"><b>Искать в этой области</b></span></button>
-    <button id="showVisits" type="button" class="row"><span class="row-main"><b>Маршрут визитов</b></span></button>
   </div>
-  <p class="group-title admin-only">Статусы районов</p>
-  <div class="legend admin-only"><span><i class="gray"></i>Не начато</span><span><i class="yellow"></i>Сбор данных</span><span><i class="blue"></i>Нанесены</span><span><i class="green"></i>План выполнен</span></div>
-  <button id="clearMapFilters" type="button" class="reset">Сбросить фильтры</button>
+  <button id="clearMapFilters" type="button" class="reset" data-t="fm_reset"></button>
 </dialog>
 
 <dialog id="factoryDialog"><form id="factoryForm" class="form" method="dialog">
-  <div class="dialog-head"><h2 id="formTitle">Фабрика</h2><button type="button" class="close" aria-label="Закрыть">×</button></div>
+  <div class="dialog-head"><h2 id="formTitle"></h2><button type="button" class="close" data-ta="fm_close">×</button></div>
   <input name="id" type="hidden">
-  <label>Название фабрики<input name="company_cn" required placeholder="Как вы её называете или 东莞市…有限公司" autocomplete="off"></label>
-  <label>Что производит<input name="product" required placeholder="Свитера / 毛衣" autocomplete="off"></label>
-  <div class="two-col">
-    <label>Город<select name="city"></select></label>
-    <label id="areaField">Район<select name="area"></select></label>
+  <div id="smartBox" class="smart">
+    <b data-t="fm_smart"></b>
+    <textarea id="smartText" rows="3" data-tp="fm_smart_ph"></textarea>
+    <button id="smartPaste" type="button" class="primary"><svg class="icon"><use href="#i-paste"/></svg><span data-t="fm_smart_btn"></span></button>
+    <p id="smartGot" role="status" hidden></p>
   </div>
-  <label>Адрес<textarea name="address_cn" rows="2" placeholder="Адрес цеха, можно по-китайски"></textarea></label>
-  <label>Контакт<input name="contact" placeholder="Имя, телефон, WeChat" autocomplete="off"></label>
-  <fieldset class="seg-field"><legend>Насколько вы её знаете</legend>
+  <div id="sameBox" class="same" hidden></div>
+  <label><span data-t="fm_f_name"></span><input name="company_cn" required data-tp="fm_f_name_ph" autocomplete="off"></label>
+  <label><span data-t="fm_f_product"></span><input name="product" required data-tp="fm_f_product_ph" autocomplete="off"></label>
+  <div id="kindPick" class="finds kinds" role="group" data-ta="fm_f_product"></div>
+  <label><span data-t="fm_f_address"></span><textarea name="address_cn" rows="2" data-tp="fm_f_address_ph"></textarea></label>
+  <div class="two-col">
+    <label><span data-t="fm_f_city"></span><select name="city"></select></label>
+    <label id="areaField"><span data-t="fm_f_area"></span><select name="area"></select></label>
+  </div>
+  <label><span data-t="fm_f_contact"></span><input name="contact" data-tp="fm_f_contact_ph" autocomplete="off"></label>
+  <fieldset class="seg-field"><legend data-t="fm_f_know"></legend>
     <div class="seg">
-      <label><input type="radio" name="status" value="посещена лично" checked><span>Был(а) лично</span></label>
-      <label><input type="radio" name="status" value="производство подтверждено источниками"><span>Есть подтверждение</span></label>
-      <label><input type="radio" name="status" value="кандидат"><span>Не проверена</span></label>
+      <label><input type="radio" name="status" value="кандидат" checked><span data-t="fm_st_new"></span></label>
+      <label><input type="radio" name="status" value="посещена лично"><span data-t="fm_st_been"></span></label>
+      <label><input type="radio" name="status" value="производство подтверждено источниками"><span data-t="fm_st_ok"></span></label>
     </div>
   </fieldset>
-  <label id="evidenceField" hidden>Чем подтверждено: ссылка, документ, дата<textarea name="evidence" rows="2"></textarea></label>
-  <details id="factoryMore" class="more"><summary>Ещё: условия, заметки, координаты</summary>
-    <label>MOQ, образец, срок<textarea name="terms"></textarea></label>
-    <label>Что делают на месте (операции)<textarea name="process"></textarea></label>
-    <label>Заметка о визите<textarea name="visitNotes"></textarea></label>
-    <label>Следующий шаг<textarea name="next"></textarea></label>
-    <label>Координаты, если точно известны: широта и долгота<input name="lat" placeholder="22.948" inputmode="decimal"><input name="lng" placeholder="113.927" inputmode="decimal"></label>
+  <label id="evidenceField" hidden><span data-t="fm_f_proof"></span><textarea name="evidence" rows="2"></textarea></label>
+  <details id="factoryMore" class="more"><summary data-t="fm_f_more"></summary>
+    <label><span data-t="fm_f_terms"></span><textarea name="terms"></textarea></label>
+    <label><span data-t="fm_f_process"></span><textarea name="process"></textarea></label>
+    <label><span data-t="fm_f_notes"></span><textarea name="visitNotes"></textarea></label>
+    <label><span data-t="fm_f_next"></span><textarea name="next"></textarea></label>
+    <label><span data-t="fm_f_link"></span><input name="sourceUrl" inputmode="url" autocomplete="off"></label>
+    <label><span data-t="fm_f_point"></span><input name="lat" placeholder="22.948" inputmode="decimal"><input name="lng" placeholder="113.927" inputmode="decimal"></label>
   </details>
-  <p class="meta">Точку на карте поставите пальцем сразу после сохранения.</p>
-  <div class="form-actions"><button class="primary">Сохранить</button><button id="deleteFactory" type="button" class="danger" hidden>Удалить фабрику</button></div>
+  <div class="form-actions"><button class="primary" data-t="fm_save"></button><button id="deleteFactory" type="button" class="danger" hidden data-t="fm_delete"></button></div>
 </form></dialog>
 
 <dialog id="placeDialog"><form id="placeForm" class="form" method="dialog">
