@@ -621,6 +621,10 @@ const SCREENS = [
     after: async () => {
       await click("fm:#showVisits"); await waitFor(`${visible("fm:#leafletMap")} && ${one("fm:#leafletMap")}.querySelectorAll(".factory-pin").length === 4`, "маршрут из четырёх точек", 12000);
       await click('fm:#backBtn'); await waitFor("ULA.fmap.app().debug().shown3", "карта страны вернулась"); } },
+  { id: "fmap-lang", name: "Карта фабрик: язык меняется сразу", go: async () => {
+      await ev(`(setLang("en", () => ULA.fmap.onLang()), true)`);
+      await waitFor(`${one('fm:#tabbar [data-page="trips"] [data-t]')}?.textContent === "Trip"`, "карта на английском"); }, see: "fm:#tools",
+    after: async () => { await ev(`(setLang("ru", () => ULA.fmap.onLang()), true)`); await waitFor(`${one('fm:#tabbar [data-page="trips"] [data-t]')}?.textContent === "Поездка" && ULA.fmap.app()?.debug().shown3`, "карта снова на русском", 12000); } },
   { id: "fmap-bring", name: "Карта фабрик: поставщики на карту", go: async () => {
       const bring = (await ev("innerWidth")) > 800 ? 'fm:#contextPanel [data-action="bring"]' : 'fm:#railList [data-action="bring"]';
       await waitFor(visible(bring), "кнопка «Перенести поставщиков»"); await click(bring);

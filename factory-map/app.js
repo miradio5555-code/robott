@@ -616,6 +616,7 @@ function provinceHasData(key){
 
 // Подложка с улицами нужна только при приближении: на уровне страны хватает контуров провинций.
 let streetsIn=false;
+const foundText=(c,f)=>f?T('fm_found',{c,f}):`${T('fm_cities')}: ${c}`;
 const showsStreets=()=>!shown3&&(nav.level!=='china'||!!searchQuery||flat);
 
 function syncBaseLayer(){
@@ -1011,7 +1012,7 @@ function renderRail(){
     const h=searchHits(),ids=new Set(h.cities.map(c=>c.id));
     h.areas.forEach(a=>ids.add(areaCityId(a)));
     const list=cities.filter(c=>ids.has(c.id)).sort((a,b)=>cityCount(b.id)-cityCount(a.id));
-    title=T('fm_found',{c:list.length,f:h.factories.length});
+    title=foundText(list.length,h.factories.length);
     html=h.factories.slice(0,12).map(f=>`<button type="button" class="rcard fac" data-action="factory" data-id="${esc(f.id)}" data-city="${esc(factoryCityId(f)||'')}"><b>${esc(shortName(f.company_cn))}</b><small>${esc([nm(cityById(factoryCityId(f))),String(f.product||'').split('/')[0].trim()].filter(Boolean).join(' · '))}</small></button>`).join('')+list.map(railCard).join('')
       ||`<p class="empty">${esc(T('fm_none'))}</p>`;
   }else{
@@ -1168,7 +1169,7 @@ function searchPanel(){
   const finds=findsHTML();
   return{
     title:searchQuery,
-    sub:T('fm_found',{c:found.length+areas.length,f:list.length}),
+    sub:foundText(found.length+areas.length,list.length),
     html:(finds&&nav.level==='china'?`<div class="finds in-sheet">${finds}</div>`:'')+(html||`<p class="empty">${esc(T('fm_none'))}</p>`)
   };
 }

@@ -54,6 +54,7 @@
       if (!U.core.state.me || !U.core.db()) return;
       if (host && uid === U.core.state.me.id && lang === getLang()) { if (ap) ap.shown(); } else mount();
     },
+    onLang: function () { if (host && U.core.state.tab === "fmap" && lang !== getLang()) mount(); },   // язык сменили прямо на карте
     leave: function () { if (ap) ap.hidden(); },
     clear: function () { seq++; drop(); },   // вышли из аккаунта: чужая карта не должна остаться в памяти
     canBack: function () { return U.core.state.tab === "fmap" && !!ap && ap.canBack(); },
