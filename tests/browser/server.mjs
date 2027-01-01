@@ -91,6 +91,7 @@ function build(scn) {
     // 5 новых заявок
     for (let k = 0; k < 5; k++) mkOrder({ client_name: `Заявка ${k + 1}`, source: "request", status: "new", product_ru: `Заявка-товар ${k + 1}` });
   }
+  db.no111 = scn === "goalsold";   // доски на базе без файла 111: повтора нет, остальное работает
   if (scn === "peak") {
     const now = new Date(), prev = new Date(now.getFullYear(), now.getMonth() - 1, 2);   // прошлый месяц: есть с чем сравнить прибыль
     db.orders.slice(0, 3).forEach((o, i) => db.orders.push({ ...o, id: "pm" + i, order_number: "PM-" + i, order_date: prev.getFullYear() + "-" + String(prev.getMonth() + 1).padStart(2, "0") + "-0" + (i + 1), status: "delivered", total_som: 5000, cost_som: 3500, profit_som: 1500, paid_amount: 5000, balance_som: 0 }));   // «Мои цели»: гора; цель «прибыль» считается по заказам (файл 110)
@@ -131,7 +132,7 @@ function build(scn) {
       xs.forEach((x, n) => db.my_tasks.push({ id: `qt${k + 1}-${n + 1}`, title: x, col: (k + n) % 3 === 0 ? "done" : "plan", done_at: (k + n) % 3 === 0 ? new Date(Date.now() - 120 * 86400000).toISOString() : null, board_id: "qb1", list_id: "ql" + (k + 1), goal_id: "qg2", notes: null, checklist: [], labels: [], start_date: null, due: null, pos: n + 1, focus_date: null, focus_order: 0, focus_min: 0, created_at: "2026-01-03T00:00:00Z" }));
     });
   }
-  if (scn === "goalsboard") {   // файл 79: доска «Мои цели» с метками, сроком «с — по» и своим порядком
+  if ((scn === "goalsboard" || scn === "goalsold")) {   // файл 79: доска «Мои цели» с метками, сроком «с — по» и своим порядком
     const iso = (n) => { const d = new Date(Date.now() + n * 86400000); return d.toISOString().slice(0, 10); };
     db.my_boards.push({ id: "gb1", title: "HSK 5", color: "blue", starred: true, archived: false, viewed_at: new Date().toISOString(), created_at: "2026-01-01T00:00:00Z" });
     ["Цель и срок", "Задачи по порядку", "Делаю сейчас", "Готово"].forEach((title, i) => db.my_lists.push({ id: "gl" + (i + 1), board_id: "gb1", title, pos: i + 1, created_at: "2026-01-01T00:00:00Z" }));
@@ -803,6 +804,7 @@ function query(db, q) {
     return ok(pick(t).map((r) => ({ data: r.data, version: r.version })));
   }
   if (q.table === "suppliers" && (db.noCt91 || db.noCt92) && (/\bphotos\b/.test(q.select || "") || (q.payload && "photos" in [].concat(q.payload)[0]))) return err("column suppliers.photos does not exist", "42703");
+  if (db.no111 && ((q.table === "my_tasks" && (/\brepeat\b/.test(q.select || "") || (q.payload && [].concat(q.payload).some((x) => "repeat" in x)))) || (q.table === "my_lists" && (/\bis_done\b/.test(q.select || "") || (q.payload && [].concat(q.payload).some((x) => "is_done" in x)))))) return err("column does not exist (файл 111 не запущен)", "42703");
   if (q.table === "suppliers" && db.noCt91 && (/\bkind\b/.test(q.select || "") || (q.payload && "kind" in [].concat(q.payload)[0]))) return err("column suppliers.kind does not exist", "42703");
   if (!Array.isArray(t)) return ok(q.single || q.maybe ? null : []);
   let rows = t.filter((r) => (q.filters || []).every((f) => match(r, f)));
