@@ -206,7 +206,7 @@ const MEASURE = `(function(){
   if (out.overflow > 1) Array.prototype.forEach.call(document.body.querySelectorAll("*"), function(e){ if(out.wide.length<5&&shown(e)){ var r=e.getBoundingClientRect(); if(r.right>vw+1&&r.width<=vw*3&&!e.closest(".chips,.tabs,[data-scroll-x],.table-wrap,.an-chart")) out.wide.push(name(e)+" →"+Math.round(r.right)); } });
   var deep = document.querySelector("#tab-fmap:not(.hidden) .fmap-host"); deep = scope === document && deep && deep.shadowRoot;   // «Карта фабрик»
   var press = "button, a[href], [role=button], input[type=checkbox], input[type=radio], select";
-  if (deep) Array.prototype.forEach.call(deep.querySelectorAll(".fm *"), function(e){ if(out.wide.length<5&&shown(e)&&!e.closest(".leaflet-container,.tabbar,.crumbs,.scene3d,.kind-chips")){ var r=e.getBoundingClientRect(); if(r.right>vw+1){ out.wide.push(name(e)+" →"+Math.round(r.right)); out.overflow=Math.max(out.overflow,Math.round(r.right-vw)); } } });
+  if (deep) Array.prototype.forEach.call(deep.querySelectorAll(".fm *"), function(e){ if(out.wide.length<5&&shown(e)&&!e.closest(".leaflet-container,.tabbar,.finds,.rail-list,.scene3d,.kind-chips")){ var r=e.getBoundingClientRect(); if(r.right>vw+1){ out.wide.push(name(e)+" →"+Math.round(r.right)); out.overflow=Math.max(out.overflow,Math.round(r.right-vw)); } } });
   Array.prototype.slice.call(scope.querySelectorAll(press)).concat(deep ? Array.prototype.slice.call(deep.querySelectorAll(press)) : []).forEach(function(e){
     if(!shown(e)||!onTop(e)) return;
     var r=e.getBoundingClientRect();
@@ -519,7 +519,39 @@ const SCREENS = [
       const was = await ev(at);
       await ev(`(document.querySelector('.gl-card[data-id="gt2"] .gl-next').click(), true)`);
       await waitFor(`${at} === ${was + 1} && document.querySelector(".gl-lrow").scrollLeft > 150`, "карточка в следующем списке, доска на месте"); }, see: ".gl-card" },
-  { id: "goals-boards", name: "Мои цели: все доски", go: async () => { await click('[data-gl="view"][data-v="boards"]'); await waitFor(visible(".gl-tpl .gl-cvc i"), "обложки досок"); }, see: ".gl-bnew" },
+  // отметка и список «Готово» связаны: отметили — карточка ушла в «Готово», сняли — вернулась
+  { id: "goals-tick", name: "Мои цели: отметка переносит в «Готово»", go: async () => {
+      const where = `document.querySelector('.gl-card[data-id="gt3"]').closest(".gl-lcol").getAttribute("data-list")`, tick = `(document.querySelector('.gl-card[data-id="gt3"] .gl-check').click(), true)`;
+      const was = await ev(where); await ev(tick); await waitFor(`${where} === "gl4"`, "карточка в «Готово»"); await ev(tick); await waitFor(`${where} === "${was}"`, "карточка вернулась"); }, see: ".gl-prog" },
+  // палец: подержать карточку и увести вправо — доска листается сама, карточка встаёт в соседний список
+  { id: "goals-drag", name: "Мои цели: карточка пальцем", go: async () => {
+      if (!await ev("innerWidth<700")) return;
+      await click('.gl-lswitch button:nth-child(2)'); await sleep(700);
+      const c = await ev(`(function(){var e=document.querySelectorAll(".gl-lcol")[1].querySelector(".gl-card .gl-ct");e.scrollIntoView({block:"center"});var r=e.getBoundingClientRect();return{x:r.left+40,y:r.top+8,id:e.closest(".gl-card").getAttribute("data-id")}})()`); await sleep(200);
+      const at = `Array.from(document.querySelectorAll(".gl-lcol")).indexOf(document.querySelector('.gl-card[data-id="${c.id}"]').closest(".gl-lcol"))`, tp = (type, x, y) => cdp("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+      await tp("touchStart", c.x, c.y); await sleep(420); if (!await ev(`!!document.querySelector(".gl-ghost")`)) throw new Error("карточка не поднялась");
+      const w = await ev("innerWidth"); for (let i = 1; i <= 6; i++) { await tp("touchMove", c.x + (w - 20 - c.x) * i / 6, c.y); await sleep(30); }
+      await sleep(300); await tp("touchMove", w / 2, c.y); await sleep(700); await tp("touchMove", w / 2 - 4, c.y);
+      await waitFor(`(function(){var k=document.querySelector(".gl-col.over");return k&&Array.from(document.querySelectorAll(".gl-lcol")).indexOf(k)>=2})()`, "под пальцем следующий список"); await tp("touchEnd");
+      await waitFor(`${at} > 1 && !document.querySelector(".gl-ghost")`, "карточка в соседнем списке"); await sleep(300); if (await ev(`!!document.querySelector("#gl-dlg[open]")`)) throw new Error("после переноса открылось окно карточки"); }, see: ".gl-card" },
+  { id: "goals-filter", name: "Мои цели: отбор по метке", go: async () => {
+      await ev(`(Array.from(document.querySelectorAll(".gl-fb")).filter((b) => /Учёба/.test(b.textContent))[0].click(), true)`);
+      await waitFor(`Array.from(document.querySelectorAll(".gl-canvas .gl-card")).length > 0 && Array.from(document.querySelectorAll(".gl-canvas .gl-card")).every((c) => /Учёба/.test(c.textContent))`, "только карточки с меткой"); }, see: ".gl-flt",
+    after: async () => { await click('.gl-fb'); } },
+  { id: "goals-paste", name: "Мои цели: много карточек сразу", go: async () => {
+      await ev(`(document.querySelector('[data-gl="compose"]').click(), true)`); await waitFor(visible(".gl-addf textarea"), "поле карточки");
+      const k = "Дело " + Date.now() % 100000; await ev(`(function(){var e=document.querySelector(".gl-addf textarea");e.value=${JSON.stringify(k + "а завтра\n" + k + "б #важное\n" + k + "в")};e.form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));return true})()`);
+      await waitFor(`Array.from(document.querySelectorAll(".gl-card .gl-ct")).filter((e) => e.textContent.indexOf(${JSON.stringify(k)}) === 0 && !/завтра|#/.test(e.textContent)).length === 3`, "три карточки"); }, see: ".gl-addf" },
+  { id: "goals-plan", name: "Мои цели: доска из вставленного плана", go: async () => {
+      await click('[data-gl="home"]'); await click('[data-gl="new-board"]'); await waitFor(visible("#glb-plan"), "поле плана");
+      await ev(`(function(){var e=document.getElementById("glb-plan");e.value="Документы:\\n- Паспорт завтра\\n- Виза !\\n\\nПокупки:\\n- Чемодан";e.dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("glb-title").value="План поездки";return true})()`);
+      await waitFor(visible("#glb-got.ok"), "план понят"); await click('#gl-form [type="submit"]');
+      await waitFor(`/План поездки/.test((document.querySelector(".gl-bname")||{}).textContent) && document.querySelectorAll(".gl-lcol").length === 3 && document.querySelectorAll(".gl-card").length === 3`, "доска собрана"); }, see: ".gl-card" },
+  { id: "goals-boards", name: "Мои цели: все доски", go: async () => { await click('[data-gl="home"]'); await waitFor(visible(".gl-tpl .gl-cvc i"), "обложки досок"); }, see: ".gl-bnew" },
+  { id: "goals-attn", name: "Мои цели: просроченное и план дня", go: async () => {
+      if (await ev(visible('[data-gl="over-fix"]'))) { await click('[data-gl="over-fix"]'); await waitFor(`!document.querySelector('[data-gl="over-fix"]')`, "просроченного нет"); await click("#gl-undo button"); await waitFor(visible('[data-gl="over-fix"]'), "«Вернуть» вернуло сроки"); }
+      await click('.gl-an:not([disabled])'); }, see: ".gl-attn-l li",
+    after: async () => { await click('[data-gl="plan-day"]'); await waitFor(`document.querySelector('[data-gl="view"][data-v="today"]').getAttribute("aria-pressed") === "true"`, "открылся план дня"); } },
   { id: "goals-calendar", name: "Мои цели: календарь", go: async () => { await click('[data-gl="view"][data-v="calendar"]'); await waitFor(visible(".gl-day.is-today"), "сегодняшний день");
       await click('[data-gl="calnext"]'); await waitFor(visible('[data-gl="caltoday"]'), "кнопка «Сегодня»"); await click('[data-gl="caltoday"]'); await waitFor(visible(".gl-day.is-today.sel"), "снова сегодня"); }, see: ".gl-rem summary" },
   { id: "goals-newtask", name: "Мои цели: новая задача", go: async () => { await ev(`(document.querySelector('#gl-body [data-gl="new-task"][data-due]').click(), true)`); await waitFor(visible("#gl-dlg[open] .gl-qdb"), "быстрые сроки");
@@ -534,9 +566,16 @@ const SCREENS = [
     after: async () => { await ev(`(function(){var d=document.getElementById("sq-ed");if(d&&d.open)d.querySelector('[data-se="ok"]').click();return true})()`); } },
   { id: "goals-goals", name: "Мои цели: цели", go: async () => { await click('[data-gl="view"][data-v="goals"]'); await waitFor(visible(".gl-goal .gl-sqb"), "карточка цели"); }, see: ".gl-goal" },
   { id: "goals-today", name: "Мои цели: сегодня", go: async () => { await click('[data-gl="view"][data-v="today"]'); await waitFor(visible(".sq-strip"), "полоска квадрата"); }, see: ".gl-slots" },
+  { id: "goals-old", name: "Мои цели: доска на базе без файла 111", go: async () => {
+      await open("?scn=goalsold"); await tab("goals"); await click('[data-gl="view"][data-v="boards"]'); await waitFor(visible('[data-gl="open-board"][data-id="gb1"]'), "плитка доски"); await click('[data-gl="open-board"][data-id="gb1"]'); await waitFor(visible('.gl-card[data-id="gt3"]'), "карточки");
+      await ev(`(document.querySelector('.gl-card[data-id="gt3"] .gl-check').click(), document.querySelector('[data-gl="compose"]').click(), true)`); await waitFor(visible(".gl-addf textarea"), "поле карточки");
+      await ev(`(function(){var e=document.querySelector(".gl-addf textarea");e.value="Старая база раз\\nСтарая база два каждый день";e.form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));return true})()`);
+      await waitFor(`Array.from(document.querySelectorAll(".gl-card .gl-ct")).filter((e) => /Старая база/.test(e.textContent)).length === 2 && document.querySelector('.gl-card[data-id="gt3"]').classList.contains("is-done")`, "карточки добавлены, отметка сохранилась");
+      await click('.gl-card[data-id="gt2"]'); await waitFor(visible("#gl-dlg[open]"), "окно карточки"); if (await ev(`!!document.getElementById("glf-rep")`)) throw new Error("повтор виден без файла 111"); }, see: "#glf-title",
+    after: async () => { await ev(`(function(){var d=document.getElementById("gl-dlg");if(d&&d.open)d.close();return true})()`); } },
   { id: "ship-load", name: "3D: погрузка, готовые заказы в машине", go: async () => { await open("?gl3=1&scn=load"); await tab("shipments"); await waitFor(visible("#sh-load canvas"), "3D-машина"); const e = await ev('(function(){var v=ULA.scene3d.get().load.view;for(var i=0;i<12;i++)v.draw();return v.gl.getError()})()'); if (e) throw new Error("WebGL: " + e); await sleep(900); }, see: "#sh-load canvas" },
   { id: "trip-3d", name: "3D: путь заказа в карточке", go: async () => { await open("?gl3=1&scn=peak"); await tab("orders"); await waitFor(visible('#orders [data-id] [data-act="open"]'), "заказы"); await click('#orders [data-id] [data-act="open"]'); await waitFor(visible("#modal-detail.open .w3-trip canvas"), "3D-путь"); const e = await ev('(function(){var v=ULA.scene3d.get().trip.view;for(var i=0;i<12;i++)v.draw();return v.gl.getError()})()'); if (e) throw new Error("WebGL: " + e); await sleep(900); await click(".w3-trip .rd-back"); await waitFor(visible(".w3-trip .w3-one"), "подпись остановки"); }, see: ".w3-trip canvas", after: async () => { await closeModals(); } },
-  { id: "profit-3d", name: "3D: прибыль по месяцам, сравнение и убыточные заказы", go: async () => { await tab("analytics"); await waitFor(visible("#an-3d canvas"), "3D-столбы"); const e = await ev('(function(){var v=ULA.scene3d.get().bars.view;for(var i=0;i<12;i++)v.draw();return v.gl.getError()})()'); if (e) throw new Error("WebGL: " + e); await sleep(900); await waitFor(visible("#an-readout .an-insights li"), "сравнение с прошлым месяцем"); await waitFor(visible("#an-readout .an-att"), "убыточные заказы"); }, see: "#an-3d canvas" },
+  { id: "profit-3d", name: "3D: прибыль по месяцам, сравнение и убыточные заказы", go: async () => { await tab("analytics"); await waitFor(visible("#an-3d canvas"), "3D-столбы"); const e = await ev('(function(){var v=ULA.scene3d.get().bars.view;for(var i=0;i<12;i++)v.draw();return v.gl.getError()})()'); if (e) throw new Error("WebGL: " + e); await sleep(900); if (!await ev(visible("#an-readout .an-insights li"))) await ev(`(function(){var b=document.querySelectorAll(".an-cols [data-month]");b[b.length-2].click();return true})()`); await waitFor(visible("#an-readout .an-insights li"), "сравнение с прошлым месяцем"); await waitFor(visible("#an-readout .an-att"), "убыточные заказы"); }, see: "#an-3d canvas" },
   { id: "peak-3d", name: "3D: гора целей, цель считается по заказам", go: async () => { await tab("goals"); await click('[data-gl="view"][data-v="goals"]'); await waitFor(visible("#gl-peak3d canvas"), "3D-гора"); const e = await ev('(function(){var v=ULA.scene3d.get().peak.view;for(var i=0;i<12;i++)v.draw();return v.gl.getError()})()'); if (e) throw new Error("WebGL: " + e); await sleep(900); await click('[data-gl="peak"][data-id="pg1"]'); await waitFor("/KGS/.test(document.querySelector('.gl-peak-b p').textContent)", "сумма по заказам"); }, see: "#gl-peak3d canvas" },
   { id: "hero-flat", name: "Игра «Путь к цели»: без 3D", go: async () => { await open("?scn=hero"); await tab("goals"); await waitFor(visible(".hr-flat"), "картинка вместо 3D"); await waitFor("/Ответить клиентам/.test(document.querySelector('.hr-dock h2').textContent)", "дело дня"); }, see: ".hr-dock [data-gl=done]" },
   { id: "hero-3d", name: "Игра «Путь к цели»: герой и камень", go: async () => {
@@ -586,11 +625,16 @@ const SCREENS = [
       // карта загрузилась целиком: списки городов заполнены, кнопка «+» видна (на медленной машине это не сразу)
       await waitFor(`${visible("fm:#addHere")} && ${one('fm:#factoryForm select[name="city"]')}.options.length > 1 && !!ULA.fmap.app().debug().map`, "карта загрузилась", 20000);
       await click("fm:#addHere");
-      await waitFor(visible('fm:#factoryDialog[open] input[name="company_cn"]'), "окно новой фабрики"); },
+      await waitFor(visible('fm:#factoryDialog[open] #smartText'), "окно новой фабрики");
+      // вставили сообщение целиком — поля, город и район заполнились сами
+      await ev(`(() => { const r = document.querySelector(".fmap-host").shadowRoot, t = r.querySelector("#smartText"); t.value = "东莞市恒达毛织有限公司 地址：广东省东莞市大朗镇富民路18号 联系人：王经理 138 0013 8000（微信同号）"; t.oninput({ target: t }); return true; })()`);
+      await waitFor(visible("fm:#smartGot.ok"), "сообщение разобрано");
+      const f = await ev(`(() => { const e = document.querySelector(".fmap-host").shadowRoot.querySelector("#factoryForm").elements; return [e.company_cn.value, e.address_cn.value, e.city.value, /13800138000/.test(e.contact.value), !!e.product.value].join("|"); })()`);
+      if (f !== "东莞市恒达毛织有限公司|广东省东莞市大朗镇富民路18号|dongguan|true|true") throw new Error("поля заполнились неверно: " + f); },
     see: "fm:#factoryDialog[open] .form-actions",
     after: async () => { await ev("(ULA.fmap.back(),true)"); if (await ev(visible("fm:#factoryDialog[open]"))) throw new Error("«назад» не закрыл окно фабрики"); } },
   { id: "fmap-places", name: "Карта фабрик: полезные места", go: async () => {
-      await click('fm:#tabbar [data-page="places"]');
+      await click('fm:#tabbar [data-page="more"]'); await click('fm:#more [data-id="places"]');
       await waitFor(visible("fm:#places.active #placeKinds .kind-chip"), "вкладка «Места»"); },
     see: "fm:#places .empty-places" },
   { id: "fmap-place-form", name: "Карта фабрик: окно нового места", go: async () => {
@@ -603,14 +647,30 @@ const SCREENS = [
       await open("?gl3=1&scn=fmfull"); await ev("window.__w3=[];var cw=console.warn;console.warn=function(a){if(a==='3D')window.__w3.push(String(arguments[1]));cw.apply(console,arguments)};true");
       await tab("fmap"); await waitFor(`${visible("fm:#scene3d canvas")} && ${one("fm:.m3-tag.hot:not(.off)")}`, "3D-карта с фабриками", 25000); }, see: "fm:.m3-tag.hot:not(.off)" },
   { id: "fmap-find", name: "Карта фабрик: поиск товара на 3D", go: async () => {
-      await click('fm:[data-action="find"][data-id="Обувь"]'); await waitFor(`ULA.fmap.app().debug().S3.cam().d < .9 && ${one("fm:.m3-tag:not(.prov):not(.off)")}`, "камера подошла к городам"); }, see: "fm:#contextPanel [data-action=city]",
-    after: async () => { await ev("(ULA.fmap.back(),true)"); await waitFor("ULA.fmap.app().debug().S3.cam().d > .95", "снова весь Китай"); } },
+      await ev(`document.querySelector(".fmap-host").shadowRoot.querySelectorAll('[data-action="find"][data-id="shoes"]').forEach((b) => { if (b.offsetWidth && !window.__f) { window.__f = 1; b.click(); } }), true`);
+      await waitFor(`${one("fm:.m3-tag.hot:not(.off)")} && ${one("fm:#globalSearch")}.value && ${one("fm:.m3-tags")}.querySelectorAll(".m3-tag:not(.prov)").length < 9`, "на карте только города с обувью"); }, see: "fm:#scene3d",
+    after: async () => { await ev("(ULA.fmap.back(),true)"); await waitFor(`${one("fm:.m3-tags")}.querySelectorAll(".m3-tag:not(.prov)").length > 12`, "снова все города"); } },
+  { id: "fmap-rail", name: "Карта фабрик: лента городов ведёт карту", go: async () => {
+      if (await ev("innerWidth") > 800) return;   // лента — только на телефоне, на компьютере список сбоку
+      await ev(`(() => { const l = document.querySelector(".fmap-host").shadowRoot.querySelector("#railList"); l.dispatchEvent(new Event("touchstart")); l.scrollLeft = 600; return true; })()`);
+      await waitFor(`${one("fm:.rcard.on")} && ${one("fm:.m3-tag.sel:not(.off)")}`, "город из ленты загорелся на карте"); }, see: "fm:#tools" },
+  { id: "fmap-trip", name: "Карта фабрик: поездка и маршрут", go: async () => {
+      await click('fm:#tabbar [data-page="trips"]'); await click('fm:#tripAdd [data-id="guangzhou"]'); await waitFor(`${one('fm:[data-n="trips"]')}.textContent === "3"`, "три фабрики в поездке");
+      await click('fm:#tripAdd [data-id="dongguan"]'); await waitFor(`${one('fm:[data-n="trips"]')}.textContent === "4"`, "четыре остановки"); }, see: "fm:#tripList .stop",
+    after: async () => {
+      await click("fm:#showVisits"); await waitFor(`${visible("fm:#leafletMap")} && ${one("fm:#leafletMap")}.querySelectorAll(".factory-pin").length === 4`, "маршрут из четырёх точек", 12000);
+      await click('fm:#backBtn'); await waitFor("ULA.fmap.app().debug().shown3", "карта страны вернулась"); } },
+  { id: "fmap-lang", name: "Карта фабрик: язык меняется сразу", go: async () => {
+      await ev(`(setLang("en", () => ULA.fmap.onLang()), true)`);
+      await waitFor(`${one('fm:#tabbar [data-page="trips"] [data-t]')}?.textContent === "Trip"`, "карта на английском"); }, see: "fm:#tools",
+    after: async () => { await ev(`(setLang("ru", () => ULA.fmap.onLang()), true)`); await waitFor(`${one('fm:#tabbar [data-page="trips"] [data-t]')}?.textContent === "Поездка" && ULA.fmap.app()?.debug().shown3`, "карта снова на русском", 12000); } },
   { id: "fmap-bring", name: "Карта фабрик: поставщики на карту", go: async () => {
-      await waitFor(visible('fm:[data-action="bring"]'), "строка «Перенести поставщиков»"); await click('fm:[data-action="bring"]');
-      await waitFor(`!${one('fm:[data-action="bring"]')} && ${one('fm:[data-n="factories"]')}.textContent === "7"`, "поставщик на карте"); }, see: "fm:#toast" },
+      const bring = (await ev("innerWidth")) > 800 ? 'fm:#contextPanel [data-action="bring"]' : 'fm:#railList [data-action="bring"]';
+      await waitFor(visible(bring), "кнопка «Перенести поставщиков»"); await click(bring);
+      await waitFor(`!${one(bring)} && ${one('fm:[data-n="factories"]')}.textContent === "7"`, "поставщик на карте"); }, see: "fm:#toast" },
   { id: "fmap-city", name: "Карта фабрик: улицы города", go: async () => {
       await ev("(ULA.fmap.app().debug().S3.view.wake(),true)"); await click('fm:.m3-tag.hot');
-      await waitFor(`ULA.fmap.app().debug().nav.level === "city" && !ULA.fmap.app().debug().shown3 && ${visible("fm:#leafletMap")}`, "улицы города", 12000); }, see: "fm:#breadcrumbs",
+      await waitFor(`ULA.fmap.app().debug().nav.level === "city" && !ULA.fmap.app().debug().shown3 && ${visible("fm:#leafletMap")}`, "улицы города", 12000); }, see: "fm:#backText",
     after: async () => {
       await ev("(ULA.fmap.back(),true)"); await waitFor("ULA.fmap.app().debug().shown3", "объёмный Китай вернулся");
       await tab("orders"); if (await ev("document.querySelector('.fmap-host').getBoundingClientRect().width")) throw new Error("карта видна поверх «Заказов»");
@@ -622,7 +682,7 @@ const SCREENS = [
       if (await ev("ULA.core.state.tab") !== "fmap") throw new Error("после загрузки выкинуло в другой раздел"); }, see: "fm:#tabbar" },
   { id: "fmap-old", name: "Карта фабрик: старый адрес ведёт в раздел", go: async () => {
       events.length = 0; await cdp("Page.navigate", { url: BASE.replace("/index.html", "/factory-map/index.html") + "?scn=veteran" });
-      await waitFor(visible("fm:#sheetTitle"), "раздел открылся со старого адреса", 20000); }, see: "fm:#tabbar" },
+      await waitFor(visible("fm:#globalSearch"), "раздел открылся со старого адреса", 20000); }, see: "fm:#tabbar" },
   // «Помощник ULA»: окно, ответ с действием (откроет «Долги»), страница клиента
   { id: "jv-open", name: "Помощник ULA: окно", go: async () => { await open("?scn=veteran"); await waitFor(visible("#jv-btn"), "кнопка помощника"); await click("#jv-btn"); await waitFor(visible("#modal-jarvis.open #jv-chips .jv-chip"), "окно помощника"); }, see: "#modal-jarvis" },
   { id: "jv-view", name: "Помощник ULA: ответ с панелью цифр", go: async () => { await click('#jv-chips [data-jv-ask]:nth-child(3)'); await waitFor(visible("#jv-view .jvv-tiles"), "панель прибыли"); }, see: "#jv-view" },

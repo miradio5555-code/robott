@@ -726,11 +726,150 @@ I18N.vi = {
   fm_fail: "Không tải được bản đồ. Hãy kiểm tra mạng.",
   fm_again: "Thử lại",
   fm_find: "Bạn đang tìm gì?",
-  fm_sub_find: "Chọn sản phẩm để xem các thành phố sản xuất",
-  fm_sub_pick: "Chọn một tỉnh trên bản đồ",
   fm_bring: "Đưa nhà cung cấp lên bản đồ",
   fm_bring_hint: "Từ mục Nhà cung cấp, chỉ một chạm",
   fm_bring_done: "Đã đưa lên bản đồ: {n}",
+  fm_tabs: "Các mục bản đồ",
+  fm_tab_map: "Bản đồ",
+  fm_tab_list: "Nhà máy",
+  fm_tab_trip: "Chuyến đi",
+  fm_tab_more: "Thêm",
+  fm_search: "Sản phẩm, thành phố, nhà máy",
+  fm_clear: "Xóa tìm kiếm",
+  fm_view: "Hiển thị gì",
+  fm_done: "Xong",
+  fm_all: "Tất cả",
+  fm_status: "Trạng thái",
+  fm_st_been: "Đã đến tận nơi",
+  fm_st_ok: "Đã xác nhận",
+  fm_st_new: "Chưa kiểm tra",
+  fm_only_trip: "Chỉ trong chuyến đi",
+  fm_3d: "Bản đồ 3D",
+  fm_near: "Gần tôi",
+  fm_near_go: "Xem",
+  fm_near_title: "Gần đây, trong {n} km",
+  fm_km: "{n} km",
+  fm_reset: "Đặt lại",
+  fm_me: "Vị trí của tôi",
+  fm_me_here: "Bạn đang ở đây",
+  fm_me_ok: "Bạn đã có trên bản đồ. Nhấn giữ để thêm địa điểm",
+  fm_geo_no: "Không xác định được vị trí. Hãy chạm một điểm trên bản đồ.",
+  fm_geo_deny: "Chưa cho phép định vị: hãy bật trong cài đặt hoặc chạm một điểm trên bản đồ.",
+  fm_in: "Phóng to",
+  fm_out: "Thu nhỏ",
+  fm_add: "Thêm nhà máy",
+  fm_add_short: "Nhà máy",
+  fm_add_here: "Thêm vào đây:",
+  fm_place: "Địa điểm",
+  fm_card: "Thẻ địa điểm",
+  fm_fold: "Thu gọn",
+  fm_unfold: "Mở rộng",
+  fm_as_list: "Danh sách",
+  fm_as_map: "Về bản đồ",
+  fm_china: "Tất cả thành phố",
+  fm_close: "Đóng",
+  fm_cancel: "Hủy",
+  fm_pick: "Chọn thành phố",
+  fm_mine: "Nhà máy của tôi",
+  fm_mine_n: "Nhà máy của tôi: {n}",
+  fm_hubs: "Các thành phố thương mại chính",
+  fm_cities: "Thành phố",
+  fm_areas: "Khu vực",
+  fm_provinces: "Tất cả các tỉnh",
+  fm_no_city: "Chưa có thành phố",
+  fm_found: "Thành phố: {c}, nhà máy: {f}",
+  fm_none: "Không tìm thấy",
+  fm_hidden: "Nhà máy đang ẩn: hãy đặt lại “Hiển thị gì”",
+  fm_city_empty: "Chưa có nhà máy nào của bạn ở đây",
+  fm_first: "Thêm nhà máy đầu tiên",
+  fm_first_hint: "Dán tin nhắn WeChat, phần còn lại tự điền",
+  fm_rest: "Còn trong danh sách: {n}",
+  fm_approx: "Chưa có địa chỉ chính xác, hiển thị gần đúng",
+  fm_only_area: "chỉ hiện khu vực",
+  fm_on_map: "Trên bản đồ",
+  fm_no_point: "Chưa có trên bản đồ",
+  fm_point: "Đặt điểm",
+  fm_repoint: "Đặt lại điểm trên bản đồ",
+  fm_pick_point: "Phóng to và chạm đúng vị trí",
+  fm_bad_point: "Điểm này ngoài Trung Quốc. Hãy kiểm tra tọa độ",
+  fm_nav: "Chỉ đường",
+  fm_call: "Gọi",
+  fm_copy: "Sao chép",
+  fm_copy_name: "Sao chép",
+  fm_copied: "Đã sao chép",
+  fm_copy_no: "Không sao chép được",
+  fm_to_trip: "Vào chuyến đi",
+  fm_in_trip: "Trong chuyến đi",
+  fm_edit: "Sửa",
+  fm_edit_title: "Sửa nhà máy",
+  fm_more_info: "Điều kiện và ghi chú",
+  fm_open: "Mở",
+  fm_list_search: "Tên, sản phẩm, điện thoại",
+  fm_trip_hint: "Các điểm dừng đã xếp theo thứ tự: điểm sau gần điểm trước nhất.",
+  fm_trip_map: "Lộ trình trên bản đồ",
+  fm_trip_copy: "Sao chép địa chỉ",
+  fm_trip_all: "Tất cả vào chuyến đi: {n}",
+  fm_trip_added: "Đã thêm vào chuyến đi: {n}",
+  fm_trip_empty: "Chuyến đi đang trống",
+  fm_trip_empty_hint: "Chạm một thành phố ở trên hoặc “Vào chuyến đi” trên thẻ nhà máy.",
+  fm_been: "Đã đến",
+  fm_been_list: "Đã ghé thăm",
+  fm_result: "Kết quả chuyến thăm",
+  fm_date: "Ngày",
+  fm_seen: "Đã thấy gì",
+  fm_remove: "Bỏ ra",
+  fm_places: "Địa điểm hữu ích",
+  fm_places_hint: "Khách sạn, quán ăn, chợ",
+  fm_files: "Tệp",
+  fm_csv_in: "Tải lên danh sách nhà máy",
+  fm_csv_in_hint: "Tệp CSV",
+  fm_csv_out: "Tải xuống nhà máy của tôi",
+  fm_smart: "Dán tất cả một lần, các ô tự điền",
+  fm_smart_ph: "Tin nhắn WeChat, danh thiếp hoặc quảng cáo",
+  fm_smart_btn: "Dán và điền",
+  fm_smart_got: "Đã điền: {list}",
+  fm_smart_none: "Không nhận ra gì. Hãy điền các ô bên dưới.",
+  fm_smart_hand: "Nhấn giữ vào ô rồi chọn “Dán”",
+  fm_same: "Đã có trên bản đồ: {name}",
+  fm_f_name: "Tên",
+  fm_f_name_ph: "Tên bạn gọi hoặc 东莞市…有限公司",
+  fm_f_product: "Sản xuất gì",
+  fm_f_product_ph: "Áo len / 毛衣",
+  fm_f_address: "Địa chỉ",
+  fm_f_address_ph: "Thành phố tự nhận từ địa chỉ",
+  fm_f_city: "Thành phố",
+  fm_f_area: "Khu vực",
+  fm_f_unknown: "Chưa chọn",
+  fm_f_contact: "Liên hệ",
+  fm_f_contact_ph: "Tên, điện thoại, WeChat",
+  fm_f_know: "Bạn biết rõ đến đâu",
+  fm_f_proof: "Căn cứ xác nhận: liên kết, giấy tờ, ngày",
+  fm_f_more: "Thêm: điều kiện, ghi chú, tọa độ",
+  fm_f_terms: "MOQ, mẫu, thời gian",
+  fm_f_process: "Công đoạn tại chỗ",
+  fm_f_notes: "Ghi chú chuyến thăm",
+  fm_f_next: "Bước tiếp theo",
+  fm_f_link: "Liên kết",
+  fm_f_point: "Tọa độ",
+  fm_save: "Lưu",
+  fm_saved: "Đã lưu",
+  fm_not_saved: "Chưa lưu",
+  fm_saved_hint: "Xong. Nếu biết đúng chỗ, hãy chạm “Đặt điểm”.",
+  fm_delete: "Xóa nhà máy",
+  fm_p_cloth: "Quần áo",
+  fm_p_shoes: "Giày dép",
+  fm_p_furn: "Nội thất",
+  fm_p_elec: "Điện tử",
+  fm_p_toys: "Đồ chơi",
+  fm_p_cosm: "Mỹ phẩm",
+  fm_p_bags: "Túi và đồ da",
+  fm_p_appl: "Đồ gia dụng",
+  fm_p_light: "Đèn chiếu sáng",
+  fm_p_fabric: "Vải",
+  fm_p_dish: "Bát đĩa",
+  fm_p_pack: "Bao bì",
+  fm_p_tools: "Dụng cụ",
+  fm_p_whole: "Bán sỉ nhỏ",
   nav_academy: "Học viện",
   nav_all: "Tất cả mục",
   r_back: "← Về phân tích",
@@ -2902,7 +3041,6 @@ I18N.vi.gl_all_goals = "Tất cả mục tiêu";
 I18N.vi.gl_new_task = "+ Việc";
 I18N.vi.gl_add_card = "+ Thêm thẻ";
 I18N.vi.gl_hidden = "ẩn {n} thẻ nữa";
-I18N.vi.gl_board_hint = "Kéo thẻ giữa các cột và lên xuống trong cột. Trên điện thoại, mở thẻ và chọn cột và vị trí.";
 I18N.vi.gl_late = "quá hạn";
 I18N.vi.gl_today_chip = "hôm nay";
 I18N.vi.gl_tomorrow = "ngày mai";
@@ -2997,7 +3135,7 @@ I18N.vi.gl_b_search_ph = "Tìm bảng, thẻ hoặc mục tiêu";
 I18N.vi.gl_b_mine = "Bảng của tôi";
 I18N.vi.gl_b_new = "Tạo bảng";
 I18N.vi.gl_b_templates = "Mẫu";
-I18N.vi.gl_b_tpl_hint = "Bảng có sẵn danh sách — chỉ cần thêm thẻ.";
+I18N.vi.gl_b_tpl_hint = "Đã có sẵn danh sách và những thẻ đầu tiên.";
 I18N.vi.gl_b_count = "{n} đang mở · {d} đã xong";
 I18N.vi.gl_b_archive = "Bảng đã lưu trữ ({n})";
 I18N.vi.gl_b_restore = "Khôi phục";
@@ -3048,9 +3186,7 @@ I18N.vi.gl_list_nonempty = "Không thể xóa danh sách còn thẻ — hãy chu
 I18N.vi.gl_add_card_ph = "Nhập tiêu đề cho thẻ…";
 I18N.vi.gl_add_card_btn = "Thêm thẻ";
 I18N.vi.gl_add_list_ph = "+ Thêm danh sách";
-I18N.vi.gl_cboard_hint = "Kéo thẻ giữa các danh sách và lên xuống trong danh sách. Vòng tròn để đánh dấu xong. Bấm tên danh sách để đổi tên hoặc di chuyển.";
 I18N.vi.gl_f_where = "Thẻ nằm ở đâu";
-I18N.vi.gl_cboard_hint_touch = "Chạm vào thẻ để sửa, chuyển sang danh sách khác hoặc đổi vị trí lên xuống. Vòng tròn để đánh dấu xong. Vuốt ngang để xem thêm danh sách.";
 I18N.vi.gl_has_notes = "Có ghi chú";
 I18N.vi.gl_since = "từ {d}";
 I18N.vi.gl_f_labels = "Nhãn";
@@ -3072,6 +3208,53 @@ I18N.vi.gl_lc_blue = "xanh dương";
 I18N.vi.gl_lc_teal = "xanh ngọc";
 I18N.vi.gl_lc_pink = "hồng";
 I18N.vi.gl_board_for_goal = "+ Bảng cho mục tiêu";
+I18N.vi.gl_b_attn = "Cần chú ý";
+I18N.vi.gl_b_over = "Quá hạn";
+I18N.vi.gl_b_week = "7 ngày";
+I18N.vi.gl_b_clear = "7 ngày tới không có hạn nào.";
+I18N.vi.gl_b_planday = "Lập kế hoạch ngày";
+I18N.vi.gl_b_planned = "Trong kế hoạch hôm nay: {n}";
+I18N.vi.gl_b_plan_none = "Không có việc nào đang mở. Hãy thêm thẻ vào bảng.";
+I18N.vi.gl_b_overfix = "Chuyển việc quá hạn sang hôm nay";
+I18N.vi.gl_b_moved_today = "Đã chuyển sang hôm nay: {n}";
+I18N.vi.gl_b_next = "Hạn: {d}";
+I18N.vi.gl_b_progress = "Xong {d}/{t}";
+I18N.vi.gl_b_filter = "Lọc thẻ";
+I18N.vi.gl_b_allcards = "Tất cả";
+I18N.vi.gl_b_nofit = "Không có thẻ phù hợp";
+I18N.vi.gl_b_more = "Xem thêm: {n}";
+I18N.vi.gl_b_less = "Thu gọn";
+I18N.vi.gl_b_plan_l = "Dán kế hoạch, bảng tự lập";
+I18N.vi.gl_b_plan_got = "Danh sách: {l}, thẻ: {c}";
+I18N.vi.gl_ac_hint = "Có thể dán nhiều dòng. “Ngày mai”, “trước 15.03”, #nhãn và ! được tự hiểu.";
+I18N.vi.gl_ac_got = "Đã thêm thẻ: {n}";
+I18N.vi.gl_urgent = "Gấp";
+I18N.vi.gl_rep = "Lặp lại";
+I18N.vi.gl_rep_no = "Không lặp";
+I18N.vi.gl_rep_day = "Mỗi ngày";
+I18N.vi.gl_rep_work = "Ngày thường";
+I18N.vi.gl_rep_week = "Mỗi tuần";
+I18N.vi.gl_rep_month = "Mỗi tháng";
+I18N.vi.gl_rep_next = "Xong. Lần tới: {d}";
+I18N.vi.gl_list_done = "Thẻ trong danh sách này được coi là đã xong";
+I18N.vi.gl_wip = "Đang làm: {n}. Hãy xong một việc rồi mới bắt đầu việc mới";
+I18N.vi.gl_drag_touch = "Nhấn giữ thẻ rồi kéo. Vòng tròn đánh dấu đã xong.";
+I18N.vi.gl_drag_mouse = "Kéo thẻ bằng chuột. Vòng tròn đánh dấu xong, thẻ tự chuyển sang danh sách hoàn thành.";
+I18N.vi.gl_tpl_buy = "Hàng từ Trung Quốc";
+I18N.vi.gl_tpl_buy_d = "Từ tìm nhà cung cấp đến nhận hàng";
+I18N.vi.gl_tpl_trip = "Chuyến đi Trung Quốc";
+I18N.vi.gl_tpl_trip_d = "Giấy tờ, gặp gỡ và mua hàng";
+I18N.vi.gl_b_plan_ph = "Giấy tờ:\n- Hộ chiếu trước 15.03\n- Visa !\n\nMua sắm:\n- Vali #nhà";
+I18N.vi.gl_tpl_buy_lists = "Tìm|Kiểm tra|Đặt hàng|Đang về|Hoàn thành";
+I18N.vi.gl_tpl_buy_cards = "Mô tả sản phẩm: ảnh, kích thước, chất liệu;Tìm 3 nhà cung cấp;So sánh giá và số lượng tối thiểu|Xin ảnh và video xưởng;Đặt hàng mẫu;Tính giá gồm vận chuyển|Chốt màu, kích thước và bao bì;Trả tiền cọc|Lấy mã vận đơn;Kiểm tra cân nặng và số kiện|";
+I18N.vi.gl_tpl_trip_lists = "Giấy tờ|Trước khi bay|Ở Trung Quốc|Sau chuyến đi|Hoàn thành";
+I18N.vi.gl_tpl_trip_cards = "Kiểm tra hạn hộ chiếu;Xin visa;Mua vé;Bảo hiểm|Đặt khách sạn gần chợ;Hẹn gặp các xưởng;Cài WeChat và Alipay;Internet và SIM|Thăm xưởng;Chọn hàng mẫu;Ghi giá và liên hệ|So sánh báo giá;Đặt hàng;Tổng kết chi phí|";
+I18N.vi.gl_tpl_goal_cards = "Viết mục tiêu trong một câu;Vì sao điều này quan trọng với tôi|Bước đầu tiên 15 phút|||";
+I18N.vi.gl_tpl_kanban_cards = "Viết ra mọi việc trong đầu|Chọn một việc quan trọng nhất||";
+I18N.vi.gl_tpl_day_cards = "Việc chính trong ngày|Gọi điện và trả lời|Tổng kết ngày;Kế hoạch ngày mai|";
+I18N.vi.gl_tpl_study_cards = "Liệt kê chủ đề;Đặt ngày thi|Bài 1|Ôn lại bài hôm qua|";
+I18N.vi.gl_tpl_kaizen_cards = "Hôm nay điều gì tốn thời gian thừa?|Có thể bỏ hoặc đơn giản hóa gì?||";
+I18N.vi.gl_tpl_year_cards = "Mục tiêu quý 1||||";
 I18N.vi.gl_f_board = "Bảng";
 I18N.vi.gl_f_list = "Danh sách";
 I18N.vi.gl_f_done = "Đã xong";

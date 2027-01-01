@@ -10220,3 +10220,52 @@ html[data-theme="dark"] .w3-hero::after, .hr-stage:has(.hr-clock) .w3-hero::afte
 .fmap-wait.bad i { display: none; }
 @keyframes fmap-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .fmap-wait i { animation: none; } }
+
+/* ---------- Доски, которые помогают сами (01.01.2027) ---------- */
+.gl-attn { background: var(--surface); border-radius: var(--r-xl); padding: 14px; margin-bottom: 24px; box-shadow: 0 6px 22px rgba(60, 30, 26, .08); display: grid; gap: 12px; }
+.gl-attn-n { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gl-an { display: grid; gap: 2px; justify-items: start; min-height: 72px; padding: 10px 14px; border: 1.5px solid transparent; border-radius: var(--r-lg); background: var(--surface-sunken); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .16s, transform .16s; }
+.gl-an b { font-size: 28px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gl-an span { font-size: var(--fs-sm); color: var(--text-2); }
+.gl-an.k-over:not(.zero) { background: var(--error-tint); } .gl-an.k-over:not(.zero) b { color: var(--error-text); }
+.gl-an.k-today:not(.zero) { background: var(--warning-tint); } .gl-an.k-today:not(.zero) b { color: var(--warning-text); }
+.gl-an.k-week:not(.zero) { background: var(--success-tint); } .gl-an.k-week:not(.zero) b { color: var(--success-text); }
+.gl-an.zero { cursor: default; } .gl-an.zero b { color: var(--text-3); }
+.gl-an[aria-expanded="true"] { border-color: var(--accent); }
+.gl-attn-a { display: flex; flex-wrap: wrap; gap: 8px; }
+.gl-attn-a .btn { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; }
+.gl-attn-ok, .gl-nofit { margin: 0; }
+.gl-nofit { padding: 8px 4px; }
+.gl-bsign { padding: 2px 12px 0; display: flex; }
+.gl-prog { max-width: none; margin-bottom: 10px; }
+.gl-prog > span:first-child { flex: none; color: var(--text-2); }
+.gl-prog b { font-variant-numeric: tabular-nums; }
+.gl-flt { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 12px; padding: 2px 0; scrollbar-width: none; }
+.gl-flt::-webkit-scrollbar { display: none; }
+.gl-fb { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.gl-fb b { color: var(--text-2); font-weight: 700; } .gl-fb.k-over b { color: var(--error-text); } .gl-fb.k-today b { color: var(--warning-text); }
+.gl-fb[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; } .gl-fb[aria-pressed="true"] b { color: inherit; }
+.gl-canvas { background: color-mix(in srgb, var(--k) 9%, var(--surface-sunken)); }
+.gl-lcol { border-top: 3px solid color-mix(in srgb, var(--k) 70%, transparent) !important; }
+.gl-lcol.is-donel { border-top-color: var(--success) !important; }
+.gl-lrow.gl-main { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.gl-okd { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 7px; vertical-align: -3px; border-radius: 50%; background: var(--success); color: #fff; }
+.gl-okd svg { width: 12px; height: 12px; }
+.gl-colhint.warn { color: var(--warning-text); font-weight: 600; margin-top: 0; }
+.gl-moreb { color: var(--accent-text); }
+.gl-achint { margin: 6px 2px 0; }
+.gl-plan textarea { min-height: 128px; }
+.gl-plan-got { margin: -4px 0 0; } .gl-plan-got.ok { color: var(--success-text); font-weight: 600; }
+.gl-board-on .gl-card { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.gl-ghost { position: fixed; left: 0; top: 0; z-index: 9999; margin: 0; pointer-events: none; opacity: .96; box-shadow: 0 18px 40px rgba(60, 30, 26, .28); transition: none !important; }
+.gl-lrow.drag { scroll-snap-type: none !important; }
+.gl-dragging, .gl-dragging body { overscroll-behavior: none; }
+@media (max-width: 760px) {
+  .gl-lrow.gl-main { display: flex; }
+  #tab-goals.in-board #gl-nav { display: none; }   /* на телефоне внутри доски место нужно карточкам: назад — стрелкой */
+  .gl-board-on .gl-flt { margin: 0 -16px 8px; padding: 2px 16px; }
+  .gl-an { padding: 10px 12px; } .gl-an b { font-size: 26px; }
+  .gl-attn-a .btn { flex: 1 1 auto; justify-content: center; }
+  .gl-lrow > .gl-col { flex-basis: calc(100% - 44px); }
+}
+.gl-attn-l .gl-t { min-height: 32px; }

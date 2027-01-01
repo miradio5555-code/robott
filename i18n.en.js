@@ -747,11 +747,150 @@ I18N.en = {
   fm_fail: "The map did not load. Check your internet.",
   fm_again: "Try again",
   fm_find: "What are you looking for?",
-  fm_sub_find: "Pick a product to see the cities that make it",
-  fm_sub_pick: "Pick a province on the map",
   fm_bring: "Put suppliers on the map",
   fm_bring_hint: "From Suppliers, in one tap",
   fm_bring_done: "Added to the map: {n}",
+  fm_tabs: "Map sections",
+  fm_tab_map: "Map",
+  fm_tab_list: "Factories",
+  fm_tab_trip: "Trip",
+  fm_tab_more: "More",
+  fm_search: "Product, city, factory",
+  fm_clear: "Clear search",
+  fm_view: "What to show",
+  fm_done: "Done",
+  fm_all: "All",
+  fm_status: "Status",
+  fm_st_been: "Visited",
+  fm_st_ok: "Confirmed",
+  fm_st_new: "Not checked",
+  fm_only_trip: "Only from the trip",
+  fm_3d: "3D map",
+  fm_near: "Near me",
+  fm_near_go: "Show",
+  fm_near_title: "Nearby, within {n} km",
+  fm_km: "{n} km",
+  fm_reset: "Reset",
+  fm_me: "Where am I",
+  fm_me_here: "You are here",
+  fm_me_ok: "You are on the map. Press and hold to add a place",
+  fm_geo_no: "Could not find your location. Tap a point on the map.",
+  fm_geo_deny: "Location is off: allow it in settings or tap a point on the map.",
+  fm_in: "Zoom in",
+  fm_out: "Zoom out",
+  fm_add: "Add factory",
+  fm_add_short: "Factory",
+  fm_add_here: "Add here:",
+  fm_place: "Place",
+  fm_card: "Place card",
+  fm_fold: "Collapse",
+  fm_unfold: "Expand",
+  fm_as_list: "As a list",
+  fm_as_map: "To the map",
+  fm_china: "All cities",
+  fm_close: "Close",
+  fm_cancel: "Cancel",
+  fm_pick: "Choose a city",
+  fm_mine: "My factories",
+  fm_mine_n: "My factories: {n}",
+  fm_hubs: "Main trade cities",
+  fm_cities: "Cities",
+  fm_areas: "Districts",
+  fm_provinces: "All provinces",
+  fm_no_city: "No city",
+  fm_found: "Cities: {c}, factories: {f}",
+  fm_none: "Nothing found",
+  fm_hidden: "Factories are hidden: reset “What to show”",
+  fm_city_empty: "No factories of yours here yet",
+  fm_first: "Add your first factory",
+  fm_first_hint: "Paste a WeChat message, the rest fills in itself",
+  fm_rest: "More in the list: {n}",
+  fm_approx: "No exact address, shown roughly",
+  fm_only_area: "district shown",
+  fm_on_map: "On the map",
+  fm_no_point: "Not on the map yet",
+  fm_point: "Set the point",
+  fm_repoint: "Move the point on the map",
+  fm_pick_point: "Zoom in and tap the exact spot",
+  fm_bad_point: "This point is outside China. Check the coordinates",
+  fm_nav: "Navigate",
+  fm_call: "Call",
+  fm_copy: "Copy",
+  fm_copy_name: "Copy",
+  fm_copied: "Copied",
+  fm_copy_no: "Could not copy",
+  fm_to_trip: "Add to trip",
+  fm_in_trip: "In the trip",
+  fm_edit: "Edit",
+  fm_edit_title: "Edit factory",
+  fm_more_info: "Terms and notes",
+  fm_open: "Open",
+  fm_list_search: "Name, product, phone",
+  fm_trip_hint: "Stops are in order: each next one is the closest to the previous.",
+  fm_trip_map: "Route on the map",
+  fm_trip_copy: "Copy addresses",
+  fm_trip_all: "All to the trip: {n}",
+  fm_trip_added: "Added to the trip: {n}",
+  fm_trip_empty: "The trip is empty",
+  fm_trip_empty_hint: "Tap a city above or “Add to trip” on a factory card.",
+  fm_been: "Been here",
+  fm_been_list: "Already visited",
+  fm_result: "Visit result",
+  fm_date: "Date",
+  fm_seen: "What you saw",
+  fm_remove: "Remove",
+  fm_places: "Useful places",
+  fm_places_hint: "Hotels, cafes, markets",
+  fm_files: "Files",
+  fm_csv_in: "Upload a factory list",
+  fm_csv_in_hint: "CSV file",
+  fm_csv_out: "Download my factories",
+  fm_smart: "Paste everything at once, the fields fill in themselves",
+  fm_smart_ph: "WeChat message, business card or ad",
+  fm_smart_btn: "Paste and fill in",
+  fm_smart_got: "Filled in: {list}",
+  fm_smart_none: "Nothing recognised. Fill in the fields below.",
+  fm_smart_hand: "Paste into the field: press and hold, then choose “Paste”",
+  fm_same: "Already on the map: {name}",
+  fm_f_name: "Name",
+  fm_f_name_ph: "Your name for it or 东莞市…有限公司",
+  fm_f_product: "What it makes",
+  fm_f_product_ph: "Sweaters / 毛衣",
+  fm_f_address: "Address",
+  fm_f_address_ph: "The city is found from the address",
+  fm_f_city: "City",
+  fm_f_area: "District",
+  fm_f_unknown: "Not set",
+  fm_f_contact: "Contact",
+  fm_f_contact_ph: "Name, phone, WeChat",
+  fm_f_know: "How well you know it",
+  fm_f_proof: "What confirms it: link, document, date",
+  fm_f_more: "More: terms, notes, point",
+  fm_f_terms: "MOQ, sample, lead time",
+  fm_f_process: "What is done on site",
+  fm_f_notes: "Visit note",
+  fm_f_next: "Next step",
+  fm_f_link: "Link",
+  fm_f_point: "Coordinates",
+  fm_save: "Save",
+  fm_saved: "Saved",
+  fm_not_saved: "Not saved",
+  fm_saved_hint: "Done. If you know the exact spot, tap “Set the point”.",
+  fm_delete: "Delete factory",
+  fm_p_cloth: "Clothing",
+  fm_p_shoes: "Shoes",
+  fm_p_furn: "Furniture",
+  fm_p_elec: "Electronics",
+  fm_p_toys: "Toys",
+  fm_p_cosm: "Cosmetics",
+  fm_p_bags: "Bags and leather",
+  fm_p_appl: "Home appliances",
+  fm_p_light: "Lighting",
+  fm_p_fabric: "Fabrics",
+  fm_p_dish: "Tableware",
+  fm_p_pack: "Packaging",
+  fm_p_tools: "Tools",
+  fm_p_whole: "Small wholesale",
   nav_academy: "Academy",
   nav_all: "All sections",
   r_back: "← Back to analytics",
@@ -2930,7 +3069,6 @@ I18N.en.gl_all_goals = "All goals";
 I18N.en.gl_new_task = "+ Task";
 I18N.en.gl_add_card = "+ Add a card";
 I18N.en.gl_hidden = "{n} more hidden";
-I18N.en.gl_board_hint = "Drag cards between columns and up or down within a column. On a phone, open a card and choose a column and position.";
 I18N.en.gl_late = "overdue";
 I18N.en.gl_today_chip = "today";
 I18N.en.gl_tomorrow = "tomorrow";
@@ -3025,7 +3163,7 @@ I18N.en.gl_b_search_ph = "Find a board, card or goal";
 I18N.en.gl_b_mine = "My boards";
 I18N.en.gl_b_new = "Create board";
 I18N.en.gl_b_templates = "Templates";
-I18N.en.gl_b_tpl_hint = "A ready board with lists — just add your cards.";
+I18N.en.gl_b_tpl_hint = "Lists and the first cards are already inside.";
 I18N.en.gl_b_count = "{n} open · {d} done";
 I18N.en.gl_b_archive = "Archived boards ({n})";
 I18N.en.gl_b_restore = "Restore";
@@ -3076,9 +3214,7 @@ I18N.en.gl_list_nonempty = "A list with cards can't be deleted — move or delet
 I18N.en.gl_add_card_ph = "Enter a title for this card…";
 I18N.en.gl_add_card_btn = "Add card";
 I18N.en.gl_add_list_ph = "+ Add a list";
-I18N.en.gl_cboard_hint = "Drag cards between lists and up or down within a list. The circle marks a card done. Tap a list name to rename or move it.";
 I18N.en.gl_f_where = "Where the card is";
-I18N.en.gl_cboard_hint_touch = "Tap a card to edit it, move it to another list or put it higher or lower. The circle marks it done. Swipe sideways to see more lists.";
 I18N.en.gl_has_notes = "Has notes";
 I18N.en.gl_since = "from {d}";
 I18N.en.gl_f_labels = "Labels";
@@ -3100,6 +3236,53 @@ I18N.en.gl_lc_blue = "blue";
 I18N.en.gl_lc_teal = "teal";
 I18N.en.gl_lc_pink = "pink";
 I18N.en.gl_board_for_goal = "+ Board for this goal";
+I18N.en.gl_b_attn = "Needs attention";
+I18N.en.gl_b_over = "Overdue";
+I18N.en.gl_b_week = "7 days";
+I18N.en.gl_b_clear = "No deadlines in the next 7 days.";
+I18N.en.gl_b_planday = "Plan my day";
+I18N.en.gl_b_planned = "In today's plan: {n}";
+I18N.en.gl_b_plan_none = "No open tasks. Add a card to a board.";
+I18N.en.gl_b_overfix = "Move overdue to today";
+I18N.en.gl_b_moved_today = "Moved to today: {n}";
+I18N.en.gl_b_next = "Due: {d}";
+I18N.en.gl_b_progress = "Done {d} of {t}";
+I18N.en.gl_b_filter = "Filter cards";
+I18N.en.gl_b_allcards = "All";
+I18N.en.gl_b_nofit = "No such cards here";
+I18N.en.gl_b_more = "Show more: {n}";
+I18N.en.gl_b_less = "Collapse";
+I18N.en.gl_b_plan_l = "Paste your plan, the board builds itself";
+I18N.en.gl_b_plan_got = "Lists: {l}, cards: {c}";
+I18N.en.gl_ac_hint = "Paste many lines at once. “Tomorrow”, “by May 5”, #label and ! are understood.";
+I18N.en.gl_ac_got = "Cards added: {n}";
+I18N.en.gl_urgent = "Urgent";
+I18N.en.gl_rep = "Repeat";
+I18N.en.gl_rep_no = "Don't repeat";
+I18N.en.gl_rep_day = "Every day";
+I18N.en.gl_rep_work = "Weekdays";
+I18N.en.gl_rep_week = "Every week";
+I18N.en.gl_rep_month = "Every month";
+I18N.en.gl_rep_next = "Done. Next one: {d}";
+I18N.en.gl_list_done = "Cards in this list count as done";
+I18N.en.gl_wip = "Started: {n}. Finish one before taking another";
+I18N.en.gl_drag_touch = "Press and hold a card, then drag it. The circle marks it done.";
+I18N.en.gl_drag_mouse = "Drag cards with the mouse. The circle marks a card done and moves it to the done list.";
+I18N.en.gl_tpl_buy = "Product from China";
+I18N.en.gl_tpl_buy_d = "From finding a supplier to arrival";
+I18N.en.gl_tpl_trip = "Trip to China";
+I18N.en.gl_tpl_trip_d = "Documents, meetings and purchases";
+I18N.en.gl_b_plan_ph = "Documents:\n- Passport by May 15\n- Visa !\n\nShopping:\n- Suitcase #home";
+I18N.en.gl_tpl_buy_lists = "Find|Check|Order|In transit|Done";
+I18N.en.gl_tpl_buy_cards = "Describe the product: photo, size, material;Find 3 suppliers;Compare prices and minimum order|Ask for factory photos and video;Order a sample;Calculate the price with delivery|Agree on colour, size and packaging;Pay the deposit|Get the tracking number;Check weight and boxes|";
+I18N.en.gl_tpl_trip_lists = "Documents|Before departure|In China|After the trip|Done";
+I18N.en.gl_tpl_trip_cards = "Check passport validity;Get a visa;Buy tickets;Insurance|Book a hotel near the market;Arrange factory meetings;Set up WeChat and Alipay;Internet and SIM card|Visit factories;Choose samples;Write down prices and contacts|Compare offers;Place the order;Sum up expenses|";
+I18N.en.gl_tpl_goal_cards = "Write the goal in one sentence;Why it matters to me|First 15-minute step|||";
+I18N.en.gl_tpl_kanban_cards = "Write down everything on your mind|Pick the single most important task||";
+I18N.en.gl_tpl_day_cards = "Main task of the day|Calls and replies|Review the day;Plan for tomorrow|";
+I18N.en.gl_tpl_study_cards = "List the topics;Set the exam date|Lesson 1|Review yesterday's material|";
+I18N.en.gl_tpl_kaizen_cards = "What wasted time today?|What can be removed or simplified?||";
+I18N.en.gl_tpl_year_cards = "First quarter goal||||";
 I18N.en.gl_f_board = "Board";
 I18N.en.gl_f_list = "List";
 I18N.en.gl_f_done = "Done";

@@ -14,18 +14,19 @@
 // =====================================================
 (function (U) {
   "use strict";
-  var c = U.core;
+  var c = U.core, K = U.boardkit;
   var $ = c.$, esc = c.esc, toast = c.toast, state = c.state;
 
   var HZ = ["5y", "year", "month", "week"];
   var LEVEL = { "5y": 4, year: 3, month: 2, week: 1 };
   var COLS = ["inbox", "plan", "doing", "done"];
-  var COLORS = ["blue", "green", "orange", "red", "purple", "pink", "teal", "gray"];
+  var COLORS = ["red", "green", "orange", "blue", "purple", "pink", "teal", "gray"];
   var LBL = ["green", "yellow", "orange", "red", "purple", "blue", "teal", "pink"], LBL_MAX = 6;   // цвета меток (файл 79)
-  var TPL = [["goal", "green"], ["kanban", "blue"], ["day", "orange"], ["study", "purple"], ["kaizen", "teal"], ["year", "red"]];
+  var TPL = [["buy", "red"], ["trip", "orange"], ["goal", "green"], ["kanban", "blue"], ["day", "orange"], ["study", "purple"], ["kaizen", "teal"], ["year", "red"]];
   var FOCUS_MAX = 3, UNDO_MS = 8000;
   var S = { goals: [], tasks: [], boards: [], lists: [], days: {}, doneOld: 0, hist: [], loaded: false, loading: false, missing: false, view: "today", board: null, q: "", compose: null,
-    boardCol: "plan", goalFilter: "", calMonth: null, calSel: null, calDir: "", dlg: null, uid: null, bound: false, ext: false };
+    goalFilter: "", calMonth: null, calSel: null, calDir: "", dlg: null, uid: null, bound: false, ext: false,
+    auto: false, flt: "", attn: "", more: {}, from: {}, spawn: {} };   // auto — в базе запущен файл 111: повтор задач и отметка «список готового»
   // S.ext — в базе запущен файл 79: у карточек есть метки, начало и свой порядок. Без него доска работает как раньше.
 
   function db() { return c.db(); }
@@ -87,8 +88,9 @@
         db().from("my_goals").select("id, metric, target").limit(1),              // есть ли файл 110: цель числом
         db().from("my_tasks").select("id", { count: "exact", head: true }).eq("col", "done")   // сколько дел сделано за всё время — шаги героя
         , db().from("my_tasks").select("id, title, col, goal_id, focus_min, labels, notes, done_at").eq("col", "done").lt("done_at", since).order("done_at", { ascending: false }).limit(1000)   // старые сделанные дела: рост по сферам
+        , db().from("my_tasks").select("id, repeat").limit(1), db().from("my_lists").select("id, is_done").limit(1)   // есть ли файл 111
       ]);
-      S.ext = !r[5].error; S.num = !r[6].error;
+      S.ext = !r[5].error; S.num = !r[6].error; S.auto = !r[9].error && !r[10].error;
       var err = r[0].error || r[1].error || r[2].error || r[3].error || r[4].error;
       if (err) { if (isMissing(err)) S.missing = true; else c.handleError(err); }
       else {
@@ -121,8 +123,40 @@
     if (!quiet) render();
     return data;
   }
+  // ---------- «сделано» и список «Готово» — одно и то же ----------
+  function doneList(bid) { return boardLists(bid).filter(K.isDone)[0] || null; }
+  // отметили карточку — она сама уходит в «Готово»; сняли отметку — возвращается; положили в «Готово» — отмечается сделанной
+  function sync(x, patch) {
+    var old = x || {}, bid = "board_id" in patch ? patch.board_id : old.board_id; if (!bid || SQ.is(bid)) return patch;
+    var was = old.col === "done", dl = doneList(bid), lid = patch.list_id || old.list_id, moved = !!patch.list_id && patch.list_id !== old.list_id, col = patch.col || old.col || "plan";
+    if (!dl) return patch;
+    var inDone = K.isDone(lst(lid)), before = !!x && K.isDone(lst(old.list_id));
+    function go(l) { patch.list_id = l.id; if (S.ext) patch.pos = nextPos("l:" + l.id); }
+    if (moved || !x) { if (inDone) patch.col = "done"; else if (before && was && col === "done") patch.col = "plan"; else if (col === "done" && !was && !inDone) { S.from[old.id] = lid; go(dl); } }
+    else if (col === "done" && !was && !inDone) { S.from[old.id] = old.list_id; go(dl); }
+    else if (col !== "done" && was && inDone) { var ls = boardLists(bid), b = lst(S.from[old.id]); if (!b || b.board_id !== bid || K.isDone(b)) b = ls.filter(function (l) { return !K.isDone(l); }).pop(); if (b) go(b); }
+    return patch;
+  }
+  // повторяющуюся задачу сделали — следующая уже создана, с новым сроком и чистым чек-листом
+  async function spawn(prev, x) {
+    var d = K.nextDue(prev.due, prev.repeat, today()), gap = prev.due && prev.start_date ? daysBetween(prev.start_date, prev.due) : null;
+    var n = { title: prev.title, col: "plan", due: d, goal_id: prev.goal_id || null, notes: prev.notes || null, checklist: (prev.checklist || []).map(function (i) { return { t: i.t, d: false }; }), repeat: prev.repeat, board_id: prev.board_id || null, list_id: prev.list_id || null };
+    if (S.ext) { n.labels = prev.labels || []; n.start_date = gap === null ? null : addDays(d, -gap); n.pos = prev.pos || 0; }
+    var res = await db().from("my_tasks").insert(n).select().single(); if (res.error) { fail(res.error); return; }
+    S.tasks.push(res.data); S.spawn[x.id] = { id: res.data.id, rep: prev.repeat }; render();
+    toast(t("gl_rep_next", { d: fmtDay(d) }));
+  }
+  // отметку сняли: созданная следом задача не нужна, повтор возвращается
+  function unspawn(x, patch) {
+    var sp = S.spawn[x.id]; if (!sp) return; delete S.spawn[x.id];
+    var n = task(sp.id); if (!n || n.col === "done") return;
+    patch.repeat = sp.rep; S.tasks = S.tasks.filter(function (y) { return y !== n; }); dbDelete("my_tasks", n.id, function () { S.tasks.push(n); });
+  }
   async function saveTask(id, patch) {
-    var x = id ? task(id) : null, prev = x ? Object.assign({}, x) : null;
+    var x = id ? task(id) : null, prev = x ? Object.assign({}, x) : null, rep = null;
+    patch = sync(x, patch);
+    if (x && patch.col === "done" && x.col !== "done") { var rp = "repeat" in patch ? patch.repeat : x.repeat; if (rp) { rep = Object.assign({}, prev, patch, { repeat: rp, list_id: K.isDone(lst(prev.list_id)) ? patch.list_id : prev.list_id, pos: prev.pos, due: "due" in patch ? patch.due : prev.due }); patch.repeat = null; } }
+    if (x && patch.col && patch.col !== "done" && x.col === "done") unspawn(x, patch);
     if (x) { Object.assign(x, patch); if (patch.col) x.done_at = patch.col === "done" ? x.done_at || new Date().toISOString() : null; render(); }   // время ставит база, здесь — чтобы счёт изменился сразу
     var q = id ? db().from("my_tasks").update(patch).eq("id", id) : db().from("my_tasks").insert(patch);
     var res = await q.select().single();
@@ -130,6 +164,7 @@
     var data = res.data || Object.assign({ id: id }, patch);
     if (x) Object.assign(x, data); else S.tasks.push(data);
     render();
+    if (rep) await spawn(rep, x);
     return data;
   }
   function saveGoal(id, patch) { return saveRow("my_goals", "goals", id, patch); }
@@ -150,12 +185,15 @@
     if (!S.ext) { if (moved) saveTask(id, patch); return; }
     var cur = ids.map(task).filter(Boolean).sort(byPos).map(function (y) { return y.id; });
     if (!moved && cur.join() === ids.join()) return;
-    var prev = Object.assign({}, x);
-    Object.assign(x, patch);
+    var prev = Object.assign({}, x), want = Object.assign({}, patch);
+    sync(x, patch);
+    if (patch.col && patch.col !== x.col && (x.repeat || S.spawn[id])) { await saveTask(id, patch); return; }   // повтор создаёт следующую задачу
+    if (want.list_id) patch.list_id = want.list_id;
+    Object.assign(x, patch); if (patch.col) x.done_at = patch.col === "done" ? x.done_at || new Date().toISOString() : null;
     ids.forEach(function (k, i) { var y = task(k); if (y) y.pos = i + 1; });
     render();
     if (moved) {
-      var res = await db().from("my_tasks").update(Object.assign({ pos: ids.indexOf(id) + 1 }, patch)).eq("id", id).select().single();
+      var res = await db().from("my_tasks").update(Object.assign({}, patch, { pos: ids.indexOf(id) + 1 })).eq("id", id).select().single();
       if (res.error) { Object.assign(x, prev); fail(res.error); load(); return; }
       if (res.data) Object.assign(x, res.data);
     }
@@ -220,20 +258,45 @@
   }
 
   // ---------- доски ----------
-  async function createBoard(row, tpl) {
+  // карточки пачкой: из вставленного текста или из шаблона
+  async function addCards(rows) {
+    if (!rows.length) return 0;
+    var res = await db().from("my_tasks").insert(rows).select();
+    if (res.error) { fail(res.error); return 0; }
+    if (Array.isArray(res.data)) S.tasks = S.tasks.concat(res.data); else await load();
+    return rows.length;
+  }
+  function cardRow(k, at) {
+    var x = { title: k.title, col: k.done ? "done" : at.col || "plan", due: k.due || null, checklist: k.checklist || [], goal_id: at.goal || null, board_id: at.board || null, list_id: at.list || null };
+    if (S.ext) { x.labels = k.labels || []; x.pos = at.pos; }
+    if (S.auto) x.repeat = k.done ? null : k.repeat || null;
+    return x;
+  }
+  function parseOpts(bid) { return { today: today(), repeat: S.auto, urgent: t("gl_urgent"), labels: boardLabels(bid).filter(function (l) { return l.n; }) }; }
+  async function createBoard(row, tpl, plan) {
     var b = await saveBoard(null, Object.assign({ viewed_at: new Date().toISOString() }, row), true);
     if (!b) return null;
-    var names = t(tpl ? "gl_tpl_" + tpl + "_lists" : "gl_tpl_empty_lists").split("|").filter(Boolean).slice(0, 30);
-    var res = await db().from("my_lists").insert(names.map(function (n, i) { return { board_id: b.id, title: n.slice(0, 100), pos: i + 1 }; })).select();
+    var names = t(tpl ? "gl_tpl_" + tpl + "_lists" : "gl_tpl_empty_lists").split("|").filter(Boolean).slice(0, 30).map(function (n) { return n.trim().slice(0, 100); }), put = names.map(function () { return []; });
+    if (plan && plan.heads) {   // в плане есть заголовки — они и становятся списками
+      var first = names[0], last = names[names.length - 1]; names = []; put = [];
+      plan.lists.forEach(function (l) { names.push(l.title || first); put.push(l.cards); });
+      if (!names.some(function (n) { return K.isDone({ title: n }); })) { names.push(last); put.push([]); }
+    } else if (plan && plan.cards) put[0] = plan.lists[0].cards;
+    else if (tpl) t("gl_tpl_" + tpl + "_cards").split("|").forEach(function (cs, i) { if (put[i]) put[i] = cs.split(";").map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) { return { title: x }; }); });
+    var res = await db().from("my_lists").insert(names.map(function (n, i) { return { board_id: b.id, title: n, pos: i + 1 }; })).select();
     if (res.error) fail(res.error);
-    else if (Array.isArray(res.data) && res.data.length) S.lists = S.lists.concat(res.data);
-    else await load();
+    else {
+      if (Array.isArray(res.data) && res.data.length) S.lists = S.lists.concat(res.data); else await load();
+      var ls = boardLists(b.id), rows = [], dl = doneList(b.id);
+      put.forEach(function (cs, i) { cs.forEach(function (k, n) { var l = k.done && dl ? dl : ls[i], dn = K.isDone(l); if (l) rows.push(cardRow(dn ? Object.assign({}, k, { done: true }) : k, { board: b.id, list: l.id, goal: b.goal_id, pos: n + 1 })); }); });
+      await addCards(rows);
+    }
     openBoard(b.id);
     return b;
   }
   function openBoard(id) {
     if (SQ.is(id)) { S.board = null; SQ.show(id); return; }
-    S.view = "boards"; S.board = id; S.q = "";
+    S.view = "boards"; S.board = id; S.q = ""; S.flt = "";
     var b = brd(id);
     if (b) { b.viewed_at = new Date().toISOString(); db().from("my_boards").update({ viewed_at: b.viewed_at }).eq("id", id).then(function () {}); }
     render(); window.scrollTo(0, 0);
@@ -409,9 +472,11 @@
     return cover(b.color, b.main ? COLS.map(function (k) { return cs.filter(function (x) { return x.col === k; }).map(isD); }) : boardLists(b.id).map(function (l) { return cs.filter(function (x) { return x.list_id === l.id; }).sort(byPos).map(isD); }));
   }
   function tile(b) {
-    var cards = boardCards(b.id), open = cards.filter(function (x) { return x.col !== "done"; }).length, g = goal(b.goal_id), p = g ? progress(g) : null;
+    var cards = boardCards(b.id), left = cards.filter(function (x) { return x.col !== "done"; }), open = left.length, g = goal(b.goal_id), p = g ? progress(g) : null;
+    var late = left.filter(function (x) { return K.bucket(x, today()) === "over"; }).length, nx = left.filter(function (x) { return x.due && x.due >= today(); }).sort(byDue)[0];
+    var sign = late ? '<span class="gl-chip late">' + esc(t("gl_b_over")) + ": " + late + "</span>" : nx ? '<span class="gl-chip' + (nx.due === today() ? " now" : "") + '">' + esc(t("gl_b_next", { d: fmtDay(nx.due, true) })) + "</span>" : "";
     return '<article class="gl-btile"><button type="button" class="gl-bopen" data-gl="open-board" data-id="' + b.id + '">' + boardCover(b) +
-      '<span class="gl-btitle">' + esc(b.title) + '</span><span class="gl-meta">' + esc(t("gl_b_count", { n: open, d: cards.length - open })) + "</span>" +
+      '<span class="gl-btitle">' + esc(b.title) + '</span><span class="gl-meta">' + esc(t("gl_b_count", { n: open, d: cards.length - open })) + "</span>" + (sign ? '<span class="gl-bsign">' + sign + "</span>" : "") +
       (g ? '<span class="gl-bgoal"><span class="gl-chip goal">' + esc(g.title) + '</span><span class="gl-bar"><span style="width:' + p.pct + '%"></span></span></span>' : "") + "</button>" +
       (b.main ? "" : '<button type="button" class="gl-bstar' + (b.starred ? " on" : "") + '" data-gl="star" data-id="' + b.id + '" aria-pressed="' + !!b.starred + '" title="' + esc(t(b.starred ? "gl_unstar" : "gl_star")) + '" aria-label="' + esc(t(b.starred ? "gl_unstar" : "gl_star")) + '">★</button>') + "</article>";
   }
@@ -433,12 +498,59 @@
     }).join("") + "</ul></div></section>";
     return out;
   }
+  // что требует внимания на всех досках сразу
+  var BKT = ["over", "today", "week"];
+  function bname(k) { return t(k === "over" ? "gl_b_over" : k === "today" ? "gl_v_today" : "gl_b_week"); }
+  function attn(k) { var d = today(); return S.tasks.filter(function (x) { return K.bucket(x, d) === k; }).sort(byDue); }
+  function attnHtml() {
+    if (!S.tasks.some(function (x) { return x.col !== "done"; })) return "";
+    var by = {}; BKT.forEach(function (k) { by[k] = attn(k); });
+    var any = BKT.some(function (k) { return by[k].length; }), sel = S.attn && by[S.attn].length ? S.attn : "", ls = sel ? by[sel] : [];
+    return '<section class="gl-attn" aria-label="' + esc(t("gl_b_attn")) + '"><div class="gl-attn-n">' + BKT.map(function (k) {
+      return '<button type="button" class="gl-an k-' + k + (by[k].length ? "" : " zero") + '" data-gl="attn" data-k="' + k + '" aria-expanded="' + (sel === k) + '"' + (by[k].length ? "" : " disabled") + "><b>" + by[k].length + "</b><span>" + esc(bname(k)) + "</span></button>"; }).join("") + "</div>" +
+      (sel ? '<ul class="gl-list gl-attn-l">' + ls.slice(0, 20).map(function (x) { return row(x, true); }).join("") + "</ul>" + (ls.length > 20 ? '<p class="gl-meta">' + esc(t("gl_more", { n: ls.length - 20 })) + "</p>" : "") : any ? "" : '<p class="gl-meta gl-attn-ok">' + esc(t("gl_b_clear")) + "</p>") +
+      '<div class="gl-attn-a"><button type="button" class="btn btn-primary btn-sm" data-gl="plan-day">' + U.icon("sun", 18) + esc(t("gl_b_planday")) + "</button>" +
+      (by.over.length ? '<button type="button" class="btn btn-sm" data-gl="over-fix">' + esc(t("gl_b_overfix")) + "</button>" : "") + "</div></section>";
+  }
+  // просроченное — на сегодня одной кнопкой; 8 секунд можно вернуть
+  function overFix() {
+    var d = today(), ls = attn("over"), was = ls.map(function (x) { return x.due; }); if (!ls.length) return;
+    ls.forEach(function (x) { x.due = d; }); S.attn = "today"; render();
+    later(t("gl_b_moved_today", { n: ls.length }), function () {
+      db().from("my_tasks").update({ due: d }).in("id", ls.map(function (x) { return x.id; })).then(function (r) { if (r.error) { fail(r.error); load(); } });
+    }, function () { ls.forEach(function (x, i) { x.due = was[i]; }); });
+  }
+  // план дня: самое важное со всех досок — в фокус дня, не больше трёх
+  async function planDay() {
+    var d = today(), room = FOCUS_MAX - focusList(d).length; if (room <= 0) { toast(t("gl_e_focus_full"), "error"); S.view = "today"; render(); return; }
+    var pick = K.dayPlan(S.tasks.filter(function (x) { return !x.board_id || (brd(x.board_id) && !brd(x.board_id).archived); }), d).slice(0, room), n = 0;
+    if (!pick.length) { toast(t("gl_b_plan_none")); return; }
+    for (var i = 0; i < pick.length; i++) if (await setFocus(pick[i].id)) n++;
+    if (n) { S.view = "today"; S.board = null; render(); window.scrollTo(0, 0); toast(t("gl_b_planned", { n: focusList(d).length })); }
+  }
+  // отбор карточек внутри доски
+  function fits(x) { var f = S.flt; if (!f) return true; if (f.indexOf("l:") === 0) return labelsOf(x).some(function (l) { return lblColor(l.c) + "|" + String(l.n || "").trim() === f.slice(2); }); return K.bucket(x, today()) === f; }
+  function filterHtml(bid) {
+    var cs = boardCards(bid), d = today(), o = BKT.map(function (k) { return [k, bname(k), cs.filter(function (x) { return K.bucket(x, d) === k; }).length, ""]; })
+      .concat(boardLabels(bid === "main" ? "" : bid).filter(function (l) { return l.n; }).slice(0, 8).map(function (l) { var k = l.c + "|" + l.n; return ["l:" + k, l.n, cs.filter(function (x) { return x.col !== "done" && labelsOf(x).some(function (y) { return lblColor(y.c) + "|" + String(y.n || "").trim() === k; }); }).length, l.c]; }))
+      .filter(function (q) { return q[2] || S.flt === q[0]; });
+    if (S.flt && !o.some(function (q) { return q[0] === S.flt; })) S.flt = "";
+    if (!o.length) return "";
+    return '<div class="gl-flt" role="group" aria-label="' + esc(t("gl_b_filter")) + '">' + [["", t("gl_b_allcards"), "", ""]].concat(o).map(function (q) {
+      return '<button type="button" class="gl-fb' + (BKT.indexOf(q[0]) === -1 ? "" : " k-" + q[0]) + '" data-gl="flt" data-k="' + esc(q[0]) + '" aria-pressed="' + (S.flt === q[0]) + '">' + (q[3] ? '<i class="gl-sw gl-c-' + q[3] + '"></i>' : "") + esc(q[1]) + (q[2] === "" ? "" : " <b>" + q[2] + "</b>") + "</button>"; }).join("") + "</div>";
+  }
+  function progHtml(bid) {
+    var cs = boardCards(bid), dn = cs.filter(function (x) { return x.col === "done"; }).length, p = cs.length ? Math.round(dn * 100 / cs.length) : 0; if (!cs.length) return "";
+    return '<div class="gl-bsub gl-prog"><span>' + esc(t("gl_b_progress", { d: dn, t: cs.length })) + '</span><span class="gl-bar"><span style="width:' + p + '%"></span></span><b>' + p + "%</b></div>";
+  }
+  function moreBtn(key, hid) { return hid > 0 || S.more[key] ? '<button type="button" class="gl-addc gl-moreb" data-gl="more" data-k="' + esc(key) + '">' + esc(S.more[key] ? t("gl_b_less") : t("gl_b_more", { n: hid })) + "</button>" : ""; }
   function renderBoardsHome() {
     var act = S.boards.filter(function (b) { return !b.archived && !SQ.is(b.id); }), arch = S.boards.filter(function (b) { return b.archived; });
     // каждая доска показана один раз: сначала отмеченные ★, потом недавно открытые
     act.sort(function (a, b) { return !!b.starred - !!a.starred || String(b.viewed_at || "").localeCompare(String(a.viewed_at || "")); });
     var html = '<div class="gl-search"><input id="gl-q" class="input" type="search" maxlength="100" autocomplete="off" data-gl-input="q" placeholder="' + esc(t("gl_b_search_ph")) + '" aria-label="' + esc(t("gl_b_search_ph")) + '" value="' + esc(S.q) + '"></div>';
     if (S.q.trim()) return html + searchHtml();
+    html += attnHtml();
     html += bsec(t("gl_b_mine"), tile(mainBoard()) + act.map(tile).join("") + '<button type="button" class="gl-bnew" data-gl="new-board">' + U.icon("plus", 20) + esc(t("gl_b_new").replace(/^\+\s*/, "")) + "</button>");
     html += '<section class="gl-bsec"><h2 class="gl-bsh">' + esc(t("gl_b_templates")) + '</h2><p class="gl-meta">' + esc(t("gl_b_tpl_hint")) + '</p><div class="gl-bgrid gl-tplrow">' + TPL.map(function (p) {
       return '<button type="button" class="gl-tpl" data-gl="tpl" data-k="' + p[0] + '">' + cover(p[1], t("gl_tpl_" + p[0] + "_lists").split("|").map(function (_, i) { return [0, 0, 0, 0].slice(0, [3, 4, 2, 1, 2][i] || 1); })) + '<span class="gl-btitle">' + esc(t("gl_tpl_" + p[0])) + '</span><span class="gl-meta">' + esc(t("gl_tpl_" + p[0] + "_d")) + "</span></button>";
@@ -466,9 +578,9 @@
   }
   function card(x, withCheck) {
     var nx = touch() ? nextOf(x) : null, d = today(), ck = x.checklist || [], cd = ck.filter(function (i) { return i.d; }).length, nt = String(x.notes || "").trim();
-    return '<article class="gl-card' + (x.col === "done" ? " is-done" : "") + '" draggable="true" data-gl="edit-task" data-id="' + x.id + '" tabindex="0">' +
+    return '<article class="gl-card' + (x.col === "done" ? " is-done" : "") + '" draggable="' + !touch() + '" data-gl="edit-task" data-id="' + x.id + '" tabindex="0">' +
       (x.focus_date === d ? '<span class="gl-star" title="' + esc(t("gl_focus")) + '">★</span>' : "") + lblHtml(x) +
-      '<div class="gl-ctr">' + (withCheck ? checkBtn(x, true) : "") + '<div class="gl-ct">' + esc(x.title) + '</div></div><div class="gl-chips">' + dueChip(x) + goalChip(x) +
+      '<div class="gl-ctr">' + (withCheck ? checkBtn(x, true) : "") + '<div class="gl-ct">' + esc(x.title) + '</div></div><div class="gl-chips">' + dueChip(x) + (x.repeat ? '<span class="gl-chip">↻ ' + esc(t("gl_rep_" + x.repeat)) + "</span>" : "") + goalChip(x) +
       (nt ? '<span class="gl-chip gl-ico" title="' + esc(t("gl_has_notes")) + '" aria-label="' + esc(t("gl_has_notes")) + '">≡</span>' : "") +
       (ck.length ? '<span class="gl-chip' + (cd === ck.length ? " ok" : "") + '">☑ ' + cd + "/" + ck.length + "</span>" : "") + (x.focus_min ? '<span class="gl-chip">' + esc(t("gl_min", { n: x.focus_min })) + "</span>" : "") + "</div>" +
       (nx ? '<button type="button" class="gl-next" data-gl="move-next" data-id="' + x.id + '" aria-label="' + esc(t("gl_move_to", { to: nx.name })) + '">' + esc(nx.name) + U.icon("chevron", 16) + "</button>" : "") + "</article>";
@@ -485,8 +597,8 @@
   // «+ Добавить карточку» как в Trello: кнопка внизу списка, по нажатию — поле, которое растёт вниз по мере набора
   function composer(key) {
     if (S.compose !== key) return '<button type="button" class="gl-addc" data-gl="compose" data-k="' + esc(key) + '">' + esc(t("gl_add_card")) + "</button>";
-    return '<form class="gl-addf" data-gl-form="addcard" data-k="' + esc(key) + '"><textarea id="' + composeId(key) + '" class="input gl-grow" rows="3" maxlength="200" placeholder="' + esc(t("gl_add_card_ph")) + '" aria-label="' + esc(t("gl_add_card_ph")) + '"></textarea>' +
-      '<div class="gl-addact"><button type="submit" class="btn btn-primary btn-sm">' + esc(t("gl_add_card_btn")) + '</button><button type="button" class="gl-x" data-gl="compose-close" title="' + esc(t("gl_cancel")) + '" aria-label="' + esc(t("gl_cancel")) + '">✕</button></div></form>';
+    return '<form class="gl-addf" data-gl-form="addcard" data-k="' + esc(key) + '"><textarea id="' + composeId(key) + '" class="input gl-grow" rows="3" maxlength="20000" placeholder="' + esc(t("gl_add_card_ph")) + '" aria-label="' + esc(t("gl_add_card_ph")) + '"></textarea>' +
+      '<div class="gl-addact"><button type="submit" class="btn btn-primary btn-sm">' + esc(t("gl_add_card_btn")) + '</button><button type="button" class="gl-x" data-gl="compose-close" title="' + esc(t("gl_cancel")) + '" aria-label="' + esc(t("gl_cancel")) + '">✕</button></div><p class="gl-meta gl-achint">' + esc(t("gl_ac_hint")) + "</p></form>";
   }
   function composeId(key) { return "gl-ac-" + String(key).replace(/[^A-Za-z0-9_-]/g, "_"); }
   function focusCompose() {
@@ -499,15 +611,15 @@
     list.forEach(function (x) { (by[x.col] || by.inbox).push(x); });
     by.done.sort(function (a, b) { return String(b.done_at || "").localeCompare(String(a.done_at || "")); });
     ["inbox", "plan", "doing"].forEach(function (k) { by[k].sort(byPos); });
-    return boardHead(mainBoard()) +
-      '<div class="gl-colswitch">' + COLS.map(function (k) { return '<button type="button" data-gl="boardcol" data-c="' + k + '" aria-pressed="' + (S.boardCol === k) + '">' + esc(t("gl_c_" + k)) + " · " + by[k].length + "</button>"; }).join("") + "</div>" +
-      '<div class="gl-canvas gl-bg-gray"><div class="gl-board">' + COLS.map(function (k) {
-        var arr = by[k], shown = k === "done" ? arr.slice(0, 30) : arr;
-        return '<section class="gl-col" data-col="' + k + '"' + (S.boardCol === k ? " data-active" : "") + '><div class="gl-colh"><h3>' + esc(t("gl_c_" + k)) + '</h3><span class="gl-meta">' + arr.length + "</span></div>" +
-          (k !== "done" ? '<div class="gl-colhint">' + esc(t("gl_h_" + k)) + "</div>" : "") + shown.map(function (x) { return card(x); }).join("") +
-          (arr.length > shown.length ? '<span class="gl-meta">' + esc(t("gl_hidden", { n: arr.length - shown.length })) + "</span>" : "") +
+    return boardHead(mainBoard()) + filterHtml("main") +
+      '<div class="gl-colswitch gl-lswitch">' + COLS.map(function (k, i) { return '<button type="button" data-gl="golist" data-id="c:' + k + '" aria-pressed="' + (i === 0) + '">' + esc(t("gl_c_" + k)) + " · " + by[k].length + "</button>"; }).join("") + "</div>" +
+      '<div class="gl-canvas gl-bg-gray"><div class="gl-lrow gl-main">' + COLS.map(function (k) {
+        var all = by[k], arr = all.filter(fits), lim = k === "done" && !S.more["c:done"] ? 5 : k === "done" ? 100 : arr.length, shown = arr.slice(0, lim);
+        return '<section class="gl-col gl-lcol" data-col="' + k + '" data-slot="c:' + k + '"><div class="gl-colh"><h3>' + esc(t("gl_c_" + k)) + '</h3><span class="gl-meta">' + all.length + "</span></div>" +
+          (k === "doing" && all.length > 3 ? '<div class="gl-colhint warn">' + esc(t("gl_wip", { n: all.length })) + "</div>" : k !== "done" ? '<div class="gl-colhint">' + esc(t("gl_h_" + k)) + "</div>" : "") + shown.map(function (x) { return card(x, true); }).join("") +
+          (S.flt && !arr.length && all.length ? '<p class="gl-meta gl-nofit">' + esc(t("gl_b_nofit")) + "</p>" : "") + (k === "done" ? moreBtn("c:done", arr.length - shown.length) : "") +
           (k !== "done" ? composer("c:" + k) : "") + "</section>";
-      }).join("") + '</div></div><p class="gl-meta gl-foot">' + esc(t("gl_board_hint")) + "</p>";
+      }).join("") + '</div></div><p class="gl-meta gl-foot">' + esc(t(touch() ? "gl_drag_touch" : "gl_drag_mouse")) + "</p>";
   }
 
   // ---------- Своя доска (свои списки) ----------
@@ -515,15 +627,16 @@
     var ls = boardLists(b.id);
     var html = boardHead(b);
     if (b.archived) html += '<div class="gl-banner"><span>' + esc(t("gl_b_in_archive")) + '</span><button type="button" class="btn btn-sm" data-gl="unarchive" data-id="' + b.id + '">' + esc(t("gl_b_restore")) + "</button></div>";
-    if (ls.length > 1) html += '<div class="gl-colswitch gl-lswitch">' + ls.map(function (l, i) { return '<button type="button" data-gl="golist" data-id="' + l.id + '" aria-pressed="' + (i === 0) + '">' + esc(l.title) + " · " + S.tasks.filter(function (x) { return x.list_id === l.id; }).length + "</button>"; }).join("") + "</div>";
+    html += progHtml(b.id) + filterHtml(b.id);
+    if (ls.length > 1) html += '<div class="gl-colswitch gl-lswitch">' + ls.map(function (l, i) { return '<button type="button" data-gl="golist" data-id="l:' + l.id + '" aria-pressed="' + (i === 0) + '">' + esc(l.title) + " · " + S.tasks.filter(function (x) { return x.list_id === l.id; }).length + "</button>"; }).join("") + "</div>";
     html += '<div class="gl-canvas gl-bg-' + esc(b.color) + '"><div class="gl-lrow">' + ls.map(function (l) {
-      var cs = S.tasks.filter(function (x) { return x.list_id === l.id; }).sort(byPos);
-      return '<section class="gl-col gl-lcol" data-list="' + l.id + '"><div class="gl-colh"><button type="button" class="gl-lt" data-gl="edit-list" data-id="' + l.id + '" title="' + esc(t("gl_list")) + '">' + esc(l.title) + '</button><span class="gl-meta">' + cs.length + "</span></div>" +
-        cs.map(function (x) { return card(x, true); }).join("") +
+      var all = S.tasks.filter(function (x) { return x.list_id === l.id; }), dn = K.isDone(l), key = "l:" + l.id, cs = all.filter(fits).sort(dn ? function (a, b) { return String(b.done_at || "").localeCompare(String(a.done_at || "")) || byPos(a, b); } : byPos), shown = dn && !S.more[key] ? cs.slice(0, 5) : cs;
+      return '<section class="gl-col gl-lcol' + (dn ? " is-donel" : "") + '" data-list="' + l.id + '" data-slot="' + key + '"><div class="gl-colh"><button type="button" class="gl-lt" data-gl="edit-list" data-id="' + l.id + '" title="' + esc(t("gl_list")) + '">' + (dn ? '<i class="gl-okd">' + CHECK + "</i>" : "") + esc(l.title) + '</button><span class="gl-meta">' + all.length + "</span></div>" +
+        shown.map(function (x) { return card(x, true); }).join("") + (S.flt && !cs.length && all.length ? '<p class="gl-meta gl-nofit">' + esc(t("gl_b_nofit")) + "</p>" : "") + (dn ? moreBtn(key, cs.length - shown.length) : "") +
         composer("l:" + l.id) + "</section>";
     }).join("") +
       '<form class="gl-col gl-newlist" data-gl-form="addlist"><input id="gl-al" class="input" maxlength="100" autocomplete="off" placeholder="' + esc(t("gl_add_list_ph")) + '" aria-label="' + esc(t("gl_add_list_ph")) + '"><button type="submit" class="btn btn-sm">' + esc(t("gl_add")) + "</button></form></div></div>" +
-      '<p class="gl-meta gl-foot">' + esc(t(touch() ? "gl_cboard_hint_touch" : "gl_cboard_hint")) + "</p>";
+      '<p class="gl-meta gl-foot">' + esc(t(touch() ? "gl_drag_touch" : "gl_drag_mouse")) + "</p>";
     return html;
   }
   function renderBoards() {
@@ -769,6 +882,7 @@
       '</div>' +
       (S.ext ? '<div class="gl-fr"><label class="gl-fld"><span>' + esc(t("gl_f_start")) + '</span><input id="glf-start" class="input" type="date" value="' + esc(x.start_date || "") + '"></label>' + due + "</div>" : '<div class="gl-fr">' + due + "</div>") +
       '<div class="gl-chips gl-qd">' + [["gl_v_today", today()], ["gl_qd_tom", addDays(today(), 1)], ["gl_in_week", addDays(today(), 7)], ["gl_no_due", ""]].map(function (q) { return '<button type="button" class="gl-qdb" data-gd="due" data-d="' + q[1] + '" aria-pressed="' + ((x.due || "") === q[1]) + '">' + esc(t(q[0])) + "</button>"; }).join("") + "</div>" +
+      (S.auto && !SQ.is(x.board_id) ? '<label class="gl-fld"><span>' + esc(t("gl_rep")) + '</span><select id="glf-rep" class="input">' + ["", "day", "work", "week", "month"].map(function (k) { return '<option value="' + k + '"' + ((x.repeat || "") === k ? " selected" : "") + ">" + esc(t("gl_rep_" + (k || "no"))) + "</option>"; }).join("") + "</select></label>" : "") +
       '<details class="gl-more"' + (id ? " open" : "") + "><summary>" + esc(t("gl_more_fields")) + '</summary><div class="gl-morein">' +
       (S.ext ? '<div class="gl-fld"><span>' + esc(t("gl_f_labels")) + '</span><div id="glf-lbls" class="gl-lbls gl-lbled"></div><div id="glf-lq" class="gl-lbls gl-lq hidden"></div>' +
         '<div id="glf-lnew" class="gl-lnew hidden"><div class="gl-lsw" role="radiogroup" aria-label="' + esc(t("gl_b_color")) + '">' + LBL.map(function (k, i) { return '<label class="gl-swl"><input type="radio" name="glf-lc" value="' + k + '"' + (i === 0 ? " checked" : "") + '><i class="gl-sw lg gl-c-' + k + '"></i><span class="sr-only">' + esc(t("gl_lc_" + k)) + "</span></label>"; }).join("") + "</div>" +
@@ -804,6 +918,7 @@
     var row0 = { title: title, due: $("#glf-due").value || null, goal_id: $("#glf-goal").value || null, notes: $("#glf-notes").value.trim() || null, checklist: S.dlg.check };
     if (bid) { row0.board_id = bid; row0.list_id = cv; row0.col = $("#glf-done").checked ? "done" : (old && old.board_id && old.col !== "done" ? old.col : "plan"); }
     else { row0.board_id = null; row0.list_id = null; row0.col = cv; }
+    if ($("#glf-rep")) { row0.repeat = $("#glf-rep").value || null; if (row0.repeat && !row0.due) row0.due = today(); }
     var slot = (bid ? "l:" : "c:") + cv, want = null;
     if (S.ext) {
       row0.start_date = $("#glf-start").value || null;
@@ -812,7 +927,7 @@
       if (ln0 && S.dlg.lnew && S.dlg.labels.length < LBL_MAX) { var lc0 = d.querySelector('input[name="glf-lc"]:checked'); S.dlg.labels.push({ c: lc0 ? lc0.value : LBL[0], n: ln0 }); }
       row0.labels = S.dlg.labels.filter(function (l) { return LBL.indexOf(l.c) !== -1; }).slice(0, LBL_MAX).map(function (l) { return l.n ? { c: l.c, n: l.n } : { c: l.c }; });
       if (!old || !inSlot(old, slot)) row0.pos = nextPos(slot);   // в новый список — вниз, как в Trello
-      if (!$("#glf-pos-w").classList.contains("hidden")) want = Number($("#glf-pos").value) || null;
+      if (!$("#glf-pos-w").classList.contains("hidden") && !K.isDone(bid && lst(cv))) want = Number($("#glf-pos").value) || null;
     }
     if (wantFocus && (!old || old.focus_date !== day)) {
       if (focusList(day).filter(function (y) { return y.id !== id; }).length >= FOCUS_MAX) { err(t("gl_e_focus_full")); return; }
@@ -821,7 +936,7 @@
     } else if (!wantFocus && old && old.focus_date === day) row0.focus_date = null;
     d.close();
     var res = await saveTask(id, row0);
-    if (res && want) {
+    if (res && want && inSlot(res, slot)) {
       var cur = S.tasks.filter(function (y) { return inSlot(y, slot); }).sort(byPos).map(function (y) { return y.id; });
       var ids = cur.filter(function (k) { return k !== res.id; }); ids.splice(Math.min(want - 1, ids.length), 0, res.id);
       if (ids.join() !== cur.join()) applyOrder(ids);
@@ -875,12 +990,13 @@
   }
   function openBoardDlg(id, preset) {
     preset = preset || {};
-    var b = id ? brd(id) : { title: preset.tpl ? t("gl_tpl_" + preset.tpl) : "", color: preset.color || "blue", goal_id: preset.goal || null };
+    var b = id ? brd(id) : { title: preset.tpl ? t("gl_tpl_" + preset.tpl) : "", color: preset.color || "red", goal_id: preset.goal || null };
     if (!b) return;
     var d = dlg(), f = d.querySelector("form");
     S.dlg = { kind: "board", id: id || null };
     f.innerHTML = "<h2>" + esc(t(id ? "gl_board" : "gl_board_new")) + "</h2>" +
       '<label class="gl-fld"><span>' + esc(t("gl_b_title")) + '</span><input id="glb-title" class="input" maxlength="100" autocomplete="off" placeholder="' + esc(t("gl_b_title_ph")) + '" value="' + esc(b.title) + '"></label>' +
+      (id || preset.tpl ? "" : '<label class="gl-fld gl-plan"><span>' + esc(t("gl_b_plan_l")) + '</span><textarea id="glb-plan" class="input" rows="5" maxlength="30000" placeholder="' + esc(t("gl_b_plan_ph")) + '"></textarea></label><p class="gl-meta gl-plan-got" id="glb-got" aria-live="polite">' + esc(t("gl_ac_hint")) + "</p>") +
       '<fieldset class="gl-fld gl-colors"><legend>' + esc(t("gl_b_color")) + "</legend><div>" + COLORS.map(function (k) { return '<label class="gl-swl"><input type="radio" name="glb-color" value="' + k + '"' + (b.color === k ? " checked" : "") + '><i class="gl-sw lg gl-c-' + k + '"></i><span class="sr-only">' + k + "</span></label>"; }).join("") + "</div></fieldset>" +
       '<label class="gl-fld"><span>' + esc(t("gl_b_goal")) + '</span><select id="glb-goal" class="input"><option value="">' + esc(t("gl_f_nogoal")) + "</option>" + goalOptions(b.goal_id) + "</select></label>" +
       (id ? "" : '<label class="gl-fld"><span>' + esc(t("gl_b_tpl")) + '</span><select id="glb-tpl" class="input"><option value="">' + esc(t("gl_b_tpl_empty")) + "</option>" + TPL.map(function (p) { return '<option value="' + p[0] + '"' + (preset.tpl === p[0] ? " selected" : "") + ">" + esc(t("gl_tpl_" + p[0])) + " — " + esc(t("gl_tpl_" + p[0] + "_lists").split("|").join(" · ")) + "</option>"; }).join("") + "</select></label>") +
@@ -893,11 +1009,11 @@
     var title = $("#glb-title").value.trim();
     if (!title) { err(t("gl_b_need")); return; }
     var ck = d.querySelector('input[name="glb-color"]:checked');
-    var row0 = { title: title, color: ck ? ck.value : "blue", goal_id: $("#glb-goal").value || null };
+    var row0 = { title: title, color: ck ? ck.value : "red", goal_id: $("#glb-goal").value || null };
     if (S.dlg.id) { var r = await saveBoard(S.dlg.id, row0); if (r) d.close(); return; }
-    var tpl = $("#glb-tpl").value || null;
+    var tpl = $("#glb-tpl").value || null, plan = K.parse(($("#glb-plan") || {}).value, parseOpts(""));
     d.close();
-    await createBoard(row0, tpl);
+    await createBoard(row0, tpl, plan.cards || plan.heads ? plan : null);
   }
   function openListDlg(id) {
     var l = lst(id); if (!l) return;
@@ -907,6 +1023,7 @@
     f.innerHTML = "<h2>" + esc(t("gl_list")) + "</h2>" +
       '<label class="gl-fld"><span>' + esc(t("gl_list_title")) + '</span><input id="gll-title" class="input" maxlength="100" autocomplete="off" value="' + esc(l.title) + '"></label>' +
       '<div class="gl-rowf"><button type="button" class="btn btn-sm" data-gd="list-left"' + (i <= 0 ? " disabled" : "") + ">" + esc(t("gl_list_left")) + '</button><button type="button" class="btn btn-sm" data-gd="list-right"' + (i >= ls.length - 1 ? " disabled" : "") + ">" + esc(t("gl_list_right")) + "</button></div>" +
+      (S.auto ? '<label class="gl-cb"><input type="checkbox" id="gll-done"' + (K.isDone(l) ? " checked" : "") + "> " + esc(t("gl_list_done")) + "</label>" : "") +
       (n ? '<p class="gl-meta">' + esc(t("gl_list_nonempty")) + "</p>" : "") +
       '<div class="gl-dacts"><button type="button" class="btn gl-danger" data-gd="list-delete"' + (n ? " disabled" : "") + ">" + esc(t("gl_list_delete")) + '</button><span class="gl-sp"></span><button type="button" class="btn" data-gd="cancel">' + esc(t("gl_cancel")) + '</button><button type="submit" class="btn btn-primary">' + esc(t("gl_save")) + '</button></div><p class="gl-msg" id="glf-msg"></p>';
     d.showModal();
@@ -914,7 +1031,7 @@
   async function submitList(d) {
     var title = $("#gll-title").value.trim();
     if (!title) { err(t("gl_b_need")); return; }
-    var r = await saveRow("my_lists", "lists", S.dlg.id, { title: title });
+    var r = await saveRow("my_lists", "lists", S.dlg.id, Object.assign({ title: title }, $("#gll-done") ? { is_done: $("#gll-done").checked } : {}));
     if (r) d.close();
   }
   function openPicker() {
@@ -940,7 +1057,8 @@
   function qdPaint() { var v = ($("#glf-due") || {}).value || ""; document.querySelectorAll("#gl-dlg .gl-qdb").forEach(function (q) { q.setAttribute("aria-pressed", String(q.getAttribute("data-d") === v)); }); }
   function bindDialog(d) {
     var f = d.querySelector("form");
-    f.addEventListener("input", function (e) { if (e.target.id === "glf-due") qdPaint(); });
+    f.addEventListener("input", function (e) { if (e.target.id === "glf-due") qdPaint();
+      if (e.target.id === "glb-plan") { var p = K.parse(e.target.value, parseOpts("")), got = $("#glb-got"); got.textContent = p.cards || p.heads ? t("gl_b_plan_got", { l: p.heads || 1, c: p.cards }) : t("gl_ac_hint"); got.classList.toggle("ok", !!p.cards); } });
     f.addEventListener("submit", async function (e) {
       e.preventDefault(); if (!S.dlg) return;
       if (S.dlg.kind === "task") return submitTask(d);
@@ -1016,7 +1134,7 @@
   // ---------- отрисовка и события ----------
   var VIEWS = [["today", "sun"], ["square", "grid"], ["goals", "target"], ["boards", "board"], ["calendar", "calendar"]], shown = null;
   function render() {
-    homeRender();
+    homeRender(); if (S.dragOff) S.dragOff();
     var nav = $("#gl-nav"), body = $("#gl-body"); if (!nav || !body || state.tab !== "goals") return;
     if (nav.getAttribute("data-v") !== S.view + "|" + t("gl_v_today")) {
       nav.setAttribute("data-v", S.view + "|" + t("gl_v_today"));
@@ -1031,7 +1149,7 @@
     S.calDir = ""; peakView(); heroView();
     if (keep) { var el = document.getElementById(keep.id); if (el) { el.value = keep.v; el.focus(); } }
     body.querySelectorAll(".gl-grow").forEach(grow);
-    $("#tab-goals").classList.toggle("in-board", S.view === "boards" && !!S.board);
+    $("#tab-goals").classList.toggle("in-board", S.view === "boards" && !!S.board); body.classList.toggle("gl-board-on", S.view === "boards" && !!S.board);
     // после отметки или переноса доска остаётся там, куда её прокрутили
     var lr = body.querySelector(".gl-lrow"), sw = body.querySelector(".gl-colswitch"); if (sw) sw.scrollLeft = sl;
     if (lr) { lr.scrollLeft = left; lr.addEventListener("scroll", function () { listPaint(lr); }, { passive: true }); listPaint(lr); }
@@ -1050,6 +1168,15 @@
       b.setAttribute("aria-pressed", String(i === best));
       if (i === best) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 24;
     });
+  }
+  // поле карточки: одна строка или сразу много; сроки, метки и повтор берутся из текста
+  async function addFrom(k, raw) {
+    var l = k.indexOf("l:") === 0 ? lst(k.slice(2)) : null, b = l && brd(l.board_id), p = K.parse(raw, parseOpts(l ? l.board_id : "")), pos = nextPos(k), cs = [];
+    p.lists.forEach(function (g) { if (g.title && !g.cards.length) g.cards = [{ title: g.title }]; cs = cs.concat(g.cards); });
+    var rows = cs.map(function (x, i) { var at = l ? { board: l.board_id, list: l.id, goal: b && b.goal_id, pos: pos + i } : { col: k.slice(2), goal: S.goalFilter, pos: pos + i }; return cardRow(l && K.isDone(l) ? Object.assign({}, x, { done: true }) : x, at); });
+    S.flt = "";
+    var n = await addCards(rows); render(); focusCompose();   // поле остаётся открытым для следующей карточки
+    if (n > 1) toast(t("gl_ac_got", { n: n }));
   }
   function calGo(n) { S.calMonth = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + n, 1); S.calDir = n < 0 ? "from-l" : "from-r"; render(); }
   function bind() {
@@ -1092,9 +1219,13 @@
       else if (a === "peak") { S.peak = id; render(); }
       else if (a === "goal-done") { var g = goal(id); if (g) saveGoal(id, { status: g.status === "done" ? "active" : "done" }); }
       else if (a === "ics-goal") { var gg = goal(id); if (gg && gg.due) icsDeadline(t("gl_hz_" + gg.horizon) + ": " + gg.title, gg.due, [gg.why, gg.strategy].filter(Boolean).join("\n\n")); }
-      else if (a === "boardcol") { S.boardCol = b.getAttribute("data-c"); render(); }
+      else if (a === "attn") { var ak = b.getAttribute("data-k"); S.attn = S.attn === ak ? "" : ak; render(); }
+      else if (a === "over-fix") overFix();
+      else if (a === "plan-day") { b.disabled = true; planDay().then(function () { b.disabled = false; }); }
+      else if (a === "flt") { S.flt = b.getAttribute("data-k"); render(); }
+      else if (a === "more") { var mk = b.getAttribute("data-k"); S.more[mk] = !S.more[mk]; render(); }
       else if (a === "move-next") moveNext(id);
-      else if (a === "golist") { var gl = root.querySelector('.gl-lcol[data-list="' + id + '"]'), lr = gl && gl.parentNode; if (lr) b.parentNode.querySelectorAll("button").forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); }); if (lr) lr.scrollTo({ left: gl.offsetLeft - lr.querySelector(".gl-lcol").offsetLeft, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+      else if (a === "golist") { var gl = root.querySelector('.gl-lcol[data-slot="' + id + '"]'), lr = gl && gl.parentNode; if (lr) b.parentNode.querySelectorAll("button").forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); }); if (lr) lr.scrollTo({ left: gl.offsetLeft - lr.querySelector(".gl-lcol").offsetLeft, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
       else if (a === "home") { S.board = null; render(); }
       else if (a === "open-board") openBoard(id);
       else if (a === "new-board") openBoardDlg(null, { goal: b.getAttribute("data-goal") });
@@ -1114,16 +1245,11 @@
     root.addEventListener("submit", function (e) {
       if (e.target.getAttribute("data-hr-form")) { e.preventDefault(); U.hero.submit(e.target); return; }
       var kind = e.target.getAttribute("data-gl-form"); if (!kind) return; e.preventDefault();
-      var i = e.target.querySelector("input, textarea"), v = i.value.replace(/\s+/g, " ").trim(); if (!v) { i.focus(); return; } i.value = "";
+      var i = e.target.querySelector("input, textarea"), raw = i.value, v = raw.replace(/\s+/g, " ").trim(); if (!v) { i.focus(); return; } i.value = "";
       if (i.classList.contains("gl-grow")) grow(i);
       if (kind === "square") SQ.create(v, null);
       else if (kind === "quick") saveTask(null, withPos({ title: v.slice(0, 200), col: "inbox" }, "c:inbox")).then(function (r) { if (r) toast(t("gl_quick_ok")); });
-      else if (kind === "addcard") {
-        var k = e.target.getAttribute("data-k") || "", job = null;
-        if (k.indexOf("l:") === 0) { var l = lst(k.slice(2)), b = l && brd(l.board_id); if (l) job = saveTask(null, withPos({ title: v.slice(0, 200), col: "plan", board_id: l.board_id, list_id: l.id, goal_id: (b && b.goal_id) || null }, k)); }
-        else if (k.indexOf("c:") === 0) job = saveTask(null, withPos({ title: v.slice(0, 200), col: k.slice(2), goal_id: S.goalFilter || null }, k));
-        if (job) Promise.resolve(job).then(focusCompose, focusCompose); else focusCompose();   // поле остаётся открытым для следующей карточки
-      }
+      else if (kind === "addcard") addFrom(e.target.getAttribute("data-k") || "", raw);
       else if (kind === "addlist" && S.board && S.board !== "main") addList(S.board, v);
     });
     root.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.classList && e.target.classList.contains("gl-card")) { e.preventDefault(); openTask(e.target.getAttribute("data-id")); } });
@@ -1131,7 +1257,7 @@
     function dropZone(e) { return e.target.closest && e.target.closest(".gl-col[data-col], .gl-col[data-list]"); }
     function marker() { var m = document.getElementById("gl-dropm"); if (!m) { m = document.createElement("div"); m.id = "gl-dropm"; m.className = "gl-dropm"; m.setAttribute("aria-hidden", "true"); } return m; }
     function unmark() { var m = document.getElementById("gl-dropm"); if (m) m.remove(); root.querySelectorAll(".gl-col.over").forEach(function (z) { z.classList.remove("over"); }); }
-    function ordered(col) { return col.getAttribute("data-col") !== "done"; }   // «Сделано» на основной доске идёт по времени
+    function ordered(col) { return !S.flt && col.getAttribute("data-col") !== "done" && !K.isDone(lst(col.getAttribute("data-list"))); }   // «Сделано» на основной доске идёт по времени
     function place(col, y) {
       var m = marker(); if (!ordered(col)) { m.remove(); return; }
       var cards = [].slice.call(col.querySelectorAll(".gl-card:not(.dragging)")), before = null;
@@ -1147,16 +1273,54 @@
       root.querySelectorAll(".gl-col.over").forEach(function (z) { if (z !== col) z.classList.remove("over"); }); col.classList.add("over");
       if (S.ext) place(col, e.clientY);
     });
-    root.addEventListener("drop", function (e) {
-      var col = dropZone(e); if (!col) return; e.preventDefault();
-      var id = e.dataTransfer.getData("text/plain"), x = task(id), lid = col.getAttribute("data-list"), ck = col.getAttribute("data-col"), m = document.getElementById("gl-dropm"), ids = [], patch = {};
+    root.addEventListener("drop", function (e) { var col = dropZone(e); if (!col) return; e.preventDefault(); dropOn(col, e.dataTransfer.getData("text/plain")); });
+    function dropOn(col, id) {
+      var x = task(id), lid = col.getAttribute("data-list"), ck = col.getAttribute("data-col"), m = document.getElementById("gl-dropm"), ids = [], patch = {};
       if (x && m && m.parentNode === col) [].forEach.call(col.children, function (k) { if (k === m) ids.push(id); else if (k.classList.contains("gl-card") && k.getAttribute("data-id") !== id) ids.push(k.getAttribute("data-id")); });
       unmark(); if (!x) return;
       if (lid) { var l = lst(lid); if (!l) return; if (x.list_id !== lid) { patch.board_id = l.board_id; patch.list_id = lid; } }
       else if (x.col !== ck) patch.col = ck;
-      if (!ids.length || !ordered(col)) { if (Object.keys(patch).length) saveTask(id, S.ext && ordered(col) ? withPos(patch, lid ? "l:" + lid : "c:" + ck) : patch); return; }
+      if (!ids.length || !ordered(col)) { if (Object.keys(patch).length) saveTask(id, S.ext ? withPos(patch, lid ? "l:" + lid : "c:" + ck) : patch); return; }
       dropCard(id, patch, ids);
-    });
+    }
+    // Палец: подержать карточку — и вести. У края доска сама листается к соседнему списку
+    var D = null;
+    function dragStop() { document.querySelectorAll(".gl-ghost").forEach(function (g) { g.remove(); }); if (!D) return; clearTimeout(D.timer); cancelAnimationFrame(D.raf); if (D.ghost) D.ghost.remove(); if (D.el) D.el.classList.remove("dragging"); if (D.row) D.row.classList.remove("drag"); document.documentElement.classList.remove("gl-dragging"); D = null; }
+    function dragMove() {
+      D.ghost.style.transform = "translate(" + (D.x - D.dx) + "px," + (D.y - D.dy) + "px) rotate(2deg)";
+      var at = document.elementFromPoint(D.x, D.y), col = at && at.closest && at.closest(".gl-col[data-col], .gl-col[data-list]");
+      if (col === D.col && !col) return;
+      if (col !== D.col) { root.querySelectorAll(".gl-col.over").forEach(function (z) { z.classList.remove("over"); }); if (col) col.classList.add("over"); else unmark(); D.col = col; }
+      if (col && S.ext) place(col, D.y);
+    }
+    function dragEdge() {
+      if (!D || !D.on) return; var w = window.innerWidth, h = window.innerHeight, sx = D.x < 46 ? -1 : D.x > w - 46 ? 1 : 0, sy = D.y < 130 ? -8 : D.y > h - 120 ? 8 : 0;
+      // у края — по одному списку с паузой: легко остановиться на нужном
+      if (sx && D.row && Date.now() > (D.next || 0)) { var one = D.row.querySelector(".gl-lcol"); D.next = Date.now() + 750; if (one) D.row.scrollBy({ left: sx * (one.offsetWidth + 12), behavior: "smooth" }); }
+      if (!sx) D.next = 0; if (sy) window.scrollBy(0, sy); if (sx || sy) dragMove();
+      D.raf = requestAnimationFrame(dragEdge);
+    }
+    root.addEventListener("touchstart", function (e) {
+      dragStop(); var k = e.touches.length === 1 && e.target.closest(".gl-board-on .gl-card"); if (!k || e.target.closest(".gl-check, .gl-next")) return;
+      var p = e.touches[0]; k.addEventListener("touchend", dragEnd); k.addEventListener("touchcancel", dragOff); D = { el: k, id: k.getAttribute("data-id"), x: p.clientX, y: p.clientY, x0: p.clientX, y0: p.clientY, on: false };
+      D.timer = setTimeout(function () {
+        if (!D || !document.contains(k)) return; var r = k.getBoundingClientRect(), g = k.cloneNode(true);
+        g.className += " gl-ghost"; g.removeAttribute("data-gl"); g.style.width = r.width + "px"; document.body.appendChild(g);
+        D.on = true; D.ghost = g; D.dx = D.x0 - r.left; D.dy = D.y0 - r.top; D.row = k.closest(".gl-lrow"); D.row.classList.add("drag"); k.classList.add("dragging"); document.documentElement.classList.add("gl-dragging");
+        try { if (navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(12); } catch (_) { /* не везде есть */ }
+        dragMove(); dragEdge();
+      }, 280);
+    }, { passive: true });
+    root.addEventListener("touchmove", function (e) {
+      if (!D) return; var p = e.touches[0]; D.x = p.clientX; D.y = p.clientY;
+      if (!D.on) { if (Math.abs(D.x - D.x0) > 9 || Math.abs(D.y - D.y0) > 9) dragStop(); return; }   // это прокрутка, а не перенос
+      if (e.cancelable) e.preventDefault(); dragMove();
+    }, { passive: false });
+    function dragEnd(e) { if (!D) return; if (!D.on) { dragStop(); return; } if (e.cancelable) e.preventDefault(); var col = D.col, id = D.id; dragStop(); if (col) dropOn(col, id); else unmark(); }
+    function dragOff() { dragStop(); unmark(); }
+    S.dragOff = function () { if (D) dragOff(); };   // экран перерисовали или ушли из раздела — поднятая карточка не должна остаться поверх
+    window.addEventListener("hashchange", S.dragOff); window.addEventListener("blur", S.dragOff); document.addEventListener("visibilitychange", S.dragOff);
+    root.addEventListener("contextmenu", function (e) { if (D) e.preventDefault(); });
   }
 
   function open() {

@@ -747,11 +747,150 @@ I18N.zh = {
   fm_fail: "地图加载失败，请检查网络。",
   fm_again: "再试一次",
   fm_find: "您在找什么？",
-  fm_sub_find: "选择产品，查看生产它的城市",
-  fm_sub_pick: "请在地图上选择省份",
   fm_bring: "把供应商放到地图上",
   fm_bring_hint: "来自“供应商”，一键完成",
   fm_bring_done: "已添加到地图：{n}",
+  fm_tabs: "地图栏目",
+  fm_tab_map: "地图",
+  fm_tab_list: "工厂",
+  fm_tab_trip: "行程",
+  fm_tab_more: "更多",
+  fm_search: "产品、城市、工厂",
+  fm_clear: "清除搜索",
+  fm_view: "显示内容",
+  fm_done: "完成",
+  fm_all: "全部",
+  fm_status: "状态",
+  fm_st_been: "已实地考察",
+  fm_st_ok: "已核实",
+  fm_st_new: "未核实",
+  fm_only_trip: "只看行程中的",
+  fm_3d: "立体地图",
+  fm_near: "我附近",
+  fm_near_go: "显示",
+  fm_near_title: "附近 {n} 公里内",
+  fm_km: "{n} 公里",
+  fm_reset: "重置",
+  fm_me: "我的位置",
+  fm_me_here: "您在这里",
+  fm_me_ok: "已定位。长按地图可添加地点",
+  fm_geo_no: "无法定位，请在地图上点选位置。",
+  fm_geo_deny: "没有定位权限：请在设置中允许，或在地图上点选。",
+  fm_in: "放大",
+  fm_out: "缩小",
+  fm_add: "添加工厂",
+  fm_add_short: "工厂",
+  fm_add_here: "添加到此处：",
+  fm_place: "地点",
+  fm_card: "地点卡片",
+  fm_fold: "收起",
+  fm_unfold: "展开",
+  fm_as_list: "列表",
+  fm_as_map: "回到地图",
+  fm_china: "所有城市",
+  fm_close: "关闭",
+  fm_cancel: "取消",
+  fm_pick: "选择城市",
+  fm_mine: "我的工厂",
+  fm_mine_n: "我的工厂：{n}",
+  fm_hubs: "主要贸易城市",
+  fm_cities: "城市",
+  fm_areas: "区域",
+  fm_provinces: "所有省份",
+  fm_no_city: "未填写城市",
+  fm_found: "城市 {c}，工厂 {f}",
+  fm_none: "未找到",
+  fm_hidden: "工厂已隐藏：请重置“显示内容”",
+  fm_city_empty: "这里还没有您的工厂",
+  fm_first: "添加第一家工厂",
+  fm_first_hint: "粘贴微信消息，其余自动填写",
+  fm_rest: "列表中还有 {n}",
+  fm_approx: "无准确地址，仅显示大致位置",
+  fm_only_area: "仅显示区域",
+  fm_on_map: "地图位置",
+  fm_no_point: "尚未标在地图上",
+  fm_point: "标记位置",
+  fm_repoint: "重新标记位置",
+  fm_pick_point: "放大地图并点选准确位置",
+  fm_bad_point: "该位置不在中国，请检查坐标",
+  fm_nav: "导航",
+  fm_call: "拨打电话",
+  fm_copy: "复制",
+  fm_copy_name: "复制",
+  fm_copied: "已复制",
+  fm_copy_no: "复制失败",
+  fm_to_trip: "加入行程",
+  fm_in_trip: "已在行程中",
+  fm_edit: "编辑",
+  fm_edit_title: "编辑工厂",
+  fm_more_info: "条件与备注",
+  fm_open: "打开",
+  fm_list_search: "名称、产品、电话",
+  fm_trip_hint: "站点已排好顺序：每一站都离上一站最近。",
+  fm_trip_map: "地图上的路线",
+  fm_trip_copy: "复制地址",
+  fm_trip_all: "全部加入行程：{n}",
+  fm_trip_added: "已加入行程：{n}",
+  fm_trip_empty: "行程为空",
+  fm_trip_empty_hint: "点击上方城市，或在工厂卡片上点“加入行程”。",
+  fm_been: "已到访",
+  fm_been_list: "已到访",
+  fm_result: "考察结果",
+  fm_date: "日期",
+  fm_seen: "看到的情况",
+  fm_remove: "移除",
+  fm_places: "实用地点",
+  fm_places_hint: "酒店、餐馆、市场",
+  fm_files: "文件",
+  fm_csv_in: "导入工厂列表",
+  fm_csv_in_hint: "CSV 文件",
+  fm_csv_out: "下载我的工厂",
+  fm_smart: "一次粘贴全部，自动填写",
+  fm_smart_ph: "微信消息、名片或广告",
+  fm_smart_btn: "粘贴并填写",
+  fm_smart_got: "已填写：{list}",
+  fm_smart_none: "未能识别，请在下方填写。",
+  fm_smart_hand: "请长按输入框并选择“粘贴”",
+  fm_same: "地图上已有：{name}",
+  fm_f_name: "名称",
+  fm_f_name_ph: "东莞市…有限公司",
+  fm_f_product: "生产什么",
+  fm_f_product_ph: "毛衣",
+  fm_f_address: "地址",
+  fm_f_address_ph: "根据地址自动识别城市",
+  fm_f_city: "城市",
+  fm_f_area: "区域",
+  fm_f_unknown: "未填写",
+  fm_f_contact: "联系方式",
+  fm_f_contact_ph: "姓名、电话、微信",
+  fm_f_know: "了解程度",
+  fm_f_proof: "核实依据：链接、文件、日期",
+  fm_f_more: "更多：条件、备注、坐标",
+  fm_f_terms: "起订量、样品、交期",
+  fm_f_process: "现场工序",
+  fm_f_notes: "考察备注",
+  fm_f_next: "下一步",
+  fm_f_link: "链接",
+  fm_f_point: "坐标",
+  fm_save: "保存",
+  fm_saved: "已保存",
+  fm_not_saved: "未保存",
+  fm_saved_hint: "完成。若知道准确位置，请点“标记位置”。",
+  fm_delete: "删除工厂",
+  fm_p_cloth: "服装",
+  fm_p_shoes: "鞋",
+  fm_p_furn: "家具",
+  fm_p_elec: "电子",
+  fm_p_toys: "玩具",
+  fm_p_cosm: "化妆品",
+  fm_p_bags: "箱包皮具",
+  fm_p_appl: "家电",
+  fm_p_light: "灯饰",
+  fm_p_fabric: "面料",
+  fm_p_dish: "陶瓷餐具",
+  fm_p_pack: "包装",
+  fm_p_tools: "五金工具",
+  fm_p_whole: "小商品批发",
   nav_academy: "学院",
   nav_all: "全部栏目",
   r_back: "← 返回分析",
@@ -2930,7 +3069,6 @@ I18N.zh.gl_all_goals = "全部目标";
 I18N.zh.gl_new_task = "+ 任务";
 I18N.zh.gl_add_card = "+ 添加卡片";
 I18N.zh.gl_hidden = "另有 {n} 项已隐藏";
-I18N.zh.gl_board_hint = "在列之间拖动卡片，也可在列内上下拖动。在手机上，打开卡片并选择列和位置。";
 I18N.zh.gl_late = "已逾期";
 I18N.zh.gl_today_chip = "今天";
 I18N.zh.gl_tomorrow = "明天";
@@ -3025,7 +3163,7 @@ I18N.zh.gl_b_search_ph = "搜索看板、卡片或目标";
 I18N.zh.gl_b_mine = "我的看板";
 I18N.zh.gl_b_new = "新建看板";
 I18N.zh.gl_b_templates = "模板";
-I18N.zh.gl_b_tpl_hint = "现成的看板和列表，只需添加卡片。";
+I18N.zh.gl_b_tpl_hint = "列表和第一批卡片已准备好。";
 I18N.zh.gl_b_count = "未完成 {n} · 已完成 {d}";
 I18N.zh.gl_b_archive = "已归档看板（{n}）";
 I18N.zh.gl_b_restore = "恢复";
@@ -3076,9 +3214,7 @@ I18N.zh.gl_list_nonempty = "有卡片的列表不能删除，请先移走或删�
 I18N.zh.gl_add_card_ph = "输入卡片标题…";
 I18N.zh.gl_add_card_btn = "添加卡片";
 I18N.zh.gl_add_list_ph = "+ 添加列表";
-I18N.zh.gl_cboard_hint = "在列表之间拖动卡片，也可在列表内上下拖动。点击圆圈标记完成。点击列表名称可重命名或移动。";
 I18N.zh.gl_f_where = "卡片位置";
-I18N.zh.gl_cboard_hint_touch = "点击卡片可编辑、移到其他列表或调整上下位置。点击圆圈标记完成。左右滑动查看更多列表。";
 I18N.zh.gl_has_notes = "有备注";
 I18N.zh.gl_since = "自{d}起";
 I18N.zh.gl_f_labels = "标签";
@@ -3100,6 +3236,53 @@ I18N.zh.gl_lc_blue = "蓝色";
 I18N.zh.gl_lc_teal = "青色";
 I18N.zh.gl_lc_pink = "粉色";
 I18N.zh.gl_board_for_goal = "+ 为目标建看板";
+I18N.zh.gl_b_attn = "需要关注";
+I18N.zh.gl_b_over = "已逾期";
+I18N.zh.gl_b_week = "7天内";
+I18N.zh.gl_b_clear = "未来 7 天没有截止任务。";
+I18N.zh.gl_b_planday = "生成今日计划";
+I18N.zh.gl_b_planned = "今日计划：{n}";
+I18N.zh.gl_b_plan_none = "没有未完成任务，请先添加卡片。";
+I18N.zh.gl_b_overfix = "逾期任务移到今天";
+I18N.zh.gl_b_moved_today = "已移到今天：{n}";
+I18N.zh.gl_b_next = "截止：{d}";
+I18N.zh.gl_b_progress = "已完成 {d}/{t}";
+I18N.zh.gl_b_filter = "筛选卡片";
+I18N.zh.gl_b_allcards = "全部";
+I18N.zh.gl_b_nofit = "这里没有符合的卡片";
+I18N.zh.gl_b_more = "再显示 {n} 张";
+I18N.zh.gl_b_less = "收起";
+I18N.zh.gl_b_plan_l = "粘贴计划，看板自动生成";
+I18N.zh.gl_b_plan_got = "列表 {l}，卡片 {c}";
+I18N.zh.gl_ac_hint = "可一次粘贴多行。“明天”、“3月15日”、#标签 和 ! 会自动识别。";
+I18N.zh.gl_ac_got = "已添加卡片：{n}";
+I18N.zh.gl_urgent = "紧急";
+I18N.zh.gl_rep = "重复";
+I18N.zh.gl_rep_no = "不重复";
+I18N.zh.gl_rep_day = "每天";
+I18N.zh.gl_rep_work = "工作日";
+I18N.zh.gl_rep_week = "每周";
+I18N.zh.gl_rep_month = "每月";
+I18N.zh.gl_rep_next = "已完成。下一次：{d}";
+I18N.zh.gl_list_done = "此列表中的卡片视为已完成";
+I18N.zh.gl_wip = "进行中 {n} 项，先完成一项再开始新的";
+I18N.zh.gl_drag_touch = "长按卡片即可拖动。点圆圈标记完成。";
+I18N.zh.gl_drag_mouse = "用鼠标拖动卡片。点圆圈标记完成，卡片自动移到“完成”。";
+I18N.zh.gl_tpl_buy = "中国采购";
+I18N.zh.gl_tpl_buy_d = "从找供应商到收货";
+I18N.zh.gl_tpl_trip = "中国之行";
+I18N.zh.gl_tpl_trip_d = "证件、会面与采购";
+I18N.zh.gl_b_plan_ph = "证件：\n- 护照 3月15日\n- 签证 !\n\n购物：\n- 行李箱 #家";
+I18N.zh.gl_tpl_buy_lists = "寻找|核实|下单|运输中|完成";
+I18N.zh.gl_tpl_buy_cards = "描述产品：照片、尺寸、材质;找 3 家供应商;比较价格和起订量|索取工厂照片和视频;订购样品;计算含运费价格|确认颜色、尺寸和包装;支付定金|获取运单号;核对重量和件数|";
+I18N.zh.gl_tpl_trip_lists = "证件|出发前|在中国|回来后|完成";
+I18N.zh.gl_tpl_trip_cards = "检查护照有效期;办理签证;购买机票;购买保险|预订市场附近的酒店;约好工厂会面;设置微信和支付宝;上网和电话卡|参观工厂;挑选样品;记录价格和联系方式|比较报价;下单;汇总费用|";
+I18N.zh.gl_tpl_goal_cards = "用一句话写下目标;为什么对我重要|第一个 15 分钟的小步骤|||";
+I18N.zh.gl_tpl_kanban_cards = "写下脑中的所有事|选出最重要的一件事||";
+I18N.zh.gl_tpl_day_cards = "当天最重要的事|电话和回复|总结今天;明天的计划|";
+I18N.zh.gl_tpl_study_cards = "列出主题;确定考试日期|第 1 课|复习昨天的内容|";
+I18N.zh.gl_tpl_kaizen_cards = "今天什么浪费了时间？|什么可以去掉或简化？||";
+I18N.zh.gl_tpl_year_cards = "第一季度目标||||";
 I18N.zh.gl_f_board = "看板";
 I18N.zh.gl_f_list = "列表";
 I18N.zh.gl_f_done = "已完成";

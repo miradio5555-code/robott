@@ -1,6 +1,7 @@
 // «Карта фабрик» — раздел внутри ULA Factory. Запускает js/fmap.js: root — корень раздела (Shadow DOM), REMOTE — база
 // (factory-map/remote.js), O — { base, v, geo3d, scene(el,o) }. Возвращает, что нужно приложению: «назад», «раздел показали».
 window.ULA.fmapApp=function(root,REMOTE,O){
+const U=window.ULA;
 
 /* ---------- Утилиты ---------- */
 const $=s=>root.querySelector(s),$$=s=>[...root.querySelectorAll(s)],box=$('.fm');
@@ -12,6 +13,11 @@ const isPhone=()=>matchMedia('(max-width:800px)').matches;
 // Администратор ведёт исследование районов, задачи и новости. У байера только своя карта фабрик — без этих разделов.
 const isAdmin=()=>REMOTE.mode==='admin';
 const T=(k,v)=>window.t(k,v);
+// Имя города, района или провинции на языке приложения; китайское всегда рядом мелким — показать водителю.
+const lang=()=>typeof getLang==='function'?getLang():'ru';
+const nm=x=>!x?'':lang()==='ru'?x.ru||x.en||x.cn:lang()==='zh'?shortCn(x.cn):x.en||x.ru;
+const cnOf=x=>!x||lang()==='zh'?'':shortCn(x.cn);
+const ic=id=>`<svg class="icon"><use href="#i-${id}"/></svg>`;
 const chevron='<svg class="icon chevron"><use href="#i-next"/></svg>';
 
 function toast(text){
@@ -103,7 +109,7 @@ const provinceLayers={};
 let pins=[];
 let nav={level:'china'};          // Единственный источник правды о том, где находится пользователь
 let stack=[];                     // История для «Назад»: {nav, view}
-let sheetOpen=true;
+let sheetOpen=!isPhone();          // на телефоне сначала карта и лента городов
 let searchQuery='';
 let searchOrigin=null;            // Вид карты до начала поиска
 let searchFitTimer=null;
@@ -240,14 +246,13 @@ async function loadAreas(){
 }
 
 function statusInfo(status){
-  const admin=isAdmin();
-  if(status==='посещена лично')return{label:admin?'Посещена':'Посещена лично',cls:'green'};
-  if(status==='производство подтверждено источниками')return{label:admin?'Подтверждена':'Подтверждено источниками',cls:'blue'};
-  return{label:admin?'Не проверена':'Кандидат',cls:'orange'};
+  if(status==='посещена лично')return{label:T('fm_st_been'),cls:'green'};
+  if(status==='производство подтверждено источниками')return{label:T('fm_st_ok'),cls:'blue'};
+  return{label:T('fm_st_new'),cls:'orange'};
 }
 
 function productTerms(q){
-  const key=(FINDS.find(x=>x[0]===q)?.[1]||q).toLowerCase().trim();
+  const key=(FINDS.find(x=>findName(x[0])===q)?.[1]||q).toLowerCase().trim();
   if(!key)return[];
   const group=(isAdmin()?TERM_GROUPS:TERM_GROUPS.slice(0,1)).find(g=>g.some(t=>key.includes(t)||(key.length>=2&&t.startsWith(key))));
   return group?[...new Set([key,...group])]:[key];
@@ -281,11 +286,11 @@ async function save(note){
   db.logs.unshift({date:today(),text:note});
   try{
     await api('PUT',db);
-    toast('Сохранено');
+    toast(T('fm_saved'));
     return true;
   }catch(e){
     db.logs.shift();
-    toast('Не сохранено: '+e.message);
+    toast(T('fm_not_saved')+': '+e.message);
     return false;
   }
 }
@@ -328,13 +333,15 @@ function clearOverlayPanels(){
   transient=null;
 }
 
+// На телефоне Китай выбирают по карте и ленте городов: шторка там только по кнопке «Списком».
+const sheetFor=n=>n.level!=='china'||!isPhone();
 function navigate(next,{record=true}={}){
   const origin=searchOrigin,dive=shown3&&!flying&&next.level!=='china'?target3d(next):null;
   if(dive)flying=true;
   flat=false;
   cancelPicking();
   clearOverlayPanels();
-  sheetOpen=true;
+  sheetOpen=sheetFor(next);
   if(!sameNav(next,nav)){
     if(record){
       stack.push({nav,view:origin||currentView()});
@@ -350,22 +357,37 @@ function navigate(next,{record=true}={}){
   persist();
 }
 
+// Кнопка над картой ведёт на шаг выше: фабрика → город → весь Китай. «Назад» телефона идёт по истории.
+function parentOf(n){
+  if(n.level==='factory'&&n.city||n.level==='area')return{to:toCity(n.city),label:nm(cityById(n.city))};
+  return{to:toChina(),label:T('fm_china')};
+}
+function goUp(){
+  if(pickHandler||searchQuery||transient)return goBack();
+  const up=parentOf(nav).to;
+  if(stack.length&&sameNav(stack[stack.length-1].nav,up))stack.pop();
+  navigate(up,{record:false});
+}
+
 function goBack(){
   if(cancelPicking()){
     renderNav();
     return;
   }
   if(searchQuery||transient){
-    const origin=searchOrigin;
+    const origin=searchOrigin,route=transient?.route;
     clearOverlayPanels();
+    flat=false;
+    sheetOpen=sheetFor(nav);
     renderNav();
-    if(origin)flyToView(origin);
+    if(route)moveForNav();
+    else if(origin)flyToView(origin);
     return;
   }
   const previous=stack.pop();
   if(!previous)return;
   nav=previous.nav;
-  sheetOpen=true;
+  sheetOpen=sheetFor(nav);
   renderNav();
   if(previous.view)flyToView(previous.view);
   else moveForNav();
@@ -388,8 +410,8 @@ function restoreState(){
   if(!saved||saved.v!==2)return null;
   nav=rebuildNav(saved.nav);
   stack=(Array.isArray(saved.stack)?saved.stack:[]).slice(-STACK_LIMIT).map(e=>({nav:rebuildNav(e.nav),view:validView(e.view)}));
-  sheetOpen=saved.sheetOpen!==false;
-  filters={...filters,...saved.filters};
+  sheetOpen=sheetFor(nav);
+  filters={...filters,...saved.filters,product:''};
   persist.view=validView(saved.view);
   return persist.view;
 }
@@ -402,7 +424,7 @@ function insets(){
   if(isPhone()){
     // Шторка на телефоне начинается от нижнего края, плавающее меню лежит поверх неё.
     const menuHeight=88;
-    const covered=sheetOpen?$('#sheet').offsetHeight:76+menuHeight;
+    const covered=railOn()?$('#rail').offsetHeight:sheetOpen?$('#sheet').offsetHeight:76+menuHeight;
     return{top,left:0,right:0,bottom:Math.min(covered+10,Math.max(0,size.y-top-120))};
   }
   return{top,left:16,right:$('#sheet').offsetWidth+32,bottom:30};
@@ -440,7 +462,7 @@ function focusBounds(bounds,maxZoom,animate=animateOption()){
 
 function moveForNav(animate=animateOption()){
   const province=nav.province&&provinceLayers[nav.province]?.getBounds();
-  if(nav.level==='china')return focusBounds(provinceLayer.getBounds(),undefined,animate);
+  if(nav.level==='china')return focusBounds(L.latLngBounds(zonePoints()).pad(.1),undefined,animate);
   if(nav.level==='province')return focusBounds(province,undefined,animate);
   if(nav.level==='city'){
     const points=[...areasOf(nav.city).map(a=>[a.lat,a.lng]),...factoriesOfCity(nav.city).map(coordsOf).filter(Boolean)];
@@ -507,6 +529,16 @@ let S3=null,flat=false,shown3=false,flying=false,only2d=false,looked='';
 try{only2d=localStorage.getItem('ula_fmap_2d')==='1'}catch{}
 const want3d=()=>!!S3&&!flat&&!only2d&&!pickingPoint&&!transient&&nav.level==='china';
 
+// Главные торговые города: их видно на карте, даже если своих фабрик там ещё нет.
+const HUBS=['guangzhou','yiwu','shenzhen','dongguan','foshan','quanzhou','ningbo','shantou','zhongshan','wenzhou','hangzhou','shanghai','suzhou','putian','shaoxing','xiamen','qingdao','linyi'];
+const isHub=c=>!!c.industries?.length||HUBS.includes(c.id);
+const llOf=c=>{const p=cityCenter(c);return p.lat!=null?[p.lat,p.lng]:p};
+// Куда смотрит карта страны: главные города юга и востока и все города, где есть ваши фабрики.
+function zonePoints(){
+  const ids=new Set(db?db.factories.map(factoryCityId).filter(Boolean):[]);
+  const pts=cities.filter(c=>ids.has(c.id)||(HUBS.includes(c.id)&&c.lat<32)).map(llOf);
+  return pts.length?pts:[[22.5,113],[31.3,121.5]];
+}
 function sceneData(){
   const on={},cols=[],byCity=new Map(),byProv=new Map();
   const add=(map,key,n)=>map.set(key,(map.get(key)||0)+n);
@@ -516,29 +548,25 @@ function sceneData(){
     list=hits.factories;
     hits.cities.forEach(c=>add(byCity,c.id,0));
     hits.areas.forEach(a=>{const id=areaCityId(a);if(cityById(id))add(byCity,id,0)});
-  }else if(!filters.product&&!filters.status&&!filters.visits)cities.forEach(c=>{if(c.industries?.length||hasStudiedAreas(c.id))add(byCity,c.id,0)});
+  }else if(!filters.status&&!filters.visits)cities.forEach(c=>{if(isHub(c)||hasStudiedAreas(c.id))add(byCity,c.id,0)});
   list.forEach(f=>{const id=factoryCityId(f),key=factoryProvince(f);if(id)add(byCity,id,1);else if(key)add(byProv,key,1)});
   const most=Math.max(1,...byCity.values(),...byProv.values());
   byCity.forEach((n,id)=>{
     const c=cityById(id),key=provinceKeyByRu(c.province);
     if(n||searchQuery)on[key]=1;
-    cols.push({id,kind:'city',ll:cityCenter(c).lat!=null?[cityCenter(c).lat,cityCenter(c).lng]:cityCenter(c),n,size:n?.35+.65*n/most:.12,title:c.ru,sub:'',prov:key});
+    cols.push({id,kind:'city',ll:cityCenter(c).lat!=null?[cityCenter(c).lat,cityCenter(c).lng]:cityCenter(c),n,size:n?.35+.65*n/most:.12,title:nm(c),sub:'',prov:key});
   });
-  byProv.forEach((n,key)=>{on[key]=1;cols.push({id:key,kind:'province',ll:provinceAnchor(key),n,size:.35+.65*n/most,title:PROVINCES[key].ru,sub:'',prov:key})});
-  const first=['guangzhou','yiwu','shenzhen','dongguan','ningbo','shanghai','quanzhou'];
-  const rank=c=>{const i=first.indexOf(c.id);return i<0?9:i};
+  byProv.forEach((n,key)=>{on[key]=1;cols.push({id:key,kind:'province',ll:provinceAnchor(key),n,size:.35+.65*n/most,title:nm(PROVINCES[key]),sub:'',prov:key})});
+  const rank=c=>{const i=HUBS.indexOf(c.id);return i<0?99:i};
   cols.sort((a,b)=>b.n-a.n||rank(a)-rank(b));
   return{on,cols:cols.slice(0,40)};
 }
 function sync3d(){
   const w=want3d();
-  $('#dimBtn').hidden=!S3||nav.level!=='china'||!!transient;
-  $('#dimBtn').textContent=w?'2D':'3D';
-  $('#dimBtn').setAttribute('aria-label',w?'Плоская карта':'Объёмная карта');
   if(w){
     const d=sceneData();
     S3.set(d);
-    // искали товар — камера подходит к найденным городам; поиск закрыли — снова весь Китай
+    // искали товар — камера подходит к найденным городам; поиск закрыли — снова все города
     const look=searchQuery?d.cols.map(c=>c.id).join():'';
     if(!flying&&look!==looked){looked=look;if(look)S3.focus(d.cols.map(c=>c.ll));else S3.home()}
   }
@@ -558,18 +586,21 @@ function target3d(n){
 }
 function start3d(){
   S3=O.scene($('#scene3d'),{
-    geo:O.geo3d,names:Object.fromEntries(Object.entries(PROVINCES).map(([k,p])=>[k,p.ru])),
+    geo:O.geo3d,names:Object.fromEntries(Object.entries(PROVINCES).map(([k,p])=>[k,nm(p)])),
     pick:(kind,id)=>{if(flying)return;kind==='city'?actions.city(id):actions.province(id)},
     tools(){const a=$('#tools').getBoundingClientRect(),b=$('#scene3d').getBoundingClientRect();return[a.left-b.left-4,a.right-b.left+4,a.top-b.top-4,a.bottom-b.top+4]},
     right:()=>isPhone()?0:$('#sheet').offsetWidth+16,
+    bottom:()=>isPhone()?34:24,
+    zone:()=>cities.length?zonePoints():[[22.5,113],[31.3,121.5]],
     lost:()=>{S3=null;shown3=false;flying=false;$('#scene3d').classList.add('off');$('#mapScreen').classList.remove('is3d');if(map)renderNav()}
   });
   if(!S3)return;
-  S3.top(64);
+  S3.top(isPhone()?118:72);
+  S3.home();
   if(!only2d){shown3=true;$('#scene3d').classList.remove('off');$('#mapScreen').classList.add('is3d')}
 }
-$('#dimBtn').onclick=()=>{
-  only2d=!(flat||only2d);flat=false;
+$('#mapDim').onchange=e=>{
+  only2d=!e.target.checked;flat=false;
   try{localStorage.setItem('ula_fmap_2d',only2d?'1':'0')}catch{}
   renderNav();
   if(only2d)moveForNav(false);
@@ -584,6 +615,8 @@ function provinceHasData(key){
 }
 
 // Подложка с улицами нужна только при приближении: на уровне страны хватает контуров провинций.
+let streetsIn=false;
+const foundText=(c,f)=>f?T('fm_found',{c,f}):`${T('fm_cities')}: ${c}`;
 const showsStreets=()=>!shown3&&(nav.level!=='china'||!!searchQuery||flat);
 
 function syncBaseLayer(){
@@ -592,10 +625,14 @@ function syncBaseLayer(){
 }
 
 function provinceStyle(key){
-  const selected=nav.province===key;
+  const selected=nav.province===key,dark=root.host.hasAttribute('dark');
+  // в городе границы провинций только мешают читать улицы
+  // улицы ещё не пришли (медленный интернет) — вместо пустоты видна земля
+  if(showsStreets()&&!streetsIn)return{className:'province',color:dark?'#4a4341':'#ffffff',weight:1,opacity:1,fillColor:dark?'#2b2624':'#f8e9df',fillOpacity:1};
+  if(showsStreets()&&nav.level!=='province')return{className:'province',opacity:0,fillOpacity:0,weight:0};
   if(selected&&!searchQuery)return{className:'province',color:ACCENT,weight:2,opacity:1,fillColor:ACCENT,fillOpacity:nav.level==='province'?.07:.02};
-  if(showsStreets())return{className:'province',color:'#ffffff',weight:1,opacity:.9,fillColor:'#eceef2',fillOpacity:searchQuery?.2:.62};
-  return{className:'province',color:'#ffffff',weight:1.2,opacity:1,fillColor:provinceHasData(key)?'#ffcdbb':'#dcdfe5',fillOpacity:1};
+  if(showsStreets())return{className:'province',color:dark?'#4a4341':'#ffffff',weight:1,opacity:.9,fillColor:dark?'#1b1918':'#eceef2',fillOpacity:.5};
+  return{className:'province',color:dark?'#171514':'#ffffff',weight:1.2,opacity:1,fillColor:provinceHasData(key)?(dark?'#6b3a38':'#ffcdbb'):(dark?'#383332':'#dcdfe5'),fillOpacity:1};
 }
 
 const provincesClickable=()=>nav.level==='china'||nav.level==='province';
@@ -605,6 +642,7 @@ async function initMap(){
   map=L.map($('#leafletMap'),{tapHold:false,zoomControl:false,attributionControl:false,zoomSnap:.25,minZoom:2.5,maxZoom:18}).setView([35,104],4);
   L.control.attribution({position:'topleft',prefix:false}).addTo(map);
   baseLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'});
+  baseLayer.on('tileload',()=>{if(streetsIn)return;streetsIn=true;provinceLayer?.setStyle(f=>provinceStyle(f.properties.shapeName));});
   const geo=await REF.geo;
   provinceLayer=L.geoJSON(geo,{
     style:f=>provinceStyle(f.properties.shapeName),
@@ -665,14 +703,10 @@ function provinceAnchor(key){
 }
 
 function renderChinaPins(){
-  Object.keys(PROVINCES).forEach(key=>{
-    const p=PROVINCES[key];
-    if(!provinceHasData(key)){
-      addPin(provinceAnchor(key),{title:p.ru,kind:'place-label',minor:true,noDot:true,label:`${p.ru} · ${p.cn}`},()=>navigate(toProvince(key)));
-      return;
-    }
-    const count=db.factories.filter(f=>factoryProvince(f)===key&&listMatch(f)).length;
-    addPin(provinceAnchor(key),{title:p.cn,sub:p.ru,count,label:`${p.ru}: ${count} фабрик`},()=>navigate(toProvince(key)));
+  sceneData().cols.forEach(c=>{
+    const go=()=>navigate(c.kind==='city'?toCity(c.id):toProvince(c.id));
+    if(c.n)addPin(c.ll,{title:c.title,sub:cnOf(c.kind==='city'?cityById(c.id):PROVINCES[c.id]),count:c.n,selected:marked===c.id,label:`${c.title}: ${c.n}`},go);
+    else addPin(c.ll,{title:c.title,kind:'place-label',minor:true,label:c.title},go);
   });
 }
 
@@ -680,11 +714,11 @@ function renderProvincePins(){
   citiesOf(nav.province).forEach(c=>{
     const all=factoriesOfCity(c.id);
     if(!all.length&&!hasStudiedAreas(c.id)){
-      addPin(cityCenter(c),{title:c.ru,kind:'place-label',minor:true,label:`${c.ru} · ${shortCn(c.cn)}: фабрик в базе нет`},()=>navigate(toCity(c.id)));
+      addPin(cityCenter(c),{title:nm(c),kind:'place-label',minor:true,label:`${nm(c)} ${cnOf(c)}`},()=>navigate(toCity(c.id)));
       return;
     }
     const count=all.filter(listMatch).length;
-    addPin(cityCenter(c),{title:shortCn(c.cn),sub:c.ru,count,dot:STATUS_DOT[c.status],label:`${c.ru}: ${count} фабрик`},()=>navigate(toCity(c.id)));
+    addPin(cityCenter(c),{title:nm(c),sub:cnOf(c),count,label:`${nm(c)}: ${count}`},()=>navigate(toCity(c.id)));
   });
 }
 
@@ -705,11 +739,11 @@ function addApproxChips(anchor,list){
     return{start:[side*92,(Math.floor(i/2)-(inColumn-1)/2)*CHIP_ROW],align:side};
   };
   shown.forEach((f,i)=>{
-    addPin(anchor,{title:`≈ ${shortName(f.company_cn)}`,kind:'factory-pin approx',selected:nav.factory===f.id,noDot:true,noLeader:true,...slot(i),label:`${f.company_cn}: точный адрес не подтверждён`},()=>navigate(toFactory(f.id)));
+    addPin(anchor,{title:`≈ ${shortName(f.company_cn)}`,kind:'factory-pin approx',selected:nav.factory===f.id,noDot:true,noLeader:true,...slot(i),label:`${f.company_cn}. ${T('fm_approx')}`},()=>navigate(toFactory(f.id)));
   });
   if(overflow){
     const rest=list.length-shown.length;
-    addPin(anchor,{title:`+${rest} в списке`,kind:'factory-pin approx',noDot:true,noLeader:true,...slot(shown.length),label:`Ещё ${rest} фабрик в списке`},()=>setSheet(true));
+    addPin(anchor,{title:`+${rest}`,kind:'factory-pin approx',noDot:true,noLeader:true,...slot(shown.length),label:T('fm_rest',{n:rest})},()=>setSheet(true));
   }
 }
 
@@ -722,13 +756,13 @@ function renderCityPins(){
     const current=nav.area===a.id;
     const noExactPoint=selectedFactory&&!coordsOf(selectedFactory)&&current;
     if(!current&&(!count||nav.area)){
-      addPin([a.lat,a.lng],{title:count?`${shortCn(a.cn)} · ${count}`:shortCn(a.cn),kind:'place-label',minor:true,label:`${a.ru} ${a.cn}: ${count?`${count} фабрик`:'фабрик нет'}`},()=>navigate(toArea(a.id)));
+      addPin([a.lat,a.lng],{title:count?`${nm(a)} · ${count}`:nm(a),kind:'place-label',minor:true,label:`${nm(a)} ${cnOf(a)}`},()=>navigate(toArea(a.id)));
       return;
     }
-    addPin([a.lat,a.lng],{title:shortCn(a.cn),sub:noExactPoint?'показан только район':a.ru,count,dot:STATUS_DOT[a.status],selected:nav.level==='area'&&nav.area===a.id,label:`${a.ru} ${a.cn}: ${count} фабрик`},()=>navigate(toArea(a.id)));
+    addPin([a.lat,a.lng],{title:nm(a),sub:noExactPoint?T('fm_only_area'):cnOf(a),count,selected:nav.level==='area'&&nav.area===a.id,label:`${nm(a)}: ${count}`},()=>navigate(toArea(a.id)));
   });
   if(!areas.length){
-    addPin(cityCenter(city),{title:shortCn(city.cn),sub:city.ru,count:scope.length,selected:nav.level==='city',label:`${city.ru}: ${scope.length} фабрик`},()=>navigate(toCity(city.id)));
+    addPin(cityCenter(city),{title:nm(city),sub:cnOf(city),count:scope.length,selected:nav.level==='city',label:`${nm(city)}: ${scope.length}`},()=>navigate(toCity(city.id)));
   }
   const inView=scope.filter(f=>nav.area?factoryAreaId(f)===nav.area:!factoryAreaId(f));
   inView.filter(coordsOf).forEach(f=>{
@@ -764,21 +798,21 @@ function searchBuckets(){
     b.count+=n;
     buckets.set(key,b);
   };
-  const forArea=a=>[`a:${a.id}`,()=>({latlng:[a.lat,a.lng],title:shortCn(a.cn),sub:a.ru,go:toArea(a.id)})];
-  const forCity=c=>[`c:${c.id}`,()=>({latlng:cityCenter(c),title:shortCn(c.cn),sub:c.ru,go:toCity(c.id)})];
+  const forArea=a=>[`a:${a.id}`,()=>({latlng:[a.lat,a.lng],title:nm(a),sub:cnOf(a),go:toArea(a.id)})];
+  const forCity=c=>[`c:${c.id}`,()=>({latlng:cityCenter(c),title:nm(c),sub:cnOf(c),go:toCity(c.id)})];
   hits.areas.forEach(a=>put(...forArea(a),0));
   hits.cities.forEach(c=>put(...forCity(c),0));
   hits.factories.forEach(f=>{
     const a=areaOfFactory(f),c=cityById(factoryCityId(f)),key=factoryProvince(f);
     if(a)put(...forArea(a),1);
     else if(c)put(...forCity(c),1);
-    else if(key)put(`p:${key}`,()=>({latlng:provinceAnchor(key),title:PROVINCES[key].cn,sub:PROVINCES[key].ru,go:toProvince(key)}),1);
+    else if(key)put(`p:${key}`,()=>({latlng:provinceAnchor(key),title:nm(PROVINCES[key]),sub:cnOf(PROVINCES[key]),go:toProvince(key)}),1);
   });
   return[...buckets.values()];
 }
 
 function renderSearchPins(){
-  searchBuckets().forEach(b=>addPin(b.latlng,{title:b.title,sub:b.sub,count:b.count||null,label:`${b.sub}: ${b.count} фабрик`},()=>navigate(b.go)));
+  searchBuckets().forEach(b=>addPin(b.latlng,{title:b.title,sub:b.sub,count:b.count||null,label:`${b.title}: ${b.count}`},()=>navigate(b.go)));
 }
 
 function fitSearchResults(){
@@ -797,6 +831,7 @@ function renderLayers(){
   pinLayer.clearLayers();
   pins=[];
   if(shown3&&!flying){/* метки рисует 3D */}
+  else if(transient?.route)renderRoute(transient.route);
   else if(searchQuery)renderSearchPins();
   else if(nav.level==='china')renderChinaPins();
   else if(nav.level==='province')renderProvincePins();
@@ -871,42 +906,40 @@ function declutterPins(){
 }
 
 /* ---------- Верхняя панель ---------- */
-function renderCrumbs(){
-  const parts=[{label:'Китай',action:'china'}];
-  if(nav.province)parts.push({label:PROVINCES[nav.province].ru,action:'province',id:nav.province});
-  if(nav.city)parts.push({label:cityById(nav.city).ru,action:'city',id:nav.city});
-  if(nav.area)parts.push({label:shortCn(areaById(nav.area).cn),action:'area',id:nav.area});
-  if(nav.level==='factory')parts.push({label:shortName(factoryById(nav.factory).company_cn),action:'factory',id:nav.factory});
-  const el=$('#breadcrumbs');
-  el.innerHTML=parts.map((p,i)=>`${i?'<span class="crumb-sep" aria-hidden="true">›</span>':''}<button type="button" data-action="${p.action}" data-id="${esc(p.id||'')}" ${i===parts.length-1?'aria-current="location"':''}>${esc(p.label)}</button>`).join('');
-  el.scrollLeft=el.scrollWidth;
-}
-
 // низ верхней панели от верха карты: раздел стоит под шапкой приложения
 const chromeBottom=()=>$('#chrome').getBoundingClientRect().bottom-$('#mapScreen').getBoundingClientRect().top;
 function syncChromeHeight(){
-  $('#crumbRow').hidden=nav.level==='china'&&!stack.length&&!searchQuery&&!transient&&!pickHandler;
+  $('#crumbRow').hidden=nav.level==='china'&&!transient&&!pickHandler;
+  $('#clearSearch').hidden=!searchQuery;
+  const finds=findsHTML();
+  $('#findRow').hidden=!finds||nav.level!=='china'||!!transient;
+  if($('#findRow').dataset.key!==searchQuery+lang()){$('#findRow').dataset.key=searchQuery+lang();$('#findRow').innerHTML=finds;$('#findRow .on')?.scrollIntoView({block:'nearest',inline:'center'})}
   $('#mapScreen').style.setProperty('--chrome-bottom',`${Math.round(chromeBottom())}px`);
 }
 
 function renderBack(){
   syncChromeHeight();
-  $('#backBtn').disabled=!stack.length&&!searchQuery&&!transient&&!pickHandler;
+  $('#backText').textContent=pickHandler?T('fm_cancel'):transient?T('fm_close'):parentOf(nav).label;
 }
 
 function renderFilterBadge(){
-  const n=[filters.product,filters.status,filters.visits].filter(Boolean).length;
+  const n=[filters.status,filters.visits].filter(Boolean).length;
   const el=$('#filterCount');
   el.hidden=!n;
   el.textContent=n||'';
 }
 
+const railOn=()=>isPhone()&&nav.level==='china'&&!transient&&!pickHandler&&!sheetOpen;
 function applySheet(){
-  const sheet=$('#sheet');
+  const sheet=$('#sheet'),rail=railOn();
+  $('#rail').hidden=!rail;
+  $('#addHere').hidden=isPhone()&&nav.level!=='china'; // в городе эта кнопка есть в карточке
+  if(rail)renderRail();
+  sheet.classList.toggle('gone',rail);
   sheet.classList.toggle('collapsed',!sheetOpen);
-  // объёмная карта и кнопки стоят над шторкой: знаем её видимую высоту
-  $('#mapScreen').style.setProperty('--sheet-h',`${sheetOpen?sheet.offsetHeight:76+(isPhone()?88:0)}px`);
-  $('#sheetToggle').textContent=sheetOpen?'Свернуть':'Развернуть';
+  // объёмная карта и кнопки стоят над лентой или шторкой: знаем их видимую высоту
+  $('#mapScreen').style.setProperty('--sheet-h',`${rail?$('#rail').offsetHeight:sheetOpen?sheet.offsetHeight:76+(isPhone()?88:0)}px`);
+  $('#sheetToggle').textContent=T(nav.level==='china'&&!transient?'fm_as_map':sheetOpen?'fm_fold':'fm_unfold');
 }
 
 function setSheet(open){
@@ -923,8 +956,6 @@ function setSheet(open){
 }
 
 function renderNav(){
-  syncChromeHeight();
-  renderCrumbs();
   renderBack();
   renderFilterBadge();
   renderPanel();
@@ -938,35 +969,100 @@ function row({action,id,title,sub,count,badge,cls=''}){
 }
 
 function factoryRow(f,extraSub=''){
-  const sub=[String(f.product||'').split('/')[0].trim(),coordsOf(f)?'':'нет координат',extraSub].filter(Boolean).join(' · ');
+  const sub=[String(f.product||'').split('/')[0].trim(),extraSub].filter(x=>x&&x!=='—').join(' · ');
   return row({action:'factory',id:f.id,title:f.company_cn,sub,badge:statusInfo(f.status)});
 }
 
 const group=(content,title)=>content?`${title?`<p class="group-title">${esc(title)}</p>`:''}<div class="group">${content}</div>`:'';
 const stat=(value,label)=>`<div class="stat"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
 
+// Города для выбора: сначала те, где есть ваши фабрики, потом главные торговые.
+const cityCount=id=>factoriesOfCity(id).filter(listMatch).length;
+function cityList(){
+  const rank=c=>{const i=HUBS.indexOf(c.id);return i<0?99:i};
+  const mine=cities.filter(c=>factoriesOfCity(c.id).length).sort((a,b)=>cityCount(b.id)-cityCount(a.id));
+  return{mine,hubs:cities.filter(c=>isHub(c)&&!mine.includes(c)).sort((a,b)=>rank(a)-rank(b))};
+}
+const cityRow=c=>row({action:'city',id:c.id,title:nm(c),sub:[cnOf(c),(c.industries||[]).slice(0,2).join(', ')].filter(Boolean).join(' · '),count:cityCount(c.id)||null});
+// Что ищете: одно нажатие — и на карте остаются города, где это производят. Ещё раз — снова все города.
+function findsHTML(){
+  return FINDS.filter(x=>findCount(x[1])).map(([key,q])=>`<button type="button" class="find ${searchQuery===findName(key)?'on':''}" aria-pressed="${searchQuery===findName(key)}" data-action="find" data-id="${esc(key)}">${esc(findName(key))}</button>`).join('');
+}
+const firstCard=()=>db.factories.length?'':`<button type="button" class="first" data-action="add-factory" data-id=""><span class="first-ic">${ic('plus')}</span><span class="row-main"><b>${esc(T('fm_first'))}</b><small>${esc(T('fm_first_hint'))}</small></span></button>`;
 function chinaPanel(){
-  const list=Object.keys(PROVINCES).filter(provinceHasData).map(key=>row({
-    action:'province',id:key,title:`${PROVINCES[key].cn} ${PROVINCES[key].ru}`,
-    sub:'Есть данные',count:db.factories.filter(f=>factoryProvince(f)===key&&listMatch(f)).length
-  })).join('');
-  const others=Object.keys(PROVINCES).filter(k=>!provinceHasData(k)).map(key=>row({action:'province',id:key,title:`${PROVINCES[key].cn} ${PROVINCES[key].ru}`})).join('');
-  // Города, где сосредоточены фабрики: одно нажатие — и вы в нужном городе с районами.
-  const hubs=cities.filter(c=>c.industries?.length).sort((x,y)=>factoriesOfCity(y.id).length-factoriesOfCity(x.id).length||(y.id==='dongguan')-(x.id==='dongguan')).map(c=>row({action:'city',id:c.id,title:`${shortCn(c.cn)} ${c.ru}`,sub:c.industries.join(', '),count:factoriesOfCity(c.id).length||null})).join('');
-  // Что ищете: одно нажатие — и на карте встают города, где это производят.
-  const finds=FINDS.filter(([,q])=>findCount(q)).map(([name,q])=>`<button type="button" class="find" data-action="find" data-id="${esc(name)}"><b>${esc(name)}</b><small>${findCount(q)}</small></button>`).join('');
-  const find=finds?`<p class="group-title">${esc(T('fm_find'))}</p><div class="finds">${finds}</div>`:'';
-  const all=`<details class="more"><summary>Все провинции</summary><div class="group">${others}</div></details>`;
-  const mine=group(list,'Мои фабрики по провинциям');
+  const{mine,hubs}=cityList(),finds=findsHTML();
+  const loose=db.factories.filter(f=>!factoryCityId(f)&&listMatch(f));
+  const all=`<details class="more"><summary>${esc(T('fm_provinces'))}</summary><div class="group">${Object.keys(PROVINCES).map(key=>row({action:'province',id:key,title:nm(PROVINCES[key]),sub:cnOf(PROVINCES[key])})).join('')}</div></details>`;
   return{
-    title:'Китай',
-    sub:db.factories.length?`Ваших фабрик: ${db.factories.length}`:T(finds?'fm_sub_find':'fm_sub_pick'),
-    html:(finds?find+mine+(hubs?group(hubs,'Где искать фабрики'):''):mine)+bringRow()+all
+    title:T('fm_pick'),
+    sub:db.factories.length?T('fm_mine_n',{n:db.factories.length}):'',
+    html:firstCard()+bringRow()+(finds?`<div class="finds in-sheet">${finds}</div>`:'')+group(mine.map(cityRow).join(''),T('fm_mine'))+group(loose.map(f=>factoryRow(f)).join(''),T('fm_no_city'))+group(hubs.map(cityRow).join(''),T('fm_hubs'))+all
   };
 }
 
-const FINDS=[['Одежда','одежд'],['Обувь','обув'],['Мебель','мебел'],['Электроника','электрон'],['Игрушки','игруш'],['Косметика','косметик'],['Сумки и кожа','кож'],['Бытовая техника','бытовая техника'],
-  ['Освещение','освещен'],['Ткани','ткан'],['Посуда','посуд'],['Упаковка','упаков'],['Инструменты','инструмент'],['Мелкий опт','мелкий опт']];
+/* ---------- Лента городов (телефон) ---------- */
+let marked=null,railTouched=false,railTimer=null;
+function railCard(c){
+  const n=cityCount(c.id);
+  return `<button type="button" class="rcard ${n?'mine':''}" data-action="city" data-id="${esc(c.id)}" data-city="${esc(c.id)}"><b>${esc(nm(c))}</b><small>${esc((c.industries||[]).slice(0,2).join(', ')||cnOf(c))}</small>${n?`<em>${n}</em>`:''}</button>`;
+}
+function renderRail(){
+  let title,html;
+  if(searchQuery){
+    const h=searchHits(),ids=new Set(h.cities.map(c=>c.id));
+    h.areas.forEach(a=>ids.add(areaCityId(a)));
+    const list=cities.filter(c=>ids.has(c.id)).sort((a,b)=>cityCount(b.id)-cityCount(a.id));
+    title=foundText(list.length,h.factories.length);
+    html=h.factories.slice(0,12).map(f=>`<button type="button" class="rcard fac" data-action="factory" data-id="${esc(f.id)}" data-city="${esc(factoryCityId(f)||'')}"><b>${esc(shortName(f.company_cn))}</b><small>${esc([nm(cityById(factoryCityId(f))),String(f.product||'').split('/')[0].trim()].filter(Boolean).join(' · '))}</small></button>`).join('')+list.map(railCard).join('')
+      ||`<p class="empty">${esc(T('fm_none'))}</p>`;
+  }else{
+    const{mine,hubs}=cityList(),n=freshContacts().length;
+    title=db.factories.length?T('fm_mine_n',{n:db.factories.length}):T('fm_pick');
+    html=(db.factories.length?'':`<button type="button" class="rcard add" data-action="add-factory" data-id=""><b>${esc(T('fm_first'))}</b><small>${esc(T('fm_first_hint'))}</small></button>`)
+      +(n?`<button type="button" class="rcard add" data-action="bring" data-id=""><b>${esc(T('fm_bring'))}</b><small>${esc(T('fm_bring_hint'))}</small><em>${n}</em></button>`:'')
+      +[...mine,...hubs].map(railCard).join('');
+  }
+  $('#railTitle').textContent=title;
+  const el=$('#railList');
+  if(el.dataset.html===html)return;
+  el.dataset.html=html;
+  el.innerHTML=html;
+  el.scrollLeft=0;
+  railTouched=false;
+  markCity(null);
+}
+function markCity(id){
+  if(marked===id)return;
+  marked=id;
+  S3?.mark(id);
+  $$('#railList .rcard').forEach(b=>b.classList.toggle('on',!!id&&b.dataset.city===id));
+}
+// Листают ленту — карта сама подходит к городу посередине.
+['pointerdown','touchstart','wheel'].forEach(e=>$('#railList').addEventListener(e,()=>{railTouched=true},{passive:true}));
+$('#railList').addEventListener('scroll',()=>{
+  if(!railTouched)return;
+  clearTimeout(railTimer);
+  railTimer=setTimeout(()=>{
+    if(!railOn())return;
+    const el=$('#railList'),r=el.getBoundingClientRect(),atEnd=el.scrollLeft+el.clientWidth>el.scrollWidth-4;
+    const mid=el.scrollLeft<4?r.left:atEnd?r.right:r.left+r.width/2;
+    const best=[...el.children].filter(b=>b.dataset.city).map(b=>{const q=b.getBoundingClientRect();return{b,d:Math.abs((q.left+q.right)/2-mid)}}).sort((a,b)=>a.d-b.d)[0];
+    const c=best&&cityById(best.b.dataset.city);
+    if(!c)return;
+    markCity(c.id);
+    if(shown3)S3.look(llOf(c));
+    else if(map){renderLayers();focusPoint(llOf(c),6.5)}
+  },110);
+},{passive:true});
+$('#railAll').onclick=()=>setSheet(true);
+// Компьютер: навели на город в списке — он загорается на карте.
+$('#contextPanel').addEventListener('pointerover',e=>{if(shown3&&e.pointerType==='mouse')markCity(e.target.closest('[data-action="city"]')?.dataset.id||null)});
+$('#contextPanel').addEventListener('pointerleave',()=>{if(shown3)markCity(null)});
+
+// код товара, по чему ищем, код из read.js
+const FINDS=[['cloth','одежд'],['shoes','обув'],['furn','мебел'],['elec','электрон'],['toys','игруш'],['cosm','косметик'],['bags','кож'],['appl','бытовая техника'],
+  ['light','освещен'],['fabric','ткан'],['dish','посуд'],['pack','упаков'],['tools','инструмент'],['whole','мелкий опт']];
+const findName=key=>T('fm_p_'+key);
 const findText=x=>`${x.ru} ${(x.industries||[]).join(' ')}`.toLowerCase();
 const findMemo={};
 function findCount(q){
@@ -997,110 +1093,96 @@ async function bring(){
   toast(T('fm_bring_done',{n:add.length}));
 }
 
-const APPROX_LEGEND='<p class="approx-note"><i></i>Пунктир: точный адрес не подтверждён, показан только район или город.</p>';
+const approxLegend=()=>`<p class="approx-note"><i></i>${esc(T('fm_approx'))}</p>`;
 
 function provincePanel(){
   const p=PROVINCES[nav.province],all=citiesOf(nav.province);
   const hasData=c=>factoriesOfCity(c.id).length>0||hasStudiedAreas(c.id);
-  const active=all.filter(hasData).map(c=>{
-    const n=areasOf(c.id).length;
-    return row({action:'city',id:c.id,title:`${shortCn(c.cn)} ${c.ru}`,sub:n?`Районов: ${n}`:'Фабрики в базе',count:factoriesOfCity(c.id).filter(listMatch).length});
-  }).join('');
-  const rest=all.filter(c=>!hasData(c)).map(c=>row({action:'city',id:c.id,title:`${shortCn(c.cn)} ${c.ru}`})).join('');
   const unassigned=db.factories.filter(f=>!factoryCityId(f)&&factoryProvince(f)===nav.province&&listMatch(f));
-  const restBlock=!rest?'':active?`<details class="more"><summary>Другие города</summary><div class="group">${rest}</div></details>`:group(rest,'Города');
-  const body=group(active,'Города с фабриками')+restBlock+group(unassigned.map(f=>factoryRow(f)).join(''),`Город не определён · ${unassigned.length}`);
-  return{title:p.cn,sub:all.length?`${p.ru} · городов: ${all.length}`:p.ru,html:body||'<p class="empty">Для этой провинции города пока не заведены.</p>'};
+  const body=group(all.filter(hasData).map(cityRow).join(''),T('fm_mine'))+group(all.filter(c=>!hasData(c)).map(cityRow).join(''),T('fm_cities'))+group(unassigned.map(f=>factoryRow(f)).join(''),T('fm_no_city'));
+  return{title:nm(p),sub:cnOf(p),html:body||`<p class="empty">${esc(T('fm_none'))}</p>`};
 }
 
+const addBtn=(id,cls='primary')=>`<button type="button" class="${cls}" data-action="add-factory" data-id="${esc(id)}">${ic('plus')}${esc(T('fm_add'))}</button>`;
+// Все фабрики места — в поездку одним нажатием.
+function tripBtn(list,id){
+  const n=list.filter(f=>!visitFor(f.id)).length;
+  return n?`<button type="button" data-action="trip-all" data-id="${esc(id)}">${ic('route')}${esc(T('fm_trip_all',{n}))}</button>`:'';
+}
+const chipList=list=>list?.length?`<div class="chips">${list.map(i=>`<span>${esc(i)}</span>`).join('')}</div>`:'';
 function cityPanel(){
-  const city=cityById(nav.city),all=factoriesOfCity(nav.city),list=all.filter(listMatch);
-  const hidden=all.length-list.length;
-  const areaCount=a=>db.factories.filter(f=>factoryAreaId(f)===a.id&&listMatch(f)).length;
-  const areaRow=a=>row({action:'area',id:a.id,title:`${shortCn(a.cn)} ${a.ru}`,sub:(a.industries||[]).slice(0,2).join(', '),count:areaCount(a)||null});
-  const cityAreas=areasOf(nav.city);
-  const main=cityAreas.filter(a=>areaCount(a)>0||!a.ref).sort((x,y)=>areaCount(y)-areaCount(x));
-  const others=cityAreas.filter(a=>!main.includes(a));
-  const areaBlock=group(main.map(areaRow).join(''),'Районы с данными')
-    +(!others.length?'':main.length?`<details class="more"><summary>Другие районы · ${others.length}</summary><div class="group">${others.map(areaRow).join('')}</div></details>`:group(others.map(areaRow).join(''),'Районы'));
-  const rowOf=f=>factoryRow(f,areaOfFactory(f)?shortCn(areaOfFactory(f).cn):'');
-  const loose=list.filter(f=>!areaOfFactory(f)),placed=list.filter(f=>areaOfFactory(f));
-  const none=hidden?'<p class="empty">Фабрики скрыты фильтрами.</p>'
-    :`<p class="empty">В этом городе пока нет фабрик в базе.</p><div class="actions"><button type="button" class="primary" data-action="add-factory" data-id="${esc(city.id)}">Добавить фабрику</button></div>`;
-  const factoryBlock=!list.length?none
-    :!cityAreas.length?group(list.map(rowOf).join(''),`Фабрики · ${list.length}`)
-    :group(loose.map(rowOf).join(''),`Район не определён · ${loose.length}`)
-      +(placed.length?`<details class="more"><summary>Все фабрики города · ${placed.length}</summary><div class="group">${placed.map(rowOf).join('')}</div></details>`:'');
+  const city=cityById(nav.city),all=factoriesOfCity(nav.city),list=all.filter(listMatch),hidden=all.length-list.length;
+  const areaCount=a=>list.filter(f=>factoryAreaId(f)===a.id).length;
+  const areas=areasOf(nav.city).slice().sort((x,y)=>areaCount(y)-areaCount(x));
+  const areaBlock=areas.length?`<p class="group-title">${esc(T('fm_areas'))}</p><div class="areas">${areas.map(a=>`<button type="button" class="area" data-action="area" data-id="${esc(a.id)}">${esc(nm(a))}${areaCount(a)?`<em>${areaCount(a)}</em>`:''}</button>`).join('')}</div>`:'';
   return{
-    title:shortCn(city.cn),
-    sub:[city.ru,all.length?`фабрик: ${all.length}`:'',STATUS_LABELS[city.status]||''].filter(Boolean).join(' · '),
-    html:(list.length&&isAdmin()?`<div class="actions"><button type="button" class="primary" data-action="add-factory" data-id="${esc(city.id)}">+ Добавить фабрику</button></div>`:'')+areaBlock+factoryBlock+((cityAreas.length?loose:list).some(f=>!coordsOf(f))?APPROX_LEGEND:'')
+    title:nm(city),
+    sub:[cnOf(city),all.length?T('fm_mine_n',{n:all.length}):''].filter(Boolean).join(' · '),
+    html:chipList(city.industries)+`<div class="actions">${addBtn(city.id)}${tripBtn(list,city.id)}</div>`
+      +(list.length?group(list.map(f=>factoryRow(f,nm(areaOfFactory(f)))).join('')):`<p class="empty">${esc(T(hidden?'fm_hidden':'fm_city_empty'))}</p>`)
+      +areaBlock+(list.some(f=>!coordsOf(f))?approxLegend():'')
   };
 }
 
 function areaPanel(){
-  const a=areaById(nav.area),c=counts(a.id);
-  const list=db.factories.filter(f=>factoryAreaId(f)===a.id&&listMatch(f));
-  const hidden=c.found-list.length;
-  const source=safeUrl(a.source);
+  const a=areaById(nav.area),all=db.factories.filter(f=>factoryAreaId(f)===a.id),list=all.filter(listMatch),source=safeUrl(a.source);
   return{
-    title:shortCn(a.cn),
-    sub:`${a.ru} · ${cityById(nav.city)?.ru||''}`,
-    html:`${c.found||!isAdmin()?`<div class="stats">${stat(c.found,'найдено')}${stat(c.verified,'проверено')}${stat(c.planned,'в поездке')}</div>`:''}
-      <div class="chips">${(a.industries||[]).map(i=>`<span>${esc(i)}</span>`).join('')}</div>
-      ${list.length?group(list.map(f=>factoryRow(f)).join(''),`Фабрики · ${list.length}`):(hidden?'<p class="empty">Фабрики скрыты фильтрами.</p>':`<p class="empty">${isAdmin()?'Здесь пока нет ваших фабрик.':'Фабрик пока нет. Нужны юрлицо, адрес цеха и подтверждение операций.'}</p><div class="actions"><button type="button" class="primary" data-action="add-factory" data-id="${esc(a.id)}">Добавить фабрику</button></div>`)}
-      ${list.some(f=>!coordsOf(f))?APPROX_LEGEND:''}
-      ${hidden&&list.length?`<p class="meta center">Скрыто фильтрами: ${hidden}</p>`:''}
-      ${a.ref?`<p class="meta center">${(a.industries||[]).length?'Отрасли — ориентир, уточняйте у фабрики. ':''}Центр района указан примерно.</p>`:`<details class="more"><summary>Что проверить</summary><p>${esc(a.needs||'Уточнить')}</p><p class="meta">${esc(STATUS_LABELS[a.status]||'')}. Обновлено: ${esc(a.updatedAt||db.updatedAt||'')}${source?` · <a href="${esc(source)}" target="_blank" rel="noopener">Источник</a>`:''}</p></details>`}`
+    title:nm(a),
+    sub:[cnOf(a),nm(cityById(nav.city))].filter(Boolean).join(' · '),
+    html:chipList(a.industries)+`<div class="actions">${addBtn(a.id)}${tripBtn(list,a.id)}</div>`
+      +(list.length?group(list.map(f=>factoryRow(f)).join('')):`<p class="empty">${esc(T(all.length?'fm_hidden':'fm_city_empty'))}</p>`)
+      +(list.some(f=>!coordsOf(f))?approxLegend():'')
+      +(a.ref?'':`<details class="more"><summary>Что проверить</summary><p>${esc(a.needs||'Уточнить')}</p><p class="meta">${esc(STATUS_LABELS[a.status]||'')}. Обновлено: ${esc(a.updatedAt||db.updatedAt||'')}</p>${source?`<p><a href="${esc(source)}" target="_blank" rel="noopener">Источник</a></p>`:''}</details>`)
   };
 }
 
+const phoneOf=f=>(String(f.contact||'').match(/\+?\d[\d\s-]{6,}\d/)||[''])[0].replace(/[^\d+]/g,'');
+const tile=(icon,label,attr,tag='button')=>`<${tag} class="tile" ${tag==='button'?'type="button"':''} ${attr}>${ic(icon)}<span>${esc(label)}</span></${tag}>`;
 function factoryPanel(){
-  const f=factoryById(nav.factory),a=areaOfFactory(f),st=statusInfo(f.status),point=coordsOf(f);
-  const url=safeUrl(f.sourceUrl)||safeUrl(f.evidence);
-  const planned=visitFor(f.id);
-  const processLabel=f.status==='кандидат'?'Заявлено в каталоге':'Подтверждённые операции';
+  const f=factoryById(nav.factory),a=areaOfFactory(f),st=statusInfo(f.status),point=coordsOf(f),phone=phoneOf(f);
+  const url=safeUrl(f.sourceUrl)||safeUrl(f.evidence),planned=visitFor(f.id);
+  const line=(k,v)=>v?`<p><b>${esc(T(k))}:</b> ${esc(v)}</p>`:'';
+  const info=line('fm_f_process',f.process)+line('fm_f_terms',f.terms)+line('fm_f_notes',f.visitNotes)+line('fm_f_next',f.next)+(url?`<p><a href="${esc(url)}" target="_blank" rel="noopener">${esc(T('fm_f_link'))}</a></p>`:'');
+  const copyRow=(k,v)=>v?`<div class="row row-static"><span class="row-main"><small>${esc(T(k))}</small><b class="address">${esc(v)}</b></span><button type="button" class="mini" data-action="copy" data-text="${esc(v)}">${esc(T('fm_copy'))}</button></div>`:'';
+  const where=point?'':`<div class="row row-static"><span class="row-main"><small>${esc(T('fm_on_map'))}</small><b>${esc(T(a||nav.city?'fm_approx':'fm_no_point'))}</b></span><button type="button" class="mini red" data-action="place-point" data-id="${esc(f.id)}">${esc(T('fm_point'))}</button></div>`;
   return{
     title:f.company_cn,
-    sub:[st.label,a?shortCn(a.cn):''].filter(Boolean).join(' · '),
-    html:`<p class="lead">${esc(f.product)}</p>
-      <div class="badges"><span class="badge ${st.cls}">${esc(st.label)}</span>${f.source?`<span class="badge">${esc(f.source)}</span>`:''}</div>
-      ${f.nameLanguage==='en'?'<p class="note">Название из каталога. Китайское юрлицо ещё не подтверждено.</p>':''}
-      <div class="group">
-        <div class="row row-static"><span class="row-main"><small>Адрес ${f.nameLanguage==='en'?'из каталога':''}</small><b class="address">${esc(f.address_cn||'Уточнить')}</b></span>${f.address_cn?`<button type="button" class="mini" data-action="copy" data-text="${esc(f.address_cn)}">Копировать</button>`:''}</div>
-        ${f.contact&&isAdmin()?`<div class="row row-static"><span class="row-main"><small>Контакт</small><b>${esc(f.contact)}</b></span><button type="button" class="mini" data-action="copy" data-text="${esc(f.contact)}">Копировать</button></div>`:''}
-        <div class="row row-static"><span class="row-main"><small>На карте</small><b>${point?(f.pointSource?'Точка поставлена вручную':'Точка по координатам'):a?'Примерно: известен только район':nav.city?'Примерно: известен только город':'Координат и района нет. Точки на карте нет.'}</b></span></div>
+    sub:[nm(cityById(nav.city)),nm(a)].filter(Boolean).join(' · '),
+    html:`<div class="badges"><span class="badge ${st.cls}">${esc(st.label)}</span>${f.product&&f.product!=='—'?`<span class="badge">${esc(f.product)}</span>`:''}</div>
+      <div class="tiles">
+        ${tile('nav',T('fm_nav'),`href="${esc(amapUrl(f))}" target="_blank" rel="noopener"`,'a')}
+        ${phone?tile('phone',T('fm_call'),`href="tel:${esc(phone)}"`,'a'):tile('copy',T('fm_copy_name'),`data-action="copy" data-text="${esc([f.company_cn,f.address_cn].filter(Boolean).join('\n'))}"`)}
+        ${tile(planned?'check':'route',T(planned?'fm_in_trip':'fm_to_trip'),`data-action="toggle-visit" data-id="${esc(f.id)}" aria-pressed="${!!planned}"`)}
+        ${tile('pen',T('fm_edit'),`data-action="edit" data-id="${esc(f.id)}"`)}
       </div>
-      <div class="actions">
-        ${point?'':`<button type="button" class="primary" data-action="place-point" data-id="${esc(f.id)}">Поставить точку на карте</button>`}
-        <button type="button" ${point?'class="primary"':''} data-action="toggle-visit" data-id="${esc(f.id)}">${planned?'Убрать из поездки':'Добавить в поездку'}</button>
-        <button type="button" data-action="edit" data-id="${esc(f.id)}">Изменить</button>
-      </div>
-      <div class="actions">
-        <a class="button" href="${esc(amapUrl(f))}" target="_blank" rel="noopener">Найти в 高德</a>
-        ${point?`<button type="button" data-action="place-point" data-id="${esc(f.id)}">Переставить точку</button>`:''}
-        ${url?`<a class="button" href="${esc(url)}" target="_blank" rel="noopener">Источник</a>`:''}
-      </div>
-      <details class="more"><summary>Подробнее</summary>
-        <p><b>${processLabel}:</b> ${esc(f.process||'уточнить')}</p>
-        <p><b>Следующий шаг:</b> ${esc(f.next||'уточнить')}</p>
-        ${f.terms?`<p><b>Условия:</b> ${esc(f.terms)}</p>`:''}
-        ${f.contact&&!isAdmin()?`<p><b>Контакт:</b> ${esc(f.contact)}</p>`:''}
-        <p class="meta">Проверено: ${esc(f.checkedOn||'не указано')}</p>
-      </details>`
+      ${group(copyRow('fm_f_address',f.address_cn)+copyRow('fm_f_contact',f.contact)+where)}
+      ${point?`<button type="button" class="link" data-action="place-point" data-id="${esc(f.id)}">${esc(T('fm_repoint'))}</button>`:''}
+      ${info?`<details class="more"><summary>${esc(T('fm_more_info'))}</summary>${info}</details>`:''}`
   };
 }
 
 function searchPanel(){
-  const{areas,cities:foundCities,factories:list}=searchHits();
-  const html=group(foundCities.map(c=>row({action:'city',id:c.id,title:`${shortCn(c.cn)} ${c.ru}`,sub:PROVINCES[provinceKeyByRu(c.province)]?.ru,count:factoriesOfCity(c.id).length||null})).join(''),`Города · ${foundCities.length}`)
-    +group(areas.map(a=>row({action:'area',id:a.id,title:`${shortCn(a.cn)} ${a.ru}`,sub:(a.industries||[]).slice(0,2).join(', ')})).join(''),`Районы · ${areas.length}`)
-    +group(list.map(f=>factoryRow(f)).join(''),`Фабрики · ${list.length}`);
+  const{areas,cities:found,factories:list}=searchHits();
+  const html=group(list.map(f=>factoryRow(f,nm(cityById(factoryCityId(f))))).join(''),T('fm_tab_list'))
+    +group(found.map(cityRow).join(''),T('fm_cities'))
+    +group(areas.map(a=>row({action:'area',id:a.id,title:nm(a),sub:[nm(cityById(areaCityId(a))),(a.industries||[]).slice(0,2).join(', ')].filter(Boolean).join(' · ')})).join(''),T('fm_areas'));
+  const finds=findsHTML();
   return{
     title:searchQuery,
-    sub:`Найдено: городов ${foundCities.length}, районов ${areas.length}, фабрик ${list.length}`,
-    html:html||'<p class="empty">В базе ничего не найдено. Попробуйте по-китайски, например 毛衣.</p>'
+    sub:foundText(found.length+areas.length,list.length),
+    html:(finds&&nav.level==='china'?`<div class="finds in-sheet">${finds}</div>`:'')+(html||`<p class="empty">${esc(T('fm_none'))}</p>`)
   };
+}
+// Подсказки под строкой поиска (телефон): печатать до конца не нужно.
+function renderSuggest(){
+  const el=$('#suggest'),on=isPhone()&&!!searchQuery&&root.activeElement===$('#globalSearch');
+  el.hidden=!on;
+  if(!on)return;
+  const h=searchHits();
+  const rows=[...h.factories.slice(0,3).map(f=>row({action:'factory',id:f.id,title:f.company_cn,sub:nm(cityById(factoryCityId(f)))})),
+    ...h.cities.slice(0,4).map(c=>row({action:'city',id:c.id,title:nm(c),sub:[cnOf(c),(c.industries||[])[0]].filter(Boolean).join(' · ')})),
+    ...h.areas.slice(0,3).map(a=>row({action:'area',id:a.id,title:nm(a),sub:nm(cityById(areaCityId(a)))}))].slice(0,5);
+  el.innerHTML=rows.join('')||`<p class="empty">${esc(T('fm_none'))}</p>`;
 }
 
 function panelContent(){
@@ -1128,11 +1210,11 @@ function renderPanel({keepScroll=false}={}){
 }
 
 function showMapRows(rows,title,withDistance=false){
-  const html=rows.map(({f,d})=>factoryRow(f,withDistance?`${d.toFixed(1)} км по прямой`:'')).join('');
+  const html=rows.map(({f,d,approx})=>factoryRow(f,withDistance?T('fm_km',{n:(approx?'≈ ':'')+d.toFixed(1)}):'')).join('');
   transient={
     title,
-    sub:`Найдено: ${rows.length}`,
-    html:html?group(html):'<p class="empty">Совпадений с известными координатами нет. Фабрики без координат есть в поиске и в списке.</p>'
+    sub:T('fm_mine_n',{n:rows.length}),
+    html:html?group(html):`<p class="empty">${esc(T('fm_none'))}</p>`
   };
   clearSearchOnly();
   sheetOpen=true;
@@ -1161,10 +1243,15 @@ const actions={
     if(cityById(id))return openOnMap(toCity(id));
     if(areaById(id))openOnMap(toArea(id));
   },
-  copy:(_,button)=>navigator.clipboard.writeText(button.dataset.text).then(()=>toast('Скопировано'),()=>toast('Не удалось скопировать')),
+  copy:(_,button)=>navigator.clipboard.writeText(button.dataset.text).then(()=>toast(T('fm_copied')),()=>toast(T('fm_copy_no'))),
   edit:id=>openFactory(factoryById(id)),
+  'open-same':id=>{$('#factoryDialog').close();actions.factory(id)},
   'add-factory':id=>addFactoryHere(id),
-  find:name=>{const el=$('#globalSearch');el.value=name;el.oninput({target:el})},
+  find:key=>{const el=$('#globalSearch'),name=findName(key);el.value=searchQuery===name?'':name;el.oninput({target:el})},
+  'trip-all':id=>tripAll(id),
+  been:id=>markBeen(id),
+  'city-chip':id=>{cityChip=cityChip===id?'':id;renderFactories()},
+  kind:id=>{$('#factoryForm').elements.product.value=kindText(id);touched.add('product');renderKinds()},
   bring:()=>bring(),
   place:id=>openPlace(id),
   'edit-place':id=>openPlaceForm(placeById(id)),
@@ -1187,7 +1274,7 @@ root.addEventListener('click',e=>{
 function showPage(page){
   $$('.page').forEach(p=>p.classList.toggle('active',p.id===page));
   box.classList.toggle('in-page',page!=='map');
-  const tab=page==='progress'||page==='request'?'more':page;
+  const tab=['progress','request','places','news'].includes(page)?'more':page;
   $$('#tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.page===tab));
   $('#tabbar .active')?.scrollIntoView({block:'nearest',inline:'center'});
   $$('.page.active').forEach(p=>{p.scrollTop=0});
@@ -1195,7 +1282,11 @@ function showPage(page){
 }
 $$('#tabbar button').forEach(b=>{b.onclick=()=>showPage(b.dataset.page)});
 
-$('#backBtn').onclick=goBack;
+$('#backBtn').onclick=goUp;
+$('#clearSearch').onclick=()=>{const el=$('#globalSearch');el.value='';el.oninput({target:el})};
+$('#globalSearch').onfocus=renderSuggest;
+$('#globalSearch').onblur=()=>setTimeout(renderSuggest,220); // успеть нажать на подсказку
+$('#globalSearch').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}};
 $('#addHere').onclick=()=>addFactoryHere('');
 function toggleSheetByUser(){
   // Развернуть шторку во время установки точки значит передумать.
@@ -1209,11 +1300,12 @@ $('#globalSearch').oninput=e=>{
   if(query&&!searchQuery)searchOrigin=currentView();
   searchQuery=query;
   transient=null;
-  if(query)sheetOpen=true;
+  sheetOpen=!isPhone()||(nav.level!=='china'&&!!query)||(nav.level!=='china'&&sheetOpen);
   renderBack();
   renderPanel();
   applySheet();
   renderLayers();
+  renderSuggest();
   clearTimeout(searchFitTimer);
   if(query)searchFitTimer=setTimeout(fitSearchResults,350);
   else if(searchOrigin){
@@ -1224,7 +1316,6 @@ $('#globalSearch').oninput=e=>{
 
 /* ---------- Фильтры и инструменты ---------- */
 function syncFilterInputs(){
-  $('#mapProduct').value=filters.product;
   $('#mapStatus').value=filters.status;
   $('#mapVisits').checked=filters.visits;
 }
@@ -1235,8 +1326,7 @@ function filtersChanged(){
   persist();
 }
 
-$('#filtersBtn').onclick=()=>$('#filtersDialog').showModal();
-$('#mapProduct').oninput=e=>{filters.product=e.target.value;filtersChanged()};
+$('#filtersBtn').onclick=()=>{$('#dimRow').hidden=!S3;$('#mapDim').checked=!only2d;$('#filtersDialog').showModal()};
 $('#mapStatus').oninput=e=>{filters.status=e.target.value;filtersChanged()};
 $('#mapVisits').oninput=e=>{filters.visits=e.target.checked;filtersChanged()};
 $('#clearMapFilters').onclick=()=>{
@@ -1261,10 +1351,11 @@ function setWorkPoint(lat,lng,accuracy=0,label='Выбранная точка'){
   const me=label==='Моё местоположение';
   if(accuracy>0)L.circle([lat,lng],{radius:accuracy,color:me?'#2f7cf6':ACCENT,weight:1,fillOpacity:.08,interactive:false}).addTo(workPointLayer);
   const dot=me
-    ?L.marker([lat,lng],{icon:L.divIcon({className:'me-dot',html:'<i></i>',iconSize:[22,22]}),title:'Вы здесь',zIndexOffset:3000,keyboard:false})
+    ?L.marker([lat,lng],{icon:L.divIcon({className:'me-dot',html:'<i></i>',iconSize:[22,22]}),title:T('fm_me_here'),zIndexOffset:3000,keyboard:false})
     :L.circleMarker([lat,lng],{radius:8,color:'#B50919',weight:3,fillColor:'#fff',fillOpacity:1});
-  dot.on('click',e=>{L.DomEvent.stop(e);openAddPopup(L.latLng(lat,lng),me?'Вы здесь':'Выбранная точка')});
+  dot.on('click',e=>{L.DomEvent.stop(e);openAddPopup(L.latLng(lat,lng),T('fm_me_here'))});
   dot.addTo(workPointLayer);
+  if(nearAfter){nearAfter=false;showNear()}
 }
 
 /* ---------- «Где я» и «Добавить сюда» ----------
@@ -1307,15 +1398,15 @@ function nearestCityId(lat,lng){
   });
   return best||'';
 }
-function openAddPopup(latlng,title='Это место'){
+function openAddPopup(latlng,title=''){
   if(pickingPoint)return;
   const lat=+latlng.lat.toFixed(6),lng=+latlng.lng.toFixed(6);
-  if(!coordsOf({lat,lng}))return toast('Эта точка вне Китая — сюда добавить нельзя');
+  if(!coordsOf({lat,lng}))return toast(T('fm_bad_point'));
   const box=document.createElement('div');
   box.className='add-pop';
-  box.innerHTML=`<b>${esc(title)}</b><small>Добавить сюда:</small>
-    <button type="button" class="primary" data-add="place"><svg class="icon"><use href="#i-pin"/></svg>Место</button>
-    ${isAdmin()?'<button type="button" data-add="factory"><svg class="icon"><use href="#i-factory"/></svg>Фабрику</button>':''}`;
+  box.innerHTML=`${title?`<b>${esc(title)}</b>`:''}<small>${esc(T('fm_add_here'))}</small>
+    <button type="button" class="primary" data-add="place"><svg class="icon"><use href="#i-pin"/></svg>${esc(T('fm_place'))}</button>
+    <button type="button" data-add="factory"><svg class="icon"><use href="#i-factory"/></svg>${esc(T('fm_add_short'))}</button>`;
   box.addEventListener('click',e=>{
     const b=e.target.closest('[data-add]');
     if(!b)return;
@@ -1335,7 +1426,7 @@ function stopWatching(){
   watchId=null;
 }
 function locateMe(){
-  if(!navigator.geolocation)return askForPoint('Геолокация недоступна. Нажмите точку на карте.');
+  if(!navigator.geolocation)return askForPoint(T('fm_geo_no'));
   const btn=$('#locateBtn');
   // уже знаем, где вы — просто вернуться к точке
   if(watchId!=null&&workPoint&&workPoint.label==='Моё местоположение'){
@@ -1354,12 +1445,12 @@ function locateMe(){
     if(!meFollowed){
       meFollowed=true;
       whenMapReady(()=>map.flyTo([p.coords.latitude,p.coords.longitude],15,{animate:animateOption()}));
-      toast('Вы на карте. Удерживайте палец на карте, чтобы добавить место');
+      toast(T('fm_me_ok'));
     }
   },err=>{
     btn.classList.remove('busy','on');
     stopWatching();
-    askForPoint(err&&err.code===1?'Нет доступа к геолокации: разрешите его в настройках. Или нажмите точку на карте.':'Не удалось определить место. Нажмите точку на карте.');
+    askForPoint(T(err&&err.code===1?'fm_geo_deny':'fm_geo_no'));
   },{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
 }
 // карта в фоне — не тратим батарею; вернулись — снова следим
@@ -1377,7 +1468,7 @@ function askForPoint(message){
   map.once('click',e=>{
     pickingPoint=false;
     setWorkPoint(e.latlng.lat,e.latlng.lng,0,'Выбранная точка');
-    toast('Точка выбрана. Теперь доступно «Рядом со мной».');
+    
   });
 }
 
@@ -1397,15 +1488,15 @@ function placePoint(id){
   if(!f||pickHandler)return;
   pickingPoint=true;
   $('#mapScreen').classList.add('picking');
-  $('#sheetSub').textContent='Приблизьте карту и нажмите точное место фабрики';
+  $('#sheetSub').textContent=T('fm_pick_point');
   renderBack();
   if(isPhone())setSheet(false);
-  toast('Нажмите точное место на карте. «Назад» отменит.');
+  toast(T('fm_pick_point'));
   pickHandler=async e=>{
     const candidate={lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6)};
     cancelPicking();
     if(!coordsOf(candidate)){
-      toast('Точка вне Китая, координаты не сохранены');
+      toast(T('fm_bad_point'));
       return renderNav();
     }
     const before={lat:f.lat,lng:f.lng,pointSource:f.pointSource};
@@ -1419,30 +1510,28 @@ function placePoint(id){
   map.on('click',pickHandler);
 }
 
-$('#manualPoint').onclick=()=>{closeFilters();askForPoint('Нажмите нужную точку на карте')};
-$('#myLocation').onclick=()=>{closeFilters();locateMe()};
 $('#locateBtn').onclick=locateMe;
+// Где стоит фабрика: точка, иначе середина района или города (тогда approx).
+function posOf(f){
+  const c=coordsOf(f);
+  if(c)return{ll:c,approx:false};
+  const a=areaOfFactory(f);
+  if(a)return{ll:[a.lat,a.lng],approx:true};
+  const city=cityById(factoryCityId(f));
+  return city?{ll:llOf(city),approx:true}:null;
+}
+// «Рядом со мной»: где вы, карта узнаёт сама и сразу показывает фабрики.
+let nearAfter=false;
+function showNear(){
+  const radius=Number($('#nearRadius').value);
+  const rows=db.factories.filter(listMatch).map(f=>({f,p:posOf(f)})).filter(x=>x.p).map(({f,p})=>({f,d:kmBetween(workPoint,{lat:p.ll[0],lng:p.ll[1]}),approx:p.approx})).filter(x=>x.d<=radius).sort((a,b)=>a.d-b.d);
+  showMapRows(rows,T('fm_near_title',{n:radius}),true);
+}
 $('#nearbyBtn').onclick=()=>{
   closeFilters();
-  if(!workPoint)return toast('Сначала нажмите «Где я» или выберите точку на карте');
-  const radius=Number($('#nearRadius').value);
-  const rows=db.factories.filter(f=>coordsOf(f)&&listMatch(f)).map(f=>{
-    const[lat,lng]=coordsOf(f);
-    return{f,d:kmBetween(workPoint,{lat,lng})};
-  }).filter(x=>x.d<=radius).sort((a,b)=>a.d-b.d);
-  showMapRows(rows,`Рядом · до ${radius} км`,true);
-};
-$('#searchMapArea').onclick=()=>{
-  closeFilters();
-  const bounds=map.getBounds();
-  showMapRows(db.factories.filter(f=>coordsOf(f)&&listMatch(f)&&bounds.contains(coordsOf(f))).map(f=>({f})),'В этой области');
-};
-$('#showVisits').onclick=()=>{
-  closeFilters();
-  const points=db.factories.filter(f=>visitFor(f.id)&&coordsOf(f)).map(coordsOf);
-  if(!points.length)return toast('У визитов пока нет проверенных координат');
-  flat=true;renderLayers();
-  focusBounds(L.latLngBounds(points).pad(.1),15);
+  if(workPoint)return showNear();
+  nearAfter=true;
+  locateMe();
 };
 
 function restoreWorkPoint(){
@@ -1569,19 +1658,35 @@ $('#importNews').onchange=e=>{
 };
 
 /* ---------- Поездка ---------- */
-async function toggleVisit(id){
-  const f=factoryById(id);
-  if(!f)return;
-  const current=visitFor(id);
-  if(current){
-    current.status='removed';
-    await save(`Фабрика убрана из списка визитов: ${f.company_cn}`);
-  }else{
-    db.visits.push({id:crypto.randomUUID(),factoryId:id,status:'planned',date:today(),operations:'',next:''});
-    await save(`В список визитов добавлена: ${f.company_cn}`);
-  }
+function planVisit(id){
+  const v=db.visits.find(x=>x.factoryId===id);
+  if(v)v.status='planned';
+  else db.visits.push({id:crypto.randomUUID(),factoryId:id,status:'planned',date:today(),operations:'',next:''});
+}
+// Изменение поездок целиком: не сохранилось — возвращаем как было.
+async function changeVisits(note,run){
+  const before=JSON.stringify([db.visits,db.factories]);
+  run();
+  const ok=await save(note);
+  if(!ok)[db.visits,db.factories]=JSON.parse(before);
   renderAll();
   renderNav();
+  return ok;
+}
+async function toggleVisit(id){
+  const f=factoryById(id),current=visitFor(id);
+  if(!f)return;
+  await changeVisits(`${current?'Убрана из поездки':'В поездку'}: ${f.company_cn}`,()=>{if(current)current.status='removed';else planVisit(id)});
+}
+async function tripAll(id){
+  const list=db.factories.filter(f=>(areaById(id)?factoryAreaId(f):factoryCityId(f))===id&&listMatch(f)&&!visitFor(f.id));
+  if(list.length&&await changeVisits(`В поездку: ${list.length}`,()=>list.forEach(f=>planVisit(f.id))))toast(T('fm_trip_added',{n:list.length}));
+}
+// «Был здесь»: визит закрыт, и у самой фабрики статус меняется сам.
+async function markBeen(id){
+  const v=db.visits.find(x=>x.id===id),f=v&&factoryById(v.factoryId);
+  if(!f)return;
+  await changeVisits(`Был на фабрике: ${f.company_cn}`,()=>{v.status='visited';v.date=today();f.status='посещена лично';f.checkedOn=today()});
 }
 
 function amapUrl(f){
@@ -1589,76 +1694,91 @@ function amapUrl(f){
   return c?`https://uri.amap.com/marker?position=${encodeURIComponent(c[1])},${encodeURIComponent(c[0])}&name=${encodeURIComponent(f.company_cn)}`:`https://www.amap.com/search?query=${encodeURIComponent(f.address_cn||f.company_cn)}`;
 }
 
-function renderTrips(){
-  const list=db.visits.filter(v=>v.status!=='removed').map(v=>({v,f:factoryById(v.factoryId)})).filter(x=>x.f);
-  $('#tripList').innerHTML=list.length?list.map(({v,f})=>{
-    const area=areaOfFactory(f),navUrl=amapUrl(f);
-    return `<article class="card factory-card"><div>
-      <p class="meta">${v.status==='visited'?'Посещена':'Запланирована'} · ${esc(area?.ru||'район не указан')}</p>
-      <h3>${esc(f.company_cn)}</h3><p>${esc(f.product)}</p>
-      <p class="address">${esc(f.address_cn||'Адрес производства уточнить')}</p>
-      <a class="button" href="${esc(navUrl)}" target="_blank" rel="noopener">Открыть в навигаторе</a>
-    </div><div class="trip-form">
-      <label>Дата визита<input type="date" data-visit-date="${esc(v.id)}" value="${esc(v.date||'')}"></label>
-      <label>Статус<select data-visit-status="${esc(v.id)}"><option value="planned" ${v.status==='planned'?'selected':''}>Запланирована</option><option value="visited" ${v.status==='visited'?'selected':''}>Посещена</option></select></label>
-      <label>Увиденные операции<textarea data-visit-operations="${esc(v.id)}">${esc(v.operations||'')}</textarea></label>
-      <label>Следующий шаг<textarea data-visit-next="${esc(v.id)}">${esc(v.next||'')}</textarea></label>
-      <div class="actions"><button type="button" class="primary" data-action="save-visit" data-id="${esc(v.id)}">Сохранить итог</button><button type="button" data-action="remove-visit" data-id="${esc(v.id)}">Убрать</button></div>
-    </div></article>`;
-  }).join(''):'<article class="notice"><b>Список на день пуст.</b><p>Добавьте фабрику из её карточки. Фабрики без координат тоже можно запланировать: адрес останется доступным для копирования.</p></article>';
+// Порядок объезда: от вас (или от первой) каждый раз к ближайшей следующей.
+function routeOrder(list){
+  const left=list.map(x=>({...x,p:posOf(x.f)})),out=[];
+  let at=workPoint?[workPoint.lat,workPoint.lng]:null;
+  while(left.length){
+    let best=0,min=Infinity;
+    left.forEach((x,i)=>{const d=!x.p?1e6:at?kmBetween({lat:at[0],lng:at[1]},{lat:x.p.ll[0],lng:x.p.ll[1]}):0;if(d<min){min=d;best=i}});
+    const x=left.splice(best,1)[0];
+    x.km=at&&x.p&&out.length?min:null;
+    if(x.p)at=x.p.ll;
+    out.push(x);
+  }
+  return out;
 }
+const tripRows=status=>db.visits.filter(v=>v.status===status).map(v=>({v,f:factoryById(v.factoryId)})).filter(x=>x.f);
+function renderTrips(){
+  const plan=routeOrder(tripRows('planned')),been=tripRows('visited');
+  const form=v=>`<details class="more"><summary>${esc(T('fm_result'))}</summary><div class="trip-form">
+      <label>${esc(T('fm_date'))}<input type="date" data-visit-date="${esc(v.id)}" value="${esc(v.date||'')}"></label>
+      <label>${esc(T('fm_seen'))}<textarea data-visit-operations="${esc(v.id)}">${esc(v.operations||'')}</textarea></label>
+      <label>${esc(T('fm_f_next'))}<textarea data-visit-next="${esc(v.id)}">${esc(v.next||'')}</textarea></label>
+      <div class="actions"><button type="button" class="primary" data-action="save-visit" data-id="${esc(v.id)}">${esc(T('fm_save'))}</button><button type="button" data-action="remove-visit" data-id="${esc(v.id)}">${esc(T('fm_remove'))}</button></div></div></details>`;
+  const card=({v,f,km},i)=>`<article class="stop">${i==null?`<span class="stop-n done">${ic('check')}</span>`:`<span class="stop-n">${i+1}</span>`}<div>
+      ${km!=null&&km>=.5?`<small class="stop-km">${esc(T('fm_km',{n:'≈ '+(km<10?km.toFixed(1):Math.round(km))}))}</small>`:''}
+      <button type="button" class="stop-name" data-action="factory" data-id="${esc(f.id)}"><b>${esc(f.company_cn)}</b><small>${esc([nm(cityById(factoryCityId(f))),nm(areaOfFactory(f)),String(f.product||'').split('/')[0].trim()].filter(Boolean).join(' · '))}</small></button>
+      ${i==null?'':`<div class="actions"><a class="button primary" href="${esc(amapUrl(f))}" target="_blank" rel="noopener">${ic('nav')}${esc(T('fm_nav'))}</a><button type="button" data-action="been" data-id="${esc(v.id)}">${ic('check')}${esc(T('fm_been'))}</button></div>`}
+      ${form(v)}</div></article>`;
+  $('#tripList').innerHTML=(plan.length?`<div class="stops">${plan.map((x,i)=>card(x,i)).join('')}</div>`:`<article class="notice"><b>${esc(T('fm_trip_empty'))}</b><p>${esc(T('fm_trip_empty_hint'))}</p></article>`)
+    +(been.length?`<p class="group-title">${esc(T('fm_been_list'))}</p><div class="stops">${been.map(x=>card(x)).join('')}</div>`:'');
+  // собрать поездку по городу — одним нажатием
+  $('#tripAdd').innerHTML=cityList().mine.map(c=>({c,n:factoriesOfCity(c.id).filter(f=>!visitFor(f.id)).length})).filter(x=>x.n).map(({c,n})=>`<button type="button" class="kind-chip" data-action="trip-all" data-id="${esc(c.id)}">+ ${esc(nm(c))} <em>${n}</em></button>`).join('');
+  $('#tripActions').hidden=!plan.length;
+}
+// Маршрут на карте: остановки по порядку, соединённые линией.
+function renderRoute(points){
+  L.polyline(points.map(p=>p.ll),{color:ACCENT,weight:4,opacity:.75,dashArray:'2 9',lineCap:'round',interactive:false}).addTo(pinLayer);
+  points.forEach((p,i)=>addPin(p.ll,{title:`${i+1}. ${shortName(p.f.company_cn)}`,kind:'factory-pin',label:p.f.company_cn},()=>navigate(toFactory(p.f.id))));
+}
+$('#showVisits').onclick=()=>{
+  const plan=routeOrder(tripRows('planned')).filter(x=>x.p);
+  if(!plan.length)return toast(T('fm_no_point'));
+  showPage('map');
+  clearOverlayPanels();
+  transient={title:T('fm_trip_map'),sub:T('fm_mine_n',{n:plan.length}),route:plan.map(x=>({ll:x.p.ll,f:x.f})),
+    html:group(plan.map((x,i)=>row({action:'factory',id:x.f.id,title:`${i+1}. ${x.f.company_cn}`,sub:[nm(cityById(factoryCityId(x.f))),x.km?T('fm_km',{n:'≈ '+Math.round(x.km)}):''].filter(Boolean).join(' · ')})).join(''))+(plan.some(x=>x.p.approx)?approxLegend():'')};
+  sheetOpen=true;
+  flat=true;
+  renderNav();
+  if(plan.length>1)focusBounds(L.latLngBounds(plan.map(x=>x.p.ll)).pad(.2),14);else focusPoint(plan[0].p.ll,12);
+};
 
 async function saveVisit(id){
   const v=db.visits.find(x=>x.id===id);
   if(!v)return;
   const field=name=>$(`[data-visit-${name}="${id}"]`).value;
-  v.date=field('date');
-  v.status=field('status');
-  v.operations=field('operations');
-  v.next=field('next');
-  await save('Итог визита обновлён');
-  renderAll();
-  renderNav();
+  const next={date:field('date'),operations:field('operations'),next:field('next')};
+  await changeVisits('Итог визита обновлён',()=>Object.assign(v,next));
 }
 
 async function removeVisit(id){
   const v=db.visits.find(x=>x.id===id);
-  if(!v)return;
-  v.status='removed';
-  await save('Фабрика убрана из списка визитов');
-  renderAll();
-  renderNav();
+  if(v)await changeVisits('Фабрика убрана из поездки',()=>{v.status='removed'});
 }
 
 $('#copyTripAddresses').onclick=async()=>{
-  const text=db.visits.filter(v=>v.status!=='removed').map(v=>factoryById(v.factoryId)?.address_cn).filter(Boolean).join('\n');
-  if(!text)return toast('В списке пока нет адресов');
-  try{await navigator.clipboard.writeText(text);toast('Адреса скопированы')}catch{toast('Не удалось открыть буфер обмена')}
+  const text=routeOrder(tripRows('planned')).map(({f})=>[f.company_cn,f.address_cn].filter(Boolean).join('\n')).join('\n\n');
+  if(!text)return toast(T('fm_trip_empty'));
+  try{await navigator.clipboard.writeText(text);toast(T('fm_copied'))}catch{toast(T('fm_copy_no'))}
 };
 
 /* ---------- Фабрики ---------- */
+let cityChip='';
 function renderFactories(){
-  const q=$('#factorySearch').value.toLowerCase(),areaId=$('#areaFilter').value,status=$('#statusFilter').value;
-  const list=db.factories.filter(f=>(!q||Object.values(f).join(' ').toLowerCase().includes(q))&&(!areaId||factoryAreaId(f)===areaId)&&(!status||f.status===status));
-  $('#factoryList').innerHTML=list.length?list.map(f=>{
-    const area=areaOfFactory(f),st=statusInfo(f.status),planned=visitFor(f.id),url=safeUrl(f.sourceUrl)||safeUrl(f.evidence);
-    return `<article class="card factory-card"><div>
-      <div class="badges"><span class="badge ${st.cls}">${esc(st.label)}</span>${f.source?`<span class="badge">${esc(f.source)}</span>`:''}${coordsOf(f)?'':'<span class="badge">нет координат</span>'}</div>
-      <h3>${esc(f.company_cn)}</h3><p>${esc(f.product)}</p>
-      <p class="meta">${esc(area?.ru||cityById(factoryCityId(f))?.ru||'Район не указан')}${area?` · ${esc(area.cn)}`:''}</p>
-      ${f.address_cn?`<p class="address">${esc(f.address_cn)}</p>`:''}
-      ${f.process?`<p><b>${f.status==='кандидат'?'Заявлено в каталоге':'Подтверждено'}:</b> ${esc(f.process)}</p>`:''}
-      ${f.next?`<p><b>Следующее:</b> ${esc(f.next)}</p>`:''}
-      <p class="meta">${f.checkedOn?`Проверено: ${esc(f.checkedOn)}`:'Ещё не проверяли'}${url?` · <a href="${esc(url)}" target="_blank" rel="noopener">Источник</a>`:''}</p>
-    </div><div class="actions column">
-      <button type="button" class="primary" data-action="factory" data-id="${esc(f.id)}">Открыть на карте</button>
-      <button type="button" data-action="toggle-visit" data-id="${esc(f.id)}">${planned?'Убрать из поездки':'В поездку'}</button>
-      <button type="button" data-action="edit" data-id="${esc(f.id)}">Изменить</button>
-      ${f.address_cn?`<button type="button" data-action="copy" data-text="${esc(f.address_cn)}">Копировать адрес</button>`:''}
-    </div></article>`;
-  }).join(''):'<article class="notice"><b>Подходящих фабрик пока нет.</b><p>Добавьте кандидата или импортируйте CSV через предпросмотр.</p></article>';
+  const q=$('#factorySearch').value.trim(),terms=productTerms(q),{mine}=cityList();
+  if(cityChip&&!mine.some(c=>c.id===cityChip))cityChip='';
+  $('#cityChips').innerHTML=mine.length>1?[{id:'',n:db.factories.length,t:T('fm_all')},...mine.map(c=>({id:c.id,n:factoriesOfCity(c.id).length,t:nm(c)}))].map(x=>`<button type="button" class="kind-chip ${cityChip===x.id?'on':''}" data-action="city-chip" data-id="${esc(x.id)}">${esc(x.t)} <em>${x.n}</em></button>`).join(''):'';
+  const text=f=>`${Object.values(f).join(' ')} ${nm(cityById(factoryCityId(f)))} ${nm(areaOfFactory(f))}`.toLowerCase();
+  const list=db.factories.filter(f=>(!terms.length||terms.some(t=>text(f).includes(t)))&&(!cityChip||factoryCityId(f)===cityChip));
+  $('#factoryList').innerHTML=list.length?`<div class="fcards">${list.map(f=>{
+    const st=statusInfo(f.status),planned=visitFor(f.id);
+    return `<article class="fcard"><button type="button" class="stop-name" data-action="factory" data-id="${esc(f.id)}"><span class="badge ${st.cls}">${esc(st.label)}</span><b>${esc(f.company_cn)}</b><small>${esc([nm(cityById(factoryCityId(f)))||T('fm_no_city'),nm(areaOfFactory(f)),f.product==='—'?'':f.product].filter(Boolean).join(' · '))}</small></button>
+      <div class="fbtns"><a class="button" href="${esc(amapUrl(f))}" target="_blank" rel="noopener">${ic('nav')}${esc(T('fm_nav'))}</a><button type="button" class="${planned?'on':''}" aria-pressed="${!!planned}" data-action="toggle-visit" data-id="${esc(f.id)}">${ic(planned?'check':'route')}${esc(T(planned?'fm_in_trip':'fm_to_trip'))}</button><button type="button" class="sq" data-action="edit" data-id="${esc(f.id)}" aria-label="${esc(T('fm_edit'))}" title="${esc(T('fm_edit'))}">${ic('pen')}</button></div></article>`;
+  }).join('')}</div>`:db.factories.length?`<p class="empty">${esc(T('fm_none'))}</p>`:bringRow()+firstCard();
 }
-['factorySearch','areaFilter','statusFilter'].forEach(id=>{$('#'+id).oninput=renderFactories});
+$('#factorySearch').oninput=renderFactories;
 
 // id: район или город, откуда добавляют фабрику. Без id — то место, которое сейчас открыто на карте.
 function addFactoryHere(id){
@@ -1674,7 +1794,7 @@ function addFactoryHere(id){
 function fillAreaSelect(cityId,selected=''){
   const form=$('#factoryForm'),list=cityId?areasOf(cityId):[];
   form.elements.city.value=cityId||'';
-  form.elements.area.innerHTML='<option value="">Не знаю / не указан</option>'+list.map(a=>`<option value="${esc(a.id)}">${esc(a.ru)} · ${esc(shortCn(a.cn))}</option>`).join('');
+  form.elements.area.innerHTML=`<option value="">${esc(T('fm_f_unknown'))}</option>`+list.map(a=>`<option value="${esc(a.id)}">${esc([nm(a),cnOf(a)].filter(Boolean).join(' · '))}</option>`).join('');
   form.elements.area.value=list.some(a=>a.id===selected)?selected:'';
   $('#areaField').hidden=!list.length;
 }
@@ -1687,17 +1807,101 @@ function syncEvidence(){
 function openFactory(f){
   const form=$('#factoryForm');
   form.reset();
-  $('#formTitle').textContent=f?'Карточка фабрики':'Новая фабрика';
+  $('#formTitle').textContent=T(f?'fm_edit_title':'fm_add');
+  $('#smartBox').hidden=!!f;
+  $('#smartGot').hidden=true;
+  $('#sameBox').hidden=true;
+  touched=new Set(f?['company_cn','product','address_cn','city','area','contact']:[]);
   Object.entries(f||{}).forEach(([k,v])=>{if(form.elements[k]&&k!=='city'&&k!=='area')form.elements[k].value=v});
   fillAreaSelect(f?factoryCityId(f):'',f?.area||'');
   syncEvidence();
+  renderKinds();
   // Дополнительные поля раскрыты, только если в них уже что-то записано.
   $('#factoryMore').open=!!f&&['process','lat','lng','terms','visitNotes','next'].some(k=>String(f[k]??'').trim());
   $('#deleteFactory').hidden=!f;
   $('#factoryDialog').showModal();
-  if(!f&&!isPhone())form.elements.company_cn.focus();
+  $('#factoryDialog').scrollTop=0;
+  if(!f&&!isPhone())$('#smartText').focus();
 }
-$('#factoryForm').elements.city.onchange=e=>fillAreaSelect(e.target.value);
+$('#factoryForm').elements.city.onchange=e=>{touched.add('city');fillAreaSelect(e.target.value)};
+$('#factoryForm').elements.area.onchange=()=>touched.add('area');
+
+/* ---------- Заполнить само ----------
+   Вставили сообщение из WeChat, визитку или объявление — имя, адрес, телефон, товар, город и район встают на места (read.js).
+   То, что человек поправил сам, больше не трогаем. */
+let touched=new Set();
+const kindText=key=>{const k=U.fmapKinds.find(x=>x[0]===key);return[findName(key),lang()!=='zh'&&k?k[1]:''].filter(Boolean).join(' / ')};
+function renderKinds(){
+  const now=$('#factoryForm').elements.product.value.trim();
+  $('#kindPick').innerHTML=U.fmapKinds.map(([key])=>`<button type="button" class="find ${now===kindText(key)?'on':''}" data-action="kind" data-id="${key}">${esc(findName(key))}</button>`).join('');
+}
+// Город по тексту: по-китайски или латиницей, а если не вышло — по русскому названию.
+function cityByText(text){
+  const id=cityFromAddress(text);
+  if(id||!text)return id;
+  const low=` ${text.toLowerCase().replace(/[^a-zа-яё一-鿿]+/g,' ')} `,found=cities.filter(c=>c.ru&&low.includes(` ${c.ru.toLowerCase()} `));
+  return found.length===1?found[0].id:null;
+}
+function placeByText(...texts){
+  for(const text of texts){
+    const city=cityByText(text);
+    if(city)return{city,area:areaFromAddress(text,city)||areasOf(city).find(a=>a.ru.length>3&&text.toLowerCase().includes(a.ru.toLowerCase()))?.id||''};
+  }
+  // в адресе только район: если такой один на всю страну — город узнаём по нему
+  for(const text of texts){
+    const hit=allAreas.filter(a=>shortCn(a.cn).length>1&&new RegExp(`${shortCn(a.cn)}(区|县|镇|市|街道)`).test(text||''));
+    if(hit.length===1)return{city:areaCityId(hit[0]),area:hit[0].id};
+  }
+  return null;
+}
+function setPlace(p){
+  if(!p||touched.has('city'))return false;
+  fillAreaSelect(p.city,touched.has('area')?$('#factoryForm').elements.area.value:p.area);
+  return true;
+}
+const digits=s=>String(s||'').replace(/\D/g,'');
+// Такая фабрика уже есть: то же имя или тот же телефон.
+function checkSame(){
+  const e=$('#factoryForm').elements,name=e.company_cn.value.trim(),tel=digits(phoneOf({contact:e.contact.value}));
+  const f=db.factories.find(x=>x.id!==e.id.value&&(name&&x.company_cn.trim()===name||tel.length>6&&digits(phoneOf(x))===tel)),el=$('#sameBox');
+  el.hidden=!f;
+  if(f)el.innerHTML=`<span>${esc(T('fm_same',{name:f.company_cn}))}</span><button type="button" class="mini" data-action="open-same" data-id="${esc(f.id)}">${esc(T('fm_open'))}</button>`;
+}
+function applySmart(text){
+  const x=U.fmapRead(text),e=$('#factoryForm').elements,got=[];
+  const put=(name,value,label)=>{if(!value||touched.has(name))return;e[name].value=value;got.push(T(label))};
+  put('company_cn',x.name,'fm_f_name');
+  put('product',x.product||(x.kind?kindText(x.kind):''),'fm_f_product');
+  put('address_cn',x.address,'fm_f_address');
+  put('contact',[x.person,x.phone,x.wechat&&x.wechat!==x.phone?`WeChat: ${x.wechat}`:x.wechat?'WeChat':''].filter(Boolean).join(', '),'fm_f_contact');
+  put('sourceUrl',x.url,'fm_f_link');
+  if(x.lat){e.lat.value=x.lat;e.lng.value=x.lng;got.push(T('fm_f_point'))}
+  if(setPlace(placeByText(x.address,x.name,text)||(x.lat&&nearestCityId(x.lat,x.lng)?{city:nearestCityId(x.lat,x.lng),area:''}:null)))got.push(T('fm_f_city'));
+  const el=$('#smartGot');
+  el.hidden=!text.trim();
+  el.className=got.length?'ok':'';
+  el.textContent=got.length?T('fm_smart_got',{list:got.map(s=>s.toLowerCase()).join(', ')}):T('fm_smart_none');
+  renderKinds();
+  checkSame();
+}
+let smartTimer=null;
+$('#smartText').oninput=e=>{clearTimeout(smartTimer);smartTimer=setTimeout(()=>applySmart(e.target.value),250)};
+$('#smartPaste').onclick=async()=>{
+  const el=$('#smartText');
+  try{const text=await navigator.clipboard.readText();if(text.trim())el.value=text}catch{if(!el.value.trim())toast(T('fm_smart_hand'))}
+  if(el.value.trim())applySmart(el.value);else el.focus();
+};
+// Заполняют руками: товар подскажет название, город — адрес.
+['company_cn','product','address_cn','contact'].forEach(name=>{
+  $('#factoryForm').elements[name].addEventListener('input',e=>{
+    touched.add(name);
+    const x=U.fmapRead(e.target.value),f=$('#factoryForm').elements;
+    if(name==='company_cn'&&x.kind&&!touched.has('product'))f.product.value=kindText(x.kind);
+    if(name==='company_cn'||name==='address_cn')setPlace(placeByText(f.address_cn.value,f.company_cn.value));
+    renderKinds();
+    checkSame();
+  });
+});
 $$('#factoryForm input[name="status"]').forEach(r=>{r.onchange=syncEvidence});
 
 $('#deleteFactory').onclick=async()=>{
@@ -1721,15 +1925,15 @@ $$('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()
 $('#factoryForm').onsubmit=async e=>{
   e.preventDefault();
   const f=Object.fromEntries(new FormData(e.target));
-  if((f.lat||f.lng)&&!coordsOf(f))return toast('Проверьте координаты: нужны широта и долгота в пределах Китая');
+  if((f.lat||f.lng)&&!coordsOf(f))return toast(T('fm_bad_point'));
   if(f.status==='производство подтверждено источниками'&&!String(f.evidence||'').trim()){
     $('#evidenceField').hidden=false;
     e.target.elements.evidence.focus();
-    return toast('Напишите, чем подтверждено, или выберите «Был(а) лично»');
+    return toast(T('fm_f_proof'));
   }
   f.id=f.id||crypto.randomUUID();
   f.checkedOn=today();
-  if(db.factories.some(x=>x.id!==f.id&&x.company_cn===f.company_cn&&x.address_cn===f.address_cn))return toast('Дубликат по названию и адресу не сохранён');
+  if(db.factories.some(x=>x.id!==f.id&&x.company_cn===f.company_cn&&x.address_cn===f.address_cn))return toast(T('fm_same',{name:f.company_cn}));
   const index=db.factories.findIndex(x=>x.id===f.id);
   // Слияние: поля, которых нет в форме (sourceUrl, source, nameLanguage), остаются в записи.
   const before=db.factories[index];
@@ -1741,9 +1945,9 @@ $('#factoryForm').onsubmit=async e=>{
   $('#factoryDialog').close();
   renderAll();
   // Новая фабрика сразу открывается на карте: видно, где она и что дальше (поставить точку, добавить в поездку).
-  if(index<0&&isAdmin()){
+  if(index<0){
     openOnMap(toFactory(f.id));
-    if(!coordsOf(f))setTimeout(()=>toast('Готово. Нажмите «Поставить точку на карте», чтобы отметить место.'),400);
+    if(!coordsOf(f))setTimeout(()=>toast(T('fm_saved_hint')),400);
   }else renderNav();
 };
 
@@ -2133,12 +2337,9 @@ $('#placeSearch').oninput=renderPlaces;
 /* ---------- Запуск ---------- */
 function fillSelects(){
   const option=a=>`<option value="${esc(a.id)}">${esc(a.ru)} · ${esc(a.cn)}</option>`;
-  const withAreas=cities.filter(c=>areasOf(c.id).length).sort((x,y)=>hasStudiedAreas(y.id)-hasStudiedAreas(x.id));
-  const grouped=withAreas.map(c=>`<optgroup label="${esc(c.ru)} · ${esc(shortCn(c.cn))}">${areasOf(c.id).map(option).join('')}</optgroup>`).join('');
-  $('#areaFilter').innerHTML='<option value="">Все районы</option>'+grouped;
   const byProvince=new Map();
   cities.forEach(c=>{if(!byProvince.has(c.province))byProvince.set(c.province,[]);byProvince.get(c.province).push(c)});
-  $('#factoryForm').elements.city.innerHTML='<option value="">Не указан</option>'+[...byProvince].map(([p,list])=>`<optgroup label="${esc(p||'Другие')}">${list.map(c=>`<option value="${esc(c.id)}">${esc(c.ru)} · ${esc(shortCn(c.cn))}</option>`).join('')}</optgroup>`).join('');
+  $('#factoryForm').elements.city.innerHTML=`<option value="">${esc(T('fm_f_unknown'))}</option>`+[...byProvince].map(([p,list])=>`<optgroup label="${esc(nm(PROVINCES[provinceKeyByRu(p)])||p||'…')}">${list.map(c=>`<option value="${esc(c.id)}">${esc([nm(c),cnOf(c)].filter(Boolean).join(' · '))}</option>`).join('')}</optgroup>`).join('');
   $('#statusForm').elements.area.innerHTML=db.areas.map(option).join(''); // статус ведётся только у изученных районов
 }
 
@@ -2152,18 +2353,18 @@ function renderAll(){
   renderTrips();
 }
 
+// Надписи разметки — на языке приложения.
+function paintText(){
+  $$('[data-t]').forEach(e=>{e.textContent=T(e.dataset.t)});
+  $$('[data-tp]').forEach(e=>{e.placeholder=T(e.dataset.tp);e.setAttribute('aria-label',T(e.dataset.tp))});
+  $$('[data-ta]').forEach(e=>{e.setAttribute('aria-label',T(e.dataset.ta));if(e.tagName==='BUTTON')e.title=T(e.dataset.ta)});
+}
 async function boot(){
+  paintText();
   start3d();
   const loaded=await api();
   db=loaded.data;
   box.classList.toggle('buyer',!isAdmin());
-  if(isAdmin()){
-    // Новые подписи — только у администратора; у байера в разметке прежние.
-    $('#globalSearch').placeholder='Товар, город';
-    $$('option[value="кандидат"]').forEach(o=>{o.textContent='Не проверена'});
-    $$('option[value="производство подтверждено источниками"]').forEach(o=>{o.textContent=o.closest('#factoryForm')?'Подтверждена (есть источник)':'Подтверждена'});
-    $$('option[value="посещена лично"]').forEach(o=>{o.textContent='Посещена'});
-  }
   if(loaded.db)STATE_KEY=`china-map-state-v2:${loaded.db}`;
   db.news||=[];
   db.visits||=[];
@@ -2175,8 +2376,9 @@ async function boot(){
   fillSelects();
   const savedView=restoreState();
   syncFilterInputs();
+  if(nav.level==='china')S3?.home(); // теперь известны и ваши города
   await initMap();
-  if(REMOTE.contacts)REMOTE.contacts().then(x=>{contacts=x;if(freshContacts().length&&nav.level==='china'&&!searchQuery&&!transient)renderPanel({keepScroll:true})},()=>{});
+  if(REMOTE.contacts)REMOTE.contacts().then(x=>{contacts=x;if(!freshContacts().length)return;renderFactories();if(nav.level==='china'&&!searchQuery&&!transient){renderPanel({keepScroll:true});applySheet()}},()=>{});
   renderAll();
   renderNav();
   $('#contextPanel').classList.remove('fresh');
@@ -2191,19 +2393,22 @@ async function boot(){
 const ready=boot().catch(e=>{
   if(O.dead)return;
   console.error(e);
-  $('#sheetTitle').textContent='Карта не загрузилась';
+  $('#sheetTitle').textContent=T('fm_fail');
+  $('#rail').hidden=true;
+  $('#sheet').classList.remove('gone');
   $('#sheetSub').textContent='';
-  $('#contextPanel').innerHTML=`<p>${esc(e.message)}</p><div class="actions"><button type="button" class="primary" id="retryBtn">Попробовать ещё раз</button></div>`;
+  $('#contextPanel').innerHTML=`<p>${esc(e.message)}</p><div class="actions"><button type="button" class="primary" id="retryBtn">${esc(T('fm_again'))}</button></div>`;
   $('#retryBtn').onclick=O.reload;
 });
 
 return{
   ready,
-  canBack:()=>!!root.querySelector('dialog[open]')||box.classList.contains('in-page')||(!!db&&!!map&&(!!stack.length||!!searchQuery||!!transient||!!pickHandler||nav.level!=='china')),
+  canBack:()=>!!root.querySelector('dialog[open]')||(isPhone()&&nav.level==='china'&&sheetOpen&&!!db&&!box.classList.contains('in-page'))||box.classList.contains('in-page')||(!!db&&!!map&&(!!stack.length||!!searchQuery||!!transient||!!pickHandler||nav.level!=='china')),
   back(){
     const d=root.querySelector('dialog[open]');
     if(d)return d.close();
     if(box.classList.contains('in-page'))return showPage('map');
+    if(isPhone()&&nav.level==='china'&&sheetOpen&&!transient&&!pickHandler)return setSheet(false);
     if(stack.length||searchQuery||transient||pickHandler)return goBack();
     navigate(toChina(),{record:false});
   },

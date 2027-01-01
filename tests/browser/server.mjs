@@ -91,9 +91,14 @@ function build(scn) {
     // 5 новых заявок
     for (let k = 0; k < 5; k++) mkOrder({ client_name: `Заявка ${k + 1}`, source: "request", status: "new", product_ru: `Заявка-товар ${k + 1}` });
   }
+  db.no111 = scn === "goalsold";   // доски на базе без файла 111: повтора нет, остальное работает
   if (scn === "peak") {
     const now = new Date(), prev = new Date(now.getFullYear(), now.getMonth() - 1, 2);   // прошлый месяц: есть с чем сравнить прибыль
     db.orders.slice(0, 3).forEach((o, i) => db.orders.push({ ...o, id: "pm" + i, order_number: "PM-" + i, order_date: prev.getFullYear() + "-" + String(prev.getMonth() + 1).padStart(2, "0") + "-0" + (i + 1), status: "delivered", total_som: 5000, cost_som: 3500, profit_som: 1500, paid_amount: 5000, balance_som: 0 }));   // «Мои цели»: гора; цель «прибыль» считается по заказам (файл 110)
+    if (now.getDate() <= 5) {   // в первые дни месяца новых заказов ещё нет: прошлый месяц сравниваем с позапрошлым
+      const p2 = new Date(now.getFullYear(), now.getMonth() - 2, 1), d2 = p2.getFullYear() + "-" + String(p2.getMonth() + 1).padStart(2, "0") + "-01";
+      db.orders.push({ ...db.orders[0], id: "pn0", order_number: "PN-0", order_date: d2, status: "delivered", total_som: 4000, cost_som: 3000, profit_som: 1000, paid_amount: 4000, balance_som: 0 });
+    }
     const day = (n) => iso(new Date(Date.now() + n * 864e5)).slice(0, 10);
     db.my_goals.push({ id: "pg1", title: "Заработать на открытие склада", horizon: "year", status: "active", area: "Бизнес", parent_id: null, due: day(60), created_at: days(-90), metric: "revenue", target: 12000, metric_cur: "KGS", metric_ws: "ws1", since: day(-60) },
       { id: "pg2", title: "Сдать HSK 5", horizon: "year", status: "active", area: null, parent_id: null, due: day(120), created_at: days(-80) }, { id: "pg3", title: "100 заказов", horizon: "month", status: "active", area: null, parent_id: null, due: day(20), created_at: days(-10), metric: "orders", target: 40, metric_cur: null, metric_ws: "ws1", since: day(-30) });
@@ -127,7 +132,7 @@ function build(scn) {
       xs.forEach((x, n) => db.my_tasks.push({ id: `qt${k + 1}-${n + 1}`, title: x, col: (k + n) % 3 === 0 ? "done" : "plan", done_at: (k + n) % 3 === 0 ? new Date(Date.now() - 120 * 86400000).toISOString() : null, board_id: "qb1", list_id: "ql" + (k + 1), goal_id: "qg2", notes: null, checklist: [], labels: [], start_date: null, due: null, pos: n + 1, focus_date: null, focus_order: 0, focus_min: 0, created_at: "2026-01-03T00:00:00Z" }));
     });
   }
-  if (scn === "goalsboard") {   // файл 79: доска «Мои цели» с метками, сроком «с — по» и своим порядком
+  if ((scn === "goalsboard" || scn === "goalsold")) {   // файл 79: доска «Мои цели» с метками, сроком «с — по» и своим порядком
     const iso = (n) => { const d = new Date(Date.now() + n * 86400000); return d.toISOString().slice(0, 10); };
     db.my_boards.push({ id: "gb1", title: "HSK 5", color: "blue", starred: true, archived: false, viewed_at: new Date().toISOString(), created_at: "2026-01-01T00:00:00Z" });
     ["Цель и срок", "Задачи по порядку", "Делаю сейчас", "Готово"].forEach((title, i) => db.my_lists.push({ id: "gl" + (i + 1), board_id: "gb1", title, pos: i + 1, created_at: "2026-01-01T00:00:00Z" }));
@@ -137,6 +142,8 @@ function build(scn) {
     card("gt3", "gl2", "Слова урока 7", { pos: 2, checklist: [{ t: "40 слов", d: true }] });
     card("gt4", "gl3", "Каждое утро 2 часа", { labels: [{ c: "green", n: "Учёба" }] });
     card("gt5", "gl4", "Урок 4", { col: "done", done_at: new Date().toISOString() });
+    card("gt6", "gl2", "Тест по неделе", { due: iso(0), pos: 3, repeat: "week" });
+    for (let i = 0; i < 7; i++) card("gtd" + i, "gl4", "Слова урока " + (i + 1), { col: "done", done_at: days(-2 - i), created_at: days(-20) });
   }
   // «Сообщения» с диалогами WhatsApp: список, фильтр кнопками, цифры непрочитанных (js/inbox.js, js/msghub.js)
   if (scn === "wa") {
@@ -797,6 +804,7 @@ function query(db, q) {
     return ok(pick(t).map((r) => ({ data: r.data, version: r.version })));
   }
   if (q.table === "suppliers" && (db.noCt91 || db.noCt92) && (/\bphotos\b/.test(q.select || "") || (q.payload && "photos" in [].concat(q.payload)[0]))) return err("column suppliers.photos does not exist", "42703");
+  if (db.no111 && ((q.table === "my_tasks" && (/\brepeat\b/.test(q.select || "") || (q.payload && [].concat(q.payload).some((x) => "repeat" in x)))) || (q.table === "my_lists" && (/\bis_done\b/.test(q.select || "") || (q.payload && [].concat(q.payload).some((x) => "is_done" in x)))))) return err("column does not exist (файл 111 не запущен)", "42703");
   if (q.table === "suppliers" && db.noCt91 && (/\bkind\b/.test(q.select || "") || (q.payload && "kind" in [].concat(q.payload)[0]))) return err("column suppliers.kind does not exist", "42703");
   if (!Array.isArray(t)) return ok(q.single || q.maybe ? null : []);
   let rows = t.filter((r) => (q.filters || []).every((f) => match(r, f)));

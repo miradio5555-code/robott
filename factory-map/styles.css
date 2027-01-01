@@ -94,8 +94,10 @@ path.leaflet-interactive:focus{outline:0}
 .chrome-search{display:flex;align-items:center;gap:6px;padding:5px;border-radius:18px;background:var(--glass);box-shadow:var(--shadow-md);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
 .chrome-nav{display:flex;align-items:center;gap:2px;min-width:0;width:fit-content;max-width:100%;padding:3px 10px 3px 3px;border-radius:15px;background:var(--glass);box-shadow:var(--shadow-md);animation:panel-in .22s var(--ease)}
 .chrome-nav[hidden]{display:none}
+#clearSearch{background:transparent;color:var(--muted)}
+#clearSearch[hidden]{display:none}
 .chip-btn{flex:none;white-space:nowrap;padding:0 12px;min-height:44px;position:relative}
-#backBtn{background:transparent;border-radius:12px}
+#backBtn{background:transparent;border-radius:12px;padding:0 8px;gap:4px;font-weight:650}
 #filtersBtn{background:transparent}
 #filterCount{position:absolute;top:2px;right:0}
 
@@ -132,15 +134,8 @@ path.leaflet-interactive:focus{outline:0}
 
 /* «Что ищете?» */
 .finds{display:flex;flex-wrap:wrap;gap:8px}
-.find{min-height:44px;padding:0 8px 0 14px;gap:8px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:15px;box-shadow:var(--shadow-sm)}
+.find{flex:none;min-height:44px;padding:0 14px;gap:8px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:15px;box-shadow:var(--shadow-sm)}
 .find:hover{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent}
-.find small{min-width:26px;padding:3px 7px;border-radius:9px;background:var(--fill);color:var(--muted);font-size:12px;font-weight:700;text-align:center}
-.crumbs{flex:1;min-width:0;display:flex;align-items:center;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
-.crumbs::-webkit-scrollbar{display:none}
-.crumbs button{background:transparent;color:var(--ink);padding:0 6px;min-height:44px;font-weight:500;flex:none;text-decoration:underline;text-decoration-color:var(--red);text-underline-offset:3px;text-decoration-thickness:1px}
-.crumbs button:hover{background:transparent;color:var(--red)}
-.crumbs button[aria-current]{font-weight:700;text-decoration:none}
-.crumb-sep{color:var(--muted);flex:none}
 .search{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:transparent;border-radius:var(--r-md);padding:0 12px;min-height:44px;color:var(--muted);transition:box-shadow .15s}
 .search input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:16px;color:var(--ink);outline:0;padding:0;min-height:44px;width:100%;box-shadow:none}
 .search input::placeholder{color:#8a8a90}
@@ -332,8 +327,7 @@ dialog .form{background:transparent}
   .chrome{left:10px;right:10px;top:10px;gap:6px;max-width:none}
   .scene3d{right:0;bottom:calc(var(--sheet-h,300px) - 26px)}
   .tools{left:auto;right:12px;bottom:calc(var(--sheet-h,300px) + 12px);transition:bottom .32s var(--ease)}
-  .crumbs button{padding:0 3px;font-size:14px}
-  .search{padding:0 10px}
+    .search{padding:0 10px}
   .sheet{top:auto;left:0;right:0;bottom:0;width:auto;max-height:calc(38dvh + 76px);border-radius:var(--r-xl) var(--r-xl) 0 0;box-shadow:0 -6px 24px rgba(16,16,22,.14);transition:transform .32s var(--ease)}
   .sheet.collapsed{transform:translateY(calc(100% - 76px - var(--tab-h)))}
   .sheet.collapsed .sheet-body{visibility:hidden}
@@ -480,3 +474,125 @@ dialog .form{background:transparent}
   .factory-card .actions.column{display:grid;grid-template-columns:1fr 1fr;margin-top:12px}
   .factory-card .actions.column .primary{grid-column:1/-1}
 }
+
+/* ---------- Простая карта (01.01.2027): товары строкой, города лентой, фабрика из одного сообщения ---------- */
+.search input::-webkit-search-cancel-button{display:none}
+.find.on,.find.on:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
+.chrome .finds{display:none}
+.finds[hidden]{display:none!important}
+.tool.main{width:auto;padding:0 18px 0 12px;gap:6px;font-size:15px;font-weight:700;align-self:flex-start}
+.m3-tag.sel,.m3-tag.sel:hover{background:var(--primary);color:#fff;z-index:2;box-shadow:0 6px 18px rgba(181,9,25,.4)}
+.m3-tag.sel em{background:#fff;color:var(--primary)}
+.m3-tag{font-size:14px;min-height:30px;transition:background .2s,color .2s}
+.m3-tag.hot{font-size:15px;min-height:34px}
+.m3-tag.prov{font-size:12px;min-height:24px}
+.sheet.gone{display:none}
+.suggest{border-radius:18px;background:var(--card);box-shadow:var(--shadow-lg);overflow:hidden;animation:panel-in .18s var(--ease)}
+.suggest[hidden]{display:none}
+.suggest .row{min-height:54px}
+.suggest .empty{padding:14px}
+
+/* лента городов */
+.rail{display:none}
+.rail-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 6px 0 16px}
+.rail-head b{font-size:16px;font-weight:700}
+.rail-head button{background:transparent;color:var(--accent-ink);padding:0 10px;font-size:15px}
+.rail-list{display:flex;gap:10px;overflow-x:auto;padding:2px 16px 12px;scroll-snap-type:x proximity;scroll-padding:0 16px;scrollbar-width:none}
+.rail-list::-webkit-scrollbar{display:none}
+.rcard{position:relative;flex:none;scroll-snap-align:center;display:grid;align-content:center;justify-items:start;gap:3px;width:148px;min-height:78px;padding:10px 14px;border-radius:18px;background:var(--card);border:1.5px solid var(--line);text-align:left;justify-content:stretch;transition:border-color .2s,background .2s,transform .2s var(--ease)}
+.rcard:hover{background:var(--card)}
+.rcard b{font-size:17px;font-weight:700;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.rcard small{font-size:13px;font-weight:450;line-height:1.25;color:var(--muted);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rcard em{position:absolute;right:10px;top:9px;font-style:normal;font-size:13px;font-weight:800;min-width:24px;padding:2px 7px;border-radius:999px;background:var(--primary);color:#fff;text-align:center}
+.rcard.mine b{padding-right:30px}
+.rcard.on{border-color:var(--primary);background:var(--accent-soft)}
+.rcard.fac{width:190px}
+.rcard.fac b{font-size:15px;white-space:nowrap}
+.rcard.add{width:250px;background:var(--primary);border-color:var(--primary);color:#fff}
+.rcard.add b{font-size:16px;white-space:normal}
+.rcard.add small{color:rgba(255,255,255,.88)}
+.rcard.add em{background:#fff;color:var(--primary)}
+
+/* карточки */
+.first{width:100%;justify-content:flex-start;gap:14px;padding:16px;border-radius:18px;background:var(--accent-soft);color:var(--ink);text-align:left}
+.first:hover{background:var(--accent-soft)}
+.first-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--primary);color:#fff;flex:none}
+.areas{display:flex;flex-wrap:wrap;gap:8px}
+.area{min-height:44px;padding:0 14px;border-radius:13px;background:var(--soft);font-weight:550;gap:7px}
+.area em{font-style:normal;font-size:12px;font-weight:800;min-width:20px;padding:1px 6px;border-radius:999px;background:var(--primary);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tile{display:grid;justify-items:center;align-content:center;gap:5px;min-height:74px;padding:8px 2px;border-radius:16px;background:var(--soft);color:var(--ink);font-size:12.5px;font-weight:600;text-align:center;line-height:1.15;text-decoration:none;white-space:normal;box-shadow:none}
+.tile:hover{background:var(--fill);color:var(--ink)}
+.tile .icon{width:24px;height:24px;color:var(--primary)}
+.tile:first-child,.tile:first-child:hover{background:var(--primary);color:#fff}
+.tile:first-child .icon{color:#fff}
+.tile[aria-pressed=true]{background:var(--green-tint);color:var(--green)}
+.tile[aria-pressed=true] .icon{color:var(--green)}
+.mini.red{background:var(--accent-soft);color:var(--accent-ink)}
+.link{background:transparent;color:var(--accent-ink);padding:0 4px;font-size:14px}
+.link:hover{background:transparent}
+.badge{white-space:normal}
+
+/* новая фабрика */
+.smart{display:grid;gap:10px;padding:14px;border-radius:18px;background:var(--accent-soft)}
+.smart b{font-size:16px;line-height:1.25}
+.smart textarea{min-height:84px;background:var(--card)}
+.smart p{font-size:14px;color:var(--muted)}
+.smart p.ok{color:var(--green);font-weight:600}
+.same{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--warn-tint);color:var(--warn);font-size:14px;font-weight:600}
+.same span{flex:1;min-width:0;overflow-wrap:anywhere}
+.kinds{margin-top:-4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.kinds::-webkit-scrollbar{display:none}
+.near-row{margin-top:12px}
+
+/* список фабрик и поездка */
+.page-line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.fcard{display:grid;align-content:space-between;gap:12px;padding:14px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.stop-name{display:grid;justify-items:start;justify-content:stretch;gap:4px;width:100%;min-height:44px;padding:0;background:transparent;text-align:left;font-weight:400}
+.stop-name:hover{background:transparent}
+.stop-name:hover b{color:var(--accent-ink)}
+.stop-name b{font-size:17px;font-weight:650;line-height:1.25;overflow-wrap:anywhere;white-space:normal}
+.stop-name small{font-size:14px;color:var(--muted);white-space:normal;line-height:1.3}
+.fbtns{display:flex;gap:6px}
+.fbtns>*{flex:1;min-width:0;padding:0 8px;font-size:14px;gap:6px}
+.fbtns .sq{flex:0 0 46px;padding:0}
+.fbtns .on{background:var(--green-tint);color:var(--green)}
+.stops{display:grid}
+.stop{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;position:relative;padding-bottom:18px}
+.stop>div{display:grid;gap:10px;padding:14px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.stop:not(:last-child)::before{content:"";position:absolute;left:16px;top:46px;bottom:-12px;border-left:2px dashed var(--field)}
+.stop-n{display:grid;place-items:center;width:34px;height:34px;margin-top:12px;border-radius:50%;background:var(--primary);color:#fff;font-weight:800;font-size:15px;position:relative}
+.stop-n.done{background:var(--green)}
+.stop-km{color:var(--muted);font-size:13px;font-weight:600}
+.lead-ic{color:var(--primary);width:22px;height:22px}
+.file-row{cursor:pointer}
+.file-row input{display:none}
+.row .count[hidden]{display:none}
+#tripActions{margin:4px 0 16px}
+#tripActions[hidden]{display:none}
+
+@media (max-width:800px){
+  .chrome .finds{display:flex;flex-wrap:nowrap;overflow-x:auto;margin:0 -10px;padding:0 10px 4px;scrollbar-width:none}
+  .chrome .finds::-webkit-scrollbar{display:none}
+  .chrome .find{min-height:44px;border-radius:999px;font-size:14px;box-shadow:0 2px 8px rgba(60,30,25,.12)}
+  .finds.in-sheet{display:none}
+  .rail:not([hidden]){display:block;position:absolute;z-index:1001;left:0;right:0;bottom:0;padding:4px 0 var(--tab-h);background:var(--card);border-radius:24px 24px 0 0;box-shadow:0 -6px 24px rgba(16,16,22,.12)}
+  .scene3d{bottom:calc(var(--sheet-h,220px) - 26px)}
+  .tools{flex-direction:row-reverse;align-items:center}
+  .sheet{max-height:calc(44dvh + 60px)}
+  .tabbar{padding:5px 8px}
+  .tabbar button{flex:1 1 0;padding:0 4px;font-size:13.5px;gap:5px}
+  .fcards{grid-template-columns:1fr}
+}
+.zoomer{justify-self:start;align-self:flex-start;width:46px}
+@media (max-width:800px){.zoomer{display:none}}
+.map-screen:not(.is3d) .leaflet-container{background:var(--fill)}
+.kind-chip{gap:7px}
+.rcard{width:164px}
+.rcard.mine b{padding-right:26px}
+.rcard.add em{top:auto;bottom:10px}
+.actions>*{flex:1 1 0;min-width:max-content;padding:0 12px;gap:7px;font-size:14.5px}
+.stop .actions>*{min-width:0}
+#toast{width:max-content}
+@media (max-width:800px){.mini,.button.mini,.row select{min-height:44px}}
